@@ -72,7 +72,9 @@ data class DriveSyncUiState(
     val pendingQueueSize: Int = 0,
     val signedInEmail: String = "",
     val message: String = "Not signed in",
-    val conflict: SyncConflictInfo? = null
+    val conflict: SyncConflictInfo? = null,
+    val lastPayloadBytes: Long = 0L,
+    val queueOverflowed: Boolean = false
 )
 
 /**
@@ -106,6 +108,9 @@ object SyncSerializer {
         "bookmarks",
         "lecture_checkpoints",
         "lecture_recordings",
+        "peer_pods",
+        "pod_memberships",
+        "pod_checkins",
         "revision_decks"
     )
 
@@ -253,7 +258,16 @@ object SyncConflictResolver {
             }
             for (cloudRec in cloud.data[bucket].orEmpty()) {
                 val existing = byId[cloudRec.id]
-                if (existing == null || cloudRec.updatedAtMs >= existing.updatedAtMs) {
+                val shouldTakeCloud = when {
+                    existing == null -> true
+                    // N15: Both records lack real updatedAtMs -> compare content hash before choosing.
+                    existing.updatedAtMs == 0L && cloudRec.updatedAtMs == 0L -> {
+                        existing.payloadJson.hashCode() != cloudRec.payloadJson.hashCode() &&
+                            cloud.updatedAtMs >= local.updatedAtMs
+                    }
+                    else -> cloudRec.updatedAtMs >= existing.updatedAtMs
+                }
+                if (shouldTakeCloud) {
                     byId[cloudRec.id] = cloudRec
                 }
             }
@@ -307,17 +321,29 @@ data class PendingSyncWrite(
 object SyncOfflineQueue {
 
     const val PREF_KEY = "sync_pending_queue"
+    const val KEY_QUEUE_OVERFLOW = "sync_queue_overflowed"
+    const val MAX_QUEUE_SIZE = 100
 
     fun enqueueJson(existingJson: String, tag: String, nowMs: Long): String {
+        return enqueueJsonWithOverflow(existingJson, tag, nowMs).first
+    }
+
+    fun enqueueJsonWithOverflow(existingJson: String, tag: String, nowMs: Long): Pair<String, Boolean> {
         val list = parse(existingJson).toMutableList()
         // Deduplicate identical tags by keeping latest timestamp.
         list.removeAll { it.tag == tag }
         list.add(PendingSyncWrite(tag = tag, createdAtMs = nowMs))
+        var overflowed = false
+        if (list.size > MAX_QUEUE_SIZE) {
+            overflowed = true
+            val dropCount = list.size - MAX_QUEUE_SIZE
+            repeat(dropCount) { list.removeAt(0) }
+        }
         val arr = JSONArray()
         for (item in list) {
             arr.put(JSONObject().put("tag", item.tag).put("createdAtMs", item.createdAtMs))
         }
-        return arr.toString()
+        return arr.toString() to overflowed
     }
 
     fun parse(json: String): List<PendingSyncWrite> {
@@ -338,16 +364,29 @@ object SyncOfflineQueue {
     }
 
     fun enqueue(prefs: SharedPreferences, tag: String, nowMs: Long = System.currentTimeMillis()): Int {
-        val updated = enqueueJson(prefs.getString(PREF_KEY, "[]").orEmpty(), tag, nowMs)
-        prefs.edit { putString(PREF_KEY, updated) }
+        val (updated, overflowed) = enqueueJsonWithOverflow(
+            prefs.getString(PREF_KEY, "[]").orEmpty(),
+            tag,
+            nowMs
+        )
+        prefs.edit {
+            putString(PREF_KEY, updated)
+            if (overflowed) putBoolean(KEY_QUEUE_OVERFLOW, true)
+        }
         return parse(updated).size
     }
+
+    fun hasOverflowed(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(KEY_QUEUE_OVERFLOW, false)
 
     fun pendingCount(prefs: SharedPreferences): Int =
         parse(prefs.getString(PREF_KEY, "[]").orEmpty()).size
 
     fun clear(prefs: SharedPreferences) {
-        prefs.edit { putString(PREF_KEY, "[]") }
+        prefs.edit {
+            putString(PREF_KEY, "[]")
+            putBoolean(KEY_QUEUE_OVERFLOW, false)
+        }
     }
 
     /**
@@ -377,7 +416,7 @@ object SyncRepository {
 
     const val PREFS_NAME = "lockedin_drive_sync_v1"
     const val DRIVE_SYNC_FILE_NAME = "lockedin_sync.json"
-    private const val PREFS_FOCUS = "lockedin_native_focus"
+    internal const val PREFS_FOCUS = "lockedin_native_focus"
 
     private const val KEY_AUTO_SYNC = "auto_sync_enabled"
     private const val KEY_LAST_SYNC_MS = "last_sync_at_ms"
@@ -539,7 +578,10 @@ object SyncRepository {
                     val cloudJson = downloadFileContent(ctx, token, remoteMeta.first)
                     val cloudPayload = SyncSerializer.deserialize(cloudJson)
 
-                    if (SyncConflictResolver.hasConflict(localModifiedMs, cloudPayload.updatedAtMs, lastSyncMs)) {
+                    val hasLocalData = hasMeaningfulLocalData(localPayload)
+                    // N17: first sync with localModifiedMs == 0 AND existing local data must conflict instead of overwriting.
+                    val isFirstSyncConflict = localModifiedMs == 0L && hasLocalData && cloudPayload.updatedAtMs > 0L
+                    if (isFirstSyncConflict || SyncConflictResolver.hasConflict(localModifiedMs, cloudPayload.updatedAtMs, lastSyncMs)) {
                         _uiState.value = _uiState.value.copy(
                             kind = DriveSyncStatusKind.CONFLICT,
                             message = "Conflict detected",
@@ -554,6 +596,7 @@ object SyncRepository {
                     }
 
                     if (cloudPayload.updatedAtMs > localModifiedMs && localModifiedMs <= lastSyncMs) {
+                        val hadOverflow = SyncOfflineQueue.hasOverflowed(p)
                         applyPayloadToLocalPrefs(ctx, cloudPayload)
                         val now = System.currentTimeMillis()
                         p.edit {
@@ -565,14 +608,26 @@ object SyncRepository {
                             kind = DriveSyncStatusKind.SYNCED,
                             lastSyncAtMs = now,
                             pendingQueueSize = 0,
-                            message = "Synced · just now",
-                            conflict = null
+                            message = if (hadOverflow) {
+                                "Synced · some changes may not have synced"
+                            } else {
+                                "Synced · just now"
+                            },
+                            conflict = null,
+                            queueOverflowed = hadOverflow
                         )
                         return@runCatching "Downloaded latest cloud sync"
                     }
                 }
 
+                val hadOverflow = SyncOfflineQueue.hasOverflowed(p)
                 val json = SyncSerializer.serialize(localPayload)
+                val payloadBytes = json.toByteArray(Charsets.UTF_8).size.toLong()
+                // N18: reject oversized payloads before upload to prevent OOM / broken Drive writes.
+                if (payloadBytes > MAX_SAFE_PAYLOAD_BYTES) {
+                    val mb = String.format(java.util.Locale.US, "%.1f", payloadBytes / (1024.0 * 1024.0))
+                    error("Sync payload too large ($mb MB). Limit is 5.0 MB — archive old revision decks or attachments.")
+                }
                 val uploadedFileId = uploadOrUpdateFile(ctx, token, remoteMeta?.first, json)
                 val now = System.currentTimeMillis()
                 p.edit {
@@ -585,18 +640,25 @@ object SyncRepository {
                     kind = DriveSyncStatusKind.SYNCED,
                     lastSyncAtMs = now,
                     pendingQueueSize = 0,
-                    message = "Synced · just now",
-                    conflict = null
+                    message = if (hadOverflow) {
+                        "Synced · some changes may not have synced"
+                    } else {
+                        "Synced · just now"
+                    },
+                    conflict = null,
+                    lastPayloadBytes = payloadBytes,
+                    queueOverflowed = hadOverflow
                 )
-                "Synced ${json.length / 1024 + 1} KB to Google Drive"
+                "Synced ${payloadBytes / 1024 + 1} KB to Google Drive"
             }.onFailure { err ->
-                if (userInitiated) {
-                    _uiState.value = _uiState.value.copy(
-                        kind = DriveSyncStatusKind.ERROR,
-                        message = err.message ?: "Sync failed"
-                    )
-                } else {
-                    refreshUiState(ctx)
+                // N2: Always surface failure in state so UI shows "Sync failed — retry" and never flips to SYNCED.
+                val detail = err.message?.takeIf { it.isNotBlank() } ?: "Unknown error"
+                _uiState.value = _uiState.value.copy(
+                    kind = DriveSyncStatusKind.ERROR,
+                    message = "Sync failed — retry ($detail)"
+                )
+                if (!userInitiated) {
+                    runCatching { android.util.Log.w("SyncRepository", "Auto-sync failed: $detail") }
                 }
             }
         }
@@ -643,6 +705,11 @@ object SyncRepository {
                     conflict = null
                 )
                 "Conflict resolved (${choice.name.lowercase().replace('_', ' ')})"
+            }.onFailure { err ->
+                _uiState.value = _uiState.value.copy(
+                    kind = DriveSyncStatusKind.ERROR,
+                    message = "Sync failed — retry (${err.message ?: "Unknown error"})"
+                )
             }
         }
     }
@@ -718,9 +785,8 @@ object SyncRepository {
         val data = linkedMapOf<String, List<SyncEntityRecord>>(
             "streak_state" to listOf(streakRecord)
         )
-        runCatching {
-            data.putAll(SyncRoomBridge.exportAll(context, fallbackUpdatedAtMs = updatedAtMs))
-        }
+        // N2: Never swallow Room export failures — abort upload rather than overwriting cloud with near-empty JSON.
+        data.putAll(SyncRoomBridge.exportAll(context, fallbackUpdatedAtMs = updatedAtMs))
         return SyncPayload(
             version = SyncSerializer.SCHEMA_VERSION,
             exportedAtMs = System.currentTimeMillis(),
@@ -730,11 +796,38 @@ object SyncRepository {
         )
     }
 
+    internal const val MAX_SAFE_PAYLOAD_BYTES = 5L * 1024L * 1024L
+
+    internal fun hasMeaningfulLocalData(payload: SyncPayload): Boolean {
+        val ignoredKeys = setOf("streak_state", "focus_goals")
+        return payload.data.any { (key, list) -> key !in ignoredKeys && list.isNotEmpty() }
+    }
+
+    /**
+     * N2 testable pipeline helper: ensures exceptions from [exportFn] or [applyFn] propagate
+     * without uploading, flipping state to SYNCED, or clearing the offline queue.
+     */
+    internal suspend fun runPropagatingSyncStep(
+        exportFn: suspend () -> SyncPayload,
+        uploadFn: suspend (SyncPayload) -> Unit,
+        applyFn: suspend (SyncPayload) -> Unit,
+        markSyncedFn: () -> Unit,
+        clearQueueFn: () -> Unit
+    ): Result<Unit> = runCatching {
+        val payload = exportFn()
+        applyFn(payload)
+        uploadFn(payload)
+        clearQueueFn()
+        markSyncedFn()
+    }
+
     private suspend fun applyPayloadToLocalPrefs(
         context: Context,
         payload: SyncPayload,
         replaceRoom: Boolean = false
     ) {
+        // N2: Apply Room FIRST and propagate failures before touching prefs or marking synced.
+        SyncRoomBridge.applyAll(context, payload, replace = replaceRoom)
         val focusPrefs = context.getSharedPreferences(PREFS_FOCUS, Context.MODE_PRIVATE)
         focusPrefs.edit {
             for ((key, value) in SyncSerializer.filterSyncablePrefs(payload.prefs)) {
@@ -747,9 +840,6 @@ object SyncRepository {
                     is String -> putString(key, value)
                 }
             }
-        }
-        runCatching {
-            SyncRoomBridge.applyAll(context, payload, replace = replaceRoom)
         }
     }
 

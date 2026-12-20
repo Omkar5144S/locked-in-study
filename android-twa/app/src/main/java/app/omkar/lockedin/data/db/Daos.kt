@@ -412,6 +412,33 @@ interface PeerPodDao {
 
     @Query("SELECT * FROM pod_checkins WHERE podId = :podId AND userId = :userId AND dateKey = :dateKey LIMIT 1")
     suspend fun findCheckIn(podId: String, userId: String, dateKey: String): PodCheckInEntity?
+
+    @Query("SELECT * FROM peer_pods")
+    suspend fun listAllPods(): List<PeerPodEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertPods(pods: List<PeerPodEntity>)
+
+    @Query("DELETE FROM peer_pods")
+    suspend fun clearPods()
+
+    @Query("SELECT * FROM pod_memberships")
+    suspend fun listAllMemberships(): List<PodMembershipEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMemberships(memberships: List<PodMembershipEntity>)
+
+    @Query("DELETE FROM pod_memberships")
+    suspend fun clearMemberships()
+
+    @Query("SELECT * FROM pod_checkins")
+    suspend fun listAllCheckIns(): List<PodCheckInEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCheckIns(checkIns: List<PodCheckInEntity>)
+
+    @Query("DELETE FROM pod_checkins")
+    suspend fun clearCheckIns()
 }
 
 /** Milestone F9: Doubt Threads DAOs. */

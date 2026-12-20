@@ -28,17 +28,35 @@ import app.omkar.lockedin.data.db.SyllabusTopicEntity
 import app.omkar.lockedin.nativeui.data.PyqChapterAccuracy
 import androidx.room.withTransaction
 
-class SessionRepository(private val dao: SessionEntityDao) {
-    suspend fun insert(entity: SessionEntity) = dao.insert(entity)
-    suspend fun insertAll(entities: List<SessionEntity>) = dao.insertAll(entities)
+class SessionRepository(
+    private val dao: SessionEntityDao,
+    private val onLocalWrite: ((String) -> Unit)? = null
+) {
+    suspend fun insert(entity: SessionEntity) {
+        dao.insert(entity)
+        onLocalWrite?.invoke("session")
+    }
+    suspend fun insertAll(entities: List<SessionEntity>) {
+        dao.insertAll(entities)
+        onLocalWrite?.invoke("session")
+    }
     suspend fun getByDateKey(dateKey: String): List<SessionEntity> = dao.getByDateKey(dateKey)
     suspend fun getAll(): List<SessionEntity> = dao.getAll()
     suspend fun count(): Int = dao.count()
 }
 
-class MistakeRepository(private val dao: MistakeEntityDao) {
-    suspend fun insert(entity: MistakeEntity) = dao.insert(entity)
-    suspend fun insertAll(entities: List<MistakeEntity>) = dao.insertAll(entities)
+class MistakeRepository(
+    private val dao: MistakeEntityDao,
+    private val onLocalWrite: ((String) -> Unit)? = null
+) {
+    suspend fun insert(entity: MistakeEntity) {
+        dao.insert(entity)
+        onLocalWrite?.invoke("mistake")
+    }
+    suspend fun insertAll(entities: List<MistakeEntity>) {
+        dao.insertAll(entities)
+        onLocalWrite?.invoke("mistake")
+    }
     suspend fun getByDateKey(dateKey: String): List<MistakeEntity> = dao.getByDateKey(dateKey)
     suspend fun getAll(): List<MistakeEntity> = dao.getAll()
     suspend fun count(): Int = dao.count()
@@ -177,7 +195,8 @@ class SyllabusRepository(
     private val chapterDao: SyllabusChapterDao,
     private val topicDao: SyllabusTopicDao,
     private val aliasDao: ChapterAliasDao,
-    private val chapterStatsDao: ChapterStatsDao
+    private val chapterStatsDao: ChapterStatsDao,
+    private val onLocalWrite: ((String) -> Unit)? = null
 ) {
     data class CompletionSummary(
         val totalChapters: Int,
@@ -185,9 +204,18 @@ class SyllabusRepository(
         val masteryPercent: Float,
         val uncoveredChapterIds: List<String>
     )
-    suspend fun insertSubjects(entities: List<SyllabusSubjectEntity>) = subjectDao.insertAll(entities)
-    suspend fun insertChapters(entities: List<SyllabusChapterEntity>) = chapterDao.insertAll(entities)
-    suspend fun insertTopics(entities: List<SyllabusTopicEntity>) = topicDao.insertAll(entities)
+    suspend fun insertSubjects(entities: List<SyllabusSubjectEntity>) {
+        subjectDao.insertAll(entities)
+        onLocalWrite?.invoke("syllabus_subjects")
+    }
+    suspend fun insertChapters(entities: List<SyllabusChapterEntity>) {
+        chapterDao.insertAll(entities)
+        onLocalWrite?.invoke("syllabus_chapters")
+    }
+    suspend fun insertTopics(entities: List<SyllabusTopicEntity>) {
+        topicDao.insertAll(entities)
+        onLocalWrite?.invoke("syllabus_topics")
+    }
     suspend fun getSubjects(): List<SyllabusSubjectEntity> = subjectDao.getAll()
     suspend fun getSubjectsByExam(examId: String): List<SyllabusSubjectEntity> = subjectDao.getByExamId(examId)
     suspend fun getChapters(subjectId: String): List<SyllabusChapterEntity> = chapterDao.getBySubjectId(subjectId)
@@ -217,25 +245,52 @@ class SyllabusRepository(
     }
 }
 
-class CardRepository(private val dao: CardEntityDao) {
-    suspend fun insert(entity: CardEntity) = dao.insert(entity)
-    suspend fun insertAll(entities: List<CardEntity>) = dao.insertAll(entities)
+class CardRepository(
+    private val dao: CardEntityDao,
+    private val onLocalWrite: ((String) -> Unit)? = null
+) {
+    suspend fun insert(entity: CardEntity) {
+        dao.insert(entity)
+        onLocalWrite?.invoke("card")
+    }
+    suspend fun insertAll(entities: List<CardEntity>) {
+        dao.insertAll(entities)
+        onLocalWrite?.invoke("card")
+    }
     suspend fun getById(id: String): CardEntity? = dao.getById(id)
     suspend fun getAll(): List<CardEntity> = dao.getAll()
     suspend fun count(): Int = dao.count()
 }
 
-class MockTestRepository(private val dao: MockTestDao) {
-    suspend fun insert(entity: MockTestEntity) = dao.insert(entity)
-    suspend fun insertAll(entities: List<MockTestEntity>) = dao.insertAll(entities)
+class MockTestRepository(
+    private val dao: MockTestDao,
+    private val onLocalWrite: ((String) -> Unit)? = null
+) {
+    suspend fun insert(entity: MockTestEntity) {
+        dao.insert(entity)
+        onLocalWrite?.invoke("mock_test")
+    }
+    suspend fun insertAll(entities: List<MockTestEntity>) {
+        dao.insertAll(entities)
+        onLocalWrite?.invoke("mock_test")
+    }
     suspend fun getById(id: String): MockTestEntity? = dao.getById(id)
     suspend fun getAll(): List<MockTestEntity> = dao.getAll()
     suspend fun count(): Int = dao.count()
 }
 
-class MockResultRepository(private val dao: MockResultDao) {
-    suspend fun insert(entity: MockResultEntity) = dao.insert(entity)
-    suspend fun insertAll(entities: List<MockResultEntity>) = dao.insertAll(entities)
+class MockResultRepository(
+    private val dao: MockResultDao,
+    private val onLocalWrite: ((String) -> Unit)? = null
+) {
+    suspend fun insert(entity: MockResultEntity) {
+        dao.insert(entity)
+        onLocalWrite?.invoke("mock_result")
+    }
+    suspend fun insertAll(entities: List<MockResultEntity>) {
+        dao.insertAll(entities)
+        onLocalWrite?.invoke("mock_result")
+    }
     suspend fun getByMockTestId(mockTestId: String): MockResultEntity? = dao.getByMockTestId(mockTestId)
     suspend fun getAll(): List<MockResultEntity> = dao.getAll()
     suspend fun count(): Int = dao.count()

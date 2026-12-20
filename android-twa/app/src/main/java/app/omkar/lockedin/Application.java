@@ -28,8 +28,9 @@ public class Application extends android.app.Application {
       // CrashLogger, Crashlytics, StorageMigrator, and ColdStartCache are now initialized
       // via androidx.startup Initializers with explicit ordering (Milestone L5).
       app.omkar.lockedin.nativeui.data.OfflineStateManager.INSTANCE.start(this);
-      new android.os.Handler(android.os.Looper.getMainLooper()).post(
-          () -> app.omkar.lockedin.nativeui.data.ColdStartCache.INSTANCE.prefetchPostFirstFrame(this)
+      // N14: Defer ColdStartCache prefetch until after the first frame is actually scheduled.
+      android.view.Choreographer.getInstance().postFrameCallback(
+          frameTimeNanos -> app.omkar.lockedin.nativeui.data.ColdStartCache.INSTANCE.prefetchPostFirstFrame(this)
       );
   }
 

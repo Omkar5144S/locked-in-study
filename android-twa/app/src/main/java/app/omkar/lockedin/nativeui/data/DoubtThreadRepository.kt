@@ -10,7 +10,8 @@ import java.util.UUID
  */
 class DoubtThreadRepository(
     private val dao: DoubtThreadDao,
-    private val nowMs: () -> Long = { System.currentTimeMillis() }
+    private val nowMs: () -> Long = { System.currentTimeMillis() },
+    private val onLocalWrite: ((String) -> Unit)? = null
 ) {
     data class ThreadWithMessages(
         val thread: DoubtThreadEntity,
@@ -28,6 +29,7 @@ class DoubtThreadRepository(
             lastMessageAt = ts
         )
         dao.upsertThread(entity)
+        onLocalWrite?.invoke("doubt_thread")
         return entity
     }
 
@@ -44,6 +46,7 @@ class DoubtThreadRepository(
         dao.getThread(threadId)?.let { thread ->
             dao.upsertThread(thread.copy(lastMessageAt = ts))
         }
+        onLocalWrite?.invoke("doubt_message")
         return msg
     }
 
@@ -67,6 +70,7 @@ class DoubtThreadRepository(
             lastMessageAt = ts
         )
         dao.upsertThread(partner)
+        onLocalWrite?.invoke("doubt_thread")
         return partner
     }
 

@@ -7,7 +7,8 @@ import java.util.UUID
 /** Milestone G1: Rough-Work History repository. */
 class NotebookPageRepository(
     private val dao: NotebookPageDao,
-    private val nowMs: () -> Long = { System.currentTimeMillis() }
+    private val nowMs: () -> Long = { System.currentTimeMillis() },
+    private val onLocalWrite: ((String) -> Unit)? = null
 ) {
     suspend fun savePage(
         subject: String,
@@ -25,6 +26,7 @@ class NotebookPageRepository(
             sourceNoteId = sourceNoteId
         )
         dao.upsert(entity)
+        onLocalWrite?.invoke("notebook_page")
         return entity
     }
 
@@ -35,5 +37,8 @@ class NotebookPageRepository(
         return if (q.isEmpty()) dao.listAll() else dao.search(q)
     }
 
-    suspend fun delete(id: String) = dao.deleteById(id)
+    suspend fun delete(id: String) {
+        dao.deleteById(id)
+        onLocalWrite?.invoke("notebook_page")
+    }
 }

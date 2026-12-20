@@ -7,7 +7,8 @@ import java.util.UUID
 /** Milestone G11: Basic Lecture Recorder repository (up to 5 min m4a recordings). */
 class LectureRecordingRepository(
     private val dao: LectureRecordingDao,
-    private val nowMs: () -> Long = { System.currentTimeMillis() }
+    private val nowMs: () -> Long = { System.currentTimeMillis() },
+    private val onLocalWrite: ((String) -> Unit)? = null
 ) {
     suspend fun saveRecording(
         audioPath: String,
@@ -26,12 +27,16 @@ class LectureRecordingRepository(
             createdAt = nowMs()
         )
         dao.upsert(entity)
+        onLocalWrite?.invoke("lecture_recording")
         return entity
     }
 
     suspend fun listAll(): List<LectureRecordingEntity> = dao.listAll()
 
-    suspend fun delete(id: String) = dao.deleteById(id)
+    suspend fun delete(id: String) {
+        dao.deleteById(id)
+        onLocalWrite?.invoke("lecture_recording")
+    }
 
     companion object {
         const val MAX_LECTURE_DURATION_MS = 5 * 60 * 1000L

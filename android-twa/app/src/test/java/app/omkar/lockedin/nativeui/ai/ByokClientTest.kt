@@ -82,7 +82,7 @@ class ByokClientTest {
         val contents = json.getJSONArray("contents")
         assertEquals(2, contents.length())
         assertTrue(contents.getJSONObject(1).getJSONArray("parts").getJSONObject(0).getString("text").contains("solve this"))
-        assertEquals(8_000, transport.timeouts.single())
+        assertEquals(30_000, transport.timeouts.single())
     }
 
     @Test

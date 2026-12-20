@@ -582,6 +582,7 @@ internal fun ProNotebookStudio(
     var lassoSelectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showLassoMistakePicker by remember { mutableStateOf(false) }
     var showLassoCardDialog by remember { mutableStateOf(false) }
+    var showDiagramBrowser by remember { mutableStateOf(false) }
     var lassoCardDraftFront by remember { mutableStateOf("") }
     var lassoCardDraftBack by remember { mutableStateOf("") }
     var lassoCardDraftStrokeIds by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -3613,6 +3614,21 @@ internal fun ProNotebookStudio(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
+                                .background(IndigoDim.copy(alpha = 0.25f))
+                                .border(1.dp, IndigoBright.copy(alpha = 0.7f), RoundedCornerShape(50))
+                                .clickable { showDiagramBrowser = true }
+                                .padding(horizontal = Dimens.space2, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = "Insert Diagram",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = IndigoBright,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
                                 .background(AmberStreak.copy(alpha = 0.18f))
                                 .border(1.dp, AmberStreak.copy(alpha = 0.7f), RoundedCornerShape(50))
                                 .clickable {
@@ -3749,6 +3765,24 @@ internal fun ProNotebookStudio(
                 }
             }
 
+            if (showDiagramBrowser) {
+                Dialog(
+                    onDismissRequest = { showDiagramBrowser = false },
+                    properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+                ) {
+                    app.omkar.lockedin.nativeui.ui.stem.DiagramBrowserScreen(
+                        onSelectDiagram = { diagram ->
+                            showDiagramBrowser = false
+                            android.widget.Toast.makeText(
+                                context,
+                                "Selected diagram: ${diagram.title}",
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                        },
+                        onDismiss = { showDiagramBrowser = false }
+                    )
+                }
+            }
             if (showLassoCardDialog) {
                 AlertDialog(
                     onDismissRequest = { showLassoCardDialog = false },

@@ -744,10 +744,9 @@ private fun MockResultContent(
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(top = 4.dp)
             )
-            Text(
-                text = calibration.detail,
-                style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary
+            app.omkar.lockedin.nativeui.ui.ai.SenseiMarkdownText(
+                markdown = calibration.detail,
+                textColor = TextSecondary
             )
         }
 

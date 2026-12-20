@@ -165,13 +165,38 @@ fun FormulaBankScreen(
                                         subject = entry.subject
                                     )
                                     scope.launch {
-                                        val res = withContext(Dispatchers.IO) {
-                                            app.omkar.lockedin.nativeui.ai.ByokClient(keyStore).call(
-                                                provider = provider,
-                                                prompt = prompt,
-                                                systemContext = "Return one related formula per line, plain text only.",
-                                                taskType = app.omkar.lockedin.nativeui.ai.AiTaskType.QUICK_FORMULA
-                                            )
+                                        val byok = app.omkar.lockedin.nativeui.ai.ByokVault.getConfig(context)
+                                        val streamed = StringBuilder()
+                                        val res = if (byok.isConfigured) {
+                                            val sErr = runCatching {
+                                                app.omkar.lockedin.nativeui.ai.AiRestClient.streamFlow(
+                                                    config = byok,
+                                                    systemPrompt = "Return one related formula per line, plain text or LaTeX.",
+                                                    userPrompt = prompt,
+                                                    maxOutputTokens = 320
+                                                ).collect { chunk -> streamed.append(chunk) }
+                                            }.exceptionOrNull()
+                                            if (sErr == null && streamed.isNotBlank()) {
+                                                Result.success(streamed.toString())
+                                            } else {
+                                                withContext(Dispatchers.IO) {
+                                                    app.omkar.lockedin.nativeui.ai.ByokClient(keyStore).call(
+                                                        provider = provider,
+                                                        prompt = prompt,
+                                                        systemContext = "Return one related formula per line, plain text only.",
+                                                        taskType = app.omkar.lockedin.nativeui.ai.AiTaskType.QUICK_FORMULA
+                                                    )
+                                                }
+                                            }
+                                        } else {
+                                            withContext(Dispatchers.IO) {
+                                                app.omkar.lockedin.nativeui.ai.ByokClient(keyStore).call(
+                                                    provider = provider,
+                                                    prompt = prompt,
+                                                    systemContext = "Return one related formula per line, plain text only.",
+                                                    taskType = app.omkar.lockedin.nativeui.ai.AiTaskType.QUICK_FORMULA
+                                                )
+                                            }
                                         }
                                         isExpanding = false
                                         res.onSuccess { raw ->

@@ -408,7 +408,7 @@ class ByokClient(
     }
 
     companion object {
-        const val TIMEOUT_MS = 8_000
+        const val TIMEOUT_MS = 30_000
         const val CIRCUIT_FAILURE_THRESHOLD = 3
         const val CIRCUIT_OPEN_MS = 10 * 60 * 1000L
         const val CACHE_MAX = 100

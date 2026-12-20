@@ -25,6 +25,10 @@
   <string name="cd_soundscapes">फोकस साउंडस्केप</string>
   <string name="cd_settings">सेटिंग्स</string>
   <string name="action_not_now">अभी नहीं</string>
+  <string name="action_close">बंद करें</string>
+  <string name="molecule_chip_label">%1$s (%2$s)</string>
+  <string name="molecule_pubchem_open">PubChem पर खोलें</string>
+  <string name="molecule_pubchem_cid">PubChem CID: %1$d</string>
 
   <!-- Onboarding & Auth -->
   <string name="onboarding_welcome_title">LOCKED-IN में स्वागत है</string>

@@ -32,7 +32,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import app.omkar.lockedin.R
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.ImageLoader
@@ -68,6 +70,19 @@ object DiagramCatalog {
     }.getOrDefault(emptyList())
 }
 
+object SvgImageLoaderHolder {
+    @Volatile
+    private var instance: ImageLoader? = null
+
+    fun get(appContext: Context): ImageLoader =
+        instance ?: synchronized(this) {
+            instance ?: ImageLoader.Builder(appContext)
+                .components { add(SvgDecoder.Factory()) }
+                .build()
+                .also { instance = it }
+        }
+}
+
 @Composable
 fun DiagramBrowserScreen(
     onSelectDiagram: (DiagramAsset) -> Unit,
@@ -81,10 +96,8 @@ fun DiagramBrowserScreen(
     val filtered = remember(allItems, selectedSubject) {
         if (selectedSubject == "All") allItems else allItems.filter { it.subject == selectedSubject }
     }
-    val svgLoader = remember(context) {
-        ImageLoader.Builder(context)
-            .components { add(SvgDecoder.Factory()) }
-            .build()
+    val svgLoader = remember(context.applicationContext) {
+        SvgImageLoaderHolder.get(context.applicationContext)
     }
 
     Column(
@@ -103,7 +116,7 @@ fun DiagramBrowserScreen(
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
             )
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text(stringResource(R.string.action_close))
             }
         }
 

@@ -64,6 +64,10 @@
   <string name="cd_soundscapes">Focus Soundscapes</string>
   <string name="cd_settings">Settings</string>
   <string name="action_not_now">Not now</string>
+  <string name="action_close">Close</string>
+  <string name="molecule_chip_label">%1$s (%2$s)</string>
+  <string name="molecule_pubchem_open">Open on PubChem</string>
+  <string name="molecule_pubchem_cid">PubChem CID: %1$d</string>
 
   <!-- Onboarding & Auth -->
   <string name="onboarding_welcome_title">Welcome to LOCKED-IN</string>

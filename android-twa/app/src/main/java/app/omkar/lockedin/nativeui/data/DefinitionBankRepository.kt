@@ -7,7 +7,8 @@ import java.util.UUID
 /** Milestone G3: Definition Bank repository + extraction rules. */
 class DefinitionBankRepository(
     private val dao: DefinitionBankDao,
-    private val nowMs: () -> Long = { System.currentTimeMillis() }
+    private val nowMs: () -> Long = { System.currentTimeMillis() },
+    private val onLocalWrite: ((String) -> Unit)? = null
 ) {
     suspend fun addIfMissing(
         term: String,
@@ -34,6 +35,7 @@ class DefinitionBankRepository(
                 createdAt = nowMs()
             )
         )
+        onLocalWrite?.invoke("definition_bank")
         return true
     }
 

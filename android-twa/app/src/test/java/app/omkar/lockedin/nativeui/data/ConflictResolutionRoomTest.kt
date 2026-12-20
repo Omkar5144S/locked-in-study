@@ -45,4 +45,60 @@ class ConflictResolutionRoomTest {
     fun conflictDetectionRequiresBothSidesModifiedAfterLastSync() {
         assertTrue(SyncConflictResolver.hasConflict(localModifiedAtMs = 200L, cloudUpdatedAtMs = 250L, lastSyncAtMs = 100L))
     }
+
+    @Test
+    fun cloudNewerOnSameTimestampTie() {
+        val local = SyncPayload(
+            updatedAtMs = 1000L,
+            data = mapOf("sessions" to listOf(SyncEntityRecord("s1", 1000L, """{"id":"s1","minutes":10}""")))
+        )
+        val cloud = SyncPayload(
+            updatedAtMs = 1000L,
+            data = mapOf("sessions" to listOf(SyncEntityRecord("s1", 1000L, """{"id":"s1","minutes":25}""")))
+        )
+        val merged = SyncConflictResolver.merge(local, cloud)
+        assertEquals(25, JSONObject(merged.data["sessions"]!!.first().payloadJson).getInt("minutes"))
+    }
+
+    @Test
+    fun localNewerWinsPerEntity() {
+        val local = SyncPayload(
+            updatedAtMs = 1000L,
+            data = mapOf("sessions" to listOf(SyncEntityRecord("s1", 5000L, """{"id":"s1","minutes":90}""")))
+        )
+        val cloud = SyncPayload(
+            updatedAtMs = 2000L,
+            data = mapOf("sessions" to listOf(SyncEntityRecord("s1", 3000L, """{"id":"s1","minutes":40}""")))
+        )
+        val merged = SyncConflictResolver.merge(local, cloud)
+        assertEquals(90, JSONObject(merged.data["sessions"]!!.first().payloadJson).getInt("minutes"))
+    }
+
+    @Test
+    fun syntheticZeroTimestampUsesContentHash() {
+        val local = SyncPayload(
+            updatedAtMs = 1000L,
+            data = mapOf("chapter_aliases" to listOf(SyncEntityRecord("a1", 0L, """{"id":"a1","v":"old"}""")))
+        )
+        val cloudSame = SyncPayload(
+            updatedAtMs = 2000L,
+            data = mapOf("chapter_aliases" to listOf(SyncEntityRecord("a1", 0L, """{"id":"a1","v":"old"}""")))
+        )
+        val cloudDiff = SyncPayload(
+            updatedAtMs = 2000L,
+            data = mapOf("chapter_aliases" to listOf(SyncEntityRecord("a1", 0L, """{"id":"a1","v":"new"}""")))
+        )
+        val sameMerged = SyncConflictResolver.merge(local, cloudSame)
+        assertEquals("old", JSONObject(sameMerged.data["chapter_aliases"]!!.first().payloadJson).getString("v"))
+        val diffMerged = SyncConflictResolver.merge(local, cloudDiff)
+        assertEquals("new", JSONObject(diffMerged.data["chapter_aliases"]!!.first().payloadJson).getString("v"))
+    }
+
+    @Test
+    fun streakMaxInvariantAcrossMerge() {
+        val local = SyncPayload(updatedAtMs = 1000L, prefs = mapOf("streakDays" to 5))
+        val cloud = SyncPayload(updatedAtMs = 500L, prefs = mapOf("streakDays" to 21))
+        val merged = SyncConflictResolver.merge(local, cloud)
+        assertEquals(21, merged.prefs["streakDays"])
+    }
 }

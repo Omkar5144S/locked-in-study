@@ -30,20 +30,22 @@ class AppContainer @JvmOverloads constructor(
 
     val database: AppDatabase by lazy { providedDatabase ?: AppDatabase.build(appContext) }
 
+    private val notifyWrite: (String) -> Unit = { tag ->
+        runCatching { app.omkar.lockedin.nativeui.data.SyncRepository.notifyLocalWrite(appContext, tag) }
+    }
+
     val sessionRepository: SessionRepository by lazy {
-        SessionRepository(database.sessionEntityDao())
+        SessionRepository(database.sessionEntityDao(), onLocalWrite = notifyWrite)
     }
     val mistakeRepository: MistakeRepository by lazy {
-        MistakeRepository(database.mistakeEntityDao())
+        MistakeRepository(database.mistakeEntityDao(), onLocalWrite = notifyWrite)
     }
     val pyqAttemptRepository: PyqAttemptRepository by lazy {
         PyqAttemptRepository(
             database.pyqAttemptEntityDao(),
             database.chapterStatsDao(),
             database,
-            onLocalWrite = { tag ->
-                runCatching { app.omkar.lockedin.nativeui.data.SyncRepository.notifyLocalWrite(appContext, tag) }
-            }
+            onLocalWrite = notifyWrite
         )
     }
     val syllabusRepository: SyllabusRepository by lazy {
@@ -52,25 +54,24 @@ class AppContainer @JvmOverloads constructor(
             database.syllabusChapterDao(),
             database.syllabusTopicDao(),
             database.chapterAliasDao(),
-            database.chapterStatsDao()
+            database.chapterStatsDao(),
+            onLocalWrite = notifyWrite
         )
     }
     val cardRepository: CardRepository by lazy {
-        CardRepository(database.cardEntityDao())
+        CardRepository(database.cardEntityDao(), onLocalWrite = notifyWrite)
     }
     val mockTestRepository: MockTestRepository by lazy {
-        MockTestRepository(database.mockTestDao())
+        MockTestRepository(database.mockTestDao(), onLocalWrite = notifyWrite)
     }
     val mockResultRepository: MockResultRepository by lazy {
-        MockResultRepository(database.mockResultDao())
+        MockResultRepository(database.mockResultDao(), onLocalWrite = notifyWrite)
     }
     /** Milestone D3: auto-banked formula cards. */
     val formulaBankRepository: FormulaBankRepository by lazy {
         FormulaBankRepository(
             database.formulaBankDao(),
-            onLocalWrite = { tag ->
-                runCatching { app.omkar.lockedin.nativeui.data.SyncRepository.notifyLocalWrite(appContext, tag) }
-            }
+            onLocalWrite = notifyWrite
         )
     }
     /** Milestone C5: cached student context aggregate. */
@@ -93,21 +94,21 @@ class AppContainer @JvmOverloads constructor(
 
     /** Milestone F9: persistent AI doubt threads repository. */
     val doubtThreadRepository: app.omkar.lockedin.nativeui.data.DoubtThreadRepository by lazy {
-        app.omkar.lockedin.nativeui.data.DoubtThreadRepository(database.doubtThreadDao())
+        app.omkar.lockedin.nativeui.data.DoubtThreadRepository(database.doubtThreadDao(), onLocalWrite = notifyWrite)
     }
 
     /** Milestone G1: Rough-Work History repository. */
     val notebookPageRepository: app.omkar.lockedin.nativeui.data.NotebookPageRepository by lazy {
-        app.omkar.lockedin.nativeui.data.NotebookPageRepository(database.notebookPageDao())
+        app.omkar.lockedin.nativeui.data.NotebookPageRepository(database.notebookPageDao(), onLocalWrite = notifyWrite)
     }
 
     /** Milestone G3: Definition Bank repository. */
     val definitionBankRepository: app.omkar.lockedin.nativeui.data.DefinitionBankRepository by lazy {
-        app.omkar.lockedin.nativeui.data.DefinitionBankRepository(database.definitionBankDao())
+        app.omkar.lockedin.nativeui.data.DefinitionBankRepository(database.definitionBankDao(), onLocalWrite = notifyWrite)
     }
 
     /** Milestone G11: Basic Lecture Recorder repository. */
     val lectureRecordingRepository: app.omkar.lockedin.nativeui.data.LectureRecordingRepository by lazy {
-        app.omkar.lockedin.nativeui.data.LectureRecordingRepository(database.lectureRecordingDao())
+        app.omkar.lockedin.nativeui.data.LectureRecordingRepository(database.lectureRecordingDao(), onLocalWrite = notifyWrite)
     }
 }

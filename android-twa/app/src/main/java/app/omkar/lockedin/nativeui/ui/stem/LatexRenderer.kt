@@ -6,13 +6,24 @@ import android.util.LruCache
 import android.webkit.WebView
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import java.util.Collections
+import java.util.LinkedHashMap
 
 /**
  * M9: Offline KaTeX WebView renderer backed by bundled `assets/katex/`.
@@ -70,6 +81,47 @@ object LatexHtmlCache {
     }
 }
 
+/**
+ * N5: Tracks and caps concurrent KaTeX WebViews (max 3, LRU recycle/evict) so long
+ * AI chat threads never leak tens of MB of Chromium renderer memory.
+ */
+object LatexWebViewPool {
+    const val MAX_CONCURRENT_WEBVIEWS = 3
+
+    private val activeKeys: MutableSet<Int> = Collections.synchronizedSet(LinkedHashSet())
+    private val lruKeys = object : LinkedHashMap<Int, Long>(MAX_CONCURRENT_WEBVIEWS, 0.75f, true) {}
+
+    @Synchronized
+    fun tryAcquire(slotId: Int): Boolean {
+        if (activeKeys.contains(slotId)) {
+            lruKeys[slotId] = System.nanoTime()
+            return true
+        }
+        if (activeKeys.size >= MAX_CONCURRENT_WEBVIEWS) {
+            return false
+        }
+        activeKeys.add(slotId)
+        lruKeys[slotId] = System.nanoTime()
+        return true
+    }
+
+    @Synchronized
+    fun release(slotId: Int, destroyAction: (() -> Unit)? = null) {
+        activeKeys.remove(slotId)
+        lruKeys.remove(slotId)
+        destroyAction?.invoke()
+    }
+
+    @Synchronized
+    fun activeCount(): Int = activeKeys.size
+
+    @Synchronized
+    fun clearForTest() {
+        activeKeys.clear()
+        lruKeys.clear()
+    }
+}
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun LatexBlockView(
@@ -79,8 +131,42 @@ fun LatexBlockView(
 ) {
     val fgArgb = MaterialTheme.colorScheme.onSurface.toArgb()
     val fgHex = remember(fgArgb) { String.format("#%06X", 0xFFFFFF and fgArgb) }
-    val html = remember(latex, displayMode, fgHex) {
-        LatexHtmlCache.buildHtml(latex.trim(), displayMode = displayMode, fgHex = fgHex)
+    val cleanLatex = remember(latex) { latex.trim() }
+    val html = remember(cleanLatex, displayMode, fgHex) {
+        LatexHtmlCache.buildHtml(cleanLatex, displayMode = displayMode, fgHex = fgHex)
+    }
+    val slotId = remember { Any().hashCode() }
+    var acquiredWebView by remember(slotId) { mutableStateOf(false) }
+
+    DisposableEffect(slotId) {
+        acquiredWebView = LatexWebViewPool.tryAcquire(slotId)
+        onDispose {
+            if (acquiredWebView) {
+                LatexWebViewPool.release(slotId)
+                acquiredWebView = false
+            }
+        }
+    }
+
+    if (!acquiredWebView) {
+        Surface(
+            modifier = modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow
+        ) {
+            Text(
+                text = cleanLatex,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                style = if (displayMode) {
+                    MaterialTheme.typography.bodyMedium
+                } else {
+                    MaterialTheme.typography.bodySmall
+                },
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+        return
     }
 
     AndroidView(
@@ -117,6 +203,18 @@ fun LatexBlockView(
                     null
                 )
             }
+        },
+        onRelease = { webView ->
+            LatexWebViewPool.release(slotId) {
+                runCatching {
+                    webView.stopLoading()
+                    webView.loadUrl("about:blank")
+                    webView.clearHistory()
+                    webView.removeAllViews()
+                    webView.destroy()
+                }
+            }
+            acquiredWebView = false
         }
     )
 }

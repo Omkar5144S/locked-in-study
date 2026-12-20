@@ -1056,6 +1056,10 @@ class NativeMainActivity : ComponentActivity() {
                                         textPrimary = palette.textPrimary,
                                         textSecondary = palette.textSecondary
                                     )
+                                    // N9: Quick JEE/NEET symbol & constant sheet at top of Study tab.
+                                    app.omkar.lockedin.nativeui.ui.stem.SymbolSheetCard(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                    )
                                     when (studySubTab) {
                                         "youtube" -> YouTubeStudyScreen(
                                             modifier = Modifier.weight(1f),

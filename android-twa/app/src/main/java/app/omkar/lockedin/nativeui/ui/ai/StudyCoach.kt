@@ -267,7 +267,20 @@ object StudyCoachRepository {
             return WeeklyCoachResult(fallback, null)
         }
         val prompt = StudyCoachEngine.buildAggregatePrompt(input)
-        val response = AiRestClient.generateWeeklyPlan(config, prompt)
+        val streamed = StringBuilder()
+        val streamErr = runCatching {
+            AiRestClient.streamFlow(
+                config = config,
+                systemPrompt = "You are a concise JEE/NEET weekly study planner. Return a clear day-by-day plan.",
+                userPrompt = prompt,
+                maxOutputTokens = 700
+            ).collect { chunk -> streamed.append(chunk) }
+        }.exceptionOrNull()
+        val response = if (streamErr == null && streamed.isNotBlank()) {
+            app.omkar.lockedin.nativeui.ai.AiRestResponse(ok = true, text = streamed.toString().trim(), httpCode = 200)
+        } else {
+            AiRestClient.generateWeeklyPlan(config, prompt)
+        }
         return if (response.ok && response.text.isNotBlank()) {
             WeeklyCoachResult(StudyCoachEngine.parseAiPlan(response.text, fallback), null)
         } else {
@@ -408,10 +421,9 @@ fun StudyCoachCard(
                     color = palette.textPrimary,
                     fontWeight = FontWeight.Bold
                 )
-                Text(
-                    text = activePlan.note,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = palette.textSecondary
+                SenseiMarkdownText(
+                    markdown = activePlan.note,
+                    textColor = palette.textSecondary
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 activePlan.days.forEach { day ->
@@ -432,12 +444,9 @@ fun StudyCoachCard(
                             modifier = Modifier.width(34.dp)
                         )
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${day.subject} · ${day.focusDetail}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.textPrimary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                            SenseiMarkdownText(
+                                markdown = "${day.subject} · ${day.focusDetail}",
+                                textColor = palette.textPrimary
                             )
                         }
                         Text(

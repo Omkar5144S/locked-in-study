@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,25 +14,35 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ui.stem.LatexBlockView
 import app.omkar.lockedin.nativeui.ui.stem.MoleculeCatalog
+import app.omkar.lockedin.nativeui.ui.stem.MoleculeEntry
 
 /**
  * M4 + M9: Compose-native Markdown + LaTeX renderer for Sensei responses.
@@ -106,8 +117,12 @@ object SenseiMarkdownParser {
                 trimmed.startsWith("- ") || trimmed.startsWith("* ") ->
                     blocks.add(MdBlock.BulletItem("•", trimmed.drop(2).trim()))
                 NUMBERED_REGEX.matches(trimmed) -> {
-                    val m = NUMBERED_REGEX.matchEntire(trimmed)!!
-                    blocks.add(MdBlock.BulletItem(m.groupValues[1], m.groupValues[2].trim()))
+                    val m = NUMBERED_REGEX.matchEntire(trimmed)
+                    if (m != null) {
+                        blocks.add(MdBlock.BulletItem(m.groupValues[1], m.groupValues[2].trim()))
+                    } else {
+                        blocks.add(MdBlock.Paragraph(trimmed))
+                    }
                 }
                 else -> blocks.add(MdBlock.Paragraph(trimmed))
             }
@@ -128,6 +143,33 @@ fun SenseiMarkdownText(
     val codeBg = MaterialTheme.colorScheme.surfaceContainerHighest
     val blocks = remember(markdown) { SenseiMarkdownParser.parse(markdown) }
     val mentionedMolecules = remember(markdown) { MoleculeCatalog.detectMentions(markdown).take(4) }
+    var selectedMolecule by remember { mutableStateOf<MoleculeEntry?>(null) }
+
+    selectedMolecule?.let { mol ->
+        AlertDialog(
+            onDismissRequest = { selectedMolecule = null },
+            title = { Text(stringResource(R.string.molecule_chip_label, mol.name, mol.formula)) },
+            text = { Text(stringResource(R.string.molecule_pubchem_cid, mol.pubChemCid)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val url = "https://pubchem.ncbi.nlm.nih.gov/compound/${mol.pubChemCid}"
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        }
+                        selectedMolecule = null
+                    }
+                ) {
+                    Text(stringResource(R.string.molecule_pubchem_open))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { selectedMolecule = null }) {
+                    Text(stringResource(R.string.action_close))
+                }
+            }
+        )
+    }
 
     Column(
         modifier = modifier,
@@ -141,8 +183,11 @@ fun SenseiMarkdownText(
                         2 -> MaterialTheme.typography.titleSmall
                         else -> MaterialTheme.typography.labelLarge
                     }
+                    val annotated = remember(block.text, primary, codeBg) {
+                        formatInlineMarkdown(block.text, primary, codeBg)
+                    }
                     Text(
-                        text = formatInlineMarkdown(block.text, primary, codeBg),
+                        text = annotated,
                         style = style.copy(fontWeight = FontWeight.SemiBold),
                         color = textColor
                     )
@@ -152,19 +197,36 @@ fun SenseiMarkdownText(
                     val annotated = remember(block.text, primary, codeBg) {
                         formatInlineMarkdown(block.text, primary, codeBg)
                     }
+                    val hasLinks = remember(annotated) {
+                        annotated.getStringAnnotations(tag = "URL", start = 0, end = annotated.length).isNotEmpty()
+                    }
+                    var layoutResult by remember(annotated) { mutableStateOf<TextLayoutResult?>(null) }
                     Text(
                         text = annotated,
                         style = MaterialTheme.typography.bodyMedium,
                         color = textColor,
-                        modifier = Modifier.clickableIfSingleLink(annotated) { url ->
-                            runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        onTextLayout = { layoutResult = it },
+                        modifier = if (hasLinks) {
+                            Modifier.pointerInput(annotated) {
+                                detectTapGestures { pos ->
+                                    val offset = layoutResult?.getOffsetForPosition(pos) ?: return@detectTapGestures
+                                    val url = annotated.getStringAnnotations(tag = "URL", start = offset, end = offset)
+                                        .firstOrNull()?.item ?: return@detectTapGestures
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                    }
+                                }
                             }
+                        } else {
+                            Modifier
                         }
                     )
                 }
 
                 is MdBlock.BulletItem -> {
+                    val annotated = remember(block.text, primary, codeBg) {
+                        formatInlineMarkdown(block.text, primary, codeBg)
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -175,7 +237,7 @@ fun SenseiMarkdownText(
                             color = primary
                         )
                         Text(
-                            text = formatInlineMarkdown(block.text, primary, codeBg),
+                            text = annotated,
                             style = MaterialTheme.typography.bodyMedium,
                             color = textColor,
                             modifier = Modifier.weight(1f)
@@ -216,8 +278,8 @@ fun SenseiMarkdownText(
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(mentionedMolecules, key = { it.slug }) { mol ->
                     AssistChip(
-                        onClick = {},
-                        label = { Text("${mol.name} (${mol.formula})", maxLines = 1) }
+                        onClick = { selectedMolecule = mol },
+                        label = { Text(stringResource(R.string.molecule_chip_label, mol.name, mol.formula), maxLines = 1) }
                     )
                 }
             }
@@ -225,20 +287,11 @@ fun SenseiMarkdownText(
     }
 }
 
-private fun Modifier.clickableIfSingleLink(
-    annotated: AnnotatedString,
-    onOpenUrl: (String) -> Unit
-): Modifier {
-    val firstUrl = annotated.getStringAnnotations(tag = "URL", start = 0, end = annotated.length)
-        .firstOrNull()?.item ?: return this
-    return this.clickable { onOpenUrl(firstUrl) }
-}
-
 private val INLINE_TOKEN_REGEX = Regex(
-    """(\*\*[^*]+\*\*)|(\*[^*]+\*)|(`[^`]+`)|(\$[^$\n]+\$)|(\[[^\]]+]\([^)]+\))"""
+    """(\*\*\*(.+?)\*\*\*)|(\*\*(.+?)\*\*)|(\*([^*]+?)\*)|(`([^`]+)`)|(\$[^$\n]+\$)|(\[([^\]]+)]\(([^)]+)\))"""
 )
 
-private fun formatInlineMarkdown(
+internal fun formatInlineMarkdown(
     text: String,
     linkColor: Color,
     codeBg: Color
@@ -250,12 +303,22 @@ private fun formatInlineMarkdown(
         }
         val token = match.value
         when {
-            token.startsWith("**") && token.endsWith("**") -> {
-                pushStyle(SpanStyle(fontWeight = FontWeight.Bold))
-                append(token.removePrefix("**").removeSuffix("**"))
+            token.startsWith("***") && token.endsWith("***") && token.length > 6 -> {
+                pushStyle(SpanStyle(fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic))
+                append(token.removePrefix("***").removeSuffix("***"))
                 pop()
             }
-            token.startsWith("*") && token.endsWith("*") -> {
+            token.startsWith("**") && token.endsWith("**") && token.length > 4 -> {
+                pushStyle(SpanStyle(fontWeight = FontWeight.Bold))
+                val inner = token.removePrefix("**").removeSuffix("**")
+                if (inner.contains("*")) {
+                    append(formatInlineMarkdown(inner, linkColor, codeBg))
+                } else {
+                    append(inner)
+                }
+                pop()
+            }
+            token.startsWith("*") && token.endsWith("*") && token.length > 2 -> {
                 pushStyle(SpanStyle(fontStyle = FontStyle.Italic))
                 append(token.removePrefix("*").removeSuffix("*"))
                 pop()

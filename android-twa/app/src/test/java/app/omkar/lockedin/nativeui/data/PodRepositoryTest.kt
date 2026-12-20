@@ -52,6 +52,20 @@ class PodRepositoryTest {
 
         override suspend fun findCheckIn(podId: String, userId: String, dateKey: String): PodCheckInEntity? =
             checkIns.values.firstOrNull { it.podId == podId && it.userId == userId && it.dateKey == dateKey }
+
+        override suspend fun listAllPods(): List<PeerPodEntity> = pods.values.toList()
+        override suspend fun upsertPods(pods: List<PeerPodEntity>) { pods.forEach { this.pods[it.id] = it } }
+        override suspend fun clearPods() { pods.clear() }
+        override suspend fun listAllMemberships(): List<PodMembershipEntity> = memberships.toList()
+        override suspend fun upsertMemberships(memberships: List<PodMembershipEntity>) {
+            memberships.forEach { upsertMembership(it) }
+        }
+        override suspend fun clearMemberships() { memberships.clear() }
+        override suspend fun listAllCheckIns(): List<PodCheckInEntity> = checkIns.values.toList()
+        override suspend fun upsertCheckIns(checkIns: List<PodCheckInEntity>) {
+            checkIns.forEach { this.checkIns[it.id] = it }
+        }
+        override suspend fun clearCheckIns() { checkIns.clear() }
     }
 
     @Test

@@ -172,6 +172,21 @@ fun CloudSyncDialog(
                         color = palette.textSecondary
                     )
                 }
+                if (state.lastPayloadBytes > 0L) {
+                    val kb = (state.lastPayloadBytes / 1024L).coerceAtLeast(1L)
+                    Text(
+                        text = "Payload size: $kb KB",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary
+                    )
+                }
+                if (state.queueOverflowed) {
+                    Text(
+                        text = "Some older offline changes may not have synced.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CrimsonAlert
+                    )
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),

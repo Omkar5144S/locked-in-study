@@ -5,6 +5,8 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONArray
@@ -517,6 +519,22 @@ object AiRestClient {
      * and OpenAI-compatible providers (`stream: true`). Cancelling collection aborts the HTTP
      * connection immediately. Falls back to non-streaming automatically if SSE fails.
      */
+    internal fun streamFlowWithRunner(
+        activeConn: AtomicReference<HttpURLConnection?>,
+        runner: (emit: (String) -> Unit) -> Unit
+    ): Flow<String> = callbackFlow {
+        val job = launch(Dispatchers.IO) {
+            val err = runCatching {
+                runner { delta -> trySend(delta) }
+            }.exceptionOrNull()
+            if (err != null) close(err) else close()
+        }
+        awaitClose {
+            job.cancel()
+            runCatching { activeConn.getAndSet(null)?.disconnect() }
+        }
+    }.flowOn(Dispatchers.IO)
+
     fun streamFlow(
         config: ByokConfig,
         systemPrompt: String,
@@ -524,25 +542,21 @@ object AiRestClient {
         maxOutputTokens: Int = 900,
         thinkingBudget: Int = 0,
         history: List<ChatTurn> = emptyList()
-    ): Flow<String> = callbackFlow {
+    ): Flow<String> {
         val cleanKey = config.apiKey.trim()
         if (cleanKey.isBlank()) {
-            close(IllegalStateException("No API key configured."))
-            return@callbackFlow
+            return callbackFlow { close(IllegalStateException("No API key configured.")) }
         }
         val model = config.model.trim().ifBlank { config.provider.defaultModel }
         val activeConn = AtomicReference<HttpURLConnection?>(null)
-        awaitClose {
-            runCatching { activeConn.getAndSet(null)?.disconnect() }
-        }
-        val err = runCatching {
+        return streamFlowWithRunner(activeConn) { emit ->
             val emitted = when (config.provider) {
                 AiProvider.GEMINI -> streamGeminiSseRaw(
-                    cleanKey, model, systemPrompt, userPrompt, maxOutputTokens, thinkingBudget, history, activeConn
-                ) { delta -> trySend(delta) }
+                    cleanKey, model, systemPrompt, userPrompt, maxOutputTokens, thinkingBudget, history, activeConn, emit
+                )
                 AiProvider.OPENROUTER, AiProvider.DEEPSEEK, AiProvider.OPENAI, AiProvider.CUSTOM -> streamOpenAiSseRaw(
-                    config.provider, cleanKey, model, config.baseUrl, systemPrompt, userPrompt, maxOutputTokens, history, activeConn
-                ) { delta -> trySend(delta) }
+                    config.provider, cleanKey, model, config.baseUrl, systemPrompt, userPrompt, maxOutputTokens, history, activeConn, emit
+                )
             }
             if (!emitted) {
                 // Fallback to non-streaming when SSE yields no chunks.
@@ -551,14 +565,13 @@ object AiRestClient {
                     else -> callOpenAiCompatible(config.provider, cleanKey, model, config.baseUrl, systemPrompt, userPrompt)
                 }
                 if (fallback.ok && fallback.text.isNotBlank()) {
-                    trySend(fallback.text)
+                    emit(fallback.text)
                 } else {
                     error(fallback.errorMessage.ifBlank { AiErrorFormatter.NETWORK_FAIL })
                 }
             }
-        }.exceptionOrNull()
-        if (err != null) close(err) else close()
-    }.flowOn(Dispatchers.IO)
+        }
+    }
 
     private fun streamGeminiSseRaw(
         apiKey: String,
@@ -612,9 +625,14 @@ object AiRestClient {
             }
             var any = false
             BufferedReader(InputStreamReader(conn.inputStream, StandardCharsets.UTF_8)).use { reader ->
+                val parser = GeminiSseChunkBuffer()
                 var line: String?
                 while (reader.readLine().also { line = it } != null) {
-                    val delta = GeminiSseParser.parseSseLine(line ?: continue) ?: continue
+                    val delta = parser.feedLine(line ?: continue) ?: continue
+                    any = true
+                    onDelta(delta)
+                }
+                parser.flush()?.let { delta ->
                     any = true
                     onDelta(delta)
                 }
@@ -674,12 +692,28 @@ object AiRestClient {
                 error(AiErrorFormatter.formatHttpError(code, errBody))
             }
             var any = false
+            var consecutiveMalformed = 0
             BufferedReader(InputStreamReader(conn.inputStream, StandardCharsets.UTF_8)).use { reader ->
                 var line: String?
                 while (reader.readLine().also { line = it } != null) {
-                    val delta = OpenAiSseParser.parseSseLine(line ?: continue) ?: continue
-                    any = true
-                    onDelta(delta)
+                    val result = OpenAiSseParser.parseSseLineResult(line ?: continue)
+                    when (result) {
+                        is OpenAiSseResult.Delta -> {
+                            consecutiveMalformed = 0
+                            any = true
+                            onDelta(result.text)
+                        }
+                        OpenAiSseResult.Malformed -> {
+                            consecutiveMalformed += 1
+                            runCatching { android.util.Log.w("AiRestClient", "Malformed OpenAI SSE chunk ($consecutiveMalformed)") }
+                            if (consecutiveMalformed > OpenAiSseParser.MAX_CONSECUTIVE_MALFORMED) {
+                                error("Stream aborted: too many malformed SSE chunks.")
+                            }
+                        }
+                        OpenAiSseResult.Ignore -> {
+                            // Keep-alive, [DONE], or non-text event.
+                        }
+                    }
                 }
             }
             any
@@ -697,6 +731,8 @@ object AiRestClient {
         systemPrompt: String,
         userPrompt: String,
         maxOutputTokens: Int = 1024,
+        thinkingBudget: Int = 0,
+        activeConn: AtomicReference<HttpURLConnection?> = AtomicReference(null),
         onDelta: suspend (String) -> Unit
     ): AiRestResponse = withContext(Dispatchers.IO) {
         if (!config.isConfigured) {
@@ -705,18 +741,36 @@ object AiRestClient {
         val cleanKey = config.apiKey.trim()
         val model = config.model.trim().ifBlank { config.provider.defaultModel }
         when (config.provider) {
-            AiProvider.GEMINI -> streamGeminiSse(cleanKey, model, systemPrompt, userPrompt, maxOutputTokens, onDelta)
+            AiProvider.GEMINI -> streamGeminiSse(
+                apiKey = cleanKey,
+                model = model,
+                systemPrompt = systemPrompt,
+                userPrompt = userPrompt,
+                maxOutputTokens = maxOutputTokens,
+                thinkingBudget = thinkingBudget,
+                activeConn = activeConn,
+                onDelta = onDelta
+            )
             AiProvider.OPENROUTER, AiProvider.DEEPSEEK, AiProvider.OPENAI, AiProvider.CUSTOM -> {
                 val acc = StringBuilder()
                 val err = runCatching {
-                    streamOpenAiSseRaw(config.provider, cleanKey, model, config.baseUrl, systemPrompt, userPrompt, maxOutputTokens, emptyList(), AtomicReference()) { d ->
+                    streamOpenAiSseRaw(
+                        config.provider,
+                        cleanKey,
+                        model,
+                        config.baseUrl,
+                        systemPrompt,
+                        userPrompt,
+                        maxOutputTokens,
+                        emptyList(),
+                        activeConn
+                    ) { d ->
                         acc.append(d)
+                        runBlocking { withContext(Dispatchers.Main) { onDelta(d) } }
                     }
                 }.exceptionOrNull()
                 if (err == null && acc.isNotEmpty()) {
-                    val full = acc.toString()
-                    withContext(Dispatchers.Main) { onDelta(full) }
-                    AiRestResponse(ok = true, text = full.trim(), httpCode = 200)
+                    AiRestResponse(ok = true, text = acc.toString().trim(), httpCode = 200)
                 } else {
                     callOpenAiCompatible(config.provider, cleanKey, model, config.baseUrl, systemPrompt, userPrompt)
                 }
@@ -730,6 +784,8 @@ object AiRestClient {
         systemPrompt: String,
         userPrompt: String,
         maxOutputTokens: Int,
+        thinkingBudget: Int = 0,
+        activeConn: AtomicReference<HttpURLConnection?> = AtomicReference(null),
         onDelta: suspend (String) -> Unit
     ): AiRestResponse {
         val encodedModel = URLEncoder.encode(model, "UTF-8")
@@ -739,6 +795,9 @@ object AiRestClient {
         val genConfig = JSONObject()
             .put("temperature", 0.3)
             .put("maxOutputTokens", maxOutputTokens)
+        if (thinkingBudget > 0 && model.contains("2.5", ignoreCase = true)) {
+            genConfig.put("thinkingConfig", JSONObject().put("thinkingBudget", thinkingBudget))
+        }
         val payload = JSONObject().apply {
             put(
                 "systemInstruction",
@@ -768,6 +827,7 @@ object AiRestClient {
                 setFixedLengthStreamingMode(bytes.size)
                 outputStream.use { it.write(bytes) }
             }
+            activeConn.set(conn)
             val code = conn.responseCode
             if (code !in 200..299) {
                 val errBody = readStream(conn.errorStream)
@@ -785,59 +845,93 @@ object AiRestClient {
         } catch (e: Exception) {
             AiRestResponse(ok = false, httpCode = 0, errorMessage = e.message ?: e.javaClass.simpleName)
         } finally {
+            conn?.let { activeConn.compareAndSet(it, null) }
             conn?.disconnect()
         }
     }
 }
 
 /**
+ * Buffers split JSON SSE lines until a complete JSON object can be parsed.
+ */
+class GeminiSseChunkBuffer {
+    private val pending = StringBuilder()
+
+    fun feedLine(line: String): String? {
+        val trimmed = line.trim()
+        if (trimmed.isEmpty()) {
+            return flush()
+        }
+        if (trimmed.startsWith("data:")) {
+            val jsonPart = trimmed.removePrefix("data:").trim()
+            if (jsonPart.isBlank() || jsonPart == "[DONE]") return null
+            if (pending.isNotEmpty()) pending.setLength(0)
+            val parsed = GeminiSseParser.parseJsonPayload(jsonPart)
+            if (parsed != null) return parsed
+            // Incomplete JSON split across lines; buffer until complete.
+            pending.append(jsonPart)
+            return null
+        }
+        if (pending.isNotEmpty()) {
+            pending.append(trimmed)
+            val parsed = GeminiSseParser.parseJsonPayload(pending.toString())
+            if (parsed != null) {
+                pending.setLength(0)
+                return parsed
+            }
+        }
+        return null
+    }
+
+    fun flush(): String? {
+        if (pending.isEmpty()) return null
+        val text = GeminiSseParser.parseJsonPayload(pending.toString())
+        pending.setLength(0)
+        return text
+    }
+}
+
+/**
  * Pure-JVM SSE parser for Gemini `streamGenerateContent?alt=sse` responses.
+ * Uses org.json.JSONObject so `\uXXXX` and all standard JSON escapes decode accurately.
  */
 object GeminiSseParser {
-    private val TEXT_FIELD_REGEX = Regex(""""text"\s*:\s*"((?:[^"\\]|\\.)*)"""")
-
     fun parseSseLine(line: String): String? {
         val trimmed = line.trim()
         if (!trimmed.startsWith("data:")) return null
         val jsonPart = trimmed.removePrefix("data:").trim()
         if (jsonPart.isBlank() || jsonPart == "[DONE]") return null
+        return parseJsonPayload(jsonPart)
+    }
+
+    internal fun parseJsonPayload(jsonPart: String): String? {
+        val obj = runCatching { JSONObject(jsonPart) }.getOrNull() ?: return null
+        val candidates = obj.optJSONArray("candidates") ?: return null
         val sb = StringBuilder()
-        for (match in TEXT_FIELD_REGEX.findAll(jsonPart)) {
-            val raw = match.groupValues[1]
-            if (raw.isNotEmpty()) sb.append(unescapeJsonString(raw))
+        for (cIdx in 0 until candidates.length()) {
+            val candidate = candidates.optJSONObject(cIdx) ?: continue
+            val content = candidate.optJSONObject("content") ?: continue
+            val parts = content.optJSONArray("parts") ?: continue
+            for (pIdx in 0 until parts.length()) {
+                val part = parts.optJSONObject(pIdx) ?: continue
+                if (part.optBoolean("thought", false)) continue
+                val text = part.optString("text", "")
+                if (text.isNotEmpty()) sb.append(text)
+            }
         }
         return sb.toString().takeIf { it.isNotEmpty() }
     }
 
-    private fun unescapeJsonString(raw: String): String {
-        val out = StringBuilder(raw.length)
-        var i = 0
-        while (i < raw.length) {
-            val c = raw[i]
-            if (c == '\\' && i + 1 < raw.length) {
-                when (val next = raw[i + 1]) {
-                    'n' -> out.append('\n')
-                    'r' -> out.append('\r')
-                    't' -> out.append('\t')
-                    '"' -> out.append('"')
-                    '\\' -> out.append('\\')
-                    '/' -> out.append('/')
-                    else -> out.append(next)
-                }
-                i += 2
-            } else {
-                out.append(c)
-                i += 1
-            }
-        }
-        return out.toString()
-    }
-
     suspend fun parseStream(reader: BufferedReader, onDelta: suspend (String) -> Unit): String {
         val acc = StringBuilder()
+        val buffer = GeminiSseChunkBuffer()
         var line: String?
         while (reader.readLine().also { line = it } != null) {
-            val delta = parseSseLine(line ?: continue) ?: continue
+            val delta = buffer.feedLine(line ?: continue) ?: continue
+            acc.append(delta)
+            onDelta(delta)
+        }
+        buffer.flush()?.let { delta ->
             acc.append(delta)
             onDelta(delta)
         }
@@ -845,21 +939,35 @@ object GeminiSseParser {
     }
 }
 
+sealed interface OpenAiSseResult {
+    data class Delta(val text: String) : OpenAiSseResult
+    data object Malformed : OpenAiSseResult
+    data object Ignore : OpenAiSseResult
+}
+
 /**
  * Pure-JVM SSE parser for OpenAI-compatible `chat/completions` (`stream: true`) responses.
  */
 object OpenAiSseParser {
-    fun parseSseLine(line: String): String? {
+    const val MAX_CONSECUTIVE_MALFORMED = 3
+
+    fun parseSseLineResult(line: String): OpenAiSseResult {
         val trimmed = line.trim()
-        if (!trimmed.startsWith("data:")) return null
+        if (!trimmed.startsWith("data:")) return OpenAiSseResult.Ignore
         val jsonPart = trimmed.removePrefix("data:").trim()
-        if (jsonPart.isBlank() || jsonPart == "[DONE]") return null
-        return runCatching {
+        if (jsonPart.isBlank() || jsonPart == "[DONE]") return OpenAiSseResult.Ignore
+        return try {
             val obj = JSONObject(jsonPart)
-            val choices = obj.optJSONArray("choices") ?: return null
-            val first = choices.optJSONObject(0) ?: return null
-            val delta = first.optJSONObject("delta") ?: return null
-            delta.optString("content", "").takeIf { it.isNotEmpty() }
-        }.getOrNull()
+            val choices = obj.optJSONArray("choices") ?: return OpenAiSseResult.Ignore
+            val first = choices.optJSONObject(0) ?: return OpenAiSseResult.Ignore
+            val delta = first.optJSONObject("delta") ?: return OpenAiSseResult.Ignore
+            val content = delta.optString("content", "")
+            if (content.isNotEmpty()) OpenAiSseResult.Delta(content) else OpenAiSseResult.Ignore
+        } catch (_: Exception) {
+            OpenAiSseResult.Malformed
+        }
     }
+
+    fun parseSseLine(line: String): String? =
+        (parseSseLineResult(line) as? OpenAiSseResult.Delta)?.text
 }

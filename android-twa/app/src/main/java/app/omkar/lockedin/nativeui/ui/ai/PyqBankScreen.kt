@@ -1222,28 +1222,53 @@ private fun PracticePyqView(
                                 hintText = cached
                             } else {
                                 hintLoading = true
+                                hintText = ""
                                 hintScope.launch {
-                                    val aiText = withContext(Dispatchers.IO) {
+                                    val byok = app.omkar.lockedin.nativeui.ai.ByokVault.getConfig(context)
+                                    val sysCtx = runCatching {
+                                        withContext(Dispatchers.IO) { container?.studentContextRepository?.asSystemContext().orEmpty() }
+                                    }.getOrDefault("")
+                                    val prompt = HintLadderLogic.userPrompt(q.q, q.opts, target)
+                                    val sysPrompt = HintLadderLogic.systemPrompt(sysCtx)
+                                    var streamedAny = false
+                                    if (byok.isConfigured) {
+                                        val acc = StringBuilder()
                                         runCatching {
-                                            val keyStore = container?.aiKeyStore
-                                            val provider = keyStore?.activeProvider()
-                                            val client = container?.byokClient
-                                            if (provider == null || client == null) return@runCatching null
-                                            val systemCtx = container.studentContextRepository
-                                                .asSystemContext()
-                                            val prompt = HintLadderLogic.userPrompt(q.q, q.opts, target)
-                                            client.call(
-                                                provider = provider,
-                                                prompt = prompt,
-                                                systemContext = HintLadderLogic.systemPrompt(systemCtx)
-                                            ).getOrNull()
-                                        }.getOrNull()
+                                            app.omkar.lockedin.nativeui.ai.AiRestClient.streamFlow(
+                                                config = byok,
+                                                systemPrompt = sysPrompt,
+                                                userPrompt = prompt,
+                                                maxOutputTokens = 320
+                                            ).collect { chunk ->
+                                                acc.append(chunk)
+                                                streamedAny = true
+                                                hintText = acc.toString()
+                                            }
+                                        }
+                                        if (streamedAny && acc.isNotBlank()) {
+                                            HintLadderLogic.storeCache(hintCache, q.id, target, acc.toString())
+                                        }
                                     }
-                                    if (!aiText.isNullOrBlank()) {
-                                        HintLadderLogic.storeCache(hintCache, q.id, target, aiText)
-                                        hintText = aiText
-                                    } else {
-                                        hintText = HintLadderLogic.fallback(target, q.solution)
+                                    if (!streamedAny) {
+                                        val aiText = withContext(Dispatchers.IO) {
+                                            runCatching {
+                                                val keyStore = container?.aiKeyStore
+                                                val provider = keyStore?.activeProvider()
+                                                val client = container?.byokClient
+                                                if (provider == null || client == null) return@runCatching null
+                                                client.call(
+                                                    provider = provider,
+                                                    prompt = prompt,
+                                                    systemContext = sysPrompt
+                                                ).getOrNull()
+                                            }.getOrNull()
+                                        }
+                                        if (!aiText.isNullOrBlank()) {
+                                            HintLadderLogic.storeCache(hintCache, q.id, target, aiText)
+                                            hintText = aiText
+                                        } else {
+                                            hintText = HintLadderLogic.fallback(target, q.solution)
+                                        }
                                     }
                                     hintLoading = false
                                 }
@@ -1277,7 +1302,7 @@ private fun PracticePyqView(
                             hintSkipNote?.let { note ->
                                 Text(note, style = MaterialTheme.typography.labelSmall, color = TextMuted)
                             }
-                            Text(currentHint, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
+                            SenseiMarkdownText(markdown = currentHint, textColor = TextPrimary)
                         }
                     }
                 }
@@ -1301,11 +1326,11 @@ private fun PracticePyqView(
                                     label = { Text("Your explanation") },
                                     minLines = 3
                                 )
-                                if (gradeLoading) {
+                                if (gradeLoading && gradeResultText.isNullOrBlank()) {
                                     Text("Grading...", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                                 } else {
                                     gradeResultText?.let {
-                                        Text(it, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
+                                        SenseiMarkdownText(markdown = it, textColor = TextPrimary)
                                     }
                                 }
                             }
@@ -1315,17 +1340,39 @@ private fun PracticePyqView(
                                 enabled = gradeDraft.isNotBlank() && !gradeLoading,
                                 onClick = {
                                     gradeLoading = true
+                                    gradeResultText = ""
                                     hintScope.launch {
-                                        val res = withContext(Dispatchers.IO) {
-                                            val sysCtx = runCatching { container?.studentContextRepository?.asSystemContext().orEmpty() }.getOrDefault("")
-                                            container?.byokClient?.callGradeAnswer(q.q, q.solution, gradeDraft, sysCtx)
+                                        val byok = app.omkar.lockedin.nativeui.ai.ByokVault.getConfig(context)
+                                        val sysCtx = runCatching {
+                                            withContext(Dispatchers.IO) { container?.studentContextRepository?.asSystemContext().orEmpty() }
+                                        }.getOrDefault("")
+                                        var streamedAny = false
+                                        if (byok.isConfigured) {
+                                            val acc = StringBuilder()
+                                            runCatching {
+                                                app.omkar.lockedin.nativeui.ai.AiRestClient.streamFlow(
+                                                    config = byok,
+                                                    systemPrompt = sysCtx.ifBlank { "Grade the student's JEE/NEET answer concisely out of 5 with specific feedback." },
+                                                    userPrompt = app.omkar.lockedin.nativeui.data.GradeAnswerLogic.prompt(q.q, q.solution, gradeDraft),
+                                                    maxOutputTokens = 400
+                                                ).collect { chunk ->
+                                                    acc.append(chunk)
+                                                    streamedAny = true
+                                                    gradeResultText = acc.toString()
+                                                }
+                                            }
                                         }
-                                        val ai = res?.getOrNull()
-                                        gradeResultText = if (!ai.isNullOrBlank()) {
-                                            ai
-                                        } else {
-                                            val fb = app.omkar.lockedin.nativeui.data.GradeAnswerLogic.localFallbackGrade(q.solution, gradeDraft)
-                                            "Score: ${fb.score}/5 (offline)\n${fb.feedback}"
+                                        if (!streamedAny) {
+                                            val res = withContext(Dispatchers.IO) {
+                                                container?.byokClient?.callGradeAnswer(q.q, q.solution, gradeDraft, sysCtx)
+                                            }
+                                            val ai = res?.getOrNull()
+                                            gradeResultText = if (!ai.isNullOrBlank()) {
+                                                ai
+                                            } else {
+                                                val fb = app.omkar.lockedin.nativeui.data.GradeAnswerLogic.localFallbackGrade(q.solution, gradeDraft)
+                                                "Score: ${fb.score}/5 (offline)\n${fb.feedback}"
+                                            }
                                         }
                                         gradeLoading = false
                                     }

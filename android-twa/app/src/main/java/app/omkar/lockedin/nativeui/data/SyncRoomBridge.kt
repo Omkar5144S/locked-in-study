@@ -2,6 +2,8 @@ package app.omkar.lockedin.nativeui.data
 
 import android.content.Context
 import android.util.Base64
+import androidx.core.content.edit
+import androidx.room.withTransaction
 import app.omkar.lockedin.data.db.AppDatabase
 import app.omkar.lockedin.data.db.BookmarkEntity
 import app.omkar.lockedin.data.db.CardEntity
@@ -17,6 +19,9 @@ import app.omkar.lockedin.data.db.MistakeEntity
 import app.omkar.lockedin.data.db.MockResultEntity
 import app.omkar.lockedin.data.db.MockTestEntity
 import app.omkar.lockedin.data.db.NotebookPageEntity
+import app.omkar.lockedin.data.db.PeerPodEntity
+import app.omkar.lockedin.data.db.PodCheckInEntity
+import app.omkar.lockedin.data.db.PodMembershipEntity
 import app.omkar.lockedin.data.db.PyqAttemptEntity
 import app.omkar.lockedin.data.db.SessionEntity
 import app.omkar.lockedin.data.db.SessionTemplateEntity
@@ -103,7 +108,7 @@ object SyncRoomBridge {
 
         data["chapter_aliases"] = db.chapterAliasDao().getAll().map { e ->
             val id = "${e.subject}::${e.freeChapter}"
-            rec(id, fallbackUpdatedAtMs) {
+            rec(id, 0L) {
                 put("id", id)
                 put("subject", e.subject)
                 put("freeChapter", e.freeChapter)
@@ -112,7 +117,7 @@ object SyncRoomBridge {
         }
 
         data["syllabus_subjects"] = db.syllabusSubjectDao().getAll().map { e ->
-            rec(e.id, fallbackUpdatedAtMs) {
+            rec(e.id, 0L) {
                 put("id", e.id)
                 put("examId", e.examId)
                 put("name", e.name)
@@ -121,7 +126,7 @@ object SyncRoomBridge {
         }
 
         data["syllabus_chapters"] = db.syllabusChapterDao().getAll().map { e ->
-            rec(e.id, fallbackUpdatedAtMs) {
+            rec(e.id, 0L) {
                 put("id", e.id)
                 put("subjectId", e.subjectId)
                 put("name", e.name)
@@ -132,7 +137,7 @@ object SyncRoomBridge {
         }
 
         data["syllabus_topics"] = db.syllabusTopicDao().getAll().map { e ->
-            rec(e.id, fallbackUpdatedAtMs) {
+            rec(e.id, 0L) {
                 put("id", e.id)
                 put("chapterId", e.chapterId)
                 put("name", e.name)
@@ -170,7 +175,9 @@ object SyncRoomBridge {
             }
         }
 
-        data["mock_tests"] = db.mockTestDao().getAll().map { e ->
+        val mockTests = db.mockTestDao().getAll()
+        val mockTimestampById = mockTests.associate { it.id to (it.submittedAt ?: it.startedAt) }
+        data["mock_tests"] = mockTests.map { e ->
             rec(e.id, e.submittedAt ?: e.startedAt) {
                 put("id", e.id)
                 put("name", e.name)
@@ -183,7 +190,7 @@ object SyncRoomBridge {
         }
 
         data["mock_results"] = db.mockResultDao().getAll().map { e ->
-            rec(e.id, fallbackUpdatedAtMs) {
+            rec(e.id, mockTimestampById[e.mockTestId] ?: 0L) {
                 put("id", e.id)
                 put("mockTestId", e.mockTestId)
                 put("totalScore", e.totalScore)
@@ -291,6 +298,57 @@ object SyncRoomBridge {
             }
         }
 
+        // N11: focus_goals (SharedPreferences-backed singleton matching SYNCED_DATA_KEYS)
+        val focusPrefs = context.getSharedPreferences(SyncRepository.PREFS_FOCUS, Context.MODE_PRIVATE)
+        val goalMinutes = focusPrefs.getInt(FocusGoalLogic.PREFS_KEY_MINUTES, FocusGoalLogic.DEFAULT_MINUTES)
+        val goalMode = focusPrefs.getString(FocusGoalLogic.PREFS_KEY_MODE, FocusGoalLogic.MODE_ADAPTIVE)
+            ?: FocusGoalLogic.MODE_ADAPTIVE
+        data["focus_goals"] = listOf(
+            rec("focus_goal_singleton", fallbackUpdatedAtMs) {
+                put("id", "focus_goal_singleton")
+                put("minutes", goalMinutes)
+                put("mode", goalMode)
+                put("updatedAtMs", fallbackUpdatedAtMs)
+            }
+        )
+
+        // N12: Peer Study Pods tables
+        data["peer_pods"] = db.peerPodDao().listAllPods().map { e ->
+            rec(e.id, e.createdAt) {
+                put("id", e.id)
+                put("name", e.name)
+                put("code", e.code)
+                put("createdByUserId", e.createdByUserId)
+                put("createdAt", e.createdAt)
+                put("active", e.active)
+            }
+        }
+
+        data["pod_memberships"] = db.peerPodDao().listAllMemberships().map { e ->
+            val id = "${e.podId}::${e.userId}"
+            rec(id, e.joinedAt) {
+                put("id", id)
+                put("podId", e.podId)
+                put("userId", e.userId)
+                put("displayName", e.displayName)
+                put("joinedAt", e.joinedAt)
+                put("streakDays", e.streakDays)
+                put("minutesThisWeek", e.minutesThisWeek)
+            }
+        }
+
+        data["pod_checkins"] = db.peerPodDao().listAllCheckIns().map { e ->
+            rec(e.id, e.timestampMs) {
+                put("id", e.id)
+                put("podId", e.podId)
+                put("userId", e.userId)
+                put("dateKey", e.dateKey)
+                put("minutes", e.minutes)
+                put("questionsCount", e.questionsCount)
+                put("timestampMs", e.timestampMs)
+            }
+        }
+
         val deckDir = File(filesDir, DECKS_DIR_NAME)
         val deckRecords = deckDir.listFiles()
             ?.filter { it.isFile && it.name.endsWith(".json.gz") }
@@ -314,338 +372,382 @@ object SyncRoomBridge {
     }
 
     /**
-     * Applies synced buckets into Room and `filesDir/revision-decks/`.
-     * When [replace] is true, each present table is cleared before inserting.
+     * Applies synced buckets into Room inside a single transaction (N3) and `filesDir/revision-decks/`.
+     * When [replace] is true, ALL syncable tables are cleared before inserting (N13).
+     * Optional [afterClearHook] is used by rollback tests to inject a mid-transaction failure.
      */
     suspend fun applyAll(
         context: Context,
         payload: SyncPayload,
         replace: Boolean = false,
         db: AppDatabase = (context.applicationContext as Application).container.database,
-        filesDir: File = context.filesDir
+        filesDir: File = context.filesDir,
+        afterClearHook: (() -> Unit)? = null
     ) {
         val buckets = payload.data
 
-        buckets["sessions"]?.let { list ->
-            val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
-                SessionEntity(
-                    id = o.optString("id", r.id),
-                    dateKey = o.optString("dateKey"),
-                    minutes = o.optInt("minutes"),
-                    subject = o.optString("subject"),
-                    mode = o.optString("mode"),
-                    timestampMs = o.optLong("timestampMs", r.updatedAtMs),
-                    questionsSolved = o.optInt("questionsSolved"),
-                    mistakeNotes = jsonToStringList(o.optJSONArray("mistakeNotes"))
-                )
-            }}
-            if (replace) db.sessionEntityDao().clear()
-            if (entities.isNotEmpty()) db.sessionEntityDao().insertAll(entities)
-        }
+        db.withTransaction {
+            if (replace) {
+                clearAllSyncableTables(db)
+                afterClearHook?.invoke()
+            }
 
-        buckets["mistakes"]?.let { list ->
-            val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
-                MistakeEntity(
-                    id = o.optString("id", r.id),
-                    dateKey = o.optString("dateKey"),
-                    subject = o.optString("subject"),
-                    note = o.optString("note"),
-                    timestampMs = o.optLong("timestampMs", r.updatedAtMs),
-                    isResolved = o.optBoolean("isResolved"),
-                    errorClass = o.optString("errorClass"),
-                    photoPath = o.optNullableString("photoPath"),
-                    audioPath = o.optNullableString("audioPath"),
-                    pyqId = o.optNullableString("pyqId")
-                )
-            }}
-            if (replace) db.mistakeEntityDao().clear()
-            if (entities.isNotEmpty()) db.mistakeEntityDao().insertAll(entities)
-        }
-
-        buckets["pyq_attempts"]?.let { list ->
-            val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
-                PyqAttemptEntity(
-                    id = o.optString("id", r.id),
-                    questionId = o.optString("questionId"),
-                    subject = o.optString("subject"),
-                    chapter = o.optString("chapter"),
-                    correct = o.optBoolean("correct"),
-                    timeMs = o.optLong("timeMs"),
-                    timestampMs = o.optLong("timestampMs", r.updatedAtMs),
-                    errorClass = o.optNullableString("errorClass"),
-                    sourceScreen = o.optString("sourceScreen")
-                )
-            }}
-            if (replace) db.pyqAttemptEntityDao().clear()
-            if (entities.isNotEmpty()) db.pyqAttemptEntityDao().insertAll(entities)
-        }
-
-        buckets["chapter_stats"]?.let { list ->
-            val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
-                ChapterStatsEntity(
-                    subject = o.optString("subject"),
-                    chapter = o.optString("chapter"),
-                    correctCount = o.optInt("correctCount"),
-                    totalCount = o.optInt("totalCount"),
-                    lastUpdatedMs = o.optLong("lastUpdatedMs", r.updatedAtMs)
-                )
-            }}
-            if (replace) db.chapterStatsDao().clear()
-            if (entities.isNotEmpty()) db.chapterStatsDao().upsertAll(entities)
-        }
-
-        buckets["chapter_aliases"]?.let { list ->
-            val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
-                ChapterAliasEntity(
-                    subject = o.optString("subject"),
-                    freeChapter = o.optString("freeChapter"),
-                    canonicalChapterId = o.optString("canonicalChapterId")
-                )
-            }}
-            if (replace) db.chapterAliasDao().deleteAll()
-            if (entities.isNotEmpty()) db.chapterAliasDao().upsertAll(entities)
-        }
-
-        buckets["syllabus_subjects"]?.let { list ->
-            val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
-                SyllabusSubjectEntity(
-                    id = o.optString("id", r.id),
-                    examId = o.optString("examId"),
-                    name = o.optString("name"),
-                    order = o.optInt("order")
-                )
-            }}
-            if (replace) db.syllabusSubjectDao().deleteAll()
-            if (entities.isNotEmpty()) db.syllabusSubjectDao().insertAll(entities)
-        }
-
-        buckets["syllabus_chapters"]?.let { list ->
-            val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
-                SyllabusChapterEntity(
-                    id = o.optString("id", r.id),
-                    subjectId = o.optString("subjectId"),
-                    name = o.optString("name"),
-                    normalizedName = o.optString("normalizedName"),
-                    weight = o.optDouble("weight", 1.0).toFloat(),
-                    order = o.optInt("order")
-                )
-            }}
-            if (replace) db.syllabusChapterDao().deleteAll()
-            if (entities.isNotEmpty()) db.syllabusChapterDao().insertAll(entities)
-        }
-
-        buckets["syllabus_topics"]?.let { list ->
-            val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
-                SyllabusTopicEntity(
-                    id = o.optString("id", r.id),
-                    chapterId = o.optString("chapterId"),
-                    name = o.optString("name"),
-                    order = o.optInt("order")
-                )
-            }}
-            if (replace) db.syllabusTopicDao().deleteAll()
-            if (entities.isNotEmpty()) db.syllabusTopicDao().insertAll(entities)
-        }
-
-        buckets["cards"]?.let { list ->
-            val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
-                CardEntity(
-                    id = o.optString("id", r.id),
-                    sourceType = o.optString("sourceType"),
-                    sourceId = o.optString("sourceId"),
-                    front = o.optString("front"),
-                    back = o.optString("back"),
-                    ease = o.optDouble("ease", 2.5).toFloat(),
-                    reps = o.optInt("reps"),
-                    interval = o.optInt("interval"),
-                    dueAt = o.optLong("dueAt"),
-                    lapses = o.optInt("lapses"),
-                    stability = o.optDouble("stability", 0.0).toFloat(),
-                    difficulty = o.optDouble("difficulty", 0.0).toFloat(),
-                    createdAt = o.optLong("createdAt"),
-                    updatedAt = o.optLong("updatedAt", r.updatedAtMs)
-                )
-            }}
-            if (replace) db.cardEntityDao().clear()
-            if (entities.isNotEmpty()) db.cardEntityDao().insertAll(entities)
-        }
-
-        buckets["formula_bank"]?.let { list ->
-            val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
-                FormulaBankEntryEntity(
-                    id = o.optString("id", r.id),
-                    subject = o.optString("subject"),
-                    chapter = o.optString("chapter"),
-                    formulaText = o.optString("formulaText"),
-                    sourceId = o.optString("sourceId"),
-                    createdAt = o.optLong("createdAt", r.updatedAtMs)
-                )
-            }}
-            if (replace) db.formulaBankDao().clear()
-            if (entities.isNotEmpty()) db.formulaBankDao().upsertAll(entities)
-        }
-
-        buckets["mock_tests"]?.let { list ->
-            val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
-                MockTestEntity(
-                    id = o.optString("id", r.id),
-                    name = o.optString("name"),
-                    examType = o.optString("examType"),
-                    durationMin = o.optInt("durationMin"),
-                    questionIds = jsonToStringList(o.optJSONArray("questionIds")),
-                    startedAt = o.optLong("startedAt"),
-                    submittedAt = if (o.isNull("submittedAt") || !o.has("submittedAt")) null else o.optLong("submittedAt")
-                )
-            }}
-            if (replace) db.mockTestDao().clear()
-            if (entities.isNotEmpty()) db.mockTestDao().insertAll(entities)
-        }
-
-        buckets["mock_results"]?.let { list ->
-            val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
-                MockResultEntity(
-                    id = o.optString("id", r.id),
-                    mockTestId = o.optString("mockTestId"),
-                    totalScore = o.optInt("totalScore"),
-                    maxScore = o.optInt("maxScore"),
-                    perChapterJson = o.optString("perChapterJson"),
-                    wrongQuestionIds = jsonToStringList(o.optJSONArray("wrongQuestionIds")),
-                    timePerQuestionJson = o.optString("timePerQuestionJson")
-                )
-            }}
-            if (replace) db.mockResultDao().clear()
-            if (entities.isNotEmpty()) db.mockResultDao().insertAll(entities)
-        }
-
-        buckets["student_context"]?.firstOrNull()?.let { r ->
-            parseObj(r)?.let { o ->
-                if (replace) db.studentContextDao().clear()
-                db.studentContextDao().upsert(
-                    StudentContextEntity(
-                        id = o.optString("id", "singleton"),
-                        json = o.optString("json"),
-                        refreshedAtMs = o.optLong("refreshedAtMs", r.updatedAtMs)
+            buckets["sessions"]?.let { list ->
+                val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
+                    SessionEntity(
+                        id = o.optString("id", r.id),
+                        dateKey = o.optString("dateKey"),
+                        minutes = o.optInt("minutes"),
+                        subject = o.optString("subject"),
+                        mode = o.optString("mode"),
+                        timestampMs = o.optLong("timestampMs", r.updatedAtMs),
+                        questionsSolved = o.optInt("questionsSolved"),
+                        mistakeNotes = jsonToStringList(o.optJSONArray("mistakeNotes"))
                     )
-                )
+                }}
+                if (entities.isNotEmpty()) db.sessionEntityDao().insertAll(entities)
+            }
+
+            buckets["mistakes"]?.let { list ->
+                val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
+                    MistakeEntity(
+                        id = o.optString("id", r.id),
+                        dateKey = o.optString("dateKey"),
+                        subject = o.optString("subject"),
+                        note = o.optString("note"),
+                        timestampMs = o.optLong("timestampMs", r.updatedAtMs),
+                        isResolved = o.optBoolean("isResolved"),
+                        errorClass = o.optString("errorClass"),
+                        photoPath = o.optNullableString("photoPath"),
+                        audioPath = o.optNullableString("audioPath"),
+                        pyqId = o.optNullableString("pyqId")
+                    )
+                }}
+                if (entities.isNotEmpty()) db.mistakeEntityDao().insertAll(entities)
+            }
+
+            buckets["pyq_attempts"]?.let { list ->
+                val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
+                    PyqAttemptEntity(
+                        id = o.optString("id", r.id),
+                        questionId = o.optString("questionId"),
+                        subject = o.optString("subject"),
+                        chapter = o.optString("chapter"),
+                        correct = o.optBoolean("correct"),
+                        timeMs = o.optLong("timeMs"),
+                        timestampMs = o.optLong("timestampMs", r.updatedAtMs),
+                        errorClass = o.optNullableString("errorClass"),
+                        sourceScreen = o.optString("sourceScreen")
+                    )
+                }}
+                if (entities.isNotEmpty()) db.pyqAttemptEntityDao().insertAll(entities)
+            }
+
+            buckets["chapter_stats"]?.let { list ->
+                val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
+                    ChapterStatsEntity(
+                        subject = o.optString("subject"),
+                        chapter = o.optString("chapter"),
+                        correctCount = o.optInt("correctCount"),
+                        totalCount = o.optInt("totalCount"),
+                        lastUpdatedMs = o.optLong("lastUpdatedMs", r.updatedAtMs)
+                    )
+                }}
+                if (entities.isNotEmpty()) db.chapterStatsDao().upsertAll(entities)
+            }
+
+            buckets["chapter_aliases"]?.let { list ->
+                val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
+                    ChapterAliasEntity(
+                        subject = o.optString("subject"),
+                        freeChapter = o.optString("freeChapter"),
+                        canonicalChapterId = o.optString("canonicalChapterId")
+                    )
+                }}
+                if (entities.isNotEmpty()) db.chapterAliasDao().upsertAll(entities)
+            }
+
+            buckets["syllabus_subjects"]?.let { list ->
+                val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
+                    SyllabusSubjectEntity(
+                        id = o.optString("id", r.id),
+                        examId = o.optString("examId"),
+                        name = o.optString("name"),
+                        order = o.optInt("order")
+                    )
+                }}
+                if (entities.isNotEmpty()) db.syllabusSubjectDao().insertAll(entities)
+            }
+
+            buckets["syllabus_chapters"]?.let { list ->
+                val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
+                    SyllabusChapterEntity(
+                        id = o.optString("id", r.id),
+                        subjectId = o.optString("subjectId"),
+                        name = o.optString("name"),
+                        normalizedName = o.optString("normalizedName"),
+                        weight = o.optDouble("weight", 1.0).toFloat(),
+                        order = o.optInt("order")
+                    )
+                }}
+                if (entities.isNotEmpty()) db.syllabusChapterDao().insertAll(entities)
+            }
+
+            buckets["syllabus_topics"]?.let { list ->
+                val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
+                    SyllabusTopicEntity(
+                        id = o.optString("id", r.id),
+                        chapterId = o.optString("chapterId"),
+                        name = o.optString("name"),
+                        order = o.optInt("order")
+                    )
+                }}
+                if (entities.isNotEmpty()) db.syllabusTopicDao().insertAll(entities)
+            }
+
+            buckets["cards"]?.let { list ->
+                val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
+                    CardEntity(
+                        id = o.optString("id", r.id),
+                        sourceType = o.optString("sourceType"),
+                        sourceId = o.optString("sourceId"),
+                        front = o.optString("front"),
+                        back = o.optString("back"),
+                        ease = o.optDouble("ease", 2.5).toFloat(),
+                        reps = o.optInt("reps"),
+                        interval = o.optInt("interval"),
+                        dueAt = o.optLong("dueAt"),
+                        lapses = o.optInt("lapses"),
+                        stability = o.optDouble("stability", 0.0).toFloat(),
+                        difficulty = o.optDouble("difficulty", 0.0).toFloat(),
+                        createdAt = o.optLong("createdAt"),
+                        updatedAt = o.optLong("updatedAt", r.updatedAtMs)
+                    )
+                }}
+                if (entities.isNotEmpty()) db.cardEntityDao().insertAll(entities)
+            }
+
+            buckets["formula_bank"]?.let { list ->
+                val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
+                    FormulaBankEntryEntity(
+                        id = o.optString("id", r.id),
+                        subject = o.optString("subject"),
+                        chapter = o.optString("chapter"),
+                        formulaText = o.optString("formulaText"),
+                        sourceId = o.optString("sourceId"),
+                        createdAt = o.optLong("createdAt", r.updatedAtMs)
+                    )
+                }}
+                if (entities.isNotEmpty()) db.formulaBankDao().upsertAll(entities)
+            }
+
+            buckets["mock_tests"]?.let { list ->
+                val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
+                    MockTestEntity(
+                        id = o.optString("id", r.id),
+                        name = o.optString("name"),
+                        examType = o.optString("examType"),
+                        durationMin = o.optInt("durationMin"),
+                        questionIds = jsonToStringList(o.optJSONArray("questionIds")),
+                        startedAt = o.optLong("startedAt"),
+                        submittedAt = if (o.isNull("submittedAt") || !o.has("submittedAt")) null else o.optLong("submittedAt")
+                    )
+                }}
+                if (entities.isNotEmpty()) db.mockTestDao().insertAll(entities)
+            }
+
+            buckets["mock_results"]?.let { list ->
+                val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
+                    MockResultEntity(
+                        id = o.optString("id", r.id),
+                        mockTestId = o.optString("mockTestId"),
+                        totalScore = o.optInt("totalScore"),
+                        maxScore = o.optInt("maxScore"),
+                        perChapterJson = o.optString("perChapterJson"),
+                        wrongQuestionIds = jsonToStringList(o.optJSONArray("wrongQuestionIds")),
+                        timePerQuestionJson = o.optString("timePerQuestionJson")
+                    )
+                }}
+                if (entities.isNotEmpty()) db.mockResultDao().insertAll(entities)
+            }
+
+            buckets["student_context"]?.firstOrNull()?.let { r ->
+                parseObj(r)?.let { o ->
+                    db.studentContextDao().upsert(
+                        StudentContextEntity(
+                            id = o.optString("id", "singleton"),
+                            json = o.optString("json"),
+                            refreshedAtMs = o.optLong("refreshedAtMs", r.updatedAtMs)
+                        )
+                    )
+                }
+            }
+
+            buckets["session_templates"]?.let { list ->
+                val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
+                    SessionTemplateEntity(
+                        id = o.optString("id", r.id),
+                        name = o.optString("name"),
+                        subject = o.optString("subject"),
+                        workMin = o.optInt("workMin"),
+                        breakMin = o.optInt("breakMin"),
+                        cycles = o.optInt("cycles"),
+                        createdAt = o.optLong("createdAt", r.updatedAtMs)
+                    )
+                }}
+                if (entities.isNotEmpty()) db.sessionTemplateDao().upsertAll(entities)
+            }
+
+            buckets["bookmarks"]?.let { list ->
+                val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
+                    BookmarkEntity(
+                        questionId = o.optString("questionId", r.id),
+                        createdAtMs = o.optLong("createdAtMs", r.updatedAtMs)
+                    )
+                }}
+                if (entities.isNotEmpty()) db.bookmarkDao().upsertAll(entities)
+            }
+
+            buckets["lecture_checkpoints"]?.let { list ->
+                val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
+                    LectureCheckpointEntity(
+                        id = o.optString("id", r.id),
+                        dateKey = o.optString("dateKey"),
+                        subject = o.optString("subject"),
+                        note = o.optString("note"),
+                        timestampMs = o.optLong("timestampMs", r.updatedAtMs)
+                    )
+                }}
+                if (entities.isNotEmpty()) db.lectureCheckpointDao().upsertAll(entities)
+            }
+
+            buckets["doubt_threads"]?.let { list ->
+                val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
+                    DoubtThreadEntity(
+                        id = o.optString("id", r.id),
+                        subject = o.optString("subject"),
+                        chapter = o.optString("chapter"),
+                        title = o.optString("title"),
+                        createdAt = o.optLong("createdAt"),
+                        lastMessageAt = o.optLong("lastMessageAt", r.updatedAtMs)
+                    )
+                }}
+                if (entities.isNotEmpty()) db.doubtThreadDao().upsertThreads(entities)
+            }
+
+            buckets["doubt_messages"]?.let { list ->
+                val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
+                    DoubtMessageEntity(
+                        id = o.optString("id", r.id),
+                        threadId = o.optString("threadId"),
+                        role = o.optString("role"),
+                        content = o.optString("content"),
+                        timestampMs = o.optLong("timestampMs", r.updatedAtMs)
+                    )
+                }}
+                if (entities.isNotEmpty()) db.doubtThreadDao().insertMessages(entities)
+            }
+
+            buckets["notebook_pages"]?.let { list ->
+                val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
+                    NotebookPageEntity(
+                        id = o.optString("id", r.id),
+                        subject = o.optString("subject"),
+                        chapter = o.optNullableString("chapter"),
+                        pageText = o.optString("pageText"),
+                        savedAtMs = o.optLong("savedAtMs", r.updatedAtMs),
+                        sourceNoteId = o.optNullableString("sourceNoteId")
+                    )
+                }}
+                if (entities.isNotEmpty()) db.notebookPageDao().upsertAll(entities)
+            }
+
+            buckets["definition_bank"]?.let { list ->
+                val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
+                    DefinitionEntity(
+                        id = o.optString("id", r.id),
+                        term = o.optString("term"),
+                        definition = o.optString("definition"),
+                        subject = o.optString("subject"),
+                        chapter = o.optNullableString("chapter"),
+                        sourceType = o.optString("sourceType"),
+                        sourceId = o.optNullableString("sourceId"),
+                        createdAt = o.optLong("createdAt", r.updatedAtMs)
+                    )
+                }}
+                if (entities.isNotEmpty()) db.definitionBankDao().upsertAll(entities)
+            }
+
+            buckets["lecture_recordings"]?.let { list ->
+                val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
+                    LectureRecordingEntity(
+                        id = o.optString("id", r.id),
+                        subject = o.optNullableString("subject"),
+                        chapter = o.optNullableString("chapter"),
+                        audioPath = o.optString("audioPath"),
+                        durationMs = o.optLong("durationMs"),
+                        transcript = o.optNullableString("transcript"),
+                        createdAt = o.optLong("createdAt", r.updatedAtMs)
+                    )
+                }}
+                if (entities.isNotEmpty()) db.lectureRecordingDao().upsertAll(entities)
+            }
+
+            // N12: Peer Study Pods tables
+            buckets["peer_pods"]?.let { list ->
+                val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
+                    PeerPodEntity(
+                        id = o.optString("id", r.id),
+                        name = o.optString("name"),
+                        code = o.optString("code"),
+                        createdByUserId = o.optString("createdByUserId"),
+                        createdAt = o.optLong("createdAt", r.updatedAtMs),
+                        active = o.optBoolean("active", true)
+                    )
+                }}
+                if (entities.isNotEmpty()) db.peerPodDao().upsertPods(entities)
+            }
+
+            buckets["pod_memberships"]?.let { list ->
+                val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
+                    PodMembershipEntity(
+                        podId = o.optString("podId"),
+                        userId = o.optString("userId"),
+                        displayName = o.optString("displayName"),
+                        joinedAt = o.optLong("joinedAt", r.updatedAtMs),
+                        streakDays = o.optInt("streakDays", 0),
+                        minutesThisWeek = o.optInt("minutesThisWeek", 0)
+                    )
+                }}
+                if (entities.isNotEmpty()) db.peerPodDao().upsertMemberships(entities)
+            }
+
+            buckets["pod_checkins"]?.let { list ->
+                val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
+                    PodCheckInEntity(
+                        id = o.optString("id", r.id),
+                        podId = o.optString("podId"),
+                        userId = o.optString("userId"),
+                        dateKey = o.optString("dateKey"),
+                        minutes = o.optInt("minutes", 0),
+                        questionsCount = o.optInt("questionsCount", 0),
+                        timestampMs = o.optLong("timestampMs", r.updatedAtMs)
+                    )
+                }}
+                if (entities.isNotEmpty()) db.peerPodDao().upsertCheckIns(entities)
             }
         }
 
-        buckets["session_templates"]?.let { list ->
-            val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
-                SessionTemplateEntity(
-                    id = o.optString("id", r.id),
-                    name = o.optString("name"),
-                    subject = o.optString("subject"),
-                    workMin = o.optInt("workMin"),
-                    breakMin = o.optInt("breakMin"),
-                    cycles = o.optInt("cycles"),
-                    createdAt = o.optLong("createdAt", r.updatedAtMs)
-                )
-            }}
-            if (replace) db.sessionTemplateDao().clear()
-            if (entities.isNotEmpty()) db.sessionTemplateDao().upsertAll(entities)
-        }
-
-        buckets["bookmarks"]?.let { list ->
-            val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
-                BookmarkEntity(
-                    questionId = o.optString("questionId", r.id),
-                    createdAtMs = o.optLong("createdAtMs", r.updatedAtMs)
-                )
-            }}
-            if (replace) db.bookmarkDao().clear()
-            if (entities.isNotEmpty()) db.bookmarkDao().upsertAll(entities)
-        }
-
-        buckets["lecture_checkpoints"]?.let { list ->
-            val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
-                LectureCheckpointEntity(
-                    id = o.optString("id", r.id),
-                    dateKey = o.optString("dateKey"),
-                    subject = o.optString("subject"),
-                    note = o.optString("note"),
-                    timestampMs = o.optLong("timestampMs", r.updatedAtMs)
-                )
-            }}
-            if (replace) db.lectureCheckpointDao().clear()
-            if (entities.isNotEmpty()) db.lectureCheckpointDao().upsertAll(entities)
-        }
-
-        buckets["doubt_threads"]?.let { list ->
-            val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
-                DoubtThreadEntity(
-                    id = o.optString("id", r.id),
-                    subject = o.optString("subject"),
-                    chapter = o.optString("chapter"),
-                    title = o.optString("title"),
-                    createdAt = o.optLong("createdAt"),
-                    lastMessageAt = o.optLong("lastMessageAt", r.updatedAtMs)
-                )
-            }}
-            if (replace) db.doubtThreadDao().clearThreads()
-            if (entities.isNotEmpty()) db.doubtThreadDao().upsertThreads(entities)
-        }
-
-        buckets["doubt_messages"]?.let { list ->
-            val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
-                DoubtMessageEntity(
-                    id = o.optString("id", r.id),
-                    threadId = o.optString("threadId"),
-                    role = o.optString("role"),
-                    content = o.optString("content"),
-                    timestampMs = o.optLong("timestampMs", r.updatedAtMs)
-                )
-            }}
-            if (replace) db.doubtThreadDao().clearMessages()
-            if (entities.isNotEmpty()) db.doubtThreadDao().insertMessages(entities)
-        }
-
-        buckets["notebook_pages"]?.let { list ->
-            val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
-                NotebookPageEntity(
-                    id = o.optString("id", r.id),
-                    subject = o.optString("subject"),
-                    chapter = o.optNullableString("chapter"),
-                    pageText = o.optString("pageText"),
-                    savedAtMs = o.optLong("savedAtMs", r.updatedAtMs),
-                    sourceNoteId = o.optNullableString("sourceNoteId")
-                )
-            }}
-            if (replace) db.notebookPageDao().clear()
-            if (entities.isNotEmpty()) db.notebookPageDao().upsertAll(entities)
-        }
-
-        buckets["definition_bank"]?.let { list ->
-            val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
-                DefinitionEntity(
-                    id = o.optString("id", r.id),
-                    term = o.optString("term"),
-                    definition = o.optString("definition"),
-                    subject = o.optString("subject"),
-                    chapter = o.optNullableString("chapter"),
-                    sourceType = o.optString("sourceType"),
-                    sourceId = o.optNullableString("sourceId"),
-                    createdAt = o.optLong("createdAt", r.updatedAtMs)
-                )
-            }}
-            if (replace) db.definitionBankDao().clear()
-            if (entities.isNotEmpty()) db.definitionBankDao().upsertAll(entities)
-        }
-
-        buckets["lecture_recordings"]?.let { list ->
-            val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
-                LectureRecordingEntity(
-                    id = o.optString("id", r.id),
-                    subject = o.optNullableString("subject"),
-                    chapter = o.optNullableString("chapter"),
-                    audioPath = o.optString("audioPath"),
-                    durationMs = o.optLong("durationMs"),
-                    transcript = o.optNullableString("transcript"),
-                    createdAt = o.optLong("createdAt", r.updatedAtMs)
-                )
-            }}
-            if (replace) db.lectureRecordingDao().clear()
-            if (entities.isNotEmpty()) db.lectureRecordingDao().upsertAll(entities)
+        // N11: apply focus_goals singleton to SharedPreferences after DB tx succeeds.
+        buckets["focus_goals"]?.firstOrNull()?.let { r ->
+            parseObj(r)?.let { o ->
+                val minutes = FocusGoalLogic.sanitizeTarget(o.optInt("minutes", FocusGoalLogic.DEFAULT_MINUTES))
+                val mode = o.optString("mode", FocusGoalLogic.MODE_ADAPTIVE)
+                context.getSharedPreferences(SyncRepository.PREFS_FOCUS, Context.MODE_PRIVATE).edit {
+                    putInt(FocusGoalLogic.PREFS_KEY_MINUTES, minutes)
+                    putString(FocusGoalLogic.PREFS_KEY_MODE, mode)
+                }
+            }
         }
 
         val deckList = buckets[BUCKET_REVISION_DECKS]
@@ -677,6 +779,33 @@ object SyncRoomBridge {
                 }
             }
         }
+    }
+
+    private suspend fun clearAllSyncableTables(db: AppDatabase) {
+        db.sessionEntityDao().clear()
+        db.mistakeEntityDao().clear()
+        db.pyqAttemptEntityDao().clear()
+        db.chapterStatsDao().clear()
+        db.chapterAliasDao().deleteAll()
+        db.syllabusTopicDao().deleteAll()
+        db.syllabusChapterDao().deleteAll()
+        db.syllabusSubjectDao().deleteAll()
+        db.cardEntityDao().clear()
+        db.formulaBankDao().clear()
+        db.mockResultDao().clear()
+        db.mockTestDao().clear()
+        db.studentContextDao().clear()
+        db.sessionTemplateDao().clear()
+        db.bookmarkDao().clear()
+        db.lectureCheckpointDao().clear()
+        db.doubtThreadDao().clearMessages()
+        db.doubtThreadDao().clearThreads()
+        db.notebookPageDao().clear()
+        db.definitionBankDao().clear()
+        db.lectureRecordingDao().clear()
+        db.peerPodDao().clearCheckIns()
+        db.peerPodDao().clearMemberships()
+        db.peerPodDao().clearPods()
     }
 
     private fun rec(id: String, updatedAtMs: Long, block: JSONObject.() -> Unit): SyncEntityRecord =

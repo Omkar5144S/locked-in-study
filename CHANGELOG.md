@@ -1,5 +1,45 @@
 # Changelog
 
+## v3.2.2 — Milestone N: Critical Bug Fixes (2026-12-20)
+
+### P0 — Critical Fixes (N1–N5)
+- **N1**: Fixed `AiRestClient.streamFlow()` deadlock by moving `awaitClose` after launching the IO streaming job so SSE chunks emit live and cancellation aborts the active `HttpURLConnection`. Added `StreamingDeadlockTest`.
+- **N2**: Removed silent `runCatching` swallowing around `SyncRoomBridge.exportAll` and `applyAll` in `SyncRepository`. Failures now propagate, never mark state `SYNCED`, never clear the offline queue, and surface `"Sync failed — retry"` in `CloudSyncDialog`. Added `SyncErrorPropagationTest`.
+- **N3**: Wrapped `SyncRoomBridge.applyAll` Room mutations inside `db.withTransaction {}` for all-or-nothing restores. Added `SyncRestoreRollbackTest`.
+- **N4**: Escaped `&` → `&amp;` in `assets/diagrams/bio_cycles/photosynthesis.svg` and verified all 36 SVGs parse via XML parser.
+- **N5**: Added `LatexWebViewPool` (cap of 3 concurrent WebViews, fallback formula card when full) and `onRelease` cleanup calling `stopLoading`/`clearHistory`/`removeAllViews`/`destroy()` in `LatexRenderer.kt`.
+
+### P1 — Broken Wiring (N6–N10)
+- **N6**: Wired live streaming + `SenseiMarkdownText` into `StudyCoach`, `PyqBankScreen` (HintLadder + GradeAnswer), `FormulaBankScreen` (FormulaExpansion), and `MockTestScreen` (MockCalibration). Fixed `AiRestClient.streamExplanation` non-Gemini branch to emit deltas live instead of buffering.
+- **N7**: Wired `onLocalWrite` → `SyncRepository.notifyLocalWrite` into the remaining 10 repositories (`SessionRepository`, `MistakeRepository`, `CardRepository`, `DoubtThreadRepository`, `NotebookPageRepository`, `DefinitionBankRepository`, `LectureRecordingRepository`, `MockTestRepository`, `MockResultRepository`, `SyllabusRepository`) via `AppContainer`. Added `NotifyLocalWriteCoverageTest`.
+- **N8**: Wired `DiagramBrowserScreen` into the `NotebookScreen` lasso menu via `"Insert Diagram"`.
+- **N9**: Wired `SymbolSheetCard` at the top of the Study tab in `NativeMainActivity`.
+- **N10**: Wired `SenseiMarkdownText` molecule chip clicks to show molecule info dialog with PubChem CID and `"Open on PubChem"` action.
+
+### P2 — Sync Consistency (N11–N18)
+- **N11**: Added `focus_goals` singleton export/apply in `SyncRoomBridge` backed by `FocusGoalLogic` prefs.
+- **N12**: Added `peer_pods`, `pod_memberships`, and `pod_checkins` to `PeerPodDao`, `SYNCED_DATA_KEYS`, and `SyncRoomBridge` export/apply.
+- **N13**: Changed `SyncRoomBridge.applyAll(replace = true)` to clear ALL syncable tables inside the transaction before inserting so omitted buckets never leave stale rows.
+- **N14**: Replaced `Handler.post` in `Application.java` with `Choreographer.getInstance().postFrameCallback` for post-first-frame `ColdStartCache` prefetch.
+- **N15**: Switched timestamp-less tables (`chapter_aliases`, `syllabus_*`) to `0L` sentinel + payload content-hash merge comparison in `SyncConflictResolver.merge`; derived `mock_results` timestamps from parent `mock_tests`.
+- **N16**: Capped `SyncOfflineQueue` at 100 tags, dropping oldest on overflow and flagging `queueOverflowed` to warn on next sync.
+- **N17**: Treated first sync (`localModifiedMs == 0`) with existing local data and non-empty cloud as a conflict instead of silent overwrite.
+- **N18**: Added 5 MB upload payload guard in `SyncRepository` and payload size diagnostics in `CloudSyncDialog`.
+
+### P3 — AI Quality & UI Polish (N19–N27)
+- **N19**: Replaced regex parsing in `GeminiSseParser` with `JSONObject` parsing (proper `\uXXXX` decode) plus `GeminiSseChunkBuffer` for split JSON chunks.
+- **N20**: Updated `OpenAiSseParser` with `OpenAiSseResult.Malformed` logging and abort after >3 consecutive malformed chunks.
+- **N21**: Passed `thinkingBudget` and `activeConn` through `AiRestClient.streamGeminiSse` for cancellation support.
+- **N22**: Bumped `ByokClient.TIMEOUT_MS` from 8s to 30s to prevent premature timeouts on thinking calls.
+- **N23**: Memoized `formatInlineMarkdown` in `SenseiMarkdownText` Heading and BulletItem blocks.
+- **N24**: Updated `INLINE_TOKEN_REGEX` for nested `***`/`** *...* **` formatting and replaced whole-paragraph tap with per-link offset detection.
+- **N25**: Removed `!!` operator in `SenseiMarkdownParser` numbered list handling.
+- **N26**: Replaced per-composition Coil `ImageLoader` creation in `DiagramBrowserScreen` with `SvgImageLoaderHolder` singleton.
+- **N27**: Localized `"Close"` and molecule chip / PubChem strings into `values/strings.xml` and `values-hi/strings.xml`.
+
+### P4 — Regression Tests (N28–N29)
+- Added `StreamingDeadlockTest`, `SyncErrorPropagationTest`, `SyncRestoreRollbackTest`, `StemAssetsAndWidgetsTest`, `NotifyLocalWriteCoverageTest`, and 4 new merge tests in `ConflictResolutionRoomTest`.
+
 ## v3.2.1 — Milestone M: Full Room Sync, Sensei Quality, Offline KaTeX & STEM Assets (2026-12-20)
 
 ### Pillar 1 — Sync Room Completion (M1–M2)
