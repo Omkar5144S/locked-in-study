@@ -1,5 +1,39 @@
 # Changelog
 
+## v3.1.5 — Milestone G: F-Wiring Pass (H1–H13) & Complete Study Toolkit (G1–G14) (2026-12-20)
+
+### H1–H13: Milestone F UI & Runtime Wiring
+- **H1 — Study Pods (F1)**: Added `"Study Pods"` entry in `SettingsHub` opening `StudyPodsDialogContent`.
+- **H2 — Exam Day Companion (F2)**: Wired `ExamDayLogic` into `TodayCommandCenter` (dedicated exam-day screen with 5-min breathing timer + formula bank link, plus post-exam week 1–5 feedback card).
+- **H3 — Concept Graph (F3)**: Added `ConceptGraphSection` in `InsightsScreen` Overview with expandable prerequisites and dependents.
+- **H4 — Burnout Meter (F4)**: Added daily dismissable burnout check-in card and 3-day high-burnout trend warning card to `TodayCommandCenter`.
+- **H5 — Attempt Timeline (F5)**: Added `AttemptTimelineDialog` and `"History"` trigger in `PyqBankScreen` using `AttemptTimelineLogic`.
+- **H6 — Practice Challenge Mode (F6)**: Added `Challenge` mode tab (`ChallengePyqView`) to `PyqBankScreen` with 30s countdown and zero Room/streak writes.
+- **H7 — Syllabus Gap Finder (F7)**: Added `"Find gaps in syllabus"` dialog in `SettingsHub` with document picker, `ByokClient.callSyllabusGap`, and offline keyword fallback.
+- **H8 — Note Structuring (F8)**: Added `"Structure note"` menu item and `StructureNoteDialog` in `NotebookScreen` / `NoteToolsDialogs`.
+- **H9 — Doubt Threads (F9)**: Added `DoubtThreadsPanel` to `AiDoubtScreen` with thread list, creation, and follow-up context prompts.
+- **H10 — Concept Map Builder (F10)**: Added `"Generate concept map"` menu item and `ConceptMapDialog` in `NotebookScreen` / `NoteToolsDialogs`.
+- **H11 — Prerequisite Reminder (F11)**: Wired non-blocking prerequisite gap chip (`PrereqReminderLogic.checkGap`) in `PyqBankScreen` practice cards.
+- **H12 — Crash-Free Dashboard (F14)**: Added `CrashFreeSection` (`App Health`) to `InsightsScreen` Overview using `CrashLogger` timestamps.
+- **H13 — ColdStartCache (F13)**: Added `ColdStartCache.prewarmAsync(this)` in `Application.onCreate` and `ColdStartCache.invalidate()` in `PyqAttemptRepository`.
+
+### G1–G14: Milestone G Features
+- **G1 — Rough-Work History**: Room v10 → v11 (`notebook_pages`), `NotebookPageRepository`, `RoughWorkHistorySection` in Insights, unit tests.
+- **G2 — Session Replay**: `SessionReplayLogic`, `SessionReplaySection` in Insights with segmented timeline bar, unit test.
+- **G3 — Definition Bank**: Room v11 → v12 (`definition_bank`), `DefinitionBankRepository` with note regex & flashcard extraction + dedup, `DefinitionBankSection` in Insights, unit tests.
+- **G4 — Diagram Template Library**: Bundled `assets/diagram_templates/templates.json` (FBD, Chemical Bond, Cycle, Graph Axes), `DiagramTemplateLibrary`, `"Insert template"` dialog in `NotebookScreen`, unit test.
+- **G5 — Peer Deck Sharing**: `PeerDeckShareLogic` JSON export/import + `FileProvider` share intent, round-trip unit test.
+- **G6 — Calendar-Sync Planner**: `CalendarSyncLogic` read-only `CalendarContract` query, keyword filter, and prep slot suggestions, unit test.
+- **G7 — Weak-Topic 7-Day Path**: `WeakTopicPathLogic` + `ByokClient.callWeakTopicPath` with 7-day offline fallback, unit test.
+- **G8 — AI Study Partner**: Persistent `study_partner` thread in `DoubtThreadRepository` pinned in `DoubtThreadsPanel` (BYOK-gated), unit test.
+- **G9 — Custom Question Generator**: `CustomQuestionGeneratorLogic` + `ByokClient.callGenerateQuestions`, unit test.
+- **G10 — Explanation Grader**: `ExplanationGraderLogic` + `ByokClient.callGradeExplanation`, unit test.
+- **G11 — Basic Lecture Recorder**: Room v12 → v13 (`lecture_recordings`), `LectureRecordingRepository` (5-min cap + optional transcript), unit test.
+- **G12 — Manual Device Transfer**: `DeviceTransferLogic` versioned JSON backup envelope export/import, unit test.
+- **G13 — Full Offline Mode**: `OfflineStateManager` (`StateFlow<Boolean>` via `ConnectivityManager`), started in `Application.onCreate`, offline guard in `ByokClient.call`, unit test.
+- **G14 — Bulk Import / Export**: `BulkImportExportLogic` (Quizlet CSV import/export, JSON detection, Anki `.apkg` detection), unit test.
+- **Version bump**: `3.1.5` / `versionCode 282`.
+
 ## v3.1.4 — Milestone F: Pods, Concept Graph, BYOK Tools & Final SP Cleanup (2026-12-20)
 
 - **H1 — `MainThreadIoOffloadTest` date fix**: Replaced hardcoded `"2026-12-19"` with `StudyHistoryStore.todayKey()` so UTC midnight rollover no longer breaks CI.
