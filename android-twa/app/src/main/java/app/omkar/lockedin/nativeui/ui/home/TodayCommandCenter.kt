@@ -267,6 +267,122 @@ fun TodayCommandCenter(
             }
         }
         val promptCard = recallState.card
+        // Milestone L9 & L10: Proactive Sensei Weekly Plan + Cross-day Pattern card.
+        var senseiPlanVisible by remember { mutableStateOf(true) }
+        val senseiPlan = remember(ctx, today.dueCards, today.daysToExam, today.streakDays, senseiPlanVisible) {
+            if (!senseiPlanVisible) null else {
+                val input = app.omkar.lockedin.nativeui.data.StudentContextLogic.Input(
+                    weakChapters = emptyList(),
+                    streak = app.omkar.lockedin.nativeui.data.StudentContextLogic.Streak(today.streakDays, today.streakDays),
+                    daysToExam = today.daysToExam
+                )
+                app.omkar.lockedin.nativeui.data.ProactiveSenseiLogic.loadOrGenerate(
+                    context = ctx,
+                    input = input,
+                    dueCardsCount = today.dueCards
+                )
+            }
+        }
+        if (senseiPlan != null && senseiPlan.items.isNotEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                    .background(SlateElevated.copy(alpha = 0.85f))
+                    .border(1.dp, EmeraldFocus.copy(alpha = 0.35f), RoundedCornerShape(Dimens.radiusSm))
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "This week: ${senseiPlan.items.joinToString(", ") { it.title }}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = {
+                        app.omkar.lockedin.nativeui.data.ProactiveSenseiLogic.dismissCurrentWeek(ctx)
+                        senseiPlanVisible = false
+                    }) {
+                        Text("Dismiss", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                senseiPlan.items.forEach { item ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(item.title, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
+                            if (item.reason.isNotBlank()) {
+                                Text(item.reason, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                            }
+                        }
+                        TextButton(onClick = {
+                            if (item.type == "review" || item.type == "exam_countdown") onOpenInsights()
+                            else onOpenInsights()
+                        }) {
+                            Text(item.cta, style = MaterialTheme.typography.labelMedium, color = EmeraldFocus)
+                        }
+                    }
+                }
+            }
+        }
+
+        var patternDismissedToday by remember(ctx) {
+            mutableStateOf(app.omkar.lockedin.nativeui.data.PatternDetectorLogic.isDismissedToday(ctx))
+        }
+        val detectedPattern = remember(ctx, today.streakDays, patternDismissedToday) {
+            if (patternDismissedToday || !app.omkar.lockedin.nativeui.data.SenseiPreferences.load(ctx).patternsEnabled) {
+                null
+            } else {
+                val dailyMap = app.omkar.lockedin.nativeui.data.StudyHistoryStore.getDailyMinutesMap(ctx)
+                val lastActive = dailyMap.entries.filter { it.value > 0 }.maxOfOrNull { it.key }
+                val daysSince = if (lastActive != null) {
+                    val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                    val lastMs = runCatching { fmt.parse(lastActive)?.time }.getOrNull()
+                    if (lastMs != null) ((System.currentTimeMillis() - lastMs) / 86_400_000L).toInt().coerceAtLeast(0) else 0
+                } else 0
+                val input = app.omkar.lockedin.nativeui.data.PatternDetectorInput(
+                    streakLostDaysAgo = if (today.streakDays == 0 && daysSince >= 2) daysSince else 0
+                )
+                app.omkar.lockedin.nativeui.data.PatternDetectorLogic.detectHighestPriority(input)
+            }
+        }
+        if (detectedPattern != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                    .background(AmberStreak.copy(alpha = 0.12f))
+                    .border(1.dp, AmberStreak.copy(alpha = 0.35f), RoundedCornerShape(Dimens.radiusSm))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = detectedPattern.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = {
+                    app.omkar.lockedin.nativeui.data.PatternDetectorLogic.dismissToday(ctx)
+                    patternDismissedToday = true
+                }) {
+                    Text("Got it", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+
         // Milestone H4: Burnout Meter (F4) — daily check-in + 3-day high-burnout trend card.
         val burnoutPrefs = remember(ctx) {
             ctx.getSharedPreferences(app.omkar.lockedin.nativeui.data.StudyHistoryStore.PREFS_NAME, android.content.Context.MODE_PRIVATE)

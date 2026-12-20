@@ -227,20 +227,76 @@ object DailyPyqScheduler {
             null
         }
         val reengage = RetentionLogic.reengagementCopy(daysOff)
-        val (notificationTitle, notificationBody) = regretCopy ?: reengage ?: AdaptiveNotificationLogic.contextAwareCopy(
-            dueCards = dueCards,
-            weakChapter = weakestChapter,
-            defaultTitle = baseTitle,
-            defaultBody = baseBody
-        )
+        val digestEnabled = SenseiPreferences.isDailyDigestEnabled(context)
+        val richEnabled = SenseiPreferences.isRichNotificationsEnabled(context)
+        val daysToExam = ExamCountdownLogic.daysUntilExam(StudyHistoryStore.getExamDateKey(context), today)
+        val streakNow = StreakStateProvider.load(context).current
+
+        // L11: Exam countdown milestone nudges (30d, 14d, 7d, 1d — fired once per milestone).
+        if (daysToExam != null && daysToExam in ExamNudgeLogic.MILESTONES) {
+            val examId = StudyHistoryStore.getExamDateKey(context)
+            if (ExamNudgeLogic.shouldSend(context, daysToExam, examId)) {
+                val nudge = ExamNudgeLogic.buildNudge(
+                    daysLeft = daysToExam,
+                    weakestChapter = weakestChapter ?: "your weakest chapter"
+                )
+                if (nudge != null) {
+                    val mockIntent = Intent(context, NativeMainActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        putExtra(FocusOverlayService.EXTRA_OPEN_DESTINATION, LockedInDestination.Study.route)
+                    }
+                    val mockPi = PendingIntent.getActivity(
+                        context, 1820, mockIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    val formulaIntent = Intent(context, NativeMainActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        putExtra(FocusOverlayService.EXTRA_OPEN_DESTINATION, LockedInDestination.Notes.route)
+                    }
+                    val formulaPi = PendingIntent.getActivity(
+                        context, 1821, formulaIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    val nudgeNotif = Notification.Builder(context, CHANNEL_ID)
+                        .setSmallIcon(R.mipmap.ic_launcher)
+                        .setContentTitle(nudge.title)
+                        .setContentText(nudge.body)
+                        .setStyle(Notification.BigTextStyle().bigText(nudge.body))
+                        .setContentIntent(mockPi)
+                        .addAction(Notification.Action.Builder(null, "Start mock", mockPi).build())
+                        .addAction(Notification.Action.Builder(null, "Formula Bank", formulaPi).build())
+                        .setAutoCancel(true)
+                        .build()
+                    nm.notify(NOTIFICATION_ID + daysToExam, nudgeNotif)
+                    ExamNudgeLogic.markSent(context, daysToExam, examId)
+                }
+            }
+        }
+
+        // L12: Daily Digest replaces generic daily reminder when enabled.
+        val (notificationTitle, notificationBody) = if (digestEnabled) {
+            val parts = buildList {
+                if (!weakestChapter.isNullOrBlank()) add("Weak chapter: $weakestChapter")
+                add("Due cards: $dueCards")
+                if (streakNow > 0) add("Day $streakNow · don't break it")
+                if (daysToExam != null && daysToExam in 0..30) add("Exam in ${daysToExam}d")
+            }
+            val title = if (streakNow > 0) "Day $streakNow · Daily Sensei Digest" else "Daily Sensei Digest"
+            title to parts.take(3).joinToString("\n")
+        } else {
+            regretCopy ?: reengage ?: AdaptiveNotificationLogic.contextAwareCopy(
+                dueCards = dueCards,
+                weakChapter = weakestChapter,
+                defaultTitle = baseTitle,
+                defaultBody = baseBody
+            )
+        }
 
         val openIntent = Intent(context, NativeMainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            if (todayThree) {
+            if (digestEnabled || todayThree) {
                 putExtra(FocusOverlayService.EXTRA_OPEN_DESTINATION, LockedInDestination.Focus.route)
                 putExtra(EXTRA_OPEN_TODAY, true)
             }
-            if (!todayThree) when (content.target) {
+            if (!digestEnabled && !todayThree) when (content.target) {
                 DailyNotificationTarget.PYQ_DAILY -> {
                     putExtra(FocusOverlayService.EXTRA_OPEN_DESTINATION, LockedInDestination.Study.route)
                     putExtra(EXTRA_OPEN_PYQ_DAILY, true)
@@ -261,16 +317,27 @@ object DailyPyqScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = Notification.Builder(context, CHANNEL_ID)
+        val builder = Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(notificationTitle)
             .setContentText(notificationBody)
             .setStyle(Notification.BigTextStyle().bigText(notificationBody))
             .setContentIntent(contentPi)
             .setAutoCancel(true)
-            .build()
 
-        nm.notify(NOTIFICATION_ID, notification)
+        // L13: Rich notification quick action for streak retention.
+        if (richEnabled && streakNow > 0) {
+            val focusIntent = Intent(context, NativeMainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra(FocusOverlayService.EXTRA_OPEN_DESTINATION, LockedInDestination.Focus.route)
+            }
+            val start25mPi = PendingIntent.getActivity(
+                context, 1822, focusIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(Notification.Action.Builder(null, "Start 25m", start25mPi).build())
+        }
+
+        nm.notify(NOTIFICATION_ID, builder.build())
         StudyHistoryStore.recordDailyNotificationSent(context, today)
     }
 

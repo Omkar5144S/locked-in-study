@@ -30,6 +30,7 @@ enum class AiTaskType {
     GRADE_ANSWER,
     WEAK_TOPIC_ROADMAP,
     MOCK_CALIBRATION,
+    WEEKLY_PLAN,
     VOICE_REPLY,
     GENERAL
 }
@@ -445,6 +446,7 @@ class ByokClient(
             AiTaskType.QUICK_FORMULA -> 60
             AiTaskType.CLASSIFICATION, AiTaskType.SUMMARY_TWEAK -> 100
             AiTaskType.GRADE_ANSWER, AiTaskType.MOCK_CALIBRATION -> 180
+            AiTaskType.WEEKLY_PLAN -> 200
             AiTaskType.VOICE_REPLY -> 250
             AiTaskType.ROADMAP_CHUNK -> 300
             AiTaskType.STEP_BY_STEP -> 350

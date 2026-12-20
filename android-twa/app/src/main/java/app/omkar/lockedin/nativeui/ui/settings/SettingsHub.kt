@@ -114,6 +114,7 @@ fun SettingsHub(
     var showSyllabusDialog by remember { mutableStateOf(false) }
     val driveSyncState by app.omkar.lockedin.nativeui.data.SyncRepository.uiState.collectAsStateWithLifecycle()
     var showAiAssistant by remember { mutableStateOf(false) }
+    var showSenseiSettings by remember { mutableStateOf(false) }
     var showStudyPods by remember { mutableStateOf(false) }
     var showSyllabusGapDialog by remember { mutableStateOf(false) }
     var showGoalDialog by remember { mutableStateOf(false) }
@@ -199,12 +200,12 @@ fun SettingsHub(
                 },
                 palette
             )
-            // Milestone C4: BYOK onboarding entry.
+            // Milestone L14: Sensei card (replaces "AI Assistant" title, keeps BYOK config inside).
             SettingsCard(
-                "AI Assistant",
-                if (aiKeyConnected) "Connected · encrypted on-device key" else "No key · stays encrypted on your device",
+                "Sensei",
+                if (aiKeyConnected) "Proactive plans + AI key connected" else "Weekly plans, patterns & exam nudges",
                 Icons.Rounded.Info,
-                { showAiAssistant = true },
+                { showSenseiSettings = true },
                 palette
             )
             // Milestone H1: Study Pods (F1) entry.
@@ -249,6 +250,17 @@ fun SettingsHub(
         CloudSyncDialog(
             palette = palette,
             onDismiss = { showCloudSyncDialog = false }
+        )
+    }
+    if (showSenseiSettings) {
+        SenseiSettingsDialog(
+            palette = palette,
+            aiKeyConnected = aiKeyConnected,
+            onOpenAiKeyConfig = {
+                showSenseiSettings = false
+                showAiAssistant = true
+            },
+            onDismiss = { showSenseiSettings = false }
         )
     }
     if (showAiAssistant) {
