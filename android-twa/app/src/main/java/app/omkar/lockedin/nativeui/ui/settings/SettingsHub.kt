@@ -109,6 +109,7 @@ fun SettingsHub(
     var showDiagnosticsDialog by remember { mutableStateOf(false) }
     var showSyllabusDialog by remember { mutableStateOf(false) }
     var showAiAssistant by remember { mutableStateOf(false) }
+    var showStudyPods by remember { mutableStateOf(false) }
     var showGoalDialog by remember { mutableStateOf(false) }
     var goalMinutes by remember {
         mutableStateOf(
@@ -166,6 +167,14 @@ fun SettingsHub(
                 { showAiAssistant = true },
                 palette
             )
+            // Milestone H1: Study Pods (F1) entry.
+            SettingsCard(
+                "Study Pods",
+                "Small async check-in groups (3-5 members)",
+                Icons.Rounded.Person,
+                { showStudyPods = true },
+                palette
+            )
             SettingsCard(stringResource(R.string.card_appearance), AppearanceSummary(), Icons.Rounded.Palette, onOpenAppearance, palette)
             SettingsCard(stringResource(R.string.card_notifications), NotificationsSummary(), Icons.Rounded.Notifications, onOpenNotifications, palette)
             SettingsCard(stringResource(R.string.card_data), DataSummary(), Icons.Rounded.Info, onOpenData, palette)
@@ -177,6 +186,13 @@ fun SettingsHub(
             onDismiss = { showAiAssistant = false },
             onChanged = onAiAssistantChanged
         )
+    }
+    if (showStudyPods) {
+        GlassModalBottomSheet(onDismissRequest = { showStudyPods = false }) {
+            app.omkar.lockedin.nativeui.ui.pods.StudyPodsDialogContent(
+                onDismiss = { showStudyPods = false }
+            )
+        }
     }
     // Milestone D12: weekly goal editor.
     if (showGoalDialog) {
