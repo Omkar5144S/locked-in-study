@@ -1115,13 +1115,25 @@ private fun PracticePyqView(
                     style = MaterialTheme.typography.labelSmall,
                     color = TextMuted
                 )
-                IconButton(onClick = onToggleBookmark, modifier = Modifier.size(28.dp)) {
-                    Icon(
-                        imageVector = Icons.Rounded.Bookmark,
-                        contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark question",
-                        tint = if (isBookmarked) AmberStreak else TextMuted.copy(alpha = 0.4f),
-                        modifier = Modifier.size(18.dp)
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    var showTimeline by remember(q.id) { mutableStateOf(false) }
+                    TextButton(onClick = { showTimeline = true }) {
+                        Text("History", style = MaterialTheme.typography.labelSmall)
+                    }
+                    IconButton(onClick = onToggleBookmark, modifier = Modifier.size(28.dp)) {
+                        Icon(
+                            imageVector = Icons.Rounded.Bookmark,
+                            contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark question",
+                            tint = if (isBookmarked) AmberStreak else TextMuted.copy(alpha = 0.4f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    if (showTimeline) {
+                        AttemptTimelineDialog(
+                            questionId = q.id,
+                            onDismiss = { showTimeline = false }
+                        )
+                    }
                 }
             }
             InlineMarkdownLatexText(text = q.q)
@@ -1872,4 +1884,55 @@ private fun seedWrongPyqCardsToRoom(
     container.applicationScope.launch(Dispatchers.IO) {
         runCatching { PyqWrongCardSeeder.seedWrongPyqs(context, wrongPairs) }
     }
+}
+
+/** Milestone H5: Attempt Timeline dialog (F5). */
+@Composable
+internal fun AttemptTimelineDialog(
+    questionId: String,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    var summary by remember(questionId) {
+        mutableStateOf<app.omkar.lockedin.nativeui.data.AttemptTimelineLogic.TimelineSummary?>(null)
+    }
+    LaunchedEffect(questionId) {
+        summary = withContext(Dispatchers.IO) {
+            val app = context.applicationContext as? Application
+            val attempts = app?.getContainer()?.database?.pyqAttemptEntityDao()?.getByQuestionId(questionId).orEmpty()
+            app.omkar.lockedin.nativeui.data.AttemptTimelineLogic.build(questionId, attempts)
+        }
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Attempt Timeline") },
+        text = {
+            val s = summary
+            if (s == null) {
+                Text("Loading attempts...")
+            } else if (s.rows.isEmpty()) {
+                Text("No attempts recorded yet for this question.")
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    s.headline?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = AmberStreak, fontWeight = FontWeight.SemiBold)
+                    }
+                    s.rows.take(10).forEach { row ->
+                        val age = app.omkar.lockedin.nativeui.data.AttemptTimelineLogic.formatAge(System.currentTimeMillis() - row.timestampMs)
+                        val status = if (row.correct) "Correct" else "Wrong"
+                        val secs = row.durationMs / 1000L
+                        val tag = row.mistakeTag?.let { " · $it" }.orEmpty()
+                        Text(
+                            text = "$status · ${secs}s (${row.speedBand}) · $age$tag",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (row.correct) EmeraldFocus else CrimsonAlert
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+    )
 }
