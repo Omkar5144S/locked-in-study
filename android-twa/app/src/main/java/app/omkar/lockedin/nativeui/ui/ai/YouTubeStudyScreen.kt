@@ -122,6 +122,8 @@ import app.omkar.lockedin.nativeui.ui.theme.adaptiveLayoutMetrics
 import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
 import app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale
 import coil.compose.SubcomposeAsyncImage
+import coil.request.CachePolicy
+import coil.request.ImageRequest
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener
@@ -558,8 +560,18 @@ private fun VideoFeedCard(
                 .aspectRatio(16f / 9f)
                 .background(palette.elevated)
         ) {
+            val cardContext = LocalContext.current
+            val cardThumbRequest = remember(thumbUrl) {
+                ImageRequest.Builder(cardContext)
+                    .data(thumbUrl)
+                    .size(480, 270)
+                    .crossfade(180)
+                    .memoryCachePolicy(CachePolicy.ENABLED)
+                    .diskCachePolicy(CachePolicy.ENABLED)
+                    .build()
+            }
             SubcomposeAsyncImage(
-                model = thumbUrl,
+                model = cardThumbRequest,
                 contentDescription = video.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -1199,8 +1211,18 @@ fun StudyPlayer(
                                     .clip(RoundedCornerShape(6.dp))
                                     .background(palette.elevated)
                             ) {
+                                val nextCtx = LocalContext.current
+                                val nextThumbReq = remember(next.id) {
+                                    ImageRequest.Builder(nextCtx)
+                                        .data(YouTubeStudyLogic.thumbnailUrl(next.id))
+                                        .size(208, 117)
+                                        .crossfade(150)
+                                        .memoryCachePolicy(CachePolicy.ENABLED)
+                                        .diskCachePolicy(CachePolicy.ENABLED)
+                                        .build()
+                                }
                                 SubcomposeAsyncImage(
-                                    model = YouTubeStudyLogic.thumbnailUrl(next.id),
+                                    model = nextThumbReq,
                                     contentDescription = next.title,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
