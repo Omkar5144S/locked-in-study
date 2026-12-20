@@ -293,6 +293,15 @@ object RetentionLogic {
         if (weekMinutes <= 0) {
             return "Start with one 25m focus session today"
         }
+        val hasTaggedSessions = subjectTotals.entries.any { (key, mins) ->
+            mins > 0 &&
+                !key.equals("Other focus", ignoreCase = true) &&
+                !key.equals("General", ignoreCase = true) &&
+                key.isNotBlank()
+        }
+        if (!hasTaggedSessions) {
+            return "No subject tags this week — tag sessions to see balance."
+        }
         val candidates = streamSubjects
             .map { it.trim() }
             .filter { it.isNotBlank() }
