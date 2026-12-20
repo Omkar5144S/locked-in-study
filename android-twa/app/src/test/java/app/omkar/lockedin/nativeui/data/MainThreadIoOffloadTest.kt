@@ -50,7 +50,7 @@ class MainThreadIoOffloadTest {
         val (todayMins, streak) = withContext(Dispatchers.IO) {
             StudyHistoryStore.recordSession(
                 ctx = ctx,
-                dateKey = "2026-12-19",
+                dateKey = StudyHistoryStore.todayKey(),
                 minutes = 25,
                 subject = "Maths",
                 mode = "Pomodoro"
