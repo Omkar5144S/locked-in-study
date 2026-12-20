@@ -11,7 +11,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 class StemAssetsAndWidgetsTest {
 
     @Test
-    fun all36SvgDiagramsParseAsValidXml() {
+    fun all80SvgDiagramsParseAsValidXml() {
         val candidates = listOf(
             File("src/main/assets/diagrams"),
             File("android-twa/app/src/main/assets/diagrams")
@@ -19,7 +19,7 @@ class StemAssetsAndWidgetsTest {
         val root = candidates.firstOrNull { it.isDirectory }
             ?: error("Could not locate diagrams asset folder")
         val svgs = root.walkTopDown().filter { it.isFile && it.extension == "svg" }.sortedBy { it.path }.toList()
-        assertEquals(36, svgs.size)
+        assertEquals(80, svgs.size)
         val factory = DocumentBuilderFactory.newInstance()
         for (file in svgs) {
             val builder = factory.newDocumentBuilder()

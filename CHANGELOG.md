@@ -1,3 +1,10 @@
+## [3.2.5] — 2026-12-20 (versionCode 292) — Android Test Fix
+
+### Fixed
+- Updated the diagram XML test to cover the current 80 committed SVG assets.
+
+---
+
 ## [3.2.4] — 2026-12-20 (versionCode 291) — Firestore Auth Fix
 
 ### Fixed
