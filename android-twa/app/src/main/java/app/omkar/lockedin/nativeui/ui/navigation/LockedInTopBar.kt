@@ -28,7 +28,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -194,13 +202,11 @@ fun LockedInTopBar(
                 }
             }
 
-            // Right Anchor: 3 crisp icons — Trophy (Leaderboard) + Audio (Soundscapes) + Settings
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
+            // Right Anchor: Overflow menu (Leaderboard, Soundscapes, Settings) — fits cleanly at 320dp (H-U1)
+            var showOverflow by remember { mutableStateOf(false) }
+            Box {
                 IconButton(
-                    onClick = onLeaderboardClick,
+                    onClick = { showOverflow = true },
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
@@ -208,49 +214,47 @@ fun LockedInTopBar(
                         .border(1.dp, SlateBorder, CircleShape)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.EmojiEvents,
-                        contentDescription = stringResource(R.string.cd_leaderboard),
-                        tint = AmberStreak,
-                        modifier = Modifier.size(17.dp)
+                        imageVector = Icons.Rounded.MoreVert,
+                        contentDescription = "More actions",
+                        tint = TextPrimary,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
-
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            if (isSoundscapePlaying) EmeraldDim.copy(alpha = 0.55f) else SlateSurface
-                        )
-                        .border(
-                            1.dp,
-                            if (isSoundscapePlaying) EmeraldFocus.copy(alpha = 0.7f) else SlateBorder,
-                            RoundedCornerShape(50)
-                        )
-                        .clickable(onClick = onSoundscapesClick)
-                        .padding(horizontal = 9.dp, vertical = Dimens.space2),
-                    contentAlignment = Alignment.Center
+                DropdownMenu(
+                    expanded = showOverflow,
+                    onDismissRequest = { showOverflow = false }
                 ) {
-                    if (isSoundscapePlaying) {
-                        EqualizerPulse(
-                            color = EmeraldFocus,
-                            barWidth = 2.5.dp,
-                            maxHeight = 16.dp
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.Headphones,
-                            contentDescription = stringResource(R.string.cd_soundscapes),
-                            tint = IndigoBright,
-                            modifier = Modifier.size(17.dp)
-                        )
-                    }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.cd_leaderboard)) },
+                        leadingIcon = { Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = AmberStreak) },
+                        onClick = {
+                            showOverflow = false
+                            onLeaderboardClick()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.cd_soundscapes)) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Rounded.Headphones,
+                                contentDescription = null,
+                                tint = if (isSoundscapePlaying) EmeraldFocus else IndigoBright
+                            )
+                        },
+                        onClick = {
+                            showOverflow = false
+                            onSoundscapesClick()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (isNotesTabActive) "Notebook Settings" else "Settings") },
+                        leadingIcon = { Icon(Icons.Rounded.Settings, contentDescription = null, tint = TextPrimary) },
+                        onClick = {
+                            showOverflow = false
+                            if (isNotesTabActive) onNotebookSettingsClick() else onSettingsClick()
+                        }
+                    )
                 }
-
-                NotesTabSettingsTrigger(
-                    isNotesTabActive = isNotesTabActive,
-                    onOpenNotebookSettings = onNotebookSettingsClick,
-                    onOpenGlobalSettings = onSettingsClick
-                )
             }
         }
     }
