@@ -242,6 +242,9 @@ class ByokClient(
     }
 
     fun call(provider: ByokProvider, prompt: String, systemContext: String = ""): Result<String> {
+        if (app.omkar.lockedin.nativeui.data.OfflineStateManager.isOffline.value) {
+            return Result.failure(IllegalStateException("AI unavailable — offline"))
+        }
         val key = keyStore.getKey(provider) ?: return Result.failure(ByokFailure.NoKey())
         if (isCircuitOpen()) return Result.failure(ByokFailure.CircuitOpen)
 
