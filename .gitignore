@@ -11,5 +11,4 @@ android-twa/build/
 .gradle/
 android-twa/local.properties
 android-twa/*.apk
-android-twa/app/google-services.json
 android-twa/app/src/main/assets/locked-in-study/

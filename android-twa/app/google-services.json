@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "449695129957",
+    "project_id": "my-study-project-c37cd",
+    "storage_bucket": "my-study-project-c37cd.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:449695129957:android:a583d7a063145e0404c18c",
+        "android_client_info": {
+          "package_name": "app.omkar.lockedin"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "449695129957-6c85r93qffekhqgd19e2d7gsjotk770o.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDyFinfdIp0By6zKXnM28nYgfR21XERKXk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "449695129957-6c85r93qffekhqgd19e2d7gsjotk770o.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
