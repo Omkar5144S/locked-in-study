@@ -24,7 +24,7 @@ class NotebookPageRepositoryTest {
     @Test
     fun saveAndSearchFiltersPages() = runBlocking {
         var now = 1000L
-        val repo = NotebookPageRepository(FakeDao()) { now }
+        val repo = NotebookPageRepository(FakeDao(), nowMs = { now })
         repo.savePage("Physics", "Kinematics", "v = u + at", id = "p1")
         now = 2000L
         repo.savePage("Chemistry", "Equilibrium", "Kc = [C]/[A]", id = "p2")

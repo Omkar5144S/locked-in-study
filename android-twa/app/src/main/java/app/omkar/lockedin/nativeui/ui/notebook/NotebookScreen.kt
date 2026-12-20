@@ -583,6 +583,12 @@ internal fun ProNotebookStudio(
     var showLassoMistakePicker by remember { mutableStateOf(false) }
     var showLassoCardDialog by remember { mutableStateOf(false) }
     var showDiagramBrowser by remember { mutableStateOf(false) }
+    var insertedDiagramAssetPath by remember(activeNoteId) {
+        mutableStateOf(
+            context.getSharedPreferences("lockedin_notebook_diagrams_v1", android.content.Context.MODE_PRIVATE)
+                .getString("diag_${activeNoteId}", null)
+        )
+    }
     var lassoCardDraftFront by remember { mutableStateOf("") }
     var lassoCardDraftBack by remember { mutableStateOf("") }
     var lassoCardDraftStrokeIds by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -3773,13 +3779,49 @@ internal fun ProNotebookStudio(
                     app.omkar.lockedin.nativeui.ui.stem.DiagramBrowserScreen(
                         onSelectDiagram = { diagram ->
                             showDiagramBrowser = false
+                            insertedDiagramAssetPath = diagram.assetPath
+                            context.getSharedPreferences("lockedin_notebook_diagrams_v1", android.content.Context.MODE_PRIVATE)
+                                .edit().putString("diag_${activeNoteId}", diagram.assetPath).apply()
                             android.widget.Toast.makeText(
                                 context,
-                                "Selected diagram: ${diagram.title}",
+                                "Inserted diagram: ${diagram.title}",
                                 android.widget.Toast.LENGTH_SHORT
                             ).show()
                         },
                         onDismiss = { showDiagramBrowser = false }
+                    )
+                }
+            }
+            insertedDiagramAssetPath?.takeIf { it.isNotBlank() }?.let { assetPath ->
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 72.dp, end = 12.dp)
+                        .size(width = 180.dp, height = 116.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xE60F172A))
+                        .border(1.dp, IndigoBright.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                ) {
+                    coil.compose.AsyncImage(
+                        model = coil.request.ImageRequest.Builder(context)
+                            .data("file:///android_asset/$assetPath")
+                            .decoderFactory(coil.decode.SvgDecoder.Factory())
+                            .build(),
+                        contentDescription = "Inserted diagram",
+                        modifier = Modifier.fillMaxSize().padding(6.dp)
+                    )
+                    Text(
+                        text = "×",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(4.dp)
+                            .clickable {
+                                insertedDiagramAssetPath = null
+                                context.getSharedPreferences("lockedin_notebook_diagrams_v1", android.content.Context.MODE_PRIVATE)
+                                    .edit().remove("diag_${activeNoteId}").apply()
+                            }
                     )
                 }
             }
