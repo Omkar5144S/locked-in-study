@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.PersistentCacheSettings
 import com.google.firebase.firestore.SetOptions
@@ -278,8 +279,13 @@ object FirestoreSyncManager {
         prefs(context).getBoolean(KEY_MIGRATION_V1_DONE, false)
 
     fun canSync(context: Context): Boolean =
-        FirestoreConflictEngine.canSync(AccountMigrationManager.getFirebaseUid(context)) &&
-            !AccountMigrationManager.isGuestMode(context)
+        resolveSyncUid(FirebaseAuth.getInstance().currentUser?.uid, AccountMigrationManager.isGuestMode(context)) != null
+
+    internal fun resolveSyncUid(firebaseAuthUid: String?, isGuest: Boolean): String? =
+        firebaseAuthUid?.trim()?.takeIf { it.isNotEmpty() && !isGuest }
+
+    internal const val FIREBASE_AUTH_REQUIRED_MESSAGE =
+        "Firebase Auth not signed in — sign in again"
 
     private fun firestoreOrNull(): FirebaseFirestore? = runCatching {
         val db = FirebaseFirestore.getInstance()
@@ -300,8 +306,8 @@ object FirestoreSyncManager {
 
     fun startMetaListener(context: Context) {
         val ctx = context.applicationContext
-        val uid = AccountMigrationManager.getFirebaseUid(ctx).trim()
-        if (uid.isBlank() || AccountMigrationManager.isGuestMode(ctx)) {
+        val uid = resolveSyncUid(FirebaseAuth.getInstance().currentUser?.uid, AccountMigrationManager.isGuestMode(ctx))
+        if (uid == null) {
             stopMetaListener()
             return
         }
@@ -333,7 +339,7 @@ object FirestoreSyncManager {
         val ctx = context.applicationContext
         val p = prefs(ctx)
         val email = AccountMigrationManager.getSignedInEmail(ctx).trim()
-        val uid = AccountMigrationManager.getFirebaseUid(ctx).trim()
+        val uid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
         val lastSync = p.getLong(KEY_LAST_SYNC_MS, 0L)
         val autoSync = p.getBoolean(KEY_AUTO_SYNC, true)
         val isOnline = !OfflineStateManager.isOffline.value
@@ -341,7 +347,7 @@ object FirestoreSyncManager {
 
         val (kind, msg) = when {
             uid.isBlank() || AccountMigrationManager.isGuestMode(ctx) ->
-                DriveSyncStatusKind.NOT_SIGNED_IN to "Sign in to enable Firestore sync"
+                DriveSyncStatusKind.ERROR to FIREBASE_AUTH_REQUIRED_MESSAGE
             current.kind == DriveSyncStatusKind.SYNCING ->
                 DriveSyncStatusKind.SYNCING to "Syncing..."
             !isOnline ->
@@ -357,6 +363,7 @@ object FirestoreSyncManager {
             lastSyncAtMs = lastSync,
             pendingQueueSize = 0,
             signedInEmail = email,
+            firebaseAuthUid = uid,
             message = msg,
             conflict = null
         )
@@ -408,11 +415,14 @@ object FirestoreSyncManager {
         @Suppress("UNUSED_PARAMETER") userInitiated: Boolean = true
     ): Result<String> = withContext(Dispatchers.IO) {
         val ctx = context.applicationContext
-        val uid = AccountMigrationManager.getFirebaseUid(ctx).trim()
-        if (!FirestoreConflictEngine.canSync(uid) || AccountMigrationManager.isGuestMode(ctx)) {
-            refreshUiState(ctx)
-            return@withContext Result.failure(IllegalStateException("Sign in required for Firestore sync"))
+        val uid = resolveSyncUid(FirebaseAuth.getInstance().currentUser?.uid, AccountMigrationManager.isGuestMode(ctx))
+        android.util.Log.d("SyncAuth", "uid=${uid ?: "null"} project=${com.google.firebase.FirebaseApp.getInstance().options.projectId}")
+        if (uid == null) {
+            val message = FIREBASE_AUTH_REQUIRED_MESSAGE
+            _uiState.value = _uiState.value.copy(kind = DriveSyncStatusKind.ERROR, message = message)
+            return@withContext Result.failure(IllegalStateException(message))
         }
+        AccountMigrationManager.setFirebaseUid(ctx, uid)
         val db = firestoreOrNull()
             ?: return@withContext Result.failure(IllegalStateException("Firestore unavailable"))
 
@@ -511,10 +521,13 @@ object FirestoreSyncManager {
 
     suspend fun forceRedownloadFromCloud(context: Context): Result<String> = withContext(Dispatchers.IO) {
         val ctx = context.applicationContext
-        val uid = AccountMigrationManager.getFirebaseUid(ctx).trim()
-        if (!FirestoreConflictEngine.canSync(uid) || AccountMigrationManager.isGuestMode(ctx)) {
-            return@withContext Result.failure(IllegalStateException("Sign in required"))
+        val uid = resolveSyncUid(FirebaseAuth.getInstance().currentUser?.uid, AccountMigrationManager.isGuestMode(ctx))
+        if (uid == null) {
+            val message = FIREBASE_AUTH_REQUIRED_MESSAGE
+            _uiState.value = _uiState.value.copy(kind = DriveSyncStatusKind.ERROR, message = message)
+            return@withContext Result.failure(IllegalStateException(message))
         }
+        AccountMigrationManager.setFirebaseUid(ctx, uid)
         val db = firestoreOrNull()
             ?: return@withContext Result.failure(IllegalStateException("Firestore unavailable"))
 

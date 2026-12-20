@@ -4,6 +4,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -150,6 +151,19 @@ class FirestoreSyncTest {
         assertFalse(FirestoreConflictEngine.canSync(""))
         assertFalse(FirestoreConflictEngine.canSync("   "))
         assertTrue(FirestoreConflictEngine.canSync("uid_abc123"))
+    }
+
+    @Test
+    fun syncUidUsesFirebaseAuthUidAndRejectsMissingSession() {
+        // The SDK UID is the exact value passed into users/{uid}; a cached/email UID cannot
+        // enter this resolver because syncNow only supplies FirebaseAuth.currentUser?.uid.
+        assertEquals("firebase_sdk_uid", FirestoreSyncManager.resolveSyncUid(" firebase_sdk_uid ", false))
+        assertNull(FirestoreSyncManager.resolveSyncUid(null, false))
+        assertNull(FirestoreSyncManager.resolveSyncUid("firebase_sdk_uid", true))
+        assertEquals(
+            "Firebase Auth not signed in — sign in again",
+            FirestoreSyncManager.FIREBASE_AUTH_REQUIRED_MESSAGE
+        )
     }
 
     @Test

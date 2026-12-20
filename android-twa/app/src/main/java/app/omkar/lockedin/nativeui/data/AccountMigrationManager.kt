@@ -232,22 +232,32 @@ object AccountMigrationManager {
         }
         PresenceAuth.storeSession(context, response)
         val localId = response.optString("localId", "").trim()
-        var firebaseUid = localId
-        if (isIdToken) {
-            // Wire Firebase SDK auth session for Firestore security rules (`request.auth.uid`).
-            val sdkUid = runCatching {
-                suspendCancellableCoroutine<String> { cont ->
-                    FirebaseAuth.getInstance()
-                        .signInWithCredential(GoogleAuthProvider.getCredential(token.trim(), null))
-                        .addOnSuccessListener { res ->
-                            cont.resume(res.user?.uid.orEmpty())
-                        }
-                        .addOnFailureListener {
-                            cont.resume("")
-                        }
-                }
-            }.getOrDefault("")
-            if (sdkUid.isNotBlank()) firebaseUid = sdkUid
+        // The Identity authorization flow currently returns a Google access token. Firebase
+        // SDK must also own the session so Firestore attaches request.auth to every request.
+        val firebaseCredential = if (isIdToken) {
+            GoogleAuthProvider.getCredential(token.trim(), null)
+        } else {
+            GoogleAuthProvider.getCredential(null, token.trim())
+        }
+        val firebaseUid = try {
+            suspendCancellableCoroutine<String> { cont ->
+                FirebaseAuth.getInstance().signInWithCredential(firebaseCredential)
+                    .addOnSuccessListener { result ->
+                        val uid = result.user?.uid.orEmpty()
+                        if (uid.isBlank()) cont.resumeWith(Result.failure(IllegalStateException("Firebase sign-in returned no user.")))
+                        else cont.resume(uid)
+                    }
+                    .addOnFailureListener { error ->
+                        if (cont.isActive) cont.resumeWith(Result.failure(error))
+                    }
+            }
+        } catch (error: Exception) {
+            return@withContext Result.failure(
+                IllegalStateException("Firebase authentication failed: ${error.localizedMessage ?: "sign in again"}", error)
+            )
+        }
+        if (localId.isNotBlank() && localId != firebaseUid) {
+            android.util.Log.w("SyncAuth", "Auth UID mismatch REST=$localId SDK=$firebaseUid; using SDK UID")
         }
         context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit()
             .putString(KEY_SIGNED_IN_EMAIL, response.optString("email", ""))
@@ -318,7 +328,27 @@ object AccountMigrationManager {
             return@withContext Result.failure(IllegalStateException(mapFirebaseAuthError(msg)))
         }
         PresenceAuth.storeSession(context, resp)
-        context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit { putString(KEY_SIGNED_IN_EMAIL, cleanEmail); putBoolean(KEY_IS_GUEST, false); putBoolean(KEY_ONBOARDING_DISMISSED, true) }
+        val firebaseUser = try {
+            suspendCancellableCoroutine<com.google.firebase.auth.FirebaseUser> { cont ->
+                FirebaseAuth.getInstance().signInWithEmailAndPassword(cleanEmail, password)
+                    .addOnSuccessListener { result ->
+                        val user = result.user
+                        if (user == null) cont.resumeWith(Result.failure(IllegalStateException("Firebase sign-in returned no user.")))
+                        else cont.resume(user)
+                    }
+                    .addOnFailureListener { error ->
+                        if (cont.isActive) cont.resumeWith(Result.failure(error))
+                    }
+            }
+        } catch (error: Exception) {
+            return@withContext Result.failure(IllegalStateException("Firebase authentication failed: ${error.localizedMessage ?: "sign in again"}", error))
+        }
+        context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit {
+            putString(KEY_SIGNED_IN_EMAIL, cleanEmail)
+            putString(KEY_FIREBASE_UID, firebaseUser.uid)
+            putBoolean(KEY_IS_GUEST, false)
+            putBoolean(KEY_ONBOARDING_DISMISSED, true)
+        }
         // Link or sign-in succeeded: merge local guest progress into the account, never the
         // other way round, then keep the account document up to date.
         AccountSyncManager.onSignedIn(context)

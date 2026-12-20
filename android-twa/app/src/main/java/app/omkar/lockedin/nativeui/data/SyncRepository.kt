@@ -71,6 +71,7 @@ data class DriveSyncUiState(
     val lastSyncAtMs: Long = 0L,
     val pendingQueueSize: Int = 0,
     val signedInEmail: String = "",
+    val firebaseAuthUid: String = "",
     val message: String = "Not signed in",
     val conflict: SyncConflictInfo? = null,
     val lastPayloadBytes: Long = 0L,

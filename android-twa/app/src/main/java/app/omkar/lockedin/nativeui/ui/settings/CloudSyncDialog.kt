@@ -127,6 +127,13 @@ fun CloudSyncDialog(
                         color = palette.textSecondary
                     )
                 }
+                Text(
+                    text = state.firebaseAuthUid.takeIf { it.isNotBlank() }
+                        ?.let { "Firebase Auth UID: $it" }
+                        ?: "Firebase Auth UID: no Firebase Auth session — sign in again",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (state.firebaseAuthUid.isBlank()) CrimsonAlert else palette.textSecondary
+                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),

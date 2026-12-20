@@ -1,3 +1,12 @@
+## [3.2.4] — 2026-12-20 (versionCode 291) — Firestore Auth Fix
+
+### Fixed
+- Google access-token sign-in now establishes and awaits a Firebase SDK auth session before reporting success; password sign-in does the same.
+- Firestore sync and restore now use only `FirebaseAuth.currentUser.uid`, stop with a visible sign-in error when the SDK session is missing, and log UID/project diagnostics.
+- Cloud Sync displays the active Firebase Auth UID. Added coverage for SDK UID selection and missing-session rejection.
+
+---
+
 ## [3.2.3] — 2026-12-20 (versionCode 290) — Milestone O
 
 ### Added
