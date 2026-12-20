@@ -248,6 +248,7 @@ fun FocusHomeScreen(
     onResumeFromChip: (String, Int) -> Unit = { _, _ -> },
     onAcceptGraceResume: () -> Unit = {},
     onDismissGraceResume: () -> Unit = {},
+    hasByokKey: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
@@ -316,7 +317,7 @@ fun FocusHomeScreen(
     var pillDialogTitle by remember { mutableStateOf<String?>(null) }
     var pillResultText by remember { mutableStateOf<String?>(null) }
     var pillLoading by remember { mutableStateOf(false) }
-    var pillHasByok by remember { mutableStateOf(false) }
+    val pillHasByok = hasByokKey
     var explainChapterTitle by remember { mutableStateOf<String?>(null) }
     var explainChapterBody by remember { mutableStateOf<String?>(null) }
     var explainChapterLoading by remember { mutableStateOf(false) }
@@ -328,12 +329,6 @@ fun FocusHomeScreen(
     val pillScope = rememberCoroutineScope()
     val pillContainer = remember(context) {
         (context.applicationContext as? app.omkar.lockedin.Application)?.getContainer()
-    }
-
-    LaunchedEffect(uiState.sessionId, uiState.isRunning) {
-        pillHasByok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { pillContainer?.aiKeyStore?.hasAnyKey() == true }.getOrDefault(false)
-        }
     }
 
     LaunchedEffect(uiState.sessionJustCompleted) {

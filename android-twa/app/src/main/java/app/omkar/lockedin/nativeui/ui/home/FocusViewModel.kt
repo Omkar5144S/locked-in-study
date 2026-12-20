@@ -306,6 +306,18 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(loadInitialState())
     val uiState: StateFlow<FocusUiState> = _uiState.asStateFlow()
 
+    // Milestone E H2: cached BYOK key availability so FocusHomeScreen has no 1-frame LaunchedEffect lag.
+    private val _hasByokKey = MutableStateFlow(false)
+    val hasByokKey: StateFlow<Boolean> = _hasByokKey.asStateFlow()
+
+    fun refreshByokKeyState() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val container = (getApplication<Application>() as? app.omkar.lockedin.Application)?.getContainer()
+            val present = runCatching { container?.aiKeyStore?.hasAnyKey() == true }.getOrDefault(false)
+            _hasByokKey.value = present
+        }
+    }
+
     /**
      * Milestone C2: projection without ticking fields, collected at the activity root so
      * per-second timer updates do not recompose the whole shell/navigation.
@@ -338,6 +350,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         refreshToday()
+        refreshByokKeyState()
         viewModelScope.launch(Dispatchers.Main) { applyStreakFreezeMissedDay() }
         prefs.registerOnSharedPreferenceChangeListener(todayPrefsListener)
         viewModelScope.launch {

@@ -700,8 +700,10 @@ class NativeMainActivity : ComponentActivity() {
                                 LockedInDestination.Focus -> {
                                 // Milestone C2: full ticking state is collected only inside Focus destination.
                                 val focusUiState by focusViewModel.uiState.collectAsStateWithLifecycle()
+                                val hasByokKey by focusViewModel.hasByokKey.collectAsStateWithLifecycle()
                                 FocusHomeScreen(
                                     uiState = focusUiState,
+                                    hasByokKey = hasByokKey,
                                     economyState = economyState,
                                     microGoal = workspaceState.microGoal,
                                     today = focusUiState.today,
