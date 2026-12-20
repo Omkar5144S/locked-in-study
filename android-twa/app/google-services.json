@@ -14,6 +14,22 @@
       },
       "oauth_client": [
         {
+          "client_id": "449695129957-61kp3qok9aoukln2n94hm66nmo9kski2.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.omkar.lockedin",
+            "certificate_hash": "eba4f3cfa837d7c2e3502f0a73bcf2349957b49e"
+          }
+        },
+        {
+          "client_id": "449695129957-i82ebg59d0jrkr6hnb3a2tdfu1a17d1n.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.omkar.lockedin",
+            "certificate_hash": "21034d3ab3a5689877b476f8c0a7c7188a8e3645"
+          }
+        },
+        {
           "client_id": "449695129957-6c85r93qffekhqgd19e2d7gsjotk770o.apps.googleusercontent.com",
           "client_type": 3
         }
