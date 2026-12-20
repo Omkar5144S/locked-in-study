@@ -60,7 +60,7 @@ fun LockedInBase(
 @Composable
 fun LockedInRaised(
     modifier: Modifier = Modifier,
-    radius: Dp = Dimens.radiusMd,
+    radius: Dp = 16.dp,
     active: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
