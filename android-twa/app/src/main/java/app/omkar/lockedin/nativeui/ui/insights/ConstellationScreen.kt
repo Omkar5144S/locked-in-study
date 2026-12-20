@@ -525,7 +525,12 @@ fun ConstellationScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${chap.subject} • ${chap.totalQuestions} PYQs • ${chap.unresolvedMistakes} mistakes",
+                            text = buildString {
+                                append("${chap.subject} • ${chap.totalQuestions} PYQs")
+                                if (chap.unresolvedMistakes > 0) {
+                                    append(" • ${chap.unresolvedMistakes} ${if (chap.unresolvedMistakes == 1) "mistake" else "mistakes"}")
+                                }
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary
                         )
