@@ -1042,6 +1042,11 @@ private fun PracticePyqView(
     var hintLevel by remember(q.id) { mutableStateOf(HintLadderLogic.Level.L1) }
     var hintText by remember(q.id) { mutableStateOf<String?>(null) }
     var hintLoading by remember(q.id) { mutableStateOf(false) }
+    // Milestone E8: AI-graded written answer state.
+    var showGradeDialog by remember(q.id) { mutableStateOf(false) }
+    var gradeDraft by remember(q.id) { mutableStateOf("") }
+    var gradeLoading by remember(q.id) { mutableStateOf(false) }
+    var gradeResultText by remember(q.id) { mutableStateOf<String?>(null) }
 
     val speedTier = SpeedAccuracyDotLogic.tierFor(answerTimeMs ?: -1L)
     val speedColor = SpeedAccuracyDotLogic.colorFor(speedTier)
@@ -1201,6 +1206,62 @@ private fun PracticePyqView(
                             Text(currentHint, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
                         }
                     }
+                }
+                val isWrongAttempt = selectedOption != null && selectedOption != q.ans
+                val showGradeTrigger = (isWrongAttempt || (hintVisible && hintLevel == HintLadderLogic.Level.L3)) &&
+                    (container?.aiKeyStore?.hasAnyKey() == true)
+                if (showGradeTrigger) {
+                    TextButton(onClick = { showGradeDialog = true }) {
+                        Text("Grade my answer", style = MaterialTheme.typography.labelSmall, color = IndigoBright)
+                    }
+                }
+                if (showGradeDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showGradeDialog = false },
+                        title = { Text("Grade my answer") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = gradeDraft,
+                                    onValueChange = { gradeDraft = it },
+                                    label = { Text("Your explanation") },
+                                    minLines = 3
+                                )
+                                if (gradeLoading) {
+                                    Text("Grading...", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                                } else {
+                                    gradeResultText?.let {
+                                        Text(it, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(
+                                enabled = gradeDraft.isNotBlank() && !gradeLoading,
+                                onClick = {
+                                    gradeLoading = true
+                                    hintScope.launch {
+                                        val res = withContext(Dispatchers.IO) {
+                                            val sysCtx = runCatching { container?.studentContextRepository?.asSystemContext().orEmpty() }.getOrDefault("")
+                                            container?.byokClient?.callGradeAnswer(q.q, q.solution, gradeDraft, sysCtx)
+                                        }
+                                        val ai = res?.getOrNull()
+                                        gradeResultText = if (!ai.isNullOrBlank()) {
+                                            ai
+                                        } else {
+                                            val fb = app.omkar.lockedin.nativeui.data.GradeAnswerLogic.localFallbackGrade(q.solution, gradeDraft)
+                                            "Score: ${fb.score}/5 (offline)\n${fb.feedback}"
+                                        }
+                                        gradeLoading = false
+                                    }
+                                }
+                            ) { Text("Grade") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showGradeDialog = false }) { Text("Close") }
+                        }
+                    )
                 }
             }
         }

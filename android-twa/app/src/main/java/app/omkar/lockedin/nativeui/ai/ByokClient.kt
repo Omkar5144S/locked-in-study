@@ -118,6 +118,21 @@ class ByokClient(
         )
     }
 
+    /** Milestone E8: AI-graded written explanation on a PYQ question. */
+    fun callGradeAnswer(
+        question: String,
+        solution: String,
+        userAnswer: String,
+        studentContext: String = ""
+    ): Result<String> {
+        val provider = keyStore.activeProvider() ?: return Result.failure(ByokFailure.NoKey())
+        return call(
+            provider,
+            app.omkar.lockedin.nativeui.data.GradeAnswerLogic.prompt(question, solution, userAnswer),
+            app.omkar.lockedin.nativeui.data.CheckStepLogic.systemContext(studentContext)
+        )
+    }
+
     /** Milestone D8: focus/avoid suggestion from the AI, parsed into a typed result. */
     fun callSessionStarter(studentContext: String = ""): Result<app.omkar.lockedin.nativeui.data.StarterSuggestion> {
         val provider = keyStore.activeProvider() ?: return Result.failure(ByokFailure.NoKey())
