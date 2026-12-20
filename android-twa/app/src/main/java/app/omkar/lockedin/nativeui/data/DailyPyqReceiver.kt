@@ -210,8 +210,25 @@ object DailyPyqScheduler {
         val daysOff = if (!lastOpened.isNullOrBlank()) {
             RetentionLogic.daysBetween(lastOpened, today)
         } else 0
+        val regretPrefs = context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
+        val regretKey = RegretNudgeLogic.prefKey(today)
+        val historyDayCount = dailyMap.count { it.value > 0 }
+        val streakAlreadyBroken = currentStreak <= 0 && yesterdayMinutes == 0
+        val regretCopy = if (
+            RegretNudgeLogic.shouldFire(
+                yesterdayMinutes = yesterdayMinutes,
+                historyDayCount = historyDayCount,
+                streakAlreadyBroken = streakAlreadyBroken,
+                alreadySentToday = regretPrefs.getBoolean(regretKey, false)
+            )
+        ) {
+            regretPrefs.edit().putBoolean(regretKey, true).apply()
+            RegretNudgeLogic.regretNudgeCopy(daysOff)
+        } else {
+            null
+        }
         val reengage = RetentionLogic.reengagementCopy(daysOff)
-        val (notificationTitle, notificationBody) = reengage ?: AdaptiveNotificationLogic.contextAwareCopy(
+        val (notificationTitle, notificationBody) = regretCopy ?: reengage ?: AdaptiveNotificationLogic.contextAwareCopy(
             dueCards = dueCards,
             weakChapter = weakestChapter,
             defaultTitle = baseTitle,
