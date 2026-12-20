@@ -187,7 +187,7 @@ fun LeaderboardSheet(
                         Column(horizontalAlignment = Alignment.End) {
                             Text(stringResource(R.string.lb_pts, self.points), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = AmberStreak)
                             Text(
-                                text = "${self.minutes}m • ${self.phoneDownMinutes}m 1.5x",
+                                text = "${self.minutes}m focus · ${self.phoneDownMinutes} bonus",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = EmeraldFocus
                             )
