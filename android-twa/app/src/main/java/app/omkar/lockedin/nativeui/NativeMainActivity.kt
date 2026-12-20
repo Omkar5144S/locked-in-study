@@ -1248,7 +1248,7 @@ class NativeMainActivity : ComponentActivity() {
                                 .align(androidx.compose.ui.Alignment.BottomEnd)
                                 .padding(
                                     end = companionDockEnd,
-                                    bottom = companionDockBottom
+                                    bottom = maxOf(companionDockBottom, 100.dp)
                                 ),
                             onDoubleTap = { showStoreSheet = true }
                         )
@@ -1874,7 +1874,7 @@ class NativeMainActivity : ComponentActivity() {
                                 .align(Alignment.BottomEnd)
                                 .padding(
                                     end = 16.dp,
-                                    bottom = if (isLandscape) 16.dp else 92.dp
+                                    bottom = if (isLandscape) 40.dp else 92.dp
                                 )
                         )
                     }
