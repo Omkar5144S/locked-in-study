@@ -226,6 +226,11 @@ class NativeMainActivity : ComponentActivity() {
         if (intent?.getBooleanExtra(DailyPyqScheduler.EXTRA_OPEN_TODAY, false) == true) {
             pendingRouteFromIntent = LockedInDestination.Focus.route
         }
+        if (intent?.getBooleanExtra(app.omkar.lockedin.TodaysThreeWidgetProvider.EXTRA_START_25M, false) == true) {
+            pendingRouteFromIntent = LockedInDestination.Focus.route
+            val currentMin = (focusViewModel.uiState.value.totalDurationMs / 60_000L).toInt()
+            if (currentMin != 25) focusViewModel.adjustDurationMinutes(25 - currentMin)
+        }
         if (intent?.getBooleanExtra(app.omkar.lockedin.nativeui.data.ReviewReminderScheduler.EXTRA_OPEN_REVIEW_HUB, false) == true) {
             pendingRouteFromIntent = LockedInDestination.Study.route
             openReviewHubTrigger++
@@ -1908,6 +1913,11 @@ class NativeMainActivity : ComponentActivity() {
         }
         if (intent.getBooleanExtra(DailyPyqScheduler.EXTRA_OPEN_TODAY, false)) {
             pendingRouteFromIntent = LockedInDestination.Focus.route
+        }
+        if (intent.getBooleanExtra(app.omkar.lockedin.TodaysThreeWidgetProvider.EXTRA_START_25M, false)) {
+            pendingRouteFromIntent = LockedInDestination.Focus.route
+            val currentMin = (focusViewModel.uiState.value.totalDurationMs / 60_000L).toInt()
+            if (currentMin != 25) focusViewModel.adjustDurationMinutes(25 - currentMin)
         }
         app.omkar.lockedin.nativeui.ui.rooms.PodLogic.parsePodDeepLink(intent.dataString)?.let { podCode ->
             roomsViewModel.updateJoinCode(podCode)

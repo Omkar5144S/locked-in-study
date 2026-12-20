@@ -240,6 +240,7 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="app.omkar.lockedin.ACTION_TODAYS_THREE_WIDGET_REFRESH" />
+                <action android:name="app.omkar.lockedin.ACTION_TODAYS_THREE_LOG_25M" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>

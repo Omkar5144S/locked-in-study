@@ -22,8 +22,22 @@
             android:layout_height="wrap_content" />
 
         <Button
+            android:id="@+id/widget_todays_log_25m"
+            android:text="+25m"
+            android:textColor="#F8FAFC"
+            android:backgroundTint="#334155"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:paddingLeft="8dp"
+            android:paddingRight="8dp"
+            android:layout_marginEnd="6dp"
+            android:minHeight="32dp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <Button
             android:id="@+id/widget_todays_quick_focus"
-            android:text="Quick Focus"
+            android:text="Start"
             android:textColor="#070B14"
             android:backgroundTint="#34D399"
             android:textSize="11sp"

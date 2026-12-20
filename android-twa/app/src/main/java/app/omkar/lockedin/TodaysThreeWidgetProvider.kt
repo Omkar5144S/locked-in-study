@@ -26,6 +26,19 @@ class TodaysThreeWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent?) {
         super.onReceive(context, intent)
         val action = intent?.action ?: return
+        if (action == ACTION_LOG_25M) {
+            val pendingResult = goAsync()
+            val appCtx = context.applicationContext
+            widgetScope.launch {
+                try {
+                    log25mSession(appCtx)
+                    updateAll(appCtx)
+                } finally {
+                    pendingResult.finish()
+                }
+            }
+            return
+        }
         if (action == ACTION_REFRESH ||
             action == Intent.ACTION_BOOT_COMPLETED ||
             action == "android.intent.action.QUICKBOOT_POWERON"
@@ -57,9 +70,22 @@ class TodaysThreeWidgetProvider : AppWidgetProvider() {
 
     companion object {
         const val ACTION_REFRESH = "app.omkar.lockedin.ACTION_TODAYS_THREE_WIDGET_REFRESH"
+        const val ACTION_LOG_25M = "app.omkar.lockedin.ACTION_TODAYS_THREE_LOG_25M"
+        const val EXTRA_START_25M = "extra_start_25m"
         private const val REQUEST_CODE_OPEN_TODAY = 7110
         private const val REQUEST_CODE_QUICK_FOCUS = 7111
+        private const val REQUEST_CODE_LOG_25M = 7112
         private val widgetScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+        /** Milestone E3: logs a completed 25m sprint from the widget "+25m" action. */
+        internal fun log25mSession(
+            context: Context,
+            recorder: (Context, Int, String, String) -> Unit = { ctx, mins, subj, mode ->
+                StudyHistoryStore.recordSession(ctx = ctx, minutes = mins, subject = subj, mode = mode)
+            }
+        ) {
+            recorder(context, 25, "Focus", "Pomodoro")
+        }
 
         fun formatMissionLines(missions: List<DailyMissionEngine.Mission>): List<String> {
             if (missions.isEmpty()) {
@@ -130,12 +156,23 @@ class TodaysThreeWidgetProvider : AppWidgetProvider() {
 
             val quickFocusIntent = Intent(context, NativeMainActivity::class.java).apply {
                 putExtra("start_focus", true)
+                putExtra(EXTRA_START_25M, true)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
             val quickFocusPi = PendingIntent.getActivity(
                 context,
                 REQUEST_CODE_QUICK_FOCUS,
                 quickFocusIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            val log25mIntent = Intent(context, TodaysThreeWidgetProvider::class.java).apply {
+                action = ACTION_LOG_25M
+            }
+            val log25mPi = PendingIntent.getBroadcast(
+                context,
+                REQUEST_CODE_LOG_25M,
+                log25mIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
@@ -146,6 +183,7 @@ class TodaysThreeWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.widget_mission_3, lines[2])
                 views.setOnClickPendingIntent(R.id.widget_todays_three_root, openTodayPi)
                 views.setOnClickPendingIntent(R.id.widget_todays_quick_focus, quickFocusPi)
+                views.setOnClickPendingIntent(R.id.widget_todays_log_25m, log25mPi)
                 manager.updateAppWidget(id, views)
             }
         }
