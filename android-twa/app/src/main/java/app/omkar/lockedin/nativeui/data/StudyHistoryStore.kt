@@ -353,6 +353,7 @@ object StudyHistoryStore {
      */
     private fun notifyCloudSync(ctx: Context) {
         runCatching { AccountSyncManager.requestSync(ctx) }
+        runCatching { SyncRepository.notifyLocalWrite(ctx, "study_history") }
     }
 
     fun todayKey(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())

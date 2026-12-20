@@ -104,7 +104,9 @@ object SyncSerializer {
         "session_templates",
         "student_context",
         "bookmarks",
-        "lecture_recordings"
+        "lecture_checkpoints",
+        "lecture_recordings",
+        "revision_decks"
     )
 
     val SYNCED_PREF_EXACT_KEYS: Set<String> = setOf(
@@ -121,7 +123,9 @@ object SyncSerializer {
         "daily_digest_enabled",
         "onboarding_completed",
         "onboarding_auth_dismissed",
-        "session_templates_json"
+        "session_templates_json",
+        FocusGoalLogic.PREFS_KEY_MINUTES,
+        FocusGoalLogic.PREFS_KEY_MODE
     )
 
     fun isPrefKeySyncable(key: String): Boolean {
@@ -659,7 +663,7 @@ object SyncRepository {
                     ?: error("No lockedin_sync.json found in Drive appDataFolder.")
                 val cloudJson = downloadFileContent(ctx, token, remoteMeta.first)
                 val cloudPayload = SyncSerializer.deserialize(cloudJson)
-                applyPayloadToLocalPrefs(ctx, cloudPayload)
+                applyPayloadToLocalPrefs(ctx, cloudPayload, replaceRoom = true)
                 val now = System.currentTimeMillis()
                 prefs(ctx).edit {
                     putLong(KEY_LAST_SYNC_MS, now)
@@ -695,7 +699,7 @@ object SyncRepository {
         }
     }
 
-    private fun buildLocalPayload(context: Context, updatedAtMs: Long): SyncPayload {
+    private suspend fun buildLocalPayload(context: Context, updatedAtMs: Long): SyncPayload {
         val focusPrefs = context.getSharedPreferences(PREFS_FOCUS, Context.MODE_PRIVATE)
         val filteredPrefs = SyncSerializer.filterSyncablePrefs(focusPrefs.all)
         val streakDays = StreakStateProvider.load(context).current
@@ -714,6 +718,9 @@ object SyncRepository {
         val data = linkedMapOf<String, List<SyncEntityRecord>>(
             "streak_state" to listOf(streakRecord)
         )
+        runCatching {
+            data.putAll(SyncRoomBridge.exportAll(context, fallbackUpdatedAtMs = updatedAtMs))
+        }
         return SyncPayload(
             version = SyncSerializer.SCHEMA_VERSION,
             exportedAtMs = System.currentTimeMillis(),
@@ -723,7 +730,11 @@ object SyncRepository {
         )
     }
 
-    private fun applyPayloadToLocalPrefs(context: Context, payload: SyncPayload) {
+    private suspend fun applyPayloadToLocalPrefs(
+        context: Context,
+        payload: SyncPayload,
+        replaceRoom: Boolean = false
+    ) {
         val focusPrefs = context.getSharedPreferences(PREFS_FOCUS, Context.MODE_PRIVATE)
         focusPrefs.edit {
             for ((key, value) in SyncSerializer.filterSyncablePrefs(payload.prefs)) {
@@ -736,6 +747,9 @@ object SyncRepository {
                     is String -> putString(key, value)
                 }
             }
+        }
+        runCatching {
+            SyncRoomBridge.applyAll(context, payload, replace = replaceRoom)
         }
     }
 

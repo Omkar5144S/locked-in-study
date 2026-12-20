@@ -17,6 +17,8 @@ class NotebookPageRepositoryTest {
                     it.subject.contains(query, ignoreCase = true)
             }
         override suspend fun deleteById(id: String) { rows.remove(id) }
+        override suspend fun upsertAll(pages: List<NotebookPageEntity>) { pages.forEach { rows[it.id] = it } }
+        override suspend fun clear() { rows.clear() }
     }
 
     @Test

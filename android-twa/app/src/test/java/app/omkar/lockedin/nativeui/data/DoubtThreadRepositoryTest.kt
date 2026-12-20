@@ -29,6 +29,25 @@ class DoubtThreadRepositoryTest {
 
         override suspend fun getMessages(threadId: String): List<DoubtMessageEntity> =
             messages.filter { it.threadId == threadId }.sortedBy { it.timestampMs }
+
+        override suspend fun upsertThreads(threads: List<DoubtThreadEntity>) {
+            threads.forEach { this.threads[it.id] = it }
+        }
+
+        override suspend fun insertMessages(messages: List<DoubtMessageEntity>) {
+            this.messages.addAll(messages)
+        }
+
+        override suspend fun listAllMessages(): List<DoubtMessageEntity> =
+            messages.sortedBy { it.timestampMs }
+
+        override suspend fun clearThreads() {
+            threads.clear()
+        }
+
+        override suspend fun clearMessages() {
+            messages.clear()
+        }
     }
 
     @Test

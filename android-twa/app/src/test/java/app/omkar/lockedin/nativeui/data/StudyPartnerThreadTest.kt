@@ -17,6 +17,11 @@ class StudyPartnerThreadTest {
         override suspend fun getThread(id: String): DoubtThreadEntity? = threads[id]
         override suspend fun insertMessage(message: DoubtMessageEntity) { msgs += message }
         override suspend fun getMessages(threadId: String): List<DoubtMessageEntity> = msgs.filter { it.threadId == threadId }
+        override suspend fun upsertThreads(threads: List<DoubtThreadEntity>) { threads.forEach { this.threads[it.id] = it } }
+        override suspend fun insertMessages(messages: List<DoubtMessageEntity>) { msgs.addAll(messages) }
+        override suspend fun listAllMessages(): List<DoubtMessageEntity> = msgs.sortedBy { it.timestampMs }
+        override suspend fun clearThreads() { threads.clear() }
+        override suspend fun clearMessages() { msgs.clear() }
     }
 
     @Test

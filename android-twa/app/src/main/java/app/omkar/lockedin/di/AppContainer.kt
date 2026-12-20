@@ -37,7 +37,14 @@ class AppContainer @JvmOverloads constructor(
         MistakeRepository(database.mistakeEntityDao())
     }
     val pyqAttemptRepository: PyqAttemptRepository by lazy {
-        PyqAttemptRepository(database.pyqAttemptEntityDao(), database.chapterStatsDao(), database)
+        PyqAttemptRepository(
+            database.pyqAttemptEntityDao(),
+            database.chapterStatsDao(),
+            database,
+            onLocalWrite = { tag ->
+                runCatching { app.omkar.lockedin.nativeui.data.SyncRepository.notifyLocalWrite(appContext, tag) }
+            }
+        )
     }
     val syllabusRepository: SyllabusRepository by lazy {
         SyllabusRepository(
@@ -59,7 +66,12 @@ class AppContainer @JvmOverloads constructor(
     }
     /** Milestone D3: auto-banked formula cards. */
     val formulaBankRepository: FormulaBankRepository by lazy {
-        FormulaBankRepository(database.formulaBankDao())
+        FormulaBankRepository(
+            database.formulaBankDao(),
+            onLocalWrite = { tag ->
+                runCatching { app.omkar.lockedin.nativeui.data.SyncRepository.notifyLocalWrite(appContext, tag) }
+            }
+        )
     }
     /** Milestone C5: cached student context aggregate. */
     val studentContextRepository: app.omkar.lockedin.nativeui.data.StudentContextRepository by lazy {

@@ -47,7 +47,8 @@ class MistakeRepository(private val dao: MistakeEntityDao) {
 class PyqAttemptRepository(
     private val dao: PyqAttemptEntityDao,
     private val chapterStatsDao: ChapterStatsDao,
-    private val database: AppDatabase? = null
+    private val database: AppDatabase? = null,
+    private val onLocalWrite: ((String) -> Unit)? = null
 ) {
     private val cacheLock = Any()
     @Volatile
@@ -63,12 +64,14 @@ class PyqAttemptRepository(
         dao.insert(entity)
         invalidateChapterAccuracyCache()
         app.omkar.lockedin.nativeui.data.ColdStartCache.invalidate()
+        onLocalWrite?.invoke("pyq_attempt")
     }
 
     suspend fun insertAll(entities: List<PyqAttemptEntity>) {
         dao.insertAll(entities)
         invalidateChapterAccuracyCache()
         app.omkar.lockedin.nativeui.data.ColdStartCache.invalidate()
+        onLocalWrite?.invoke("pyq_attempt")
     }
     suspend fun getByQuestionId(questionId: String): List<PyqAttemptEntity> = dao.getByQuestionId(questionId)
     suspend fun getAll(): List<PyqAttemptEntity> = dao.getAll()
@@ -113,6 +116,7 @@ class PyqAttemptRepository(
         }
         invalidateChapterAccuracyCache()
         app.omkar.lockedin.nativeui.data.ColdStartCache.invalidate()
+        onLocalWrite?.invoke("pyq_attempt")
     }
 
     suspend fun getChapterStats(): List<ChapterStatsEntity> = chapterStatsDao.getAll()
@@ -238,8 +242,14 @@ class MockResultRepository(private val dao: MockResultDao) {
 }
 
 /** Milestone D3: per-subject formula bank. `id` derives from sourceId, insert IGNORE dedups. */
-class FormulaBankRepository(private val dao: FormulaBankDao) {
-    suspend fun addIfMissing(entity: FormulaBankEntryEntity) = dao.insertIgnore(entity)
+class FormulaBankRepository(
+    private val dao: FormulaBankDao,
+    private val onLocalWrite: ((String) -> Unit)? = null
+) {
+    suspend fun addIfMissing(entity: FormulaBankEntryEntity) {
+        dao.insertIgnore(entity)
+        onLocalWrite?.invoke("formula_bank")
+    }
     suspend fun getBySubject(subject: String): List<FormulaBankEntryEntity> = dao.getBySubject(subject)
     suspend fun getAll(): List<FormulaBankEntryEntity> = dao.getAll()
     suspend fun count(): Int = dao.count()

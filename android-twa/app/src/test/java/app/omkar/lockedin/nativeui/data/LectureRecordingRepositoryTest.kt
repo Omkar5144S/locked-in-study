@@ -12,6 +12,8 @@ class LectureRecordingRepositoryTest {
         override suspend fun upsert(recording: LectureRecordingEntity) { rows[recording.id] = recording }
         override suspend fun listAll(): List<LectureRecordingEntity> = rows.values.sortedByDescending { it.createdAt }
         override suspend fun deleteById(id: String) { rows.remove(id) }
+        override suspend fun upsertAll(recordings: List<LectureRecordingEntity>) { recordings.forEach { rows[it.id] = it } }
+        override suspend fun clear() { rows.clear() }
     }
 
     @Test

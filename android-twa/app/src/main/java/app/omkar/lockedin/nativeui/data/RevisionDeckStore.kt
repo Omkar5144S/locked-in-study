@@ -58,6 +58,7 @@ object RevisionDeckStore {
         val file = deckFile(context, deck.deckId)
         val updated = deck.copy(updatedAtMs = System.currentTimeMillis())
         writeGzipText(file, serializeDeck(updated).toString())
+        runCatching { SyncRepository.notifyLocalWrite(context, "revision_deck:${deck.deckId}") }
     }
 
     /**

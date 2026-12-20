@@ -22,6 +22,8 @@ class DefinitionBankRepositoryTest {
             }
         override suspend fun findByTermAndSubject(term: String, subject: String): DefinitionEntity? =
             rows.values.firstOrNull { it.term.equals(term, true) && it.subject.equals(subject, true) }
+        override suspend fun upsertAll(entries: List<DefinitionEntity>) { entries.forEach { rows[it.id] = it } }
+        override suspend fun clear() { rows.clear() }
     }
 
     @Test

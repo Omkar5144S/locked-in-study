@@ -16,6 +16,10 @@ class SessionTemplateRepositoryTest {
             rows[entity.id] = entity
         }
 
+        override suspend fun upsertAll(entities: List<SessionTemplateEntity>) {
+            entities.forEach { rows[it.id] = it }
+        }
+
         override suspend fun getRecent(limit: Int): List<SessionTemplateEntity> =
             rows.values.sortedByDescending { it.createdAt }.take(limit)
 

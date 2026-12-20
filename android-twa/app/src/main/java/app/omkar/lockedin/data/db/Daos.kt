@@ -198,6 +198,9 @@ interface MockTestDao {
 
     @Query("SELECT COUNT(*) FROM mock_tests")
     suspend fun count(): Int
+
+    @Query("DELETE FROM mock_tests")
+    suspend fun clear()
 }
 
 @Dao
@@ -220,6 +223,9 @@ interface MockResultDao {
 
     @Query("SELECT COUNT(*) FROM mock_results")
     suspend fun count(): Int
+
+    @Query("DELETE FROM mock_results")
+    suspend fun clear()
 }
 
 @Dao
@@ -282,6 +288,9 @@ interface FormulaBankDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIgnore(entity: FormulaBankEntryEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entities: List<FormulaBankEntryEntity>)
+
     /** Bounded query for formula bank UI; use [getAll] only for migrations/exports. */
     @Query("SELECT * FROM formula_bank ORDER BY subject ASC, createdAt DESC LIMIT :limit")
     suspend fun getRecent(limit: Int = 500): List<FormulaBankEntryEntity>
@@ -304,6 +313,9 @@ interface FormulaBankDao {
 interface SessionTemplateDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: SessionTemplateEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entities: List<SessionTemplateEntity>)
 
     /** Bounded query for template picker UI; use [getAll] only for migrations/exports. */
     @Query("SELECT * FROM session_templates ORDER BY createdAt DESC LIMIT :limit")
@@ -340,6 +352,9 @@ interface BookmarkDao {
 
     @Query("SELECT COUNT(*) FROM bookmarks")
     suspend fun count(): Int
+
+    @Query("DELETE FROM bookmarks")
+    suspend fun clear()
 }
 
 /** Milestone E15: lecture checkpoints table. */
@@ -357,6 +372,9 @@ interface LectureCheckpointDao {
 
     @Query("SELECT COUNT(*) FROM lecture_checkpoints")
     suspend fun count(): Int
+
+    @Query("DELETE FROM lecture_checkpoints")
+    suspend fun clear()
 }
 
 /** Milestone F1: Peer Study Pods 2.0 DAOs. */
@@ -413,6 +431,21 @@ interface DoubtThreadDao {
 
     @Query("SELECT * FROM doubt_messages WHERE threadId = :threadId ORDER BY timestampMs ASC")
     suspend fun getMessages(threadId: String): List<DoubtMessageEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertThreads(threads: List<DoubtThreadEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMessages(messages: List<DoubtMessageEntity>)
+
+    @Query("SELECT * FROM doubt_messages ORDER BY timestampMs ASC")
+    suspend fun listAllMessages(): List<DoubtMessageEntity>
+
+    @Query("DELETE FROM doubt_threads")
+    suspend fun clearThreads()
+
+    @Query("DELETE FROM doubt_messages")
+    suspend fun clearMessages()
 }
 
 /** Milestone G1: Rough-Work History DAO. */
@@ -429,6 +462,12 @@ interface NotebookPageDao {
 
     @Query("DELETE FROM notebook_pages WHERE id = :id")
     suspend fun deleteById(id: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(pages: List<NotebookPageEntity>)
+
+    @Query("DELETE FROM notebook_pages")
+    suspend fun clear()
 }
 
 /** Milestone G3: Definition Bank DAO. */
@@ -448,6 +487,12 @@ interface DefinitionBankDao {
 
     @Query("SELECT * FROM definition_bank WHERE LOWER(term) = LOWER(:term) AND LOWER(subject) = LOWER(:subject) LIMIT 1")
     suspend fun findByTermAndSubject(term: String, subject: String): DefinitionEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entries: List<DefinitionEntity>)
+
+    @Query("DELETE FROM definition_bank")
+    suspend fun clear()
 }
 
 /** Milestone G11: Basic Lecture Recorder DAO. */
@@ -461,4 +506,10 @@ interface LectureRecordingDao {
 
     @Query("DELETE FROM lecture_recordings WHERE id = :id")
     suspend fun deleteById(id: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(recordings: List<LectureRecordingEntity>)
+
+    @Query("DELETE FROM lecture_recordings")
+    suspend fun clear()
 }
