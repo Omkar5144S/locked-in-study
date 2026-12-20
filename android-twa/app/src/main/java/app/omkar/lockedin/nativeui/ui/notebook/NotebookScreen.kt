@@ -4776,7 +4776,7 @@ internal fun ProNotebookStudio(
                                         Icon(Icons.Rounded.Folder, contentDescription = null, tint = folderAccent, modifier = Modifier.size(24.dp)) // decorative
                                     }
                                     Text(
-                                        text = "${summary.notebookCount} ${if (summary.notebookCount == 1) "Book" else "Books"}",
+                                        text = "${summary.notebookCount} ${if (summary.notebookCount == 1) "notebook" else "notebooks"}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = folderAccent,
                                         fontWeight = FontWeight.Bold,
@@ -4795,7 +4795,7 @@ internal fun ProNotebookStudio(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = NotesDateFormatter.formatEditedLabel(summary.lastEditedMs),
+                                    text = if (summary.lastEditedMs <= 0L) "empty" else NotesDateFormatter.formatEditedLabel(summary.lastEditedMs),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = palette.textSecondary,
                                     maxLines = 1,
