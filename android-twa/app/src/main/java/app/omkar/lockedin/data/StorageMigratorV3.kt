@@ -8,8 +8,16 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Milestone E15: idempotent SP -> Room migrator for bookmarks and lecture checkpoints.
- * Leaves `lecture_checkpoints_json` intact in SP because AccountSyncManager still reads it.
+ * Milestone E15 + F15: idempotent SP -> Room migrator for bookmarks and lecture checkpoints.
+ * F15: deletes `lecture_checkpoints_json` from SP once migrated because AccountSyncManager
+ * now reads/writes checkpoints via Room (`lecture_checkpoints`).
+ *
+ * Remaining SP blobs intentionally kept for sync compatibility:
+ * - study_sessions_json
+ * - stats_json
+ * - power_break_sessions_json
+ * - custom_pyq_json
+ * - imported_pyq_json
  */
 object StorageMigratorV3 {
     const val KEY_V3_DONE = "storage_migrator_v3_done"
@@ -34,7 +42,10 @@ object StorageMigratorV3 {
         if (checkpoints.isNotEmpty()) {
             db.lectureCheckpointDao().upsertAll(checkpoints)
         }
-        mainSp.edit().putBoolean(KEY_V3_DONE, true).commit()
+        mainSp.edit()
+            .remove(StorageMigrator.BLOB_LECTURE_CHECKPOINTS)
+            .putBoolean(KEY_V3_DONE, true)
+            .commit()
         return Report(bookmarks.size, checkpoints.size, skippedAlreadyDone = false)
     }
 

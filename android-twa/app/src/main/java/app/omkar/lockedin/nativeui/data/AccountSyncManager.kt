@@ -301,6 +301,7 @@ object AccountSyncManager {
     /** Cheap fingerprint of the study blobs, used to detect writes that race a sync cycle. */
     private fun studySignature(context: Context): String {
         val prefs = context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
+        val checkpointsMap = readCheckpointsFromRoom(context)
         return buildString {
             append(prefs.getString(StudyHistoryStore.KEY_DAILY_MINUTES_JSON, null).orEmpty())
             append('|')
@@ -308,7 +309,7 @@ object AccountSyncManager {
             append('|')
             append(prefs.getString(StudyHistoryStore.KEY_BREAK_SESSIONS_JSON, null).orEmpty())
             append('|')
-            append(prefs.getString(StudyHistoryStore.KEY_LECTURE_CHECKPOINTS_JSON, null).orEmpty())
+            append(checkpointsMap.size)
             append('|')
             append(prefs.getStringSet(StudyHistoryStore.KEY_RESOLVED_MISTAKES, emptySet())?.sorted().orEmpty())
         }
@@ -382,7 +383,7 @@ object AccountSyncManager {
             dailyMinutes = parseIntMap(nativePrefs.getString(StudyHistoryStore.KEY_DAILY_MINUTES_JSON, null)),
             sessions = parseEntryMap(nativePrefs.getString(StudyHistoryStore.KEY_SESSIONS_JSON, null)),
             powerBreaks = parseEntryMap(nativePrefs.getString(StudyHistoryStore.KEY_BREAK_SESSIONS_JSON, null)),
-            checkpoints = parseEntryMap(nativePrefs.getString(StudyHistoryStore.KEY_LECTURE_CHECKPOINTS_JSON, null)),
+            checkpoints = readCheckpointsFromRoom(context),
             resolvedMistakes = nativePrefs
                 .getStringSet(StudyHistoryStore.KEY_RESOLVED_MISTAKES, emptySet())
                 ?.toSet() ?: emptySet()
@@ -402,6 +403,59 @@ object AccountSyncManager {
         )
     }
 
+    // ---------- Room lecture checkpoints (Milestone F15) ----------
+
+    private fun readCheckpointsFromRoom(context: Context): Map<String, List<SyncEntry>> {
+        val dao = (context.applicationContext as? app.omkar.lockedin.Application)
+            ?.getContainer()?.database?.lectureCheckpointDao() ?: return emptyMap()
+        return runCatching {
+            kotlinx.coroutines.runBlocking(Dispatchers.IO) {
+                dao.getAll().groupBy { it.dateKey }.mapValues { (_, rows) ->
+                    rows.map { row ->
+                        SyncEntry(
+                            id = row.id,
+                            timestampMs = row.timestampMs,
+                            payload = JSONObject()
+                                .put("subject", row.subject)
+                                .put("note", row.note)
+                                .put("ts", row.timestampMs)
+                                .toString()
+                        )
+                    }
+                }
+            }
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun writeCheckpointsToRoom(context: Context, checkpoints: Map<String, List<SyncEntry>>) {
+        val dao = (context.applicationContext as? app.omkar.lockedin.Application)
+            ?.getContainer()?.database?.lectureCheckpointDao() ?: return
+        runCatching {
+            val entities = checkpoints.flatMap { (dateKey, items) ->
+                items.mapNotNull { entry ->
+                    runCatching {
+                        val obj = JSONObject(entry.payload)
+                        val subject = obj.optString("subject", "General")
+                        val note = obj.optString("note", "")
+                        val ts = if (entry.timestampMs > 0L) entry.timestampMs else obj.optLong("ts", obj.optLong("timestampMs", 0L))
+                        app.omkar.lockedin.data.db.LectureCheckpointEntity(
+                            id = entry.id.ifBlank { "$dateKey:$ts:${note.hashCode()}" },
+                            dateKey = dateKey,
+                            subject = subject,
+                            note = note,
+                            timestampMs = ts
+                        )
+                    }.getOrNull()
+                }
+            }
+            if (entities.isNotEmpty()) {
+                kotlinx.coroutines.runBlocking(Dispatchers.IO) {
+                    dao.upsertAll(entities)
+                }
+            }
+        }
+    }
+
     // ---------- local apply ----------
 
     fun applySnapshot(context: Context, snapshot: AccountSyncSnapshot) {
@@ -414,12 +468,16 @@ object AccountSyncManager {
             .putString(StudyHistoryStore.KEY_DAILY_MINUTES_JSON, writeIntMap(snapshot.study.dailyMinutes))
             .putString(StudyHistoryStore.KEY_SESSIONS_JSON, writeEntryMap(snapshot.study.sessions))
             .putString(StudyHistoryStore.KEY_BREAK_SESSIONS_JSON, writeEntryMap(snapshot.study.powerBreaks))
-            .putString(StudyHistoryStore.KEY_LECTURE_CHECKPOINTS_JSON, writeEntryMap(snapshot.study.checkpoints))
+            .remove(StudyHistoryStore.KEY_LECTURE_CHECKPOINTS_JSON)
             .putStringSet(StudyHistoryStore.KEY_RESOLVED_MISTAKES, snapshot.study.resolvedMistakes)
             .putString(StudyHistoryStore.KEY_TODAY_DATE, today)
             .putInt(StudyHistoryStore.KEY_TODAY_MINUTES, todayMinutes)
             .putInt(StudyHistoryStore.KEY_STREAK_DAYS, streak)
             .apply()
+
+        if (snapshot.study.checkpoints.isNotEmpty()) {
+            writeCheckpointsToRoom(context, snapshot.study.checkpoints)
+        }
 
         if (snapshot.economy.backupJson.isNotBlank()) {
             runCatching { EconomyAndPetStore.importBackupJson(context, snapshot.economy.backupJson) }
