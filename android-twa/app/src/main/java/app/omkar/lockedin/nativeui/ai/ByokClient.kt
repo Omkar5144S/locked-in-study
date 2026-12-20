@@ -146,6 +146,52 @@ class ByokClient(
         }
     }
 
+    /** Milestone F7: Syllabus Gap Finder — compares PDF syllabus text against tracked chapters. */
+    fun callSyllabusGap(
+        pdfText: String,
+        currentSyllabusList: List<String>
+    ): Result<List<app.omkar.lockedin.nativeui.data.SyllabusGapLogic.GapItem>> {
+        val provider = keyStore.activeProvider() ?: return Result.failure(ByokFailure.NoKey())
+        return call(
+            provider,
+            app.omkar.lockedin.nativeui.data.SyllabusGapLogic.prompt(pdfText, currentSyllabusList),
+            ""
+        ).map { text ->
+            val parsed = app.omkar.lockedin.nativeui.data.SyllabusGapLogic.parseAiResponse(text)
+            parsed.ifEmpty { app.omkar.lockedin.nativeui.data.SyllabusGapLogic.keywordFallback(pdfText, currentSyllabusList) }
+        }
+    }
+
+    /** Milestone F8: Note Structuring — converts messy notes into a structured markdown outline. */
+    fun callStructureNote(
+        rawText: String
+    ): Result<app.omkar.lockedin.nativeui.data.NoteStructuringLogic.StructuredNote> {
+        val provider = keyStore.activeProvider() ?: return Result.failure(ByokFailure.NoKey())
+        return call(
+            provider,
+            app.omkar.lockedin.nativeui.data.NoteStructuringLogic.prompt(rawText),
+            ""
+        ).map { text ->
+            app.omkar.lockedin.nativeui.data.NoteStructuringLogic.parse(text)
+        }
+    }
+
+    /** Milestone F10: Concept Map Builder — generates a topic concept map JSON tree. */
+    fun callConceptMap(
+        topic: String,
+        fallbackEdges: List<app.omkar.lockedin.nativeui.data.ConceptGraphLogic.Edge> = emptyList()
+    ): Result<app.omkar.lockedin.nativeui.data.ConceptMapLogic.ConceptMap> {
+        val provider = keyStore.activeProvider() ?: return Result.failure(ByokFailure.NoKey())
+        return call(
+            provider,
+            app.omkar.lockedin.nativeui.data.ConceptMapLogic.prompt(topic),
+            ""
+        ).map { text ->
+            app.omkar.lockedin.nativeui.data.ConceptMapLogic.parseAiResponse(text, topic)
+                ?: app.omkar.lockedin.nativeui.data.ConceptMapLogic.fallbackFromGraph(topic, fallbackEdges)
+        }
+    }
+
     fun call(provider: ByokProvider, prompt: String, systemContext: String = ""): Result<String> {
         val key = keyStore.getKey(provider) ?: return Result.failure(ByokFailure.NoKey())
         if (isCircuitOpen()) return Result.failure(ByokFailure.CircuitOpen)
