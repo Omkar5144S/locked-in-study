@@ -1,3 +1,10 @@
+## [3.2.6] — 2026-12-20 (versionCode 293) — Diagram XML Fix
+
+### Fixed
+- Escaped ampersands in three NEET biology diagrams so all 80 SVGs parse as valid XML.
+
+---
+
 ## [3.2.5] — 2026-12-20 (versionCode 292) — Android Test Fix
 
 ### Fixed
