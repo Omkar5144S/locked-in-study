@@ -1143,6 +1143,48 @@ private fun PracticePyqView(
                 }
             }
             InlineMarkdownLatexText(text = q.q)
+            // Milestone H11: Prerequisite Reminder chip (F11) — non-blocking gap nudge.
+            val prereqGap by androidx.compose.runtime.produceState<app.omkar.lockedin.nativeui.data.PrereqReminderLogic.PrereqGap?>(
+                initialValue = null,
+                key1 = q.id
+            ) {
+                value = withContext(Dispatchers.IO) {
+                    val prefs = context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
+                    val enabled = prefs.getBoolean(app.omkar.lockedin.nativeui.data.PrereqReminderLogic.PREF_ENABLED, true)
+                    val edges = app.omkar.lockedin.nativeui.data.ConceptGraphLogic.loadEdges(context)
+                    if (edges.isEmpty()) return@withContext null
+                    val app = context.applicationContext as? Application
+                    val chapterStats = app?.getContainer()?.database?.chapterStatsDao()?.getAll().orEmpty()
+                    val accuracyMap = chapterStats.associate { stat ->
+                        val key = stat.chapter.lowercase(Locale.US).replace(' ', '_')
+                        val acc = if (stat.totalCount > 0) stat.correctCount.toFloat() / stat.totalCount.toFloat() else 0f
+                        key to acc
+                    }
+                    val chapterKey = q.chapter.lowercase(Locale.US).replace(' ', '_')
+                    app.omkar.lockedin.nativeui.data.PrereqReminderLogic.checkGap(
+                        enabled = enabled,
+                        chapterId = chapterKey,
+                        edges = edges,
+                        accuracyByChapter = accuracyMap,
+                        attemptsLast7DaysByChapter = emptyMap()
+                    )
+                }
+            }
+            prereqGap?.let { gap ->
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = AmberDim,
+                    modifier = Modifier.padding(top = 6.dp)
+                ) {
+                    Text(
+                        text = gap.message,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AmberStreak,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
             }
         }
 
@@ -1988,6 +2030,48 @@ private fun ChallengePyqView(
         ) {
             Box(Modifier.padding(14.dp)) {
                 InlineMarkdownLatexText(text = q.q)
+            // Milestone H11: Prerequisite Reminder chip (F11) — non-blocking gap nudge.
+            val prereqGap by androidx.compose.runtime.produceState<app.omkar.lockedin.nativeui.data.PrereqReminderLogic.PrereqGap?>(
+                initialValue = null,
+                key1 = q.id
+            ) {
+                value = withContext(Dispatchers.IO) {
+                    val prefs = context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
+                    val enabled = prefs.getBoolean(app.omkar.lockedin.nativeui.data.PrereqReminderLogic.PREF_ENABLED, true)
+                    val edges = app.omkar.lockedin.nativeui.data.ConceptGraphLogic.loadEdges(context)
+                    if (edges.isEmpty()) return@withContext null
+                    val app = context.applicationContext as? Application
+                    val chapterStats = app?.getContainer()?.database?.chapterStatsDao()?.getAll().orEmpty()
+                    val accuracyMap = chapterStats.associate { stat ->
+                        val key = stat.chapter.lowercase(Locale.US).replace(' ', '_')
+                        val acc = if (stat.totalCount > 0) stat.correctCount.toFloat() / stat.totalCount.toFloat() else 0f
+                        key to acc
+                    }
+                    val chapterKey = q.chapter.lowercase(Locale.US).replace(' ', '_')
+                    app.omkar.lockedin.nativeui.data.PrereqReminderLogic.checkGap(
+                        enabled = enabled,
+                        chapterId = chapterKey,
+                        edges = edges,
+                        accuracyByChapter = accuracyMap,
+                        attemptsLast7DaysByChapter = emptyMap()
+                    )
+                }
+            }
+            prereqGap?.let { gap ->
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = AmberDim,
+                    modifier = Modifier.padding(top = 6.dp)
+                ) {
+                    Text(
+                        text = gap.message,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AmberStreak,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
             }
         }
         q.opts.forEachIndexed { optIdx, opt ->
