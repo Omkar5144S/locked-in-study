@@ -344,6 +344,14 @@ fun AiDoubtScreen(
         StudyCoachCard()
     }
 
+    // Milestone H9: Doubt Threads (F9)
+    item {
+        DoubtThreadsPanel(
+            defaultSubject = uiState.selectedSubject.ifBlank { "General" },
+            defaultChapter = uiState.chapter.ifBlank { "General" }
+        )
+    }
+
     if (!uiState.byokConfig.isConfigured) {
         item {
             Column(
