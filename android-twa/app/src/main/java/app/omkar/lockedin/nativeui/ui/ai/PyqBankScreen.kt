@@ -117,6 +117,7 @@ private enum class PyqMode(val label: String) {
     BROWSE("Browse"),
     PRACTICE("Practice"),
     TIMED("Timed"),
+    CHALLENGE("Challenge"),
     ANALYTICS("Analytics")
 }
 
@@ -553,6 +554,11 @@ fun PyqBankScreen(
                 onFinished = {
                     stats = PyqBankStore.getStats(context)
                 },
+                modifier = Modifier.weight(1f)
+            )
+
+            PyqMode.CHALLENGE -> ChallengePyqView(
+                questions = questions,
                 modifier = Modifier.weight(1f)
             )
 
@@ -1883,6 +1889,150 @@ private fun seedWrongPyqCardsToRoom(
     val container = app.getContainer()
     container.applicationScope.launch(Dispatchers.IO) {
         runCatching { PyqWrongCardSeeder.seedWrongPyqs(context, wrongPairs) }
+    }
+}
+
+/** Milestone H6: Practice Challenge Mode (F6) — no Room writes, no streak impact. */
+@Composable
+private fun ChallengePyqView(
+    questions: List<PyqQuestion>,
+    modifier: Modifier = Modifier
+) {
+    val shuffled = remember(questions) { questions.shuffled().take(15) }
+    var idx by remember { mutableIntStateOf(0) }
+    var secondsLeft by remember(idx) {
+        mutableIntStateOf(app.omkar.lockedin.nativeui.data.ChallengeModeLogic.DEFAULT_SECONDS_PER_QUESTION)
+    }
+    var startedAtMs by remember(idx) { mutableStateOf(System.currentTimeMillis()) }
+    var result by remember(idx) {
+        mutableStateOf<app.omkar.lockedin.nativeui.data.ChallengeModeLogic.ChallengeResult?>(null)
+    }
+    var correctTotal by remember { mutableIntStateOf(0) }
+    var answeredTotal by remember { mutableIntStateOf(0) }
+
+    val q = shuffled.getOrNull(idx)
+    LaunchedEffect(idx, result) {
+        if (q != null && result == null) {
+            while (secondsLeft > 0) {
+                delay(1000L)
+                secondsLeft -= 1
+            }
+            if (result == null) {
+                val r = app.omkar.lockedin.nativeui.data.ChallengeModeLogic.evaluate(
+                    questionId = q.id,
+                    selectedOption = -1,
+                    correctOption = q.ans,
+                    elapsedMs = System.currentTimeMillis() - startedAtMs
+                )
+                result = r
+                answeredTotal += 1
+            }
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = AmberDim,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = app.omkar.lockedin.nativeui.data.ChallengeModeLogic.BANNER_COPY,
+                style = MaterialTheme.typography.labelMedium,
+                color = AmberStreak,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(10.dp)
+            )
+        }
+        if (q == null) {
+            Text(
+                text = if (shuffled.isEmpty()) "No questions available." else "Challenge complete: $correctTotal / $answeredTotal",
+                style = MaterialTheme.typography.titleMedium,
+                color = TextPrimary,
+                fontWeight = FontWeight.Bold
+            )
+            if (shuffled.isNotEmpty()) {
+                Button(onClick = {
+                    idx = 0
+                    correctTotal = 0
+                    answeredTotal = 0
+                }) { Text("Run Again") }
+            }
+            return@Column
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Q${idx + 1}/${shuffled.size} · ${q.chapter}", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+            Text(
+                text = "${secondsLeft}s",
+                style = MaterialTheme.typography.labelLarge,
+                color = if (secondsLeft <= 10) CrimsonAlert else EmeraldFocus,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = SlateSurface,
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
+        ) {
+            Box(Modifier.padding(14.dp)) {
+                InlineMarkdownLatexText(text = q.q)
+            }
+        }
+        q.opts.forEachIndexed { optIdx, opt ->
+            val r = result
+            val borderColor = when {
+                r == null -> SlateBorder
+                optIdx == q.ans -> EmeraldFocus
+                optIdx == r.selectedOption -> CrimsonAlert
+                else -> SlateBorder
+            }
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = SlateElevated,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, borderColor, RoundedCornerShape(10.dp))
+                    .clickable(enabled = r == null) {
+                        val eval = app.omkar.lockedin.nativeui.data.ChallengeModeLogic.evaluate(
+                            questionId = q.id,
+                            selectedOption = optIdx,
+                            correctOption = q.ans,
+                            elapsedMs = System.currentTimeMillis() - startedAtMs
+                        )
+                        result = eval
+                        answeredTotal += 1
+                        if (eval.isCorrect) correctTotal += 1
+                    }
+            ) {
+                Box(Modifier.padding(12.dp)) {
+                    InlineMarkdownLatexText(text = opt)
+                }
+            }
+        }
+        result?.let { r ->
+            Text(
+                text = if (r.isCorrect) "Correct! (${r.elapsedMs / 1000L}s) · Not recorded" else "Missed (${r.elapsedMs / 1000L}s) · Not recorded",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (r.isCorrect) EmeraldFocus else CrimsonAlert,
+                fontWeight = FontWeight.SemiBold
+            )
+            Button(
+                onClick = { idx += 1 },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (idx + 1 < shuffled.size) "Next Question" else "See Score") }
+        }
     }
 }
 
