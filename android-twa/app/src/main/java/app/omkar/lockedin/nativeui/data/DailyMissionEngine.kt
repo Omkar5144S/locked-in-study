@@ -146,7 +146,7 @@ object DailyMissionEngine {
                     neglected >= 3 -> "एक विषय $neglected दिनों से नहीं देखा गया — उसे समय दें।"
                     else -> "आज ${i.minutesToday} फोकस मिनट हैं — लय बनाए रखें।"
                 },
-                estimateMinutes = 25,
+                estimateMinutes = if (i.minutesToday == 0) 5 else 25,
                 score = 20 + streakBonus + firstSessionBonus + minOf(neglected, 10),
                 target = "focus"
             )
