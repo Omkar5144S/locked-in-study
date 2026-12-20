@@ -40,6 +40,7 @@ fun LockedInEmptyState(
     icon: ImageVector,
     message: String,
     modifier: Modifier = Modifier,
+    headline: String? = null,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null
 ) {
@@ -50,26 +51,35 @@ fun LockedInEmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Box(
-            modifier = Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(Dimens.radiusMd))
-                .background(SlateElevated),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(icon, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(28.dp)) // decorative
+        Icon(
+            imageVector = icon,
+            contentDescription = null, // decorative
+            tint = TextPrimary.copy(alpha = 0.40f),
+            modifier = Modifier.size(48.dp)
+        )
+        if (!headline.isNullOrBlank()) {
+            Spacer(Modifier.height(Dimens.space3))
+            Text(
+                text = headline,
+                style = MaterialTheme.typography.headlineSmall,
+                color = TextPrimary,
+                textAlign = TextAlign.Center
+            )
         }
-        Spacer(Modifier.height(Dimens.space4))
+        Spacer(Modifier.height(Dimens.space2))
         Text(
             text = message,
             style = MaterialTheme.typography.bodyMedium,
-            color = TextSecondary,
+            color = TextPrimary.copy(alpha = 0.60f),
             textAlign = TextAlign.Center
         )
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(Dimens.space4))
-            LockedInButton(onClick = onAction, variant = ButtonVariant.Secondary) {
-                Text(actionLabel, style = MaterialTheme.typography.labelLarge)
+            androidx.compose.material3.OutlinedButton(
+                onClick = onAction,
+                border = androidx.compose.foundation.BorderStroke(1.dp, IndigoBright.copy(alpha = 0.7f))
+            ) {
+                Text(actionLabel, style = MaterialTheme.typography.labelLarge, color = IndigoBright)
             }
         }
     }
