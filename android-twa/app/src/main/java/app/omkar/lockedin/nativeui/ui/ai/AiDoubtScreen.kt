@@ -544,13 +544,14 @@ fun AiDoubtScreen(
                 ) {
                     TutorMode.entries.forEach { mode ->
                         val selected = mode == uiState.selectedMode
+                        val modeAccent = app.omkar.lockedin.nativeui.ui.theme.AiTutorColors.accentFor(mode)
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(Dimens.radiusSm))
-                                .background(if (selected) IndigoPrimary.copy(alpha = 0.28f) else SlateSurface)
+                                .background(if (selected) modeAccent.copy(alpha = 0.22f) else SlateSurface)
                                 .border(
                                     1.dp,
-                                    if (selected) IndigoBright else SlateBorder,
+                                    if (selected) modeAccent else SlateBorder,
                                     RoundedCornerShape(Dimens.radiusSm)
                                 )
                                 .clickable { onSelectMode(mode) }
@@ -559,7 +560,7 @@ fun AiDoubtScreen(
                             Text(
                                 text = mode.label,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (selected) IndigoBright else TextSecondary,
+                                color = if (selected) modeAccent else TextSecondary,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                 maxLines = 1,
                                 softWrap = false
@@ -572,12 +573,13 @@ fun AiDoubtScreen(
 
         // Question Input Card
         item {
+            val activeAccent = app.omkar.lockedin.nativeui.ui.theme.AiTutorColors.accentFor(uiState.selectedMode)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusMd))
-                    .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
-                    .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
+                    .background(app.omkar.lockedin.nativeui.ui.theme.AiTutorColors.headerGradient(0.10f))
+                    .border(1.dp, activeAccent.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusMd))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {

@@ -322,8 +322,12 @@ fun StudyCoachCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radiusMd))
-            .background(palette.surface1)
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(Dimens.radiusMd))
+            .background(app.omkar.lockedin.nativeui.ui.theme.AiTutorColors.StudyCoachEmerald.copy(alpha = 0.08f))
+            .border(
+                1.dp,
+                app.omkar.lockedin.nativeui.ui.theme.AiTutorColors.StudyCoachEmerald.copy(alpha = 0.40f),
+                RoundedCornerShape(Dimens.radiusMd)
+            )
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
