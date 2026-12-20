@@ -106,26 +106,22 @@ object StudentContextLogic {
 
     /** I-6: Compact student context (≤ ~200 tokens): top 3 weak chapters, streak, daysToExam, 1 session. */
     fun buildCompactJson(input: Input): String {
-        val weak = JSONArray()
-        input.weakChapters
+        fun esc(s: String): String = s.replace("\\", "\\\\").replace("\"", "\\\"")
+        val weakJson = input.weakChapters
             .sortedWith(compareBy<WeakChapter> { it.accuracyPercent }.thenByDescending { it.attempted })
             .take(3)
-            .forEach { w ->
-                weak.put(
-                    JSONObject()
-                        .put("s", w.subject.take(4))
-                        .put("c", w.chapter.take(28))
-                        .put("a", w.accuracyPercent.coerceIn(0, 100))
-                )
+            .joinToString(",") { w ->
+                """{"s":"${esc(w.subject.take(4))}","c":"${esc(w.chapter.take(28))}","a":${w.accuracyPercent.coerceIn(0, 100)}}"""
             }
-        val root = JSONObject()
-            .put("weak", weak)
-            .put("streak", input.streak.current.coerceAtLeast(0))
-        if (input.daysToExam != null) root.put("daysToExam", input.daysToExam)
+        val parts = mutableListOf(
+            """"weak":[$weakJson]""",
+            """"streak":${input.streak.current.coerceAtLeast(0)}"""
+        )
+        if (input.daysToExam != null) parts += """"daysToExam":${input.daysToExam}"""
         input.recentSessions.maxByOrNull { it.dateKey }?.let { s ->
-            root.put("last", "${s.subject.take(4)} ${s.minutes}m")
+            parts += """"last":"${esc(s.subject.take(4))} ${s.minutes}m""""
         }
-        return root.toString()
+        return "{${parts.joinToString(",")}}"
     }
 
     /** Prefix used when injecting into AI system context. */

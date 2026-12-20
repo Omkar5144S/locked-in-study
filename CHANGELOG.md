@@ -1,5 +1,29 @@
 # Changelog
 
+## v3.1.7 — Milestone I: Stabilize, AI Efficiency, Split-Study Fixes & Premium AI (2026-12-20)
+
+### Split-Study Fixes (I-1–I-3)
+- **I-1 — Long-Video Roadmap**: Removed 4-block/6-block caps; added timestamp chapter parser (`VideoRoadmapPlanner.parseChaptersFromText`), 30-min progressive chunking (`segmentRanges` + `roadmapChunkPrompt`, `maxOutputTokens = 300`) for 4h+–14h one-shots, dual persistence (`artifactCache` + `CompanionRoadmapStore`), and offline fallback.
+- **I-2 — Split-Study Whiteboard**: Added minimal Pen / Eraser / Lasso / Undo toolbar in `ScratchpadTab` with bounding-box lasso erase and isolated gesture handling.
+- **I-3 — Mind-Map**: Upgraded `MindMapParser` to structured `SimpleJsonParser` with regex fallback and `fallbackOutline()`; added zoom/pan radial `Canvas` with subject-coloured nodes and stable `LazyColumn` keys.
+
+### Token & AI Efficiency (I-4–I-8)
+- **I-4 / I-5 — Model Routing & Caps**: Centralized `AiTaskType`, `modelFor(provider, taskType)` (flash/mini for cheap tasks, pro/smart for reasoning), and `maxTokensFor(taskType)` (Hint 80, Quick Formula 60, Step-by-Step 350, Roadmap chunk 300, Grade 180, Voice 250) in `ByokClient`.
+- **I-6 — Compact Context**: Added `StudentContextLogic.buildCompactJson()` (≤ ~200 tokens: top 3 weak chapters, streak, daysToExam, 1 recent session).
+- **I-7 / I-8 — Cache & Cancel**: Expanded `ByokClient` LRU cache to 100 entries with 24h TTL keyed by `(provider, taskType, promptHash, contextHash)` + `lastCacheHit`; added `callChunkedWithCancel()`.
+
+### Performance & Battery (I-9–I-13)
+- Verified `ColdStartCache` prewarm in `Application.java` and invalidation in `Repositories.kt`.
+- **I-11**: Configured Coil `ImageRequest` with memory/disk cache, fixed crossfade, and downsampled sizes in `YouTubeStudyScreen`.
+- **I-13**: Guarded `FocusMonitorService` wake lock acquisition on `FocusConfigStore.hasPresenceTarget(this)`.
+
+### AI Colour System & Helpers (I-14–I-21)
+- **I-14**: Added `AiTutorColors` (cyan `#2DD4BF`, amber `#F59E0B`, red `#EF4444`, indigo `#6366F1`, emerald `#10B981`) and subtle cyan→indigo gradient header across `AiDoubtScreen` and `StudyCoach`.
+- **I-18**: Added `VoiceTutorHelper` (30s speech capture + optional TTS read-back).
+- **I-19**: Added `WeakTopicPathLogic.todayMission()` helper.
+- **I-20**: Added `FormulaExpansionLogic` (AI suggestion parser + deduplication).
+- **I-21**: Added `MockCalibrationLogic` (local projected score calibration).
+
 ## v3.1.6 — Milestone H: Polish, Consistency & GitHub Release Readiness (2026-12-20)
 
 > Note: Milestone G already shipped and tagged `v3.1.5` (versionCode `282`). Milestone H bumps forward to `v3.1.6` (versionCode `283`) to preserve release history.
