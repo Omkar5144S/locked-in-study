@@ -3,280 +3,33 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ===============================================================
-    // Assumed Data Model
-    // ===============================================================
-    //
-    // Collection: users/{userId}
-    // Document ID: Firebase Auth UID
-    // Fields:
-    //   - displayName: string (required, 1-50 chars) - Public username / handle
-    //   - callSign: string (optional, 1-50 chars) - Tactical callsign / handle
-    //   - photoURL: string (optional, 0-500 chars) - Profile avatar URL
-    //   - subjectGoal: string (optional, 0-100 chars) - Current focus / exam subject
-    //   - isVerified: bool (optional) - Verification badge status
-    //   - totalPoints: number (optional, >= 0, <= 10000000) - Accountability score
-    //   - cleanStudyMinutes: number (optional, >= 0, <= 1000000) - Verified focus time
-    //   - shameCount: number (optional, >= 0, <= 100000) - Distraction incident count
-    //   - topTrigger: string (optional, 0-100 chars) - Most frequent distraction trigger
-    //   - level: number (optional, >= 0, <= 10000) - User progression level
-    //   - xp: number (optional, >= 0, <= 100000000) - Experience points
-    //   - coins: number (optional, >= 0, <= 10000000) - Bounty / gamification coins
-    //   - dailyStreak: number (optional, >= 0, <= 10000) - Daily streak count
-    //   - lastStudyDate: string | timestamp | number (optional) - Date of last session
-    //   - dailyMinutes: number (optional, >= 0, <= 1000000) - Daily focus minutes
-    //   - dailyPoints: number (optional, >= 0, <= 10000000) - Daily focus points
-    //   - dailyDateKey: string (optional, 0-30 chars) - Current daily period key
-    //   - weeklyMinutes: number (optional, >= 0, <= 1000000) - Weekly focus minutes
-    //   - weeklyPoints: number (optional, >= 0, <= 10000000) - Weekly focus points
-    //   - weeklyKey: string (optional, 0-30 chars) - Current weekly period key
-    //   - phoneDownMinutes: number (optional, >= 0, <= 1000000) - Phone-down verified minutes
-    //   - phoneDownPoints: number (optional, >= 0, <= 10000000) - Phone-down verified points
-    //   - unlockedBadges: list (optional, max 100 items) - Earned badge identifiers
-    //   - createdAt: timestamp | number (required, immutable) - Account creation timestamp
-    //   - updatedAt: timestamp | number (required) - Last profile sync timestamp
-    //   - isAnonymous: bool (optional) - Whether user is using Anonymous Auth
-    //   - uid: string (optional, 1-128 chars) - Auth UID mirror
-    //   - inviteCode: string (optional, 6 chars) - User's unique referral invite code
-    //   - referredByUid: string (optional, 1-128 chars) - UID of the referring user
-    //   - referralCount: number (optional, >= 0, <= 10) - Number of completed referrals
-    //   - referralCompleted: bool (optional) - Whether referral onboarding is completed
-    //
-    // Subcollection: users/{userId}/private/{docId}
-    // Document ID: Private document ID (e.g. 'info')
-    // Fields:
-    //   - email: string (optional, 0-254 chars) - Private user email address
-    //   - emailVerified: bool (optional) - Auth email verification status
-    //   - lastLogin: timestamp | number (optional) - Last login timestamp
-    //   - createdAt: timestamp | number (optional)
-    //   - updatedAt: timestamp | number (optional)
-    //   - userId: string (optional, 0-128 chars)
-    //   - fcmToken: string (optional, 0-500 chars)
-    //   - preferences: map (optional)
-    //
-    // Subcollection: users/{userId}/referrals/{referredUid}
-    // Document ID: Referred user's Firebase Auth UID
-    // Fields:
-    //   - referredUid: string (required, immutable) - Auth UID of the referred user
-    //   - inviteCode: string (required, 6 chars, immutable) - Invite code used for referral
-    //   - createdAt: timestamp | number (required, immutable) - Referral creation timestamp
-    //
-    // Collection: rooms/{roomId}
-    // Document ID: Room ID (string)
-    // Fields:
-    //   - roomId: string (optional, 1-128 chars)
-    //   - title: string (optional, 1-100 chars) - Room display title
-    //   - name: string (optional, 1-100 chars) - Room title / identifier
-    //   - sector: string (optional, 1-50 chars) - Focus area (e.g. ENGINEERING, MEDICINE)
-    //   - hostUid: string (optional, 1-128 chars) - Host user UID
-    //   - hostId: string (optional, 1-128 chars) - Host user UID (legacy mirror)
-    //   - createdAt: timestamp | number (required, immutable) - Creation timestamp
-    //   - lastPing: timestamp | number (optional) - Host heartbeat ping
-    //   - updatedAt: timestamp | number (required) - Last state / timer sync timestamp
-    //   - activeCount: number (optional, 0-100) - Currently active peers
-    //   - participantCount: number (optional, 0-100) - Total participant count
-    //   - timerState: map (optional) - Synchronized study timer state
-    //       * mode: string (1-30 chars, e.g. POMODORO, BREAK)
-    //       * duration: number (0-86400 seconds)
-    //       * startedAt: timestamp | number | null (optional)
-    //       * isPaused: bool (optional)
-    //       * remaining: number (optional, 0-86400)
-    //       * endsAt: timestamp | number | null (optional)
-    //   - isPrivate: bool (optional) - Whether room requires passcode
-    //   - passcode: string (optional, 0-50 chars) - Private room passcode
-    //
-    // Subcollection: rooms/{roomId}/participants/{participantId}
-    // Document ID: Participant UID or Session ID
-    // Fields:
-    //   - userId: string (required, immutable) - Auth UID of participant
-    //   - displayName: string (optional, 1-50 chars) - Display name in room
-    //   - callSign: string (optional, 1-50 chars) - Tactical callsign
-    //   - peerId: string (optional, 0-100 chars) - WebRTC peer connection ID
-    //   - cameraMode: string (optional, 0-50 chars) - Video state
-    //   - joinedAt: timestamp | number (required, immutable) - Join timestamp
-    //   - lastSeen: timestamp | number (required) - Heartbeat timestamp
-    //   - isVerified: bool (optional) - Verified status
-    //   - status: string (optional, 1-30 chars) - LOCKED_IN | GRACE | SHAMED | BREAK | FOCUSING
-    //   - isHandRaised: bool (optional) - Assistance request flag
-    //   - shameReason: string (optional, 0-200 chars) - Distraction trigger reason
-    //   - timerRemaining: number (optional, 0-86400 seconds)
-    //
-    // Subcollection: rooms/{roomId}/connections/{connectionId}
-    // Document ID: Deterministic Peer-Pair ID ({smallerId}_{largerId})
-    // Fields:
-    //   - callerId: string (required, 1-128 chars, immutable) - Initiating peer UID
-    //   - calleeId: string (required, 1-128 chars, immutable) - Target peer UID
-    //   - offer: map (optional) - SDP offer { type: string, sdp: string }
-    //   - answer: map (optional) - SDP answer { type: string, sdp: string }
-    //   - createdAt: timestamp | number (required, immutable)
-    //   - answeredAt: timestamp | number (optional)
-    //
-    // Subcollection: rooms/{roomId}/connections/{connectionId}/callerCandidates/{candidateId}
-    // Subcollection: rooms/{roomId}/connections/{connectionId}/calleeCandidates/{candidateId}
-    // Document ID: Auto-generated candidate ID
-    // Fields:
-    //   - candidate: map | string (required) - WebRTC ICE candidate payload
-    //   - createdAt: timestamp | number (required)
-    //
-    // Subcollection: rooms/{roomId}/events/{eventId}
-    // Document ID: Auto-generated event ID
-    // Fields:
-    //   - type: string (required, 1-50 chars)
-    //   - senderId: string (required, matches request.auth.uid)
-    //   - senderName: string (required, 1-50 chars)
-    //   - message: string (optional, 0-500 chars)
-    //   - payload: map (optional)
-    //   - targetUserId: string (optional, 0-128 chars)
-    //   - timestamp: timestamp | number (required)
-    //
-    // Subcollection: rooms/{roomId}/whiteboard/{docId}
-    // Document ID: '_meta' or stroke ID
-    // Fields:
-    //   - type: string (required, 'meta' | 'stroke')
-    //   - clearEpoch: number (required for meta, 0-1000000)
-    //   - updatedBy: string (optional, <= 128 chars)
-    //   - id: string (required for stroke, 1-100 chars)
-    //   - authorUid: string (required for stroke, matches request.auth.uid, immutable)
-    //   - peerId: string (optional, <= 100 chars)
-    //   - color: string (optional, <= 24 chars)
-    //   - colorArgb: number (optional)
-    //   - thickness: number (required for stroke, > 0, <= 40)
-    //   - isEraser: bool (optional)
-    //   - pointsEncoded: string (required for stroke, 1-8000 chars)
-    //   - epoch: number (required for stroke, 0-1000000)
-    //   - deleted: bool (optional)
-    //   - createdAt: timestamp | number (required for stroke, immutable)
-    //   - updatedAt: timestamp | number (required for meta, optional for stroke)
-    //
-    // Collection: doubts/{doubtId}
-    // Document ID: Doubt ID
-    // Fields:
-    //   - doubtId: string (optional, 1-128 chars)
-    //   - authorUid: string (required, immutable, matches request.auth.uid on create)
-    //   - authorCallSign: string (optional, 1-50 chars)
-    //   - subject: string (required, 1-100 chars) - Academic subject / topic
-    //   - questionText: string (required, 1-5000 chars) - Question body
-    //   - imageUrl: string (optional, 0-500 chars) - Attached image URL
-    //   - bountyCoins: number (optional, 0-100000) - Coins rewarded for answer
-    //   - status: string (required, enum: OPEN | RESOLVED | CLOSED | ANSWERED)
-    //   - createdAt: timestamp | number (required, immutable)
-    //   - updatedAt: timestamp | number (optional)
-    //   - acceptedAnswerId: string (optional, 0-128 chars)
-    //   - solverUid: string (optional, 0-128 chars)
-    //
-    // Subcollection: doubts/{doubtId}/answers/{answerId}
-    // Document ID: Answer ID
-    // Fields:
-    //   - answerId: string (optional, 1-128 chars)
-    //   - doubtId: string (optional, 1-128 chars)
-    //   - authorUid: string (required, immutable, matches request.auth.uid on create)
-    //   - authorCallSign: string (optional, 1-50 chars)
-    //   - answerText: string (required, 1-5000 chars)
-    //   - createdAt: timestamp | number (required, immutable)
-    //   - updatedAt: timestamp | number (optional)
-    //   - isAccepted: bool (optional)
-    //
-    // Collection: wall_of_shame/{shameId}
-    // Document ID: Shame record ID
-    // Fields:
-    //   - userId: string (required, 1-128 chars)
-    //   - displayName: string (required, 1-50 chars)
-    //   - triggerId: string (required, 1-50 chars)
-    //   - triggerName: string (required, 1-100 chars)
-    //   - timestamp: timestamp | number (required)
-    //   - pointsDeducted: number (required, 0-100000)
-    //   - roomId: string (optional, 0-100 chars)
-    //   - verifiedBy: string | list (optional)
-    //   - evidenceUrl: string (optional, 0-500 chars)
-    //
-    // Collection: leaderboard/{entryType}
-    // Document ID: Entry type (e.g. daily, weekly, all_time)
-    // Fields:
-    //   - type: string (required)
-    //   - updatedAt: timestamp | number (required)
-    //   - entries: list (max 100 items)
-    //
-    // Subcollection: leaderboard/{entryType}/entries/{userId}
-    // Document ID: Firebase Auth UID (for entryType in ['daily', 'weekly', 'all_time'])
-    // Fields:
-    //   - uid: string (required, matches userId)
-    //   - displayName: string (required, 1-50 chars)
-    //   - initials: string (optional, <= 4 chars)
-    //   - subjectGoal: string (optional, <= 100 chars)
-    //   - minutes: number (required, 0-1000000)
-    //   - points: number (required, 0-10000000)
-    //   - phoneDownMinutes: number (optional, 0-1000000)
-    //   - streak: number (optional, 0-10000)
-    //   - periodKey: string (required, 1-30 chars)
-    //   - updatedAt: timestamp | number (required)
-    //
-    // Collection: pyq_bank/{pyqId}
-    // Document ID: Auto-generated or deterministic PYQ ID
-    // Fields:
-    //   - q: string (required, 6-1000 chars) - Question text
-    //   - opts: list (required, 4 strings, each 1-300 chars) - Answer options
-    //   - ans: number (required, 0-3) - Correct option index
-    //   - chapter: string (required, 1-100 chars) - Chapter / topic name
-    //   - exam: string (required, 1-60 chars) - Target exam name
-    //   - trap: string (optional, 0-500 chars) - Explanation / common trap
-    //   - difficulty: string (optional, 1-30 chars) - Difficulty level
-    //   - subject: string (optional, 1-60 chars) - Subject name
-    //   - year: string | number (optional) - Exam year
-    //   - source: string (optional, 0-100 chars) - Question source
-    //   - authorUid: string (optional, 1-128 chars, matches request.auth.uid)
-    //   - createdAt: timestamp | number (optional) - Creation timestamp
-    //
-    // Collection: exam_demand/{examId}
-    // Document ID: Normalized exam identifier (string)
-    // Fields:
-    //   - name: string (required, 1-40 chars) - Custom exam display name
-    //   - count: number (required, >= 0, <= 10000000) - Demand counter
-    //   - updatedAt: timestamp | number (optional) - Last increment timestamp
-    //
-    // ===============================================================
-
-    // ===============================================================
-    // Global Helper Functions
-    // ===============================================================
-
-    // Check if the user is authenticated (supports Anonymous and Google Auth)
     function isAuthenticated() {
       return request.auth != null && request.auth.uid != null;
     }
 
-    // Check if user owns the resource based on route userId
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Check if current user is an admin via Firebase Auth Custom Claims
     function isAdmin() {
       return isAuthenticated()
         && request.auth.token.email == 'omkarpatel082010@gmail.com'
         && request.auth.token.email_verified == true;
     }
 
-    // Validate that document has all required fields
     function hasRequiredFields(fields) {
       return request.resource.data.keys().hasAll(fields);
     }
 
-    // Validate that specified immutable fields have not been modified on update
     function areImmutableFieldsUnchanged(fields) {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
     }
 
-    // Check if user is the room host based on hostUid or hostId
     function isRoomHost(roomData) {
       return ('hostUid' in roomData && roomData.hostUid == request.auth.uid) ||
         ('hostId' in roomData && roomData.hostId == request.auth.uid);
     }
 
-    // ===============================================================
-    // Domain Validators (Applied to both create and update)
-    // ===============================================================
-
-    // Validator for users/{userId} documents (Public Profile)
     function isValidUser(data) {
       let allowedFields = [
         'displayName', 'callSign', 'photoURL', 'subjectGoal', 'isVerified',
@@ -328,7 +81,6 @@ service cloud.firestore {
         (!('referralCompleted' in data) || data.referralCompleted is bool);
     }
 
-    // Validator for users/{userId}/private/{docId} documents (PII & sensitive settings)
     function isValidPrivateUserInfo(data) {
       let allowedFields = [
         'email', 'emailVerified', 'lastLogin', 'createdAt', 'updatedAt',
@@ -346,7 +98,6 @@ service cloud.firestore {
         (!('preferences' in data) || data.preferences is map);
     }
 
-    // Validator for rooms/{roomId} timerState map
     function isValidTimerState(timer) {
       let allowedTimerKeys = ['mode', 'duration', 'startedAt', 'isPaused', 'remaining', 'endsAt'];
 
@@ -360,7 +111,6 @@ service cloud.firestore {
         (!('endsAt' in timer) || timer.endsAt == null || timer.endsAt is timestamp || timer.endsAt is number);
     }
 
-    // Validator for rooms/{roomId} documents
     function isValidRoom(data) {
       let allowedFields = [
         'roomId', 'roomCode', 'title', 'name', 'sector', 'hostUid', 'hostId',
@@ -368,8 +118,6 @@ service cloud.firestore {
         'participantCount', 'maxCapacity', 'maxParticipants', 'timerState', 'isPrivate', 'isPublic', 'isActive', 'passcode', 'passcodeHash',
         'visibility', 'trackTag',
         'isPod', 'podGoal', 'podWeeklyTargetMinutes', 'podScheduleText', 'podLowBandwidth',
-        // Legacy fields present on long-lived room docs (e.g. MAIN-STUDY-HALL); without
-        // these, isValidRoom hasOnly rejects every update to such docs with 403.
         'isRunning', 'timerEndAt', 'timerMode', 'secondsLeft'
       ];
 
@@ -409,7 +157,6 @@ service cloud.firestore {
         (!('secondsLeft' in data) || (data.secondsLeft is number && data.secondsLeft >= 0 && data.secondsLeft <= 86400));
     }
 
-    // Validator for rooms/{roomId}/participants/{participantId} documents
     function isValidParticipant(data) {
       let allowedFields = [
         'peerId', 'callSign', 'displayName', 'userId', 'cameraMode',
@@ -442,7 +189,6 @@ service cloud.firestore {
         (!('timerRemaining' in data) || (data.timerRemaining is number && data.timerRemaining >= 0 && data.timerRemaining <= 86400));
     }
 
-    // Helper validator for WebRTC SDP payloads
     function isValidSdp(sdp) {
       return sdp is map &&
         sdp.keys().hasOnly(['type', 'sdp']) &&
@@ -450,7 +196,6 @@ service cloud.firestore {
         (!('sdp' in sdp) || (sdp.sdp is string && sdp.sdp.size() <= 65536));
     }
 
-    // Validator for rooms/{roomId}/connections/{connectionId} documents
     function isValidConnection(data) {
       let allowedFields = ['callerId', 'calleeId', 'offer', 'answer', 'createdAt', 'answeredAt',
         'fromUid', 'toUid', 'offerSdp', 'answerSdp', 'offerIceCandidates', 'answerIceCandidates', 'updatedAtMs'];
@@ -485,9 +230,6 @@ service cloud.firestore {
         get(/databases/$(database)/documents/rooms/$(roomId)/participants/$(peerId)).data.userId == request.auth.uid;
     }
 
-    // A stable UID-keyed membership record lets room participants list all peer-pair signals.
-    // The predicate is independent of each connection document, so Firestore can authorize
-    // the existing unfiltered collection query without exposing other rooms to non-members.
     function isRoomMemberRecordCurrent(roomId, memberId) {
       let memberPath = /databases/$(database)/documents/rooms/$(roomId)/members/$(memberId);
       return exists(memberPath) &&
@@ -513,7 +255,6 @@ service cloud.firestore {
         isRoomParticipant(roomId, data.peerId);
     }
 
-    // Validator for ICE candidates
     function isValidCandidate(data) {
       let allowedFields = ['candidate', 'createdAt'];
 
@@ -522,7 +263,6 @@ service cloud.firestore {
         (data.createdAt is timestamp || data.createdAt is number);
     }
 
-    // Validator for rooms/{roomId}/events/{eventId} documents
     function isValidRoomEvent(data) {
       let allowedFields = ['type', 'senderId', 'senderName', 'message', 'payload', 'targetUserId', 'timestamp'];
 
@@ -536,7 +276,6 @@ service cloud.firestore {
         (data.timestamp is timestamp || data.timestamp is number);
     }
 
-    // Validator for rooms/{roomId}/messages/{messageId} documents
     function isValidRoomMessage(data) {
       return data.keys().hasOnly(['uid', 'senderName', 'text', 'clientTs']) &&
         data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
@@ -545,7 +284,6 @@ service cloud.firestore {
         (data.clientTs is number || data.clientTs is timestamp);
     }
 
-    // Validator for rooms/{roomId}/whiteboard/{docId} documents
     function isValidWhiteboardDoc(data) {
       let allowedFields = [
         'type', 'id', 'authorUid', 'peerId', 'color', 'colorArgb',
@@ -588,7 +326,6 @@ service cloud.firestore {
         );
     }
 
-    // Validator for leaderboard/{entryType}/entries/{userId} documents
     function isValidLeaderboardEntry(data, userId) {
       let allowedFields = [
         'uid', 'displayName', 'initials', 'subjectGoal', 'minutes',
@@ -608,7 +345,6 @@ service cloud.firestore {
         (data.updatedAt is timestamp || data.updatedAt is number);
     }
 
-    // Validator for doubts/{doubtId} documents
     function isValidDoubt(data) {
       let allowedFields = [
         'doubtId', 'authorUid', 'authorCallSign', 'subject',
@@ -631,7 +367,6 @@ service cloud.firestore {
         (!('solverUid' in data) || (data.solverUid is string && data.solverUid.size() <= 128));
     }
 
-    // Validator for doubts/{doubtId}/answers/{answerId} documents
     function isValidAnswer(data) {
       let allowedFields = [
         'answerId', 'doubtId', 'authorUid', 'authorCallSign',
@@ -649,7 +384,6 @@ service cloud.firestore {
         (!('isAccepted' in data) || data.isAccepted is bool);
     }
 
-    // Validator for wall_of_shame/{shameId} documents
     function isValidShameLog(data) {
       let allowedFields = [
         'userId', 'displayName', 'triggerId', 'triggerName',
@@ -668,7 +402,6 @@ service cloud.firestore {
         (!('evidenceUrl' in data) || (data.evidenceUrl is string && data.evidenceUrl.size() <= 500));
     }
 
-    // Validator for pyq_bank/{pyqId} documents
     function isValidPyq(data) {
       let allowedFields = [
         'q', 'opts', 'ans', 'chapter', 'exam',
@@ -696,7 +429,6 @@ service cloud.firestore {
         (!('createdAt' in data) || data.createdAt is timestamp || data.createdAt is number);
     }
 
-    // Validator for exam_demand/{examId} documents
     function isValidExamDemand(data) {
       let allowedFields = ['name', 'count', 'updatedAt'];
 
@@ -707,12 +439,6 @@ service cloud.firestore {
         (!('updatedAt' in data) || data.updatedAt is timestamp || data.updatedAt is number);
     }
 
-    // ===============================================================
-    // Rules Collections
-    // ===============================================================
-
-    // Validator for users/{userId}/sync/{docId} — one gzipped account snapshot per device set.
-    // Payloads are opaque to rules but size-capped so a document stays inside the Firestore limit.
     function isValidSyncSnapshot(data) {
       return data.keys().hasOnly(['schema', 'payload', 'updatedAtMs', 'deviceId', 'uid']) &&
         data.schema == 'lockedin_account_sync_v1' &&
@@ -722,34 +448,25 @@ service cloud.firestore {
         (!('uid' in data) || (data.uid is string && data.uid.size() <= 128));
     }
 
-    // Root-level default deny
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // 1. Users collection: Public profiles for room displays & accountability leaderboard
     match /users/{userId} {
-      // Authenticated users can view public user profiles (contains NO PII)
       allow read: if isAuthenticated();
 
-      // Only the authenticated account owner can create their profile
       allow create: if isOwner(userId) &&
         isValidUser(request.resource.data);
 
-      // Only the owner can update profile; createdAt cannot be changed
       allow update: if isOwner(userId) &&
         isValidUser(request.resource.data) &&
         areImmutableFieldsUnchanged(['createdAt']);
 
-      // Account deletion allowed only by the owner or admin
       allow delete: if isOwner(userId) || isAdmin();
 
-      // Subcollection: Private user data & PII (email, settings, push tokens)
       match /private/{docId} {
-        // Strictly readable ONLY by the document owner - NEVER publicly accessible
         allow read: if isOwner(userId);
 
-        // Strictly writable ONLY by the document owner
         allow create: if isOwner(userId) &&
           isValidPrivateUserInfo(request.resource.data);
 
@@ -759,7 +476,6 @@ service cloud.firestore {
         allow delete: if isOwner(userId);
       }
 
-      // Subcollection: One-level user referrals
       match /referrals/{referredUid} {
         allow read: if isOwner(userId);
         allow create: if isAuthenticated() &&
@@ -774,20 +490,16 @@ service cloud.firestore {
         allow delete: if isOwner(userId);
       }
 
-      // Subcollection: Synced progress snapshot (numbers only, never notes/audio)
       match /progress/{docId} {
         allow read, write: if isOwner(userId);
       }
 
-      // Subcollection: Multi-device account sync (study sessions, progress, settings, dashboard state)
-      // Strictly owner-only: this holds the user's private study history.
       match /sync/{docId} {
         allow read: if isOwner(userId);
         allow create, update: if isOwner(userId) && isValidSyncSnapshot(request.resource.data);
         allow delete: if isOwner(userId);
       }
 
-      // Milestone O: Owner-only synced app collections.
       match /{collection}/{docId} {
         allow read, write: if request.auth != null
           && request.auth.uid == userId
@@ -803,12 +515,9 @@ service cloud.firestore {
       }
     }
 
-    // 2. Rooms collection: Public lobby & multi-user study sessions
     match /rooms/{roomId} {
-      // Public/code-based room directory & room doc read (supports unauthenticated REST fallback)
       allow read: if true;
 
-      // Authenticated users or unauthenticated REST fallback can create rooms
       allow create: if isValidRoom(request.resource.data) &&
         (
           !isAuthenticated() ||
@@ -818,8 +527,6 @@ service cloud.firestore {
           )
         );
 
-      // Authenticated users or unauthenticated REST fallback can update rooms (e.g. syncing timer, heartbeat lastPing, activeCount)
-      // createdAt is immutable; authenticated non-hosts cannot alter hostUid or hostId
       allow update: if isValidRoom(request.resource.data) &&
         areImmutableFieldsUnchanged(['createdAt']) &&
         (
@@ -828,29 +535,23 @@ service cloud.firestore {
           areImmutableFieldsUnchanged(['hostUid', 'hostId'])
         );
 
-      // Only the host or an admin can delete a room
       allow delete: if isAuthenticated() &&
         (isRoomHost(resource.data) || isAdmin());
 
-      // 2a. Subcollection: Active participants in a study room
       match /participants/{participantId} {
         allow read: if true;
 
-        // User (authenticated or unauthenticated REST fallback) can create participant document
         allow create: if isValidParticipant(request.resource.data) &&
           (!isAuthenticated() || request.auth.uid == participantId || request.resource.data.userId == request.auth.uid);
 
-        // User can update participant doc; userId and joinedAt are immutable
         allow update: if isValidParticipant(request.resource.data) &&
           areImmutableFieldsUnchanged(['userId', 'joinedAt']) &&
           (!isAuthenticated() || request.auth.uid == participantId || resource.data.userId == request.auth.uid);
 
-        // Unauthenticated REST fallback or authenticated owner/admin can remove participant doc
         allow delete: if !isAuthenticated() ||
           (isAuthenticated() && (request.auth.uid == participantId || request.auth.uid == resource.data.userId || isAdmin()));
       }
 
-      // UID-keyed room membership is the access gate for peer-pair signal collection queries.
       match /members/{memberId} {
         allow read: if isAuthenticated() && request.auth.uid == memberId;
         allow create: if isValidRoomMember(roomId, memberId, request.resource.data);
@@ -860,30 +561,25 @@ service cloud.firestore {
           !isRoomParticipant(roomId, resource.data.peerId);
       }
 
-      // 2b. Subcollection: Deterministic Peer-Pair WebRTC signaling ({smallerId}_{largerId})
       match /connections/{connectionId} {
         allow read: if isRoomMember(roomId);
 
-        // Either participant in the peer pair can initiate signaling
         allow create: if isRoomMember(roomId) && (isValidNativeRoomSignal(request.resource.data) || isValidConnection(request.resource.data)) &&
           (('fromUid' in request.resource.data && isRoomParticipant(roomId, request.resource.data.fromUid)) ||
             ('callerId' in request.resource.data && isRoomParticipant(roomId, request.resource.data.callerId)));
 
-        // Callee writing answer or caller updating session; immutable peer IDs and timestamp
         allow update: if isRoomMember(roomId) && (isValidNativeRoomSignal(request.resource.data) || isValidConnection(request.resource.data)) &&
           (areImmutableFieldsUnchanged(['fromUid', 'toUid', 'callerId', 'calleeId']) ||
             (('callerId' in request.resource.data && 'callerId' in resource.data) && areImmutableFieldsUnchanged(['callerId', 'calleeId']))) &&
           (('fromUid' in resource.data && (isRoomParticipant(roomId, resource.data.fromUid) || isRoomParticipant(roomId, resource.data.toUid))) ||
             ('callerId' in resource.data && (isRoomParticipant(roomId, resource.data.callerId) || isRoomParticipant(roomId, resource.data.calleeId))));
 
-        // Participants or admin can clean up closed connections
         allow delete: if isRoomMember(roomId) && (
           ('fromUid' in resource.data && (isRoomParticipant(roomId, resource.data.fromUid) ||
             isRoomParticipant(roomId, resource.data.toUid))) ||
           ('callerId' in resource.data && (isRoomParticipant(roomId, resource.data.callerId) ||
             isRoomParticipant(roomId, resource.data.calleeId))) || isAdmin());
 
-        // ICE candidate exchange subcollections
         match /callerCandidates/{candidateId} {
           allow read: if isRoomMember(roomId);
           allow create: if isRoomMember(roomId) && isValidCandidate(request.resource.data);
@@ -899,23 +595,18 @@ service cloud.firestore {
         }
       }
 
-      // 2c. Subcollection: Ephemeral room events (trigger alerts, peer callout votes, hand raises)
       match /events/{eventId} {
         allow read: if isAuthenticated();
 
-        // Authenticated participants can create events stamped with their own senderId
         allow create: if isAuthenticated() &&
           isValidRoomEvent(request.resource.data);
 
-        // Room events are append-only audit entries; updates disallowed
         allow update: if false;
 
-        // Sender or admin can prune events
         allow delete: if isAuthenticated() &&
           (resource.data.senderId == request.auth.uid || isAdmin());
       }
 
-      // 2d. Subcollection: Live study room chat messages
       match /messages/{messageId} {
         allow read: if true;
 
@@ -927,7 +618,6 @@ service cloud.firestore {
           (resource.data.uid == request.auth.uid || isAdmin());
       }
 
-      // 2e. Subcollection: Shared room whiteboard strokes and clear metadata
       match /whiteboard/{docId} {
         allow read: if isRoomMember(roomId);
 
@@ -942,16 +632,13 @@ service cloud.firestore {
       }
     }
 
-    // 3. Peer Doubt Board collection: Questions and community assistance
     match /doubts/{doubtId} {
       allow read: if isAuthenticated();
 
-      // Only authenticated authors can post a new doubt stamped with their authorUid
       allow create: if isAuthenticated() &&
         request.resource.data.authorUid == request.auth.uid &&
         isValidDoubt(request.resource.data);
 
-      // Author or solver can update status/answer fields; creation metadata is immutable
       allow update: if isAuthenticated() &&
         isValidDoubt(request.resource.data) &&
         areImmutableFieldsUnchanged(['createdAt', 'authorUid']) &&
@@ -962,37 +649,29 @@ service cloud.firestore {
           isAdmin()
         );
 
-      // Only doubt author or admin can delete
       allow delete: if isAuthenticated() &&
         (resource.data.authorUid == request.auth.uid || isAdmin());
 
-      // 3a. Subcollection: Answers submitted to a doubt
       match /answers/{answerId} {
         allow read: if isAuthenticated();
 
-        // Any authenticated peer can answer a doubt stamped with their authorUid
         allow create: if isAuthenticated() &&
           request.resource.data.authorUid == request.auth.uid &&
           isValidAnswer(request.resource.data);
 
-        // Answer author or admin can update; authorUid and createdAt immutable
         allow update: if isAuthenticated() &&
           isValidAnswer(request.resource.data) &&
           areImmutableFieldsUnchanged(['createdAt', 'authorUid']) &&
           (resource.data.authorUid == request.auth.uid || isAdmin());
 
-        // Answer author or admin can delete an answer
         allow delete: if isAuthenticated() &&
           (resource.data.authorUid == request.auth.uid || isAdmin());
       }
     }
 
-    // 4. Wall of Shame: Public accountability log of focus breaks & distractions
     match /wall_of_shame/{shameId} {
-      // Readable by all authenticated users
       allow read: if isAuthenticated();
 
-      // Created by the user themselves upon distraction detection, or peer-verified in room
       allow create: if isAuthenticated() &&
         isValidShameLog(request.resource.data) &&
         (
@@ -1003,22 +682,16 @@ service cloud.firestore {
           ))
         );
 
-      // Public shame logs are immutable once recorded
       allow update: if false;
 
-      // Only admin can remove a shame log
       allow delete: if isAdmin();
     }
 
-    // 5. Leaderboard collection: Aggregate rankings (daily, weekly, all-time)
     match /leaderboard/{entryType} {
-      // Authenticated users can read the leaderboard
       allow read: if isAuthenticated();
 
-      // Only trusted system admin or Cloud Functions can update aggregate leaderboard records
       allow write: if isAdmin();
 
-      // 5a. Subcollection: Per-user focus leaderboard entries (daily, weekly, all_time)
       match /entries/{userId} {
         allow read: if isAuthenticated();
 
@@ -1030,24 +703,17 @@ service cloud.firestore {
       }
     }
 
-    // 6a. Native background presence (4.2.3): one doc per APK-owned anonymous user.
-    // Web roommates read this to show "connected / studying on YouTube" while the
-    // app is in the background. Only app labels are stored, never screen content.
     match /native_presence/{uid} {
       allow read: if isAuthenticated();
       allow create, update, delete: if isAuthenticated() && request.auth.uid == uid;
     }
 
-    // 6. PYQ Bank collection: Publicly readable previous-year / practice questions
     match /pyq_bank/{pyqId} {
-      // Anyone can read live PYQs
       allow read: if true;
 
-      // Authenticated users can submit new validated PYQs
       allow create: if isAuthenticated() &&
         isValidPyq(request.resource.data);
 
-      // Submitted PYQs are immutable and cannot be updated or deleted by clients
       allow update, delete: if false;
     }
 
@@ -1061,21 +727,16 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // 7. Exam Demand collection: Tracks custom exam interest counts
     match /exam_demand/{examId} {
-      // Anyone can read exam demand counts
       allow read: if true;
 
-      // Allow creating a new exam demand entry with initial count of 1
       allow create: if isValidExamDemand(request.resource.data) &&
         request.resource.data.count == 1;
 
-      // Allow incrementing an existing exam demand entry by +1
       allow update: if isValidExamDemand(request.resource.data) &&
         resource.data.count is number &&
         request.resource.data.count == resource.data.count + 1;
 
-      // Clients cannot delete exam demand records
       allow delete: if false;
     }
   }
