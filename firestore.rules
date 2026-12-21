@@ -786,6 +786,21 @@ service cloud.firestore {
         allow create, update: if isOwner(userId) && isValidSyncSnapshot(request.resource.data);
         allow delete: if isOwner(userId);
       }
+
+      // Milestone O: Owner-only synced app collections.
+      match /{collection}/{docId} {
+        allow read, write: if request.auth != null
+          && request.auth.uid == userId
+          && collection in [
+            'sessions', 'pyq_attempts', 'chapter_stats', 'chapter_aliases',
+            'syllabus_subjects', 'syllabus_chapters', 'syllabus_topics',
+            'formula_bank', 'mistakes', 'doubt_threads', 'doubt_messages',
+            'mock_tests', 'mock_results', 'definition_bank', 'focus_goal',
+            'session_templates', 'notebook_pages', 'bookmarks',
+            'lecture_recordings', 'peer_pods', 'pod_memberships',
+            'pod_checkins', 'decks', 'prefs'
+          ];
+      }
     }
 
     // 2. Rooms collection: Public lobby & multi-user study sessions
