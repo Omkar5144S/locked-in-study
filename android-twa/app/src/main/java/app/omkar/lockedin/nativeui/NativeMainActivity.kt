@@ -112,6 +112,7 @@ import app.omkar.lockedin.nativeui.data.PetMood
 import app.omkar.lockedin.nativeui.data.RevisionDeck
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
+import app.omkar.lockedin.nativeui.data.WeeklyReviewRepository
 import app.omkar.lockedin.nativeui.data.ExamModeLogic
 import app.omkar.lockedin.nativeui.data.StudyVideo
 import app.omkar.lockedin.nativeui.data.YouTubeStudyLogic
@@ -139,6 +140,7 @@ import app.omkar.lockedin.nativeui.ui.settings.AboutSheet
 import app.omkar.lockedin.nativeui.ui.settings.AccountScreen
 import app.omkar.lockedin.nativeui.ui.settings.SettingsHub
 import app.omkar.lockedin.nativeui.ui.home.PetWardrobeSheet
+import app.omkar.lockedin.nativeui.ui.home.WeeklyReviewDialog
 import app.omkar.lockedin.nativeui.focus.FocusOverlayService
 import app.omkar.lockedin.nativeui.ui.leaderboard.LeaderboardSheet
 import app.omkar.lockedin.nativeui.ui.navigation.CaptureActionSheet
@@ -188,6 +190,9 @@ class NativeMainActivity : ComponentActivity() {
     private var pendingRouteFromIntent by mutableStateOf<String?>(null)
     private var openPyqDailyTrigger by mutableIntStateOf(0)
     private var openReviewHubTrigger by mutableIntStateOf(0)
+    private var pendingShareImageUri by mutableStateOf<String?>(null)
+    private var pendingSharePdfUri by mutableStateOf<String?>(null)
+    private var pendingPyqSubTabTrigger by mutableIntStateOf(0)
 
     private var pendingMediaAction: (() -> Unit)? = null
     private val mediaPermissionLauncher = registerForActivityResult(
@@ -271,6 +276,9 @@ class NativeMainActivity : ComponentActivity() {
                 var currentDestination by rememberSaveable { mutableStateOf(LockedInDestination.Focus) }
                 var insightsSubTab by rememberSaveable { mutableStateOf(InsightsSubTab.OVERVIEW) }
                 var pendingStudySubTab by rememberSaveable { mutableStateOf<String?>(null) }
+                LaunchedEffect(pendingPyqSubTabTrigger) {
+                    if (pendingPyqSubTabTrigger > 0) pendingStudySubTab = "pyq"
+                }
                 var pendingYouTubeVideoId by rememberSaveable { mutableStateOf<String?>(null) }
                 var focusAiInputTrigger by remember { mutableIntStateOf(0) }
                 var showCommandPalette by rememberSaveable { mutableStateOf(false) }
@@ -278,6 +286,16 @@ class NativeMainActivity : ComponentActivity() {
                 // R2: Mastery Loop full-screen overlays (capture + review hub).
                 var showMasteryCapture by rememberSaveable { mutableStateOf(false) }
                 var showMasteryReview by rememberSaveable { mutableStateOf(false) }
+                var showWeeklyReview by rememberSaveable { mutableStateOf(false) }
+                LaunchedEffect(Unit) {
+                    val reviewCtx = this@NativeMainActivity.applicationContext
+                    WeeklyReviewRepository.flushQueue(reviewCtx)
+                    val nowReviewMs = System.currentTimeMillis()
+                    if (WeeklyReviewRepository.shouldShow(reviewCtx, nowReviewMs)) {
+                        WeeklyReviewRepository.markShown(reviewCtx, nowReviewMs)
+                        showWeeklyReview = true
+                    }
+                }
                 LaunchedEffect(openReviewHubTrigger) {
                     if (openReviewHubTrigger > 0) showMasteryReview = true
                 }
@@ -1078,6 +1096,10 @@ class NativeMainActivity : ComponentActivity() {
                                             openDailyTrigger = openPyqDailyTrigger,
                                             initialSubject = pyqInitialSubject,
                                             initialChapter = pyqInitialChapter,
+                                            initialShareImageUri = pendingShareImageUri,
+                                            onInitialShareImageHandled = { pendingShareImageUri = null },
+                                            initialSharePdfUri = pendingSharePdfUri,
+                                            onInitialSharePdfHandled = { pendingSharePdfUri = null },
                                             onLaunchCbtArena = { subj, chap ->
                                                 cbtInitialSubject = subj
                                                 cbtInitialChapter = chap
@@ -1470,6 +1492,10 @@ class NativeMainActivity : ComponentActivity() {
                             economyState = economyState,
                             onDismiss = { showWardrobeSheet = false }
                         )
+                    }
+
+                    if (showWeeklyReview) {
+                        WeeklyReviewDialog(onDismiss = { showWeeklyReview = false })
                     }
 
                     if (showOnboardingAuth) {
@@ -1982,28 +2008,52 @@ class NativeMainActivity : ComponentActivity() {
                 openPyqDailyTrigger++
             }
             app.omkar.lockedin.nativeui.data.ShareInTarget.PHOTO_QUESTION -> {
-                // Route to Study tab so user can immediately confirm/process photo doubt.
+                // T4: Route shared image URI directly into PhotoQuestionFlow (OCR → draft dialog).
                 pendingRouteFromIntent = LockedInDestination.Study.route
-                val count = if (action == Intent.ACTION_SEND_MULTIPLE) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)?.size ?: 0
-                    } else {
-                        @Suppress("DEPRECATION")
-                        intent.getParcelableArrayListExtra<android.net.Uri>(Intent.EXTRA_STREAM)?.size ?: 0
-                    }
-                } else 1
-                Toast.makeText(
-                    this,
-                    if (count > 1) "$count images received — open Photo Question to import" else "Image received — open Photo Question to solve",
-                    Toast.LENGTH_SHORT
-                ).show()
+                val firstUri = extractSharedUris(intent).firstOrNull()
+                if (!firstUri.isNullOrBlank()) {
+                    pendingShareImageUri = firstUri
+                    pendingPyqSubTabTrigger++
+                } else {
+                    Toast.makeText(this, "No image attached", Toast.LENGTH_SHORT).show()
+                }
             }
             app.omkar.lockedin.nativeui.data.ShareInTarget.DOCUMENT_IMPORT_PDF -> {
-                pendingRouteFromIntent = LockedInDestination.Notes.route
-                Toast.makeText(this, "PDF received — open Import PDF in Notes", Toast.LENGTH_SHORT).show()
+                // T4: Route shared PDF URI directly into DocumentImportSheet (skips SOURCE stage).
+                pendingRouteFromIntent = LockedInDestination.Study.route
+                val firstUri = extractSharedUris(intent).firstOrNull()
+                if (!firstUri.isNullOrBlank()) {
+                    pendingSharePdfUri = firstUri
+                    pendingPyqSubTabTrigger++
+                } else {
+                    Toast.makeText(this, "No PDF attached", Toast.LENGTH_SHORT).show()
+                }
             }
             app.omkar.lockedin.nativeui.data.ShareInTarget.IGNORE -> Unit
         }
+    }
+
+    private fun extractSharedUris(intent: Intent): List<String> {
+        val action = intent.action
+        val out = mutableListOf<String>()
+        if (action == Intent.ACTION_SEND) {
+            val uri: android.net.Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            }
+            uri?.let { out.add(it.toString()) }
+        } else if (action == Intent.ACTION_SEND_MULTIPLE) {
+            val list: ArrayList<android.net.Uri>? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+            }
+            list?.forEach { out.add(it.toString()) }
+        }
+        return out
     }
 
     override fun onResume() {
@@ -2016,6 +2066,7 @@ class NativeMainActivity : ComponentActivity() {
         usageViewModel.refresh()
         roomsViewModel.refreshIdentity()
         ProgressSyncCoordinator.retryNow(this)
+        WeeklyReviewRepository.flushQueue(this)
         aiDoubtViewModel.refreshConfigAndStream()
         calendarViewModel.refresh()
         // Account sync: pull changes from other devices while the app is in the foreground and

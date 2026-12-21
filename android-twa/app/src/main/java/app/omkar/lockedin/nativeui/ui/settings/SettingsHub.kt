@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -700,6 +701,8 @@ fun AboutSheet(
     val palette = LocalLockedInPalette.current
     val context = LocalContext.current
     var showDiagnosticsDialog by remember { mutableStateOf(false) }
+    var showPrivacyPolicy by remember { mutableStateOf(false) }
+    var showTermsOfUse by remember { mutableStateOf(false) }
     GlassModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -793,6 +796,22 @@ fun AboutSheet(
             }
 
             SettingsCard(
+                title = stringResource(R.string.privacy_title),
+                summary = stringResource(R.string.settings_privacy_subtitle),
+                icon = Icons.Rounded.Shield,
+                onClick = { showPrivacyPolicy = true },
+                palette = palette
+            )
+
+            SettingsCard(
+                title = stringResource(R.string.terms_title),
+                summary = stringResource(R.string.settings_terms_subtitle),
+                icon = Icons.Rounded.Book,
+                onClick = { showTermsOfUse = true },
+                palette = palette
+            )
+
+            SettingsCard(
                 title = stringResource(R.string.settings_diagnostics),
                 summary = stringResource(R.string.about_diagnostics_desc),
                 icon = Icons.Rounded.BugReport,
@@ -800,6 +819,14 @@ fun AboutSheet(
                 palette = palette
             )
         }
+    }
+
+    if (showPrivacyPolicy) {
+        PrivacyPolicyScreen(onBack = { showPrivacyPolicy = false })
+    }
+
+    if (showTermsOfUse) {
+        TermsScreen(onBack = { showTermsOfUse = false })
     }
 
     if (showDiagnosticsDialog) {

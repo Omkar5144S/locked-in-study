@@ -1,5 +1,6 @@
 package app.omkar.lockedin.nativeui.data
 
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -175,5 +176,66 @@ class FirestoreSyncTest {
         assertTrue(SyncSerializer.isPrefKeySyncable("syllabus_imported_neet"))
         assertTrue(SyncSerializer.isPrefKeySyncable("student_exam_target"))
         assertTrue(SyncSerializer.isPrefKeySyncable("sensei_language"))
+    }
+
+    @Test
+    fun deckOver800KbSplitsIntoChunkDocsAndReassemblesIdentical() {
+        val cards = JSONArray()
+        val bigBlob = "A".repeat(2400)
+        for (i in 0 until 500) {
+            cards.put(
+                JSONObject()
+                    .put("id", "card_$i")
+                    .put("front", "Question number $i about Rotational Motion")
+                    .put("back", "Answer $i with derivation steps")
+                    .put("compressed", bigBlob)
+            )
+        }
+        val payloadJson = JSONObject()
+            .put("id", "deck_physics_500")
+            .put("title", "Physics 500-card deck")
+            .put("cards", cards)
+            .toString()
+        assertTrue("Deck payload should exceed 800 KB", payloadJson.toByteArray().size > FirestoreDocCodec.MAX_DOC_BYTES)
+        val original = SyncEntityRecord(
+            id = "deck_physics_500",
+            updatedAtMs = 1_700_000_500_000L,
+            payloadJson = payloadJson
+        )
+
+        val writes = FirestoreDocCodec.recordToWrites(original)
+        assertTrue("Expected split into base + multiple parts, got ${writes.size}", writes.size >= 3)
+        for (write in writes) {
+            val size = FirestoreDocCodec.estimateDocBytes(write.data)
+            assertTrue("Write ${write.docId} exceeds limit: $size", size <= FirestoreDocCodec.MAX_DOC_BYTES)
+        }
+        val base = writes.first()
+        assertEquals("deck_physics_500", base.docId)
+        assertTrue(base.overwrite)
+
+        val persisted = writes.map { it.docId to it.data }
+        val restored = FirestoreDocCodec.assembleRecords(persisted)
+        assertEquals(1, restored.size)
+        assertEquals(original.id, restored[0].id)
+        assertEquals(original.updatedAtMs, restored[0].updatedAtMs)
+        assertEquals(original.payloadJson, restored[0].payloadJson)
+    }
+
+    @Test
+    fun splitDeckIgnoresStalePartDocsAfterShrink() {
+        val bigPayload = """{"id":"deck_x","cards":"${"B".repeat(20000)}"}"""
+        val original = SyncEntityRecord("deck_x", 123L, bigPayload)
+        val splitWrites = FirestoreDocCodec.recordToWrites(original, maxBytes = 8192)
+        assertTrue(splitWrites.size > 2)
+        // Small write after shrink: non-split base doc.
+        val small = SyncEntityRecord("deck_x", 200L, """{"id":"deck_x","cards":"[]"}""")
+        val smallWrite = FirestoreDocCodec.recordToWrites(small, maxBytes = 8192).single()
+        assertFalse(smallWrite.overwrite)
+        // Stale split base + parts remain alongside the new non-split doc.
+        val docs = splitWrites.map { it.docId to it.data } + (smallWrite.docId to smallWrite.data)
+        val restored = FirestoreDocCodec.assembleRecords(docs)
+        assertEquals(1, restored.size)
+        assertEquals(200L, restored[0].updatedAtMs)
+        assertTrue(restored[0].payloadJson.contains("[]"))
     }
 }

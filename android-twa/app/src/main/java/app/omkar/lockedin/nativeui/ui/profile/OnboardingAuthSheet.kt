@@ -201,8 +201,9 @@ fun OnboardingAuthSheet(
                 authPhase = AuthStateMachine.onResult(false)
             }
         } else {
-            statusMsg = context.getString(R.string.auth_err_google_cancelled)
-            authPhase = AuthStateMachine.onResult(false)
+            // Graceful cancel: stay in guest mode, no error state or sound.
+            statusMsg = null
+            authPhase = AuthUiPhase.IDLE
         }
     }
 
@@ -298,9 +299,22 @@ fun OnboardingAuthSheet(
                 color = TextSecondary
             )
 
+            Text(
+                text = stringResource(R.string.onboarding_signin_sync_hint),
+                style = MaterialTheme.typography.labelMedium,
+                color = EmeraldFocus,
+                fontWeight = FontWeight.SemiBold
+            )
+
             if (!statusMsg.isNullOrBlank()) {
                 Text(statusMsg!!, style = MaterialTheme.typography.labelSmall, color = EmeraldFocus)
             }
+
+            Text(
+                text = stringResource(R.string.onboarding_consent_agree_prefix),
+                style = MaterialTheme.typography.labelSmall,
+                color = TextMuted
+            )
 
             // 0. Consent for Privacy Policy & Terms of Service
             Row(
@@ -414,8 +428,15 @@ fun OnboardingAuthSheet(
                                         }
                                 }
                             }.onFailure { error ->
-                                statusMsg = error.localizedMessage ?: context.getString(R.string.auth_err_google_failed)
-                                authPhase = AuthStateMachine.onResult(false)
+                                val cancelled = error.message?.contains("code 16") == true ||
+                                    error.cause?.let { it is com.google.android.gms.common.api.ApiException && it.statusCode == 16 } == true
+                                if (cancelled) {
+                                    statusMsg = null
+                                    authPhase = AuthUiPhase.IDLE
+                                } else {
+                                    statusMsg = error.localizedMessage ?: context.getString(R.string.auth_err_google_failed)
+                                    authPhase = AuthStateMachine.onResult(false)
+                                }
                             }
                         }
                     },

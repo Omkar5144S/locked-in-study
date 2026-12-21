@@ -134,12 +134,16 @@ private enum class BrowseStep { SUBJECTS, CHAPTERS, QUESTIONS }
 
 @Composable
 fun PyqBankScreen(
+    modifier: Modifier = Modifier,
     openDailyTrigger: Int = 0,
     initialSubject: String? = null,
     initialChapter: String? = null,
+    initialShareImageUri: String? = null,
+    onInitialShareImageHandled: () -> Unit = {},
+    initialSharePdfUri: String? = null,
+    onInitialSharePdfHandled: () -> Unit = {},
     onLaunchCbtArena: (subject: String?, chapter: String?) -> Unit = { _, _ -> },
-    onLaunchRevisionDeck: (RevisionDeck) -> Unit = {},
-    modifier: Modifier = Modifier
+    onLaunchRevisionDeck: (RevisionDeck) -> Unit = {}
 ) {
     val context = LocalContext.current
     var questions by remember(context) { mutableStateOf<List<PyqQuestion>>(emptyList()) }
@@ -252,6 +256,43 @@ fun PyqBankScreen(
     var photoOcrError by remember { mutableStateOf<String?>(null) }
     var photoDraft by remember { mutableStateOf<SingleQuestionDraft?>(null) }
     var showCameraRationale by remember { mutableStateOf(false) }
+    var pendingPdfShareUri by remember { mutableStateOf<String?>(null) }
+
+    // T4: Open DocumentImportSheet directly with the shared PDF URI.
+    LaunchedEffect(initialSharePdfUri) {
+        val uri = initialSharePdfUri
+        if (!uri.isNullOrBlank()) {
+            pendingPdfShareUri = uri
+            showPyqImporter = true
+        }
+    }
+
+    // T4: Run OCR on the shared image URI and open PhotoQuestionFlow's draft dialog.
+    LaunchedEffect(initialShareImageUri) {
+        val uri = initialShareImageUri
+        if (uri.isNullOrBlank()) return@LaunchedEffect
+        photoOcrLoading = true
+        photoOcrError = null
+        practiceScope.launch {
+            val ocr = withContext(Dispatchers.IO) {
+                runCatching {
+                    val file = DocumentImportPipeline.processImageForOcr(context, uri) ?: return@runCatching null
+                    DocumentImportPipeline.runMlKitOcr(context, file)
+                }.getOrNull()
+            }
+            photoOcrLoading = false
+            when (ocr) {
+                is OcrResult.Success -> {
+                    photoDraft = PhotoQuestionFlow.draftFromOcrText(
+                        rawText = ocr.normalizedText,
+                        examLabel = StudyHistoryStore.getExamLabel(context).ifBlank { "JEE Main" }
+                    )
+                }
+                else -> photoOcrError = "Couldn't read the question — try again"
+            }
+            onInitialShareImageHandled()
+        }
+    }
 
     val takePhotoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
@@ -667,10 +708,16 @@ fun PyqBankScreen(
             app.omkar.lockedin.nativeui.ocr.DocumentImportSheet(
                 purpose = app.omkar.lockedin.nativeui.ocr.DocumentImportPurpose.PYQ_BANK,
                 defaultSubject = selectedSubject.ifBlank { "Physics" },
-                onDismiss = { showPyqImporter = false },
+                onDismiss = {
+                    showPyqImporter = false
+                    pendingPdfShareUri = null
+                    onInitialSharePdfHandled()
+                },
                 onPyqCommitted = {
                     questions = runCatching { PyqBankStore.loadBundled(context) }.getOrDefault(questions)
-                }
+                },
+                initialShareUri = pendingPdfShareUri,
+                initialShareIsPdf = !pendingPdfShareUri.isNullOrBlank()
             )
         }
 

@@ -34,6 +34,8 @@
   <string name="onboarding_welcome_title">LOCKED-IN में स्वागत है</string>
   <string name="onboarding_dismiss">बंद करें</string>
   <string name="onboarding_intro_body">आपके स्टडी लॉग, नोटबुक (.json.gz) और फोकस टाइमर डिवाइस पर 100% ऑफ़लाइन काम करते हैं। अपने Guest प्रोफ़ाइल को लिंक करने और Google Drive appDataFolder में बैकअप रखने के लिए Sign In करें या नया अकाउंट बनाएं।</string>
+  <string name="onboarding_signin_sync_hint">साइन इन करके डिवाइसों के बीच सिंक करें — वैकल्पिक है, ऑफ़लाइन भी काम करता है</string>
+  <string name="onboarding_consent_agree_prefix">साइन इन करने पर आप हमारी Privacy Policy से सहमत होते हैं</string>
   <string name="onboarding_continue_google">Google के साथ जारी रखें</string>
   <string name="onboarding_sign_in_email">Sign In (ईमेल)</string>
   <string name="onboarding_create_account_email">नया अकाउंट बनाएं (ईमेल)</string>
@@ -732,6 +734,8 @@
   <string name="summary_data">%1$d आइटम स्टोर</string>
   <string name="summary_about">वर्जन %1$s</string>
   <string name="about_diagnostics_desc">ऐप वर्जन, साइनिंग जानकारी और क्रैश लॉग शेयर करें।</string>
+  <string name="settings_privacy_subtitle">हम कौन-सा डेटा लेते हैं, उसका उपयोग कैसे होता है, और आपके नियंत्रण</string>
+  <string name="settings_terms_subtitle">LOCKED-IN उपयोग करने के नियमों का संक्षिप्त सार</string>
 
   <!-- Onboarding consent -->
   <string name="onboarding_consent_unagreed">मैं गोपनीयता नीति और सेवा की शर्तों से सहमत हूं</string>

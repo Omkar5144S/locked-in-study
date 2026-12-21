@@ -52,6 +52,14 @@ fun PrivacyPolicyContent(modifier: Modifier = Modifier) {
         LegalBullet("Study minutes and daily focus goal")
         LegalBullet("Streak information")
         LegalBullet("Google Drive backup data, if enabled")
+        LegalBullet("Weekly review rating and optional comment")
+
+        LegalSection("How we use your data")
+        LegalBullet("Sync your study logs across your devices")
+        LegalBullet("Generate AI explanations and suggestions you request")
+        LegalBullet("Show progress, streak and analytics views")
+        LegalBullet("Fix crashes and improve performance")
+        LegalBullet("Never sold; never used for advertising")
 
         LegalSection("What stays on your device")
         LegalBullet("Your notes and notebooks")
@@ -86,7 +94,14 @@ fun PrivacyPolicyContent(modifier: Modifier = Modifier) {
         LegalSection("Third-party services")
         LegalBullet("Firebase: authentication and database")
         LegalBullet("Google Drive: optional backup")
+        LegalBullet("AI providers (Gemini/OpenAI): your prompt is sent only when you trigger an AI action")
         LegalBullet("YouTube IFrame API: playback")
+
+        LegalSection("Data retention")
+        LegalBullet("Cloud study data is kept until you delete your account")
+        LegalBullet("Feedback ratings and comments are kept until you request deletion")
+        LegalBullet("Local notes and recordings stay on your device until you clear app data or uninstall")
+        LegalBullet("Queued offline feedback is removed after it uploads")
 
         LegalSection("Delete your account and data")
         LegalBullet("Firebase account and cloud profile removed")
@@ -97,6 +112,14 @@ fun PrivacyPolicyContent(modifier: Modifier = Modifier) {
 
         LegalSection("Contact")
         LegalBullet("omkarpatel082010@gmail.com")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Text(
+            text = "Last updated: December 21, 2026",
+            style = MaterialTheme.typography.labelSmall,
+            color = TextMuted
+        )
 
         Spacer(modifier = Modifier.height(16.dp))
     }

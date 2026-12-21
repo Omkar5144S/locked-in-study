@@ -41,6 +41,45 @@ To re-download the Android config, open **Firebase Console → Project settings 
 
 `FIREBASE_GOOGLE_SERVICES_JSON` is the raw contents of that same file, used as an environment variable by Gradle when the local file is absent. The current GitHub workflows do not read this secret, so adding it to repository Actions secrets alone does not configure Android builds.
 
+## Weekly review feedback + email notifications (T1)
+
+The weekly review sheet writes create-only documents to the Firestore `feedback/{autoId}` collection (fields: `uid`, `rating`, `comment`, `createdAtMs`, `appVersion`, `platform`, `createdAt`).
+
+### 1. Firestore rules addition
+
+Add this block inside `service cloud.firestore { match /databases/{database}/documents { ... } }` in `firestore.rules` (e.g. next to `exam_demand`), then publish:
+
+```
+    match /feedback/{feedbackId} {
+      allow create: if isAuthenticated()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.rating is number
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && (!('comment' in request.resource.data)
+            || (request.resource.data.comment is string && request.resource.data.comment.size() <= 300));
+      allow read, update, delete: if false;
+    }
+```
+
+Publish via Firebase Console (**Firestore Database → Rules → Publish**) or commit `firestore.rules` so the rules workflow deploys it.
+
+### 2. Trigger Email from Firestore extension (5 min, one-time)
+
+1. Open **Firebase Console → project `my-study-project-c37cd` → Extensions → Browse extensions**.
+2. Search **“Trigger Email from Firestore”** (official Firebase extension) → **Install**.
+3. Configure:
+   - **Cloud Firestore collection:** `feedback`
+   - **Email field:** leave blank (the extension accepts a document-level `to` if present; otherwise use the template/`to` default)
+   - **SMTP connection URI** (e.g. SendGrid/Mailgun/Gmail app password) — required by the extension
+   - **Default FROM address:** the sender mailbox configured in your SMTP provider
+4. To send each feedback doc to the owner, either add a `to` field in the feedback document (not required by the app today) or set the extension **Templates** parameters so the recipient defaults to `omkarpatel082010@gmail.com`.
+5. Install takes ~2-5 minutes. Test by submitting once from the app; check **Firestore → Extensions → Trigger Email → Firestore writes log** and the Firebase Console **Functions logs**.
+
+### 3. App-side fallback
+
+If the device is offline or the submit fails, the app queues feedback in SharedPreferences (`feedback_queue`) and retries on the next app open. No client read access to `feedback` is granted.
+
 ## Regenerating a service-account key
 
 In **Firebase Console → Project settings → Service accounts → Firebase Admin SDK**, choose **Generate new private key**, download the new JSON, replace the `FIREBASE_SERVICE_ACCOUNT` GitHub Actions secret with the complete contents, then revoke/delete the old key in the Google Cloud service-account key management page. Keep the replacement key private and out of the repository.

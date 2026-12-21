@@ -73,6 +73,8 @@
   <string name="onboarding_welcome_title">Welcome to LOCKED-IN</string>
   <string name="onboarding_dismiss">Dismiss</string>
   <string name="onboarding_intro_body">Your study logs, notebooks (.json.gz), and focus timer work 100% offline on your device. Sign in or create an account to link your Guest profile and back up to your hidden Google Drive appDataFolder.</string>
+  <string name="onboarding_signin_sync_hint">Sign in to sync across devices — optional, works offline too</string>
+  <string name="onboarding_consent_agree_prefix">By signing in you agree to our Privacy Policy</string>
   <string name="onboarding_continue_google">Continue with Google</string>
   <string name="onboarding_sign_in_email">Sign In (Email)</string>
   <string name="onboarding_create_account_email">Create Account (Email)</string>
@@ -773,6 +775,8 @@
   <string name="summary_data">%1$d items stored</string>
   <string name="summary_about">Version %1$s</string>
   <string name="about_diagnostics_desc">App version, signing info, and crash log export.</string>
+  <string name="settings_privacy_subtitle">Data we collect, how it is used, and your controls</string>
+  <string name="settings_terms_subtitle">Short summary of the rules for using LOCKED-IN</string>
 
   <!-- Onboarding consent -->
   <string name="onboarding_consent_unagreed">I agree to the Privacy Policy and Terms of Service</string>

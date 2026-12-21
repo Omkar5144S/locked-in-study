@@ -36,10 +36,25 @@ fun GlassAlertDialog(
     properties: DialogProperties = DialogProperties()
 ) {
     var entered by remember { mutableStateOf(false) }
+    var dismissing by remember { mutableStateOf(false) }
+    val currentOnDismiss by androidx.compose.runtime.rememberUpdatedState(onDismissRequest)
     LaunchedEffect(Unit) { entered = true }
+    // T5: Two-phase dismiss so the exit fade actually plays before the dialog leaves composition.
+    val beginDismiss: () -> Unit = {
+        if (!dismissing) {
+            dismissing = true
+            entered = false
+        }
+    }
+    LaunchedEffect(dismissing) {
+        if (dismissing) {
+            kotlinx.coroutines.delay(150L)
+            currentOnDismiss()
+        }
+    }
     DialogScaleEntry(visible = entered) {
         AlertDialog(
-            onDismissRequest = onDismissRequest,
+            onDismissRequest = beginDismiss,
             confirmButton = confirmButton,
             modifier = modifier,
             dismissButton = dismissButton,

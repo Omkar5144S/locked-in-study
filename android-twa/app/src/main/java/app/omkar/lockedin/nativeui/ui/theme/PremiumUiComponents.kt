@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
@@ -179,7 +180,7 @@ fun DialogScaleEntry(
     AnimatedVisibility(
         visible = visible,
         enter = scaleIn(initialScale = 0.95f, animationSpec = tween(200)) + fadeIn(tween(200)),
-        exit = fadeOut(tween(150))
+        exit = scaleOut(targetScale = 0.95f, animationSpec = tween(150)) + fadeOut(tween(150))
     ) {
         content()
     }

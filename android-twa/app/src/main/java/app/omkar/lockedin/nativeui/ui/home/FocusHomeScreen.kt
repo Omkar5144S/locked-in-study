@@ -340,7 +340,23 @@ fun FocusHomeScreen(
             hostLifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
         }
     }
-    val backgroundElapsedMs = bgStartedAtMs?.let { System.currentTimeMillis() - it } ?: 0L
+    // T4: Timer-based grace expiry so FLAG_KEEP_SCREEN_ON clears at exactly 30s in background
+    // without waiting for another recomposition (e.g. multi-window split-screen).
+    var bgGraceExpired by remember { mutableStateOf(false) }
+    LaunchedEffect(bgStartedAtMs) {
+        bgGraceExpired = false
+        val started = bgStartedAtMs ?: return@LaunchedEffect
+        val remaining = app.omkar.lockedin.nativeui.focus.KeepScreenOnLogic.BACKGROUND_GRACE_MS -
+            (System.currentTimeMillis() - started)
+        if (remaining > 0L) {
+            kotlinx.coroutines.delay(remaining)
+        }
+        bgGraceExpired = true
+    }
+    val backgroundElapsedMs = when {
+        bgGraceExpired -> app.omkar.lockedin.nativeui.focus.KeepScreenOnLogic.BACKGROUND_GRACE_MS
+        else -> bgStartedAtMs?.let { System.currentTimeMillis() - it } ?: 0L
+    }
     val shouldKeepScreenOn = app.omkar.lockedin.nativeui.focus.KeepScreenOnLogic.shouldKeepScreenOn(
         isFocusing = uiState.isRunning,
         isPaused = uiState.isPaused,

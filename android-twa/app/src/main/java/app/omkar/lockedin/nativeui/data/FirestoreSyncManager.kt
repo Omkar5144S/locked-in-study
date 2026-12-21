@@ -67,6 +67,143 @@ object FirestoreDocCodec {
         "prefs"
     )
 
+    const val MAX_DOC_BYTES = 800 * 1024
+    const val SPLIT_DOC_SUFFIX = "__p"
+    const val FIELD_SPLIT = "split"
+    const val FIELD_PART_INDEX = "partIndex"
+    const val FIELD_PART_COUNT = "partCount"
+    const val FIELD_BASE_ID = "baseId"
+    const val FIELD_PART_CHUNK = "payloadChunk"
+
+    data class DocWrite(val docId: String, val data: Map<String, Any?>, val overwrite: Boolean = false)
+
+    fun estimateDocBytes(map: Map<String, Any?>): Int =
+        JSONObject(map).toString().toByteArray(Charsets.UTF_8).size
+
+    /** Splits text into chunks that fit the UTF-8 byte budget without breaking surrogate pairs. */
+    fun chunkUtf8(text: String, maxBytes: Int): List<String> {
+        val limit = maxBytes.coerceAtLeast(256)
+        val chunks = mutableListOf<String>()
+        val sb = StringBuilder()
+        var bytes = 0
+        var i = 0
+        while (i < text.length) {
+            val cp = text.codePointAt(i)
+            val charCount = Character.charCount(cp)
+            val cpBytes = when {
+                cp <= 0x7F -> 1
+                cp <= 0x7FF -> 2
+                cp <= 0xFFFF -> 3
+                else -> 4
+            }
+            if (bytes + cpBytes > limit && sb.isNotEmpty()) {
+                chunks.add(sb.toString())
+                sb.setLength(0)
+                bytes = 0
+            }
+            sb.appendCodePoint(cp)
+            bytes += cpBytes
+            i += charCount
+        }
+        if (sb.isNotEmpty()) chunks.add(sb.toString())
+        if (chunks.isEmpty()) chunks.add("")
+        return chunks
+    }
+
+    /**
+     * T3: Plans Firestore writes for one record, splitting oversized documents (e.g. large
+     * base64 GZIP revision decks) into `{id}__p{i}` chunk docs below the 1 MiB document limit.
+     */
+    fun recordToWrites(record: SyncEntityRecord, maxBytes: Int = MAX_DOC_BYTES): List<DocWrite> {
+        val safeId = record.id.replace("/", "_").ifBlank { "doc" }
+        val map = recordToMap(record)
+        if (estimateDocBytes(map) <= maxBytes) {
+            return listOf(DocWrite(safeId, map + (FIELD_SPLIT to false)))
+        }
+        // JSON escaping of quotes/backslashes can double the serialized chunk size; budget for 2x.
+        val chunkBudget = ((maxBytes - 2048) / 2).coerceAtLeast(256)
+        val chunks = chunkUtf8(record.payloadJson, chunkBudget)
+        val count = chunks.size
+        val writes = mutableListOf<DocWrite>()
+        writes.add(
+            DocWrite(
+                docId = safeId,
+                data = linkedMapOf(
+                    "id" to record.id,
+                    "updatedAtMs" to record.updatedAtMs,
+                    FIELD_SPLIT to true,
+                    FIELD_PART_COUNT to count
+                ),
+                overwrite = true
+            )
+        )
+        chunks.forEachIndexed { idx, chunk ->
+            writes.add(
+                DocWrite(
+                    docId = "$safeId$SPLIT_DOC_SUFFIX$idx",
+                    data = linkedMapOf(
+                        "id" to record.id,
+                        "updatedAtMs" to record.updatedAtMs,
+                        FIELD_SPLIT to true,
+                        FIELD_BASE_ID to safeId,
+                        FIELD_PART_INDEX to idx,
+                        FIELD_PART_COUNT to count,
+                        FIELD_PART_CHUNK to chunk
+                    ),
+                    overwrite = true
+                )
+            )
+        }
+        return writes
+    }
+
+    /** T3: Reassembles split chunk docs back into a single record; ignores stale/incomplete parts. */
+    fun assembleRecords(docs: List<Pair<String, Map<String, Any?>>>): List<SyncEntityRecord> {
+        val splitBases = linkedMapOf<String, Map<String, Any?>>()
+        val partsByBase = linkedMapOf<String, MutableList<Pair<String, Map<String, Any?>>>>()
+        val plain = mutableListOf<Pair<String, Map<String, Any?>>>()
+        for ((docId, data) in docs) {
+            val isSplit = data[FIELD_SPLIT] == true
+            val partIdx = (data[FIELD_PART_INDEX] as? Number)?.toInt()
+            if (isSplit && partIdx != null) {
+                val baseId = data[FIELD_BASE_ID] as? String ?: docId.substringBeforeLast(SPLIT_DOC_SUFFIX)
+                partsByBase.getOrPut(baseId) { mutableListOf() }.add(docId to data)
+            } else if (isSplit) {
+                splitBases[docId] = data
+            } else {
+                plain.add(docId to data)
+            }
+        }
+        val result = mutableListOf<SyncEntityRecord>()
+        val plainDocIds = plain.map { it.first }.toSet()
+        for ((docId, data) in plain) result.add(mapToRecord(docId, data))
+        for ((baseId, baseDoc) in splitBases) {
+            if (baseId in plainDocIds) continue
+            val count = (baseDoc[FIELD_PART_COUNT] as? Number)?.toInt() ?: continue
+            if (count <= 0) continue
+            val parts = partsByBase[baseId] ?: continue
+            if (parts.size != count) continue
+            val ordered = parts.sortedBy { (it.second[FIELD_PART_INDEX] as Number).toInt() }
+            val indexes = ordered.map { (it.second[FIELD_PART_INDEX] as Number).toInt() }
+            if (indexes != (0 until count).toList()) continue
+            val joined = StringBuilder()
+            var ok = true
+            for ((_, part) in ordered) {
+                val chunk = part[FIELD_PART_CHUNK] as? String
+                if (chunk == null) {
+                    ok = false
+                    break
+                }
+                joined.append(chunk)
+            }
+            if (!ok) continue
+            val updatedAtMs = (baseDoc["updatedAtMs"] as? Number)?.toLong() ?: 0L
+            val id = (baseDoc["id"] as? String)?.takeIf { it.isNotBlank() } ?: baseId
+            result.add(SyncEntityRecord(id = id, updatedAtMs = updatedAtMs, payloadJson = joined.toString()))
+        }
+        return result
+    }
+
     /** Maps legacy Drive bucket names to Firestore subcollection names. */
     fun bucketToCollection(bucket: String): String = when (bucket) {
         "focus_goals" -> COLLECTION_FOCUS_GOAL
@@ -586,8 +723,11 @@ object FirestoreSyncManager {
             val querySnap = awaitTask { userRef.collection(collection).get() }
             if (!querySnap.isEmpty) {
                 val bucket = FirestoreDocCodec.collectionToBucket(collection)
-                dataMap[bucket] = querySnap.documents.mapNotNull { doc ->
-                    doc.data?.let { FirestoreDocCodec.mapToRecord(doc.id, it) }
+                val docs = querySnap.documents.mapNotNull { doc -> doc.data?.let { doc.id to it } }
+                dataMap[bucket] = if (collection == FirestoreDocCodec.COLLECTION_DECKS) {
+                    FirestoreDocCodec.assembleRecords(docs)
+                } else {
+                    docs.map { (docId, data) -> FirestoreDocCodec.mapToRecord(docId, data) }
                 }
             }
         }
@@ -606,14 +746,26 @@ object FirestoreSyncManager {
         payload: SyncPayload,
         nowMs: Long
     ) {
-        data class WriteOp(val collection: String, val docId: String, val data: Map<String, Any?>)
+        data class WriteOp(
+            val collection: String,
+            val docId: String,
+            val data: Map<String, Any?>,
+            val overwrite: Boolean = false
+        )
         val ops = mutableListOf<WriteOp>()
 
         for ((bucket, records) in payload.data) {
             val collection = FirestoreDocCodec.bucketToCollection(bucket)
             for (record in records) {
-                val safeId = record.id.replace("/", "_").ifBlank { "doc_${ops.size}" }
-                ops.add(WriteOp(collection, safeId, FirestoreDocCodec.recordToMap(record)))
+                if (collection == FirestoreDocCodec.COLLECTION_DECKS) {
+                    // T3: Split oversized decks into chunk docs under the Firestore document limit.
+                    for (write in FirestoreDocCodec.recordToWrites(record)) {
+                        ops.add(WriteOp(collection, write.docId, write.data, write.overwrite))
+                    }
+                } else {
+                    val safeId = record.id.replace("/", "_").ifBlank { "doc_${ops.size}" }
+                    ops.add(WriteOp(collection, safeId, FirestoreDocCodec.recordToMap(record)))
+                }
             }
         }
 
@@ -625,10 +777,33 @@ object FirestoreSyncManager {
         ops.add(WriteOp(FirestoreDocCodec.COLLECTION_PREFS, META_DOC_ID, mapOf("updatedAtMs" to nowMs)))
 
         val userRef = db.collection("users").document(uid)
-        for (chunk in FirestoreConflictEngine.chunkForBatch(ops, FirestoreConflictEngine.MAX_BATCH_OPS)) {
+        // T3: Also cap each batch at 8 MiB total so split deck parts fit the Firestore batch limit.
+        val batchChunks = mutableListOf<MutableList<WriteOp>>()
+        var currentChunk = mutableListOf<WriteOp>()
+        var currentBytes = 0
+        for (op in ops) {
+            val opBytes = FirestoreDocCodec.estimateDocBytes(op.data)
+            if (currentChunk.isNotEmpty() &&
+                (currentChunk.size >= FirestoreConflictEngine.MAX_BATCH_OPS ||
+                    currentBytes + opBytes > 8 * 1024 * 1024)
+            ) {
+                batchChunks.add(currentChunk)
+                currentChunk = mutableListOf()
+                currentBytes = 0
+            }
+            currentChunk.add(op)
+            currentBytes += opBytes
+        }
+        if (currentChunk.isNotEmpty()) batchChunks.add(currentChunk)
+        for (chunk in batchChunks) {
             val batch = db.batch()
             for (op in chunk) {
-                batch.set(userRef.collection(op.collection).document(op.docId), op.data, SetOptions.merge())
+                val ref = userRef.collection(op.collection).document(op.docId)
+                if (op.overwrite) {
+                    batch.set(ref, op.data)
+                } else {
+                    batch.set(ref, op.data, SetOptions.merge())
+                }
             }
             awaitTask { batch.commit() }
         }

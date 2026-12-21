@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.core.net.toUri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -119,7 +120,9 @@ fun DocumentImportSheet(
     onDismiss: () -> Unit,
     onPyqCommitted: (Int) -> Unit = {},
     onSendToAiTutor: (question: String, subject: String) -> Unit = { _, _ -> },
-    onMistakeLogged: (Int) -> Unit = {}
+    onMistakeLogged: (Int) -> Unit = {},
+    initialShareUri: String? = null,
+    initialShareIsPdf: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -337,8 +340,7 @@ fun DocumentImportSheet(
         }
     }
 
-    val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
+    fun startPdfImport(uri: Uri) {
         scope.launch {
             isBusy = true
             errorMessage = null
@@ -403,6 +405,22 @@ fun DocumentImportSheet(
                     busyMessage = ""
                 }
             }
+        }
+    }
+
+    val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        startPdfImport(uri)
+    }
+
+    // T4: Jump straight into crop/OCR when opened from a shared image or PDF URI.
+    LaunchedEffect(initialShareUri) {
+        val raw = initialShareUri
+        if (raw.isNullOrBlank()) return@LaunchedEffect
+        if (initialShareIsPdf) {
+            startPdfImport(raw.toUri())
+        } else {
+            startImageCrop(raw, "Shared image")
         }
     }
 

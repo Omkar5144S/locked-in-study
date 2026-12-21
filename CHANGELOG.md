@@ -1,3 +1,12 @@
+## [3.2.10] — 2026-12-22 (versionCode 297) — Milestone T (Weekly Review, Privacy & Sign-in Polish, Deck Size Guard, Share Routing, Dialog Exit)
+
+### Added
+- **T1 — Weekly review → Firestore feedback**: `WeeklyReviewLogic` + `WeeklyReviewRepository` + `WeeklyReviewDialog` (1–5 stars, optional 2-line comment max 300 chars, Skip, Submit, optional Share via WhatsApp). Prompts at most once per week (Sunday or first open ≥ 7 days after last prompt); writes create-only `feedback/{autoId}` docs, marks `weekly_review_last_<dateKey>` / `weekly_review_submitted_<dateKey>`, and queues offline/failed submissions in `feedback_queue` retried on next app open. Added Firestore rules snippet + “Trigger Email from Firestore” setup to `docs/firebase-setup.md`.
+- **T2 — Privacy policy + sign-in polish**: Expanded `PrivacyPolicyScreen` with How we use your data, AI providers, Data retention, and Last updated sections; linked Privacy Policy and Terms of Use from Settings → About. Onboarding sign-in now states “Sign in to sync across devices — optional, works offline too” and displays consent copy with tappable Privacy Policy / Terms links.
+- **T3 — Deck document size guard**: `FirestoreDocCodec.recordToWrites` / `assembleRecords` splits revision decks over 800 KB into `{id}__p{i}` chunk docs with `partIndex`/`partCount`/`baseId`, overwrites the base metadata doc to clear oversized payloads, reassembles on pull, and caps push batches at 8 MiB.
+- **T4 — Share-in direct routing + wake-lock grace timer**: Shared `image/*` URIs now route directly into `PhotoQuestionFlow` OCR → draft dialog; shared PDFs open `DocumentImportSheet` straight at PDF import (`initialShareUri`). `FocusHomeScreen` now clears `FLAG_KEEP_SCREEN_ON` at exactly 30s via a `LaunchedEffect(bgStartedAtMs)` timer.
+- **T5 — Dialog exit fade**: `GlassAlertDialog` now runs a two-phase dismiss (150 ms exit fade before `onDismissRequest`), and `DialogScaleEntry` exit adds `scaleOut(0.95)` alongside `fadeOut`.
+
 ## [3.2.9] — 2026-12-22 (versionCode 296) — Milestone S (Wake Lock, WhatsApp In/Out, Mascot Bounds, Test Stability, Dialog Motion)
 
 ### Added
