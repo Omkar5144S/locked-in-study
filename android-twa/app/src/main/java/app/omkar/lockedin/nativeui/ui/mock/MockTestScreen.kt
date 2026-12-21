@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.mock
+import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,7 +28,6 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -390,7 +390,7 @@ fun MockTestScreen(
     }
 
     if (showJumpGrid) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showJumpGrid = false },
             title = { Text("Jump to question") },
             text = {
@@ -443,7 +443,7 @@ fun MockTestScreen(
 
     if (showSubmitConfirm) {
         val answered = selectedAnswers.size
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showSubmitConfirm = false },
             title = { Text("Submit mock test?") },
             text = {
@@ -472,7 +472,7 @@ fun MockTestScreen(
     }
 
     aiMockError?.let { err ->
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { aiMockError = null },
             title = { Text("AI Mock Generation Failed") },
             text = { Text(err) },
@@ -663,7 +663,7 @@ private fun AiMockConfigDialog(
 
     var dialogEntered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { dialogEntered = true }
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Generate AI mock") },
         text = {
@@ -1031,6 +1031,24 @@ private fun MockResultContent(
                 markdown = calibration.detail,
                 textColor = TextSecondary
             )
+            val shareCtx = LocalContext.current
+            TextButton(
+                onClick = {
+                    val shareText = app.omkar.lockedin.nativeui.data.ShareInRouter.mockResultShareText(
+                        scoreText = "${result.totalScore}/${result.maxScore}",
+                        accuracyPct = result.accuracyPct
+                    )
+                    val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_TEXT, shareText)
+                    }
+                    runCatching {
+                        shareCtx.startActivity(android.content.Intent.createChooser(sendIntent, "Share result"))
+                    }
+                }
+            ) {
+                Text("Share result", color = scoreColor, fontWeight = FontWeight.SemiBold)
+            }
         }
 
         if (result.perSubject.isNotEmpty()) {

@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.rooms
+import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
 import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
 
@@ -133,7 +134,6 @@ import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.VideocamOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -519,7 +519,7 @@ internal fun CustomColorPickerDialog(
     val previewArgb = previewInt.toLong() and 0xFFFFFFFFL
     val hexLabel = String.format(Locale.US, "#%06X", previewInt and 0xFFFFFF)
 
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = palette.surface,
         title = { Text(stringResource(R.string.rooms_custom_ink_color), color = palette.textPrimary, fontWeight = FontWeight.Bold) },
@@ -604,7 +604,7 @@ internal fun PaperAndGridDialog(
         0xFFFFFFFFL to "Pure White",
         0xFFE8F3ECL to "Sage Mint"
     )
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = palette.surface,
         title = { Text(stringResource(R.string.rooms_paper_grid_style), color = palette.textPrimary, fontWeight = FontWeight.Bold) },

@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.math
+import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 import androidx.compose.ui.res.stringResource
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTypography
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -382,7 +382,7 @@ fun InteractiveFunctionPlotterDialog(
     val isValid = remember(expression) { MathExpressionEvaluator.isValid(expression) }
     val presets = remember { listOf("sin(x)", "x^2 - 4", "exp(-x^2)", "ln(abs(x)+1)", "cos(2*x)/2") }
 
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = SlateSurface,
         title = {

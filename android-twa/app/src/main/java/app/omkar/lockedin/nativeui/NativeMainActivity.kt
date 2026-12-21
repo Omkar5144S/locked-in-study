@@ -248,6 +248,7 @@ class NativeMainActivity : ComponentActivity() {
             )
             pendingRouteFromIntent = LockedInDestination.Study.route
         }
+        handleIncomingShare(intent)
 
         val prefs = getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -1201,12 +1202,21 @@ class NativeMainActivity : ComponentActivity() {
                     val sideSystemInsetPx =
                         WindowInsets.safeDrawing.getRight(companionDensity, companionLayoutDirection)
                     val companionDockBottom = with(companionDensity) {
-                        val floorPx = if (isLandscape || isNotesImmersive) {
-                            navBarBottomInsetPx + 12.dp.toPx()
+                        val navBarDp = navBarBottomInsetPx.toDp().value
+                        val safeDp = if (isLandscape || isNotesImmersive) {
+                            app.omkar.lockedin.nativeui.ui.ai.companion.CompanionMascotLogic.safeBottomMarginDp(
+                                navBarHeightDp = navBarDp,
+                                senseiPillHeightDp = 44f,
+                                extraMarginDp = 16f
+                            )
                         } else {
-                            navBarBottomInsetPx + 94.dp.toPx()
+                            app.omkar.lockedin.nativeui.ui.ai.companion.CompanionMascotLogic.safeBottomMarginDp(
+                                navBarHeightDp = navBarDp + 80f,
+                                senseiPillHeightDp = 48f,
+                                extraMarginDp = 16f
+                            )
                         }
-                        floorPx.coerceAtLeast(0f).toDp()
+                        safeDp.coerceAtLeast(0f).dp
                     }
                     val companionDockEnd = with(companionDensity) { sideSystemInsetPx.toDp() }
 
@@ -1946,6 +1956,53 @@ class NativeMainActivity : ComponentActivity() {
                 intent.getStringExtra(FocusOverlayActivity.EXTRA_SUBJECT).orEmpty(),
                 intent.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DOUBT_APP).orEmpty()
             )
+        }
+        handleIncomingShare(intent)
+    }
+
+    /** S2: Route incoming ACTION_SEND / ACTION_SEND_MULTIPLE intents from WhatsApp or any app. */
+    private fun handleIncomingShare(intent: Intent?) {
+        if (intent == null) return
+        val action = intent.action ?: return
+        if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) return
+        val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)
+        val target = app.omkar.lockedin.nativeui.data.ShareInRouter.route(
+            action = action,
+            mimeType = intent.type,
+            sharedText = sharedText
+        )
+        when (target) {
+            app.omkar.lockedin.nativeui.data.ShareInTarget.AI_DOUBT_EXPLAIN -> {
+                aiDoubtViewModel.prefillSharedText(sharedText.orEmpty())
+                pendingRouteFromIntent = LockedInDestination.Study.route
+            }
+            app.omkar.lockedin.nativeui.data.ShareInTarget.PYQ_IMPORT -> {
+                aiDoubtViewModel.prefillSharedText(sharedText.orEmpty())
+                pendingRouteFromIntent = LockedInDestination.Study.route
+                openPyqDailyTrigger++
+            }
+            app.omkar.lockedin.nativeui.data.ShareInTarget.PHOTO_QUESTION -> {
+                // Route to Study tab so user can immediately confirm/process photo doubt.
+                pendingRouteFromIntent = LockedInDestination.Study.route
+                val count = if (action == Intent.ACTION_SEND_MULTIPLE) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)?.size ?: 0
+                    } else {
+                        @Suppress("DEPRECATION")
+                        intent.getParcelableArrayListExtra<android.net.Uri>(Intent.EXTRA_STREAM)?.size ?: 0
+                    }
+                } else 1
+                Toast.makeText(
+                    this,
+                    if (count > 1) "$count images received — open Photo Question to import" else "Image received — open Photo Question to solve",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            app.omkar.lockedin.nativeui.data.ShareInTarget.DOCUMENT_IMPORT_PDF -> {
+                pendingRouteFromIntent = LockedInDestination.Notes.route
+                Toast.makeText(this, "PDF received — open Import PDF in Notes", Toast.LENGTH_SHORT).show()
+            }
+            app.omkar.lockedin.nativeui.data.ShareInTarget.IGNORE -> Unit
         }
     }
 

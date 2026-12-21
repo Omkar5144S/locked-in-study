@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.notebook
+import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -51,7 +51,7 @@ fun StructureNoteDialog(
     var preview by remember { mutableStateOf<NoteStructuringLogic.StructuredNote?>(null) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Structure note") },
         text = {
@@ -126,7 +126,7 @@ fun ConceptMapDialog(
     var map by remember { mutableStateOf<ConceptMapLogic.ConceptMap?>(null) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Generate concept map") },
         text = {
@@ -221,7 +221,7 @@ fun DiagramTemplateDialog(
     val templates = remember(context) {
         app.omkar.lockedin.nativeui.data.DiagramTemplateLibrary.load(context)
     }
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Insert diagram template") },
         text = {

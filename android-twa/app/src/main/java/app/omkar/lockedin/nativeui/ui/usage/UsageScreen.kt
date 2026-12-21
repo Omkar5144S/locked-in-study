@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.usage
+import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 import androidx.compose.ui.res.stringResource
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ui.theme.LockedInEmptyState
@@ -46,7 +47,6 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -413,7 +413,7 @@ fun UsageScreen(
         )
     }
     categoryTarget?.let { target ->
-        AlertDialog(onDismissRequest = { categoryTarget = null }, containerColor = SlateSurface,
+        GlassAlertDialog(onDismissRequest = { categoryTarget = null }, containerColor = SlateSurface,
             title = { Text(stringResource(R.string.usage_classify_app, target.appName), color = TextPrimary) },
             text = { Column { AppProductivityCategory.entries.forEach { category ->
                 TextButton(onClick = { onSetAppCategory(target.packageName, category); categoryTarget = null }) {
@@ -903,7 +903,7 @@ private fun DailyLimitDialog(
     onDismiss: () -> Unit
 ) {
     val options = listOf(0, 15, 30, 45, 60, 90, 120)
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = SlateSurface,
         titleContentColor = TextPrimary,

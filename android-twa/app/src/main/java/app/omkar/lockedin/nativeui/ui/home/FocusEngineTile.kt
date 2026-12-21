@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.home
+import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -28,7 +29,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -175,7 +175,7 @@ fun FocusSubjectPickerDialog(
 ) {
     val palette = LocalLockedInPalette.current
     var draft by remember(currentTag) { mutableStateOf(currentTag) }
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = palette.surface1,
         title = {

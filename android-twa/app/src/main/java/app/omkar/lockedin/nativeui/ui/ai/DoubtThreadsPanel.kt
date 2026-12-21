@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.ai
+import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -194,7 +194,7 @@ fun DoubtThreadsPanel(
     val tid = activeThreadId
     if (tid != null) {
         val threadTitle = threads.firstOrNull { it.id == tid }?.title ?: "Doubt Thread"
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { activeThreadId = null; errorMsg = null },
             title = { Text(threadTitle) },
             text = {

@@ -9,9 +9,11 @@ import app.omkar.lockedin.nativeui.ai.HttpTransport
 import app.omkar.lockedin.nativeui.ai.InMemoryKeyBackend
 import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -23,6 +25,16 @@ import org.robolectric.annotation.ConscryptMode
 @Config(sdk = [34], application = android.app.Application::class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
 class SessionStarterLogicTest {
+
+    @Before
+    fun setUp() {
+        OfflineStateManager.setOfflineForTest(false)
+    }
+
+    @After
+    fun tearDown() {
+        OfflineStateManager.setOfflineForTest(false)
+    }
 
     private class FakeTransport(
         private val responder: (url: String, headers: Map<String, String>, body: String) -> HttpResult
@@ -117,8 +129,9 @@ class SessionStarterLogicTest {
                 "FOCUS_SUBJECT: Maths\nFOCUS_CHAPTER: Calculus\nAVOID_CHAPTER: Optics\nREASONING: Weakest accuracy."
             )
         }
-        val client = ByokClient(store(true), transport)
+        val client = ByokClient(store(true), transport, nowMs = { 1_000_000L })
         val result = client.callSessionStarter("Student weak in Calculus")
+        assertTrue("Expected success, got: ${result.exceptionOrNull()}", result.isSuccess)
         assertEquals("Calculus", result.getOrNull()!!.focusChapter)
         assertTrue(transport.calls.single().contains("Student weak in Calculus"))
     }

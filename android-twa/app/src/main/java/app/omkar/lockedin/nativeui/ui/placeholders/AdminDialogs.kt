@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.placeholders
+import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 import androidx.compose.ui.res.stringResource
 import app.omkar.lockedin.R
 
@@ -23,7 +24,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -88,7 +88,7 @@ fun AdminPyqEditorDialog(onDismiss: () -> Unit) {
 
     if (pendingDelete != null) {
         val target = pendingDelete!!
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { pendingDelete = null },
             title = { Text(stringResource(R.string.admin_delete_pyq_q), fontWeight = FontWeight.Bold) },
             text = { Text("${target.subject} • ${target.chapter}\n\n${target.q}") },
@@ -140,7 +140,7 @@ fun AdminPyqEditorDialog(onDismiss: () -> Unit) {
         )
     }
 
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.admin_pyq_editor_count, customList.size), fontWeight = FontWeight.Bold) },
         text = {
@@ -265,7 +265,7 @@ private fun PyqFormDialog(
         else pool.filter { it.contains(query, ignoreCase = true) && !it.equals(query, ignoreCase = true) }.take(6)
     }
 
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (initial == null) "Add Custom PYQ" else "Edit ${initial.id}", fontWeight = FontWeight.Bold) },
         text = {
@@ -448,7 +448,7 @@ fun AdminDiagnosticsDialog(onDismiss: () -> Unit) {
         productMetrics.counts.forEach { (event, count) -> appendLine("  ${event.label}: $count") }
     }.trim()
 
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.admin_diagnostics_title), fontWeight = FontWeight.Bold) },
         text = {
@@ -596,7 +596,7 @@ fun AdminYouTubeChannelsDialog(onDismiss: () -> Unit) {
     }
 
     if (showRebuildHelp) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showRebuildHelp = false },
             title = { Text(stringResource(R.string.admin_rebuild_yt_title), fontWeight = FontWeight.Bold) },
             text = {
@@ -614,7 +614,7 @@ fun AdminYouTubeChannelsDialog(onDismiss: () -> Unit) {
     if (showAddForm) {
         val subjects = listOf("Physics", "Chemistry", "Maths", "Biology", "Mixed")
         val languages = listOf("hi", "en")
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showAddForm = false },
             title = { Text(stringResource(R.string.admin_add_yt_channel), fontWeight = FontWeight.Bold) },
             text = {
@@ -687,7 +687,7 @@ fun AdminYouTubeChannelsDialog(onDismiss: () -> Unit) {
         )
     }
 
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.admin_yt_channels_count, merged.size), fontWeight = FontWeight.Bold) },
         text = {
@@ -777,7 +777,7 @@ fun AdminStudyAppsDialog(onDismiss: () -> Unit) {
         allowlist = FocusConfigStore.getAllowlist(context).sorted()
     }
 
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.admin_study_apps_count, allowlist.size), fontWeight = FontWeight.Bold) },
         text = {

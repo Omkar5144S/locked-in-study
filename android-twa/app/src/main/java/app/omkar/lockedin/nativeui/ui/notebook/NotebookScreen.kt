@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.notebook
+import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
 import app.omkar.lockedin.R
 import androidx.compose.ui.res.stringResource
@@ -138,7 +139,6 @@ import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.VideocamOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -955,7 +955,7 @@ internal fun ProNotebookStudio(
         )
     }
     if (showExportDialog) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showExportDialog = false },
             title = { Text(stringResource(R.string.nb_export_pdf)) },
             text = {
@@ -3828,7 +3828,7 @@ internal fun ProNotebookStudio(
                 }
             }
             if (showLassoCardDialog) {
-                AlertDialog(
+                GlassAlertDialog(
                     onDismissRequest = { showLassoCardDialog = false },
                     title = { Text("Make Flashcard") },
                     text = {
@@ -3899,7 +3899,7 @@ internal fun ProNotebookStudio(
             }
 
             if (checkStepTitle != null) {
-                AlertDialog(
+                GlassAlertDialog(
                     onDismissRequest = {
                         checkStepTitle = null
                         checkStepBody = null
@@ -4906,7 +4906,7 @@ internal fun ProNotebookStudio(
                 }
 
                 if (showDeleteForeverConfirm) {
-                    AlertDialog(
+                    GlassAlertDialog(
                         onDismissRequest = { showDeleteForeverConfirm = false },
                         title = { Text(stringResource(R.string.nb_delete_forever_q)) },
                         text = { Text(stringResource(R.string.nb_delete_forever_msg, librarySelectedIds.size)) },
@@ -6599,7 +6599,7 @@ internal fun ProNotebookStudio(
         var nbGrid by remember { mutableStateOf(uiState.notebookPreferences.defaultGridMode) }
         var nbSmartInk by remember { mutableStateOf(uiState.notebookPreferences.smartInkRefinement) }
         val accentChoices = listOf(0xFF6366F1L, 0xFF00F5D4L, 0xFFFACC15L, 0xFFFF5C72L, 0xFF34D399L, 0xFFA855F7L)
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showCreateNotebookDialog = false },
             containerColor = palette.surface,
             title = { Text(stringResource(R.string.nb_new_chapter_notebook), color = palette.textPrimary, fontWeight = FontWeight.Bold) },
@@ -6703,7 +6703,7 @@ internal fun ProNotebookStudio(
         var prefThickness by remember(uiState.notebookPreferences) { mutableFloatStateOf(uiState.notebookPreferences.defaultStrokeThickness.coerceIn(1f, 24f)) }
         var settingsSection by rememberSaveable { mutableStateOf("Paper") }
 
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { setNotebookSettingsVisible(false) },
             containerColor = palette.surface,
             title = { Text(stringResource(R.string.nb_settings_title), color = palette.textPrimary, fontWeight = FontWeight.Bold) },
@@ -7043,7 +7043,7 @@ internal fun ProNotebookStudio(
                 "SELECT * FROM table WHERE cond ORDER BY col DESC;"
             )
         }
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showEditPinnedFormulaDialog = false },
             containerColor = palette.surface,
             title = { Text(stringResource(R.string.nb_pin_formula_title), color = palette.textPrimary, fontWeight = FontWeight.Bold) },
@@ -7094,7 +7094,7 @@ internal fun ProNotebookStudio(
     val ocrText = uiState.ocrExtractedText
     if (ocrText != null) {
         var editableOcr by remember(ocrText) { mutableStateOf(ocrText) }
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { attachedVm?.clearOcrExtractedText() },
             containerColor = palette.surface,
             title = { Text(stringResource(R.string.nb_ocr_result_title), color = palette.textPrimary, fontWeight = FontWeight.Bold) },
@@ -7364,7 +7364,7 @@ internal fun ProNotebookStudio(
     }
 
     if (showNewFolderDialog) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showNewFolderDialog = false },
             title = { Text(stringResource(R.string.nb_new_subject_folder)) },
             text = {
@@ -7389,7 +7389,7 @@ internal fun ProNotebookStudio(
     }
 
     if (showTextDialog) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showTextDialog = false },
             title = { Text(stringResource(R.string.nb_add_text_box)) },
             text = {
@@ -7428,7 +7428,7 @@ internal fun ProNotebookStudio(
     }
 
     if (showMindMapDialog) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showMindMapDialog = false },
             title = { Text(stringResource(R.string.nb_spider_mind_map)) },
             text = {
@@ -7466,7 +7466,7 @@ internal fun ProNotebookStudio(
     val pdfTargetUri = pendingPdfUri
     if (pdfTargetUri != null && pendingPdfPageCount > 1) {
         val currentPick = (selectedPdfPageInput.toIntOrNull() ?: 1).coerceIn(1, pendingPdfPageCount)
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { pendingPdfUri = null },
             title = { Text(stringResource(R.string.nb_import_dpp_page)) },
             text = {

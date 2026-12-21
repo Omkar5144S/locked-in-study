@@ -22,7 +22,9 @@ enum class CompanionMood {
     THINKING,
     HINT,
     CELEBRATING,
-    ROADMAP
+    ROADMAP,
+    EXCITED,
+    PROUD
 }
 
 enum class CompanionZone(val xFraction: Float, val yFraction: Float, val armPose: String) {
@@ -70,11 +72,41 @@ object CompanionMascotLogic {
             "Long lecture? Tension nahi — chhote blocks mein tod diya hai!",
             "Next block pe jump karna hai? Ek tap mein exact timestamp khulega."
         ),
+        CompanionMood.EXCITED to listOf(
+            "Streak hit! Momentum full power pe hai!",
+            "Massive XP unlocked! Keep this energy rolling!"
+        ),
+        CompanionMood.PROUD to listOf(
+            "Milestone complete! Serious discipline right there.",
+            "Mock finished! Every session builds your edge."
+        ),
         CompanionMood.IDLE to listOf(
             "Main yahin hoon! Video pause karo ya kisi step pe tap karo.",
             "Hop-On Guide ready! Ready for a quick Feynman check?"
         )
     )
+
+    /**
+     * S3: Safe bottom inset so mascot never overlaps bottom nav bar or Copilot/Sensei pill.
+     */
+    fun safeBottomMarginDp(
+        navBarHeightDp: Float,
+        senseiPillHeightDp: Float,
+        extraMarginDp: Float = 16f
+    ): Float = (navBarHeightDp.coerceAtLeast(0f) + senseiPillHeightDp.coerceAtLeast(0f) + extraMarginDp.coerceAtLeast(0f))
+
+    /**
+     * S3: Clamps horizontal mascot offset so it never clips outside container width (e.g., 320dp compact phones).
+     */
+    fun clampOffsetX(
+        desiredOffsetPx: Float,
+        mascotWidthPx: Float,
+        containerWidthPx: Float,
+        marginPx: Float = 16f
+    ): Float {
+        val maxOffset = (containerWidthPx - mascotWidthPx - marginPx).coerceAtLeast(marginPx)
+        return desiredOffsetPx.coerceIn(marginPx, maxOffset)
+    }
 
     fun pickCue(mood: CompanionMood, seed: Int = 0): String {
         val list = cues[mood] ?: cues.getValue(CompanionMood.IDLE)

@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.home
+import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 import app.omkar.lockedin.CrashLogger
 import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
@@ -88,10 +89,8 @@ import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Storefront
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -110,6 +109,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -296,6 +296,68 @@ fun FocusHomeScreen(
     var showStudyLens by remember { mutableStateOf(false) }
     var currentStudyLensNote by remember { mutableStateOf<TodaySnapshot.RecentNote?>(null) }
     val reducedMotion = rememberReducedMotionFlag()
+
+    // S1: keep Activity window screen on while focus session is active (not paused),
+    // honoring `keep_screen_on_during_focus` (default true) and 30s background grace period (C7).
+    val focusPrefs = remember(context) {
+        context.getSharedPreferences(FocusViewModel.PREFS_NAME, android.content.Context.MODE_PRIVATE)
+    }
+    var keepScreenOnPref by remember(focusPrefs) {
+        mutableStateOf(
+            focusPrefs.getBoolean(
+                app.omkar.lockedin.nativeui.focus.KeepScreenOnLogic.PREF_KEY,
+                app.omkar.lockedin.nativeui.focus.KeepScreenOnLogic.DEFAULT_ENABLED
+            )
+        )
+    }
+    var bgStartedAtMs by remember { mutableStateOf<Long?>(null) }
+    val hostLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(focusPrefs, hostLifecycleOwner) {
+        val prefListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+            if (key == app.omkar.lockedin.nativeui.focus.KeepScreenOnLogic.PREF_KEY) {
+                keepScreenOnPref = sp.getBoolean(
+                    app.omkar.lockedin.nativeui.focus.KeepScreenOnLogic.PREF_KEY,
+                    app.omkar.lockedin.nativeui.focus.KeepScreenOnLogic.DEFAULT_ENABLED
+                )
+            }
+        }
+        focusPrefs.registerOnSharedPreferenceChangeListener(prefListener)
+        val lifecycleObserver = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE,
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> {
+                    if (bgStartedAtMs == null) bgStartedAtMs = System.currentTimeMillis()
+                }
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> {
+                    bgStartedAtMs = null
+                }
+                else -> Unit
+            }
+        }
+        hostLifecycleOwner.lifecycle.addObserver(lifecycleObserver)
+        onDispose {
+            focusPrefs.unregisterOnSharedPreferenceChangeListener(prefListener)
+            hostLifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
+        }
+    }
+    val backgroundElapsedMs = bgStartedAtMs?.let { System.currentTimeMillis() - it } ?: 0L
+    val shouldKeepScreenOn = app.omkar.lockedin.nativeui.focus.KeepScreenOnLogic.shouldKeepScreenOn(
+        isFocusing = uiState.isRunning,
+        isPaused = uiState.isPaused,
+        settingEnabled = keepScreenOnPref,
+        backgroundElapsedMs = backgroundElapsedMs
+    )
+    DisposableEffect(shouldKeepScreenOn, context) {
+        val window = (context as? android.app.Activity)?.window
+        if (shouldKeepScreenOn) {
+            window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
 
     // ---- Milestone C6: last-session resume chip ----
     val resumeTodayKey = remember { StudyHistoryStore.todayKey() }
@@ -2038,7 +2100,7 @@ fun FocusHomeScreen(
     }
 
     if (showSaveTemplateDialog) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showSaveTemplateDialog = false },
             title = { Text(stringResource(R.string.focus_save_template_title)) },
             text = {
@@ -2142,7 +2204,7 @@ fun FocusHomeScreen(
 
     // Milestone C7: 10s+ background grace prompt.
     if (uiState.showGraceResumePrompt) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { onDismissGraceResume() },
             containerColor = SlateSurface,
             title = { Text(stringResource(R.string.focus_c_resume_title), color = TextPrimary, style = MaterialTheme.typography.titleMedium) },
@@ -2158,7 +2220,7 @@ fun FocusHomeScreen(
 
     // Milestone D6: chapter explain result.
     if (explainChapterTitle != null) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = {
                 explainChapterTitle = null
                 explainChapterBody = null
@@ -2197,7 +2259,7 @@ fun FocusHomeScreen(
 
     // Milestone C8: auto-saving parking-lot brain dump.
     if (showParkingSheet) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = {
                 val updated = if (parkingDraft.isNotBlank()) {
                     runCatching { ParkingLotLogic.appendAndSave(context, parkingSessionId, parkingDraft) }
@@ -2246,7 +2308,7 @@ fun FocusHomeScreen(
     }
 
     if (showParkingReview) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showParkingReview = false },
             containerColor = SlateSurface,
             title = { Text(stringResource(R.string.focus_c_parked_title), color = TextPrimary, style = MaterialTheme.typography.titleMedium) },
@@ -2270,7 +2332,7 @@ fun FocusHomeScreen(
     }
 
     if (uiState.showStreakRecoveryPrompt) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = onDismissStreakRecovery,
             containerColor = SlateSurface,
             title = {
@@ -2315,7 +2377,7 @@ fun FocusHomeScreen(
     }
 
     if (showStrictCommitmentDialog) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showStrictCommitmentDialog = false },
             containerColor = SlateSurface,
             title = {
@@ -2371,7 +2433,7 @@ fun FocusHomeScreen(
     }
 
     if (showEmergencyExitDialog) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showEmergencyExitDialog = false },
             containerColor = SlateSurface,
             title = {
@@ -2428,7 +2490,7 @@ fun FocusHomeScreen(
     }
 
     if (pillDialogTitle != null) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = {
                 if (!pillLoading) {
                     pillDialogTitle = null
@@ -2460,7 +2522,7 @@ fun FocusHomeScreen(
     }
 
     if (showPillDumpDialog) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = {
                 showPillDumpDialog = false
                 pillDumpDraft = ""
@@ -2502,7 +2564,7 @@ fun FocusHomeScreen(
     }
 
     if (showVoicePermissionDialog) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showVoicePermissionDialog = false },
             containerColor = SlateSurface,
             title = {
@@ -2534,7 +2596,7 @@ fun FocusHomeScreen(
     }
 
     if (showMistakeDialog) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showMistakeDialog = false },
             containerColor = SlateSurface,
             title = {
@@ -3290,7 +3352,7 @@ private fun WeeklyReportCard(
                 shareContext.getSharedPreferences(FocusViewModel.PREFS_NAME, android.content.Context.MODE_PRIVATE)
                     .getString("user_name", "")?.trim().orEmpty()
             }
-            AlertDialog(
+            GlassAlertDialog(
                 onDismissRequest = { showShareSheetDialog = false },
                 containerColor = SlateSurface,
                 titleContentColor = TextPrimary,

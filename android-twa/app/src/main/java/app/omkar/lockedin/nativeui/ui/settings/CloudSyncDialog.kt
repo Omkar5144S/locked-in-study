@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.settings
+import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
 import android.app.Activity
 import android.widget.Toast
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -76,7 +76,7 @@ fun CloudSyncDialog(
     }
 
     if (showConfirmRedownload) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showConfirmRedownload = false },
             title = { Text("Force redownload from Firestore?", fontWeight = FontWeight.Bold) },
             text = {
@@ -101,7 +101,7 @@ fun CloudSyncDialog(
         return
     }
 
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Cloud Sync (Firestore)", fontWeight = FontWeight.Bold) },
         text = {

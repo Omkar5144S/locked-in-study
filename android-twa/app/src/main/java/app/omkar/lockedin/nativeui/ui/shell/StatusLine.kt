@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.shell
+import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -31,7 +32,6 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -504,7 +504,7 @@ fun LandscapeCommandTopBar(
     }
 
     if (showMicroGoalDialog) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showMicroGoalDialog = false },
             title = { Text("Session Micro-Goal") },
             text = {

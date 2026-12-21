@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.calendar
+import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 import androidx.compose.ui.res.stringResource
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ui.theme.LockedInEmptyState
@@ -58,7 +59,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -547,7 +547,7 @@ fun CalendarScreen(
                 BitmapFactory.decodeFile(previewPhotoPath, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
             }.getOrNull()
         }
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { previewPhotoPath = null },
             containerColor = SlateSurface,
             title = { Text(stringResource(R.string.cal_mistake_photo), color = TextPrimary) },
@@ -588,7 +588,7 @@ fun CalendarScreen(
 
     if (showCalendarExportDialog) {
         val startCalendar = Calendar.getInstance().apply { timeInMillis = selectedExportStartMs }
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showCalendarExportDialog = false },
             title = { Text(stringResource(R.string.cal_plan_session)) },
             text = {
@@ -1620,7 +1620,7 @@ private fun QuickLogSessionDialog(
     var customMinutesText by remember { mutableStateOf("25") }
     var subjectText by remember { mutableStateOf(subjectPresets.firstOrNull() ?: "General") }
 
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = SlateSurface,
         titleContentColor = TextPrimary,

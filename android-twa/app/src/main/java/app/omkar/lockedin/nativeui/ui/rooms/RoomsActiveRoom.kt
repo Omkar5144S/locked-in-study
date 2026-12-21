@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.rooms
+import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTypography
 
 import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
@@ -133,7 +134,6 @@ import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.VideocamOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -1335,7 +1335,7 @@ internal fun ActiveRoomContent(
         }
     }
     if (showLeaveSummary) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showLeaveSummary = false },
             title = { Text(stringResource(R.string.room_summary_title)) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {

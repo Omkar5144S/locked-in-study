@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.settings
+import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -48,7 +48,7 @@ fun SenseiSettingsDialog(
         SenseiPreferences.update(context, updated)
     }
 
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Sensei", fontWeight = FontWeight.Bold) },
         text = {

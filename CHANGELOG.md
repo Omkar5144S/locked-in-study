@@ -1,3 +1,15 @@
+## [3.2.9] — 2026-12-22 (versionCode 296) — Milestone S (Wake Lock, WhatsApp In/Out, Mascot Bounds, Test Stability, Dialog Motion)
+
+### Added
+- **S1 — Screen keep-on during focus**: `KeepScreenOnLogic` + `FLAG_KEEP_SCREEN_ON` in `FocusHomeScreen` while `isRunning && !isPaused`, auto-releasing on pause, cancel, session end, dispose, and 30s background grace period; added Settings → Focus toggle `keep_screen_on_during_focus` (default `true`). Verified `FocusMonitorService` 10m `PARTIAL_WAKE_LOCK` timeout and release on stop/destroy.
+- **S2 — WhatsApp / external share in & out**: Added `ACTION_SEND` (`text/plain`, `image/*`, `application/pdf`) and `ACTION_SEND_MULTIPLE` (`image/*`) intent-filters on `NativeMainActivity`, `ShareInRouter` routing + safe share templates, incoming text prefill into Sensei doubt screen / PYQ daily trigger, and share CTAs on Concept of the Day, Streak line, and Mock test results (alongside existing Weekly Report share).
+- **S3 — Mascot boundary fix & expressions**: Added `EXCITED` and `PROUD` expressions (plus existing `THINKING`) to `CompanionMood` with 200ms expression transitions and reduced-motion support; enforced safe-area bottom/horizontal bounds (`CompanionMascotLogic.safeBottomMarginDp` and `clampOffsetX`) so the mascot stays clear of nav bar and Copilot/Sensei pill at `320dp` width.
+- **S5 — Dialog animation uniformity**: Added `GlassAlertDialog` wrapper applying `DialogScaleEntry` (`0.95 -> 1.0` + 200ms fade) and migrated 84 `AlertDialog` calls across 28 UI files.
+
+### Fixed
+- **S4 — CI flake stabilization**: Isolated `SessionStarterLogicTest` against leaked global `OfflineStateManager.isOffline` state and injected deterministic `nowMs` clock.
+- **S6 — Pods icon consistency**: Updated `PodsSection.kt` check-in icon from `Icons.Outlined.CheckCircle` to `Icons.Rounded.CheckCircle`.
+
 ## [3.2.8] — 2026-12-21 (versionCode 295) — Milestone R (Premium UI Polish & Wiring)
 
 ### Changed

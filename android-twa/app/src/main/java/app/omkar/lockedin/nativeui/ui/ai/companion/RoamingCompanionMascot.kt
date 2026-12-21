@@ -1,5 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.ai.companion
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -135,23 +136,66 @@ fun RoamingCompanionMascot(
 
     val cueText = customCue?.takeIf { it.isNotBlank() } ?: CompanionMascotLogic.pickCue(mood, cueSeed)
     val armPose = when (mood) {
-        CompanionMood.CELEBRATING -> "celebrate"
+        CompanionMood.CELEBRATING, CompanionMood.EXCITED -> "celebrate"
         CompanionMood.THINKING -> "think"
+        CompanionMood.PROUD -> "wave"
         else -> zone.armPose
     }
     val angles = CompanionMascotLogic.armAngles(armPose, phase)
     val bobY = if (motionScale == 0f) 0f else sin(phase * 2f) * 4f
-    val hopBounce = if (motionScale == 0f) 0f else abs(sin(phase)) * (if (mood == CompanionMood.CELEBRATING) 10f else 6f)
+    val targetBounceAmp = when (mood) {
+        CompanionMood.EXCITED -> 12f
+        CompanionMood.CELEBRATING -> 10f
+        CompanionMood.PROUD -> 4f
+        else -> 6f
+    }
+    val hopBounce = if (motionScale == 0f) 0f else abs(sin(phase)) * targetBounceAmp
     val breathingScale = if (motionScale == 0f) 1f else 1f + sin(phase * 1.5f) * 0.032f
-    val isBlinking = motionScale > 0f && mood != CompanionMood.CELEBRATING && sin(phase * 1.5f) > 0.96f
+    val isBlinking = motionScale > 0f && mood != CompanionMood.CELEBRATING && mood != CompanionMood.EXCITED && sin(phase * 1.5f) > 0.96f
+    val expressionAnimSpec = if (motionScale == 0f) snap<Color>() else tween(durationMillis = 200)
+    val eyeColor by animateColorAsState(
+        targetValue = when (mood) {
+            CompanionMood.CELEBRATING, CompanionMood.EXCITED -> LockedInColors.Amber400
+            CompanionMood.PROUD -> LockedInColors.Emerald400
+            else -> LockedInColors.Sky400
+        },
+        animationSpec = expressionAnimSpec,
+        label = "mascot_eye_color"
+    )
+    val emblemColor by animateColorAsState(
+        targetValue = when (mood) {
+            CompanionMood.CELEBRATING, CompanionMood.EXCITED -> LockedInColors.Amber400
+            CompanionMood.PROUD -> LockedInColors.Emerald400
+            CompanionMood.THINKING -> LockedInColors.Cyan300
+            else -> LockedInColors.Emerald400
+        },
+        animationSpec = expressionAnimSpec,
+        label = "mascot_emblem_color"
+    )
+    val targetHeadTilt = when (mood) {
+        CompanionMood.THINKING -> -8f
+        CompanionMood.PROUD -> -2f
+        CompanionMood.EXCITED -> sin(phase * 2f) * 6f
+        else -> sin(phase) * 4f
+    }
+    val animatedHeadTilt by animateFloatAsState(
+        targetValue = targetHeadTilt,
+        animationSpec = if (motionScale == 0f) snap() else tween(durationMillis = 200),
+        label = "mascot_head_tilt"
+    )
     val mascotAlpha by animateFloatAsState(
         targetValue = if (mood == CompanionMood.IDLE && zone == CompanionZone.DOCK) 0.72f else 1f,
         animationSpec = if (motionScale == 0f) snap() else tween(durationMillis = 360),
         label = "mascot_alpha"
     )
+    val safeBottomDp = CompanionMascotLogic.safeBottomMarginDp(
+        navBarHeightDp = 0f,
+        senseiPillHeightDp = 0f,
+        extraMarginDp = 16f
+    ).dp
 
     Column(
-        modifier = modifier,
+        modifier = modifier.padding(bottom = safeBottomDp),
         horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -262,7 +306,7 @@ fun RoamingCompanionMascot(
             )
             // Chest core emblem
             drawCircle(
-                color = if (mood == CompanionMood.CELEBRATING) LockedInColors.Amber400 else LockedInColors.Emerald400,
+                color = emblemColor,
                 radius = w * 0.055f,
                 center = Offset(cx, h * 0.58f)
             )
@@ -283,8 +327,7 @@ fun RoamingCompanionMascot(
             }
 
             // Head + Antenna + Visor
-            val headTilt = if (mood == CompanionMood.THINKING) -8f else sin(phase) * 4f
-            rotate(degrees = headTilt, pivot = Offset(cx, h * 0.34f)) {
+            rotate(degrees = animatedHeadTilt, pivot = Offset(cx, h * 0.34f)) {
                 drawLine(
                     color = LockedInColors.Blue300,
                     start = Offset(cx, h * 0.13f),
@@ -333,8 +376,7 @@ fun RoamingCompanionMascot(
                     strokeWidth = 2.2f,
                     cap = StrokeCap.Round
                 )
-                // Eyes (with blink + mood glow)
-                val eyeColor = if (mood == CompanionMood.CELEBRATING) LockedInColors.Amber400 else LockedInColors.Sky400
+                // Eyes (with blink + 200ms mood glow)
                 if (isBlinking) {
                     drawLine(eyeColor, Offset(cx - w * 0.11f, h * 0.26f), Offset(cx - w * 0.05f, h * 0.26f), strokeWidth = 2.6f, cap = StrokeCap.Round)
                     drawLine(eyeColor, Offset(cx + w * 0.05f, h * 0.26f), Offset(cx + w * 0.11f, h * 0.26f), strokeWidth = 2.6f, cap = StrokeCap.Round)
@@ -347,7 +389,7 @@ fun RoamingCompanionMascot(
                 // Smile / Thinking mouth
                 val mouthPath = Path().apply {
                     moveTo(cx - w * 0.055f, h * 0.32f)
-                    if (mood == CompanionMood.CELEBRATING) {
+                    if (mood == CompanionMood.CELEBRATING || mood == CompanionMood.EXCITED || mood == CompanionMood.PROUD) {
                         quadraticTo(cx, h * 0.37f, cx + w * 0.055f, h * 0.32f)
                     } else {
                         quadraticTo(cx, h * 0.345f, cx + w * 0.055f, h * 0.32f)

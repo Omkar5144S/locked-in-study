@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.rooms
+import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
@@ -15,13 +16,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -286,7 +286,7 @@ private fun CreatePodDialog(
     var isPrivate by remember { mutableStateOf(true) }
     var lowBandwidth by remember { mutableStateOf(defaultLowBandwidth) }
 
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Create Study Pod") },
         text = {
@@ -474,7 +474,7 @@ fun ActivePodBar(
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Async Check-in", maxLines = 1, softWrap = false)
                 }
@@ -504,7 +504,7 @@ fun ActivePodBar(
     if (showCheckInDialog) {
         var minsText by remember { mutableStateOf("25") }
         var noteText by remember { mutableStateOf("") }
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showCheckInDialog = false },
             title = { Text("Pod Check-in") },
             text = {
@@ -545,7 +545,7 @@ fun ActivePodBar(
         var target by remember { mutableStateOf("") }
         var reason by remember { mutableStateOf("Spam or off-topic") }
         var alsoBlock by remember { mutableStateOf(true) }
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showSafetyDialog = false },
             title = { Text("Report or Block") },
             text = {

@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.rooms
+import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
 import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
 
@@ -133,7 +134,6 @@ import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.VideocamOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -1972,7 +1972,7 @@ private fun RoomsLobbyContent(
         val permanentlyDenied = pendingJoinPermissions.any { permission ->
             activity != null && !ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
         }
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = {
                 showJoinPermissionsDialog = false
                 pendingJoinAction = null
@@ -2054,7 +2054,7 @@ private fun RoomsLobbyContent(
     }
 
     if (showRulesSetupDialog) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showRulesSetupDialog = false },
             containerColor = SlateSurface,
             titleContentColor = TextPrimary,
@@ -2216,7 +2216,7 @@ private fun CreateRoomDialog(
     }
     var isPrivate by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = SlateSurface,
         titleContentColor = TextPrimary,

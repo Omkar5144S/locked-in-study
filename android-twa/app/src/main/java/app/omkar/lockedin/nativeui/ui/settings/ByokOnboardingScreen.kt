@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.settings
+import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -205,7 +205,7 @@ fun ByokOnboardingDialog(
 ) {
     val context = LocalContext.current
     val connected = remember(context) { AiKeyStore(context).activeProvider() }
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.byok_dialog_title)) },
         text = {

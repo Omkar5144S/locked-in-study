@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.ai
+import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
 import android.content.Intent
 import android.net.Uri
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -146,7 +146,7 @@ fun SenseiMarkdownText(
     var selectedMolecule by remember { mutableStateOf<MoleculeEntry?>(null) }
 
     selectedMolecule?.let { mol ->
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { selectedMolecule = null },
             title = { Text(stringResource(R.string.molecule_chip_label, mol.name, mol.formula)) },
             text = { Text(stringResource(R.string.molecule_pubchem_cid, mol.pubChemCid)) },

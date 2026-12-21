@@ -886,14 +886,40 @@ fun TodayCommandCenter(
             }
         }
         RetentionLogic.streakVisibilityLine(today.streakDays)?.let { line ->
-            Text(
-                text = line,
-                style = MaterialTheme.typography.labelSmall,
-                color = vivid.warmingStreak,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp)
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = vivid.warmingStreak,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "Share",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.primary,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clickable {
+                            val shareText = app.omkar.lockedin.nativeui.data.ShareInRouter.streakShareText(today.streakDays)
+                            val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(android.content.Intent.EXTRA_TEXT, shareText)
+                            }
+                            runCatching {
+                                ctx.startActivity(android.content.Intent.createChooser(sendIntent, "Share streak"))
+                            }
+                        }
+                        .padding(start = 8.dp)
+                )
+            }
         }
         // E6: 3-question warmup card when past-wrong questions exist.
         if (today.weakChapterStats.isNotEmpty()) {
@@ -1388,6 +1414,20 @@ private fun ConceptOfTheDayCard(
             }
             CtaChip(label = "Notes") {
                 onOpenNotes(current.subject, current.chapter)
+            }
+            CtaChip(label = "Share") {
+                val shareText = app.omkar.lockedin.nativeui.data.ShareInRouter.conceptOfTheDayShareText(
+                    title = current.chapter,
+                    chapter = current.subject,
+                    summary = current.summary
+                )
+                val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(android.content.Intent.EXTRA_TEXT, shareText)
+                }
+                runCatching {
+                    ctx.startActivity(android.content.Intent.createChooser(sendIntent, "Share concept"))
+                }
             }
         }
     }

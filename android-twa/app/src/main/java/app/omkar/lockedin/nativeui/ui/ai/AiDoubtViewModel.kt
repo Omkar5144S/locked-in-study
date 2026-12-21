@@ -230,6 +230,19 @@ HAVING SUM(minutes) >= 120;
         }
     }
 
+    /** S2: Pre-fill Sensei doubt screen from an incoming ACTION_SEND text share (WhatsApp / external apps). */
+    fun prefillSharedText(sharedText: String) {
+        val clean = sharedText.trim().take(2000)
+        if (clean.isEmpty()) return
+        _uiState.update { state ->
+            state.copy(
+                questionInput = clean,
+                activeEntry = null,
+                errorMessage = null
+            )
+        }
+    }
+
     fun prefillFromFocusCheckIn(subject: String, distractingApp: String) {
         val app = distractingApp.trim().ifBlank { "another app" }.take(64)
         _uiState.update { state ->

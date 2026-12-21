@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.cbt
+import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
 import android.content.Context
 import android.os.SystemClock
@@ -35,7 +36,6 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -438,7 +438,7 @@ fun CbtScreen(
 
     if (showSubmitConfirm && currentSession != null) {
         val summary = CbtSessionStore.computeSummary(currentSession)
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showSubmitConfirm = false },
             title = { Text(stringResource(R.string.cbt_submit_mock_q)) },
             text = {

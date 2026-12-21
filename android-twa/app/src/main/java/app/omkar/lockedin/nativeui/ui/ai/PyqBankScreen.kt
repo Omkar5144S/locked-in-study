@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.ai
+import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 import androidx.compose.ui.res.stringResource
 import app.omkar.lockedin.R
 
@@ -46,7 +47,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -675,7 +675,7 @@ fun PyqBankScreen(
         }
 
         if (showCameraRationale) {
-            AlertDialog(
+            GlassAlertDialog(
                 onDismissRequest = { showCameraRationale = false },
                 title = { Text("Camera permission needed") },
                 text = { Text("Allow camera access to snap a question and scan it with OCR.") },
@@ -692,7 +692,7 @@ fun PyqBankScreen(
         }
 
         if (photoOcrLoading) {
-            AlertDialog(
+            GlassAlertDialog(
                 onDismissRequest = {},
                 title = { Text("Reading question…") },
                 text = {
@@ -709,7 +709,7 @@ fun PyqBankScreen(
         }
 
         photoOcrError?.let { msg ->
-            AlertDialog(
+            GlassAlertDialog(
                 onDismissRequest = { photoOcrError = null },
                 title = { Text("OCR Failed") },
                 text = { Text(msg) },
@@ -765,7 +765,7 @@ private fun PhotoQuestionConfirmDialog(
     var difficulty by remember(initialDraft.id) { mutableStateOf(initialDraft.difficulty) }
     val labels = listOf("A", "B", "C", "D")
 
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Confirm snapped question") },
         text = {
@@ -1550,7 +1550,7 @@ private fun PracticePyqView(
                     }
                 }
                 if (showGradeDialog) {
-                    androidx.compose.material3.AlertDialog(
+                    GlassAlertDialog(
                         onDismissRequest = { showGradeDialog = false },
                         title = { Text("Grade my answer") },
                         text = {
@@ -2420,7 +2420,7 @@ internal fun AttemptTimelineDialog(
             app.omkar.lockedin.nativeui.data.AttemptTimelineLogic.build(questionId, attempts)
         }
     }
-    androidx.compose.material3.AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Attempt Timeline") },
         text = {

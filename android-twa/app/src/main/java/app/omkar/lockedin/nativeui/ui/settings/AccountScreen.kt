@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.settings
+import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
 import android.content.Context
 import android.widget.Toast
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -139,7 +139,7 @@ fun AccountScreen(onBack: () -> Unit) {
 
     // Delete confirmation dialog
     if (showingDeleteDialog) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { if (!isDeleting) showingDeleteDialog = false },
             title = { Text(stringResource(R.string.account_delete_confirm_title)) },
             text = { Text(stringResource(R.string.account_delete_confirm_body)) },

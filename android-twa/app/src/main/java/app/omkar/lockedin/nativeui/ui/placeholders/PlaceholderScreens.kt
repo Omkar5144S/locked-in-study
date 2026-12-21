@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.placeholders
+import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 import app.omkar.lockedin.BuildConfig
 import app.omkar.lockedin.PresenceAuth
 import app.omkar.lockedin.nativeui.data.AdminGate
@@ -51,7 +52,6 @@ import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -694,6 +694,37 @@ fun NativeSettingsSheet(
                     )
                 }
 
+                // S1: keep screen on during active focus sessions (FLAG_KEEP_SCREEN_ON).
+                var keepScreenOnDuringFocus by remember(prefs) {
+                    mutableStateOf(
+                        prefs.getBoolean(
+                            app.omkar.lockedin.nativeui.focus.KeepScreenOnLogic.PREF_KEY,
+                            app.omkar.lockedin.nativeui.focus.KeepScreenOnLogic.DEFAULT_ENABLED
+                        )
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Keep screen on during focus", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        Text("Prevents screen timeout while timer runs. Releases on pause or exit.", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                    }
+                    Switch(
+                        checked = keepScreenOnDuringFocus,
+                        onCheckedChange = { enabled ->
+                            keepScreenOnDuringFocus = enabled
+                            prefs.edit { putBoolean(app.omkar.lockedin.nativeui.focus.KeepScreenOnLogic.PREF_KEY, enabled) }
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = ObsidianBg,
+                            checkedTrackColor = EmeraldFocus
+                        )
+                    )
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1197,7 +1228,7 @@ fun NativeSettingsSheet(
     }
 
     if (showHiddenDiagnostics && isAdminUser) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showHiddenDiagnostics = false },
             containerColor = SlateSurface,
             title = {
@@ -1316,7 +1347,7 @@ fun NativeSettingsSheet(
             initialMinute = reminderMinute,
             is24Hour = true
         )
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showReminderTimePicker = false },
             containerColor = palette.surface,
             title = { Text(stringResource(R.string.settings_daily_reminder_picker_title), fontWeight = FontWeight.Bold) },
@@ -1346,7 +1377,7 @@ fun NativeSettingsSheet(
     }
 
     if (showImportDialog) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showImportDialog = false },
             containerColor = palette.surface,
             titleContentColor = TextPrimary,
