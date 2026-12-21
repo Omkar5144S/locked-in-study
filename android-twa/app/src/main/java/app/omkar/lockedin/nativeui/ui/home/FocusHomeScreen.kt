@@ -811,6 +811,7 @@ fun FocusHomeScreen(
             onDismissBacklog = onDismissBacklog,
             hasByokKey = pillHasByok,
             onExplainChapter = onExplainChapter,
+            onOpenNotesForSubject = { _ -> onOpenNotebook() },
             modifier = Modifier.padding(horizontal = 2.dp)
         )
         // Milestone B8: compact, dismissable AI Mentor Check-in card (local v1 default).

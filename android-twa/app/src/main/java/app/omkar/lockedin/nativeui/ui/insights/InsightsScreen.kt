@@ -148,6 +148,8 @@ fun InsightsScreen(
             applyLandscapeStatusBarPadding = isLandscapeDeck
         )
 
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxSize()) {
         when (selectedTab) {
             InsightsSubTab.OVERVIEW -> AnalyticsScreen(
                 state = analyticsState,
@@ -204,6 +206,18 @@ fun InsightsScreen(
                 onAskDoubt = onAskDoubt,
                 modifier = Modifier.weight(1f)
             )
+        }
+        }
+        app.omkar.lockedin.nativeui.ui.theme.EdgeGradientScrim(
+            backgroundColor = palette.bg,
+            isTop = true,
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
+        app.omkar.lockedin.nativeui.ui.theme.EdgeGradientScrim(
+            backgroundColor = palette.bg,
+            isTop = false,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
         }
     }
 }

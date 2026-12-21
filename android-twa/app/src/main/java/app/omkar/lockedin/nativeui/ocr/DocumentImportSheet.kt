@@ -63,6 +63,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -405,12 +406,15 @@ fun DocumentImportSheet(
         }
     }
 
+    var sheetEntered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { sheetEntered = true }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = ObsidianBg,
         contentColor = TextPrimary
     ) {
+        app.omkar.lockedin.nativeui.ui.theme.SheetSlideEntry(visible = sheetEntered) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1065,6 +1069,7 @@ fun DocumentImportSheet(
                     )
                 }
             }
+        }
         }
     }
 }

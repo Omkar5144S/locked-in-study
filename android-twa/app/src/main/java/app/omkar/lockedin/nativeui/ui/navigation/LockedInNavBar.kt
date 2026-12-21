@@ -495,11 +495,10 @@ fun LockedInLandscapeRail(
                     tint = AmberStreak,
                     modifier = Modifier.size(11.dp)
                 )
-                Text(
-                    text = "$streakDays",
-                    style = MaterialTheme.typography.labelSmall.tabular(),
-                    color = AmberStreak,
-                    fontWeight = FontWeight.Bold
+                app.omkar.lockedin.nativeui.ui.theme.AnimatedCounter(
+                    value = streakDays,
+                    style = MaterialTheme.typography.labelSmall.tabular().copy(fontWeight = FontWeight.Bold),
+                    color = AmberStreak
                 )
             }
             }

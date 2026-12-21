@@ -62,6 +62,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.theme.premiumPressScale
 import app.omkar.lockedin.nativeui.ai.AiOfflinePolicy
 import app.omkar.lockedin.nativeui.ai.AiRestClient
 import app.omkar.lockedin.nativeui.ai.ByokVault
@@ -156,14 +158,28 @@ fun ConstellationScreen(
     }
 
     if (isLoading) {
-        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = IndigoBright)
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            app.omkar.lockedin.nativeui.ui.theme.ShimmerBox(
+                modifier = Modifier.fillMaxWidth().height(92.dp)
+            )
+            app.omkar.lockedin.nativeui.ui.theme.ShimmerBox(
+                modifier = Modifier.fillMaxWidth().height(180.dp)
+            )
+            app.omkar.lockedin.nativeui.ui.theme.ShimmerBox(
+                modifier = Modifier.fillMaxWidth().height(72.dp)
+            )
         }
         return
     }
 
+    Box(modifier = modifier.fillMaxSize()) {
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -506,11 +522,11 @@ fun ConstellationScreen(
                         .clip(RoundedCornerShape(Dimens.radiusMd))
                         .background(if (isSel) SlateElevated else SlateSurface)
                         .border(1.dp, if (isSel) IndigoBright else SlateBorder, RoundedCornerShape(Dimens.radiusMd))
-                        .clickable {
+                        .premiumPressScale(onClick = {
                             selectedNode = chap
                             clusterSummary = null
                             clusterSummaryError = null
-                        }
+                        })
                         .padding(12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -549,5 +565,16 @@ fun ConstellationScreen(
                 }
             }
         }
+    }
+    app.omkar.lockedin.nativeui.ui.theme.EdgeGradientScrim(
+        backgroundColor = LocalLockedInPalette.current.bg,
+        isTop = true,
+        modifier = Modifier.align(Alignment.TopCenter)
+    )
+    app.omkar.lockedin.nativeui.ui.theme.EdgeGradientScrim(
+        backgroundColor = LocalLockedInPalette.current.bg,
+        isTop = false,
+        modifier = Modifier.align(Alignment.BottomCenter)
+    )
     }
 }

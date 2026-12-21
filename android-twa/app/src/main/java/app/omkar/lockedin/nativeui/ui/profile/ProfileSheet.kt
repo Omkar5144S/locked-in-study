@@ -314,6 +314,8 @@ fun ProfileSheet(
                     badgeBg = IndigoDim.copy(alpha = 0.4f),
                     label = stringResource(R.string.profile_stat_total_focus),
                     value = formatMinutes(totalFocusMinutes),
+                    numericValue = totalFocusMinutes,
+                    numericFormat = ::formatMinutes,
                     sublabel = if (activeDayCount > 0) {
                         "across $activeDayCount ${if (activeDayCount == 1) "day" else "days"}"
                     } else {
@@ -327,6 +329,8 @@ fun ProfileSheet(
                     badgeBg = AmberDim.copy(alpha = 0.35f),
                     label = stringResource(R.string.profile_stat_current_streak),
                     value = if (streakDays == 1) stringResource(R.string.profile_streak_day, streakDays) else stringResource(R.string.profile_streak_days, streakDays),
+                    numericValue = streakDays,
+                    numericFormat = { if (it == 1) "${it} day" else "${it} days" },
                     sublabel = if (streakDays > 0) stringResource(R.string.profile_streak_keep_going) else stringResource(R.string.profile_streak_start_today)
                 )
             }
@@ -731,7 +735,8 @@ fun ProfileSheet(
                 ) {
                     Text(stringResource(R.string.settings_cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Button(
+                app.omkar.lockedin.nativeui.ui.theme.PremiumGradientButton(
+                    text = stringResource(R.string.profile_save),
                     onClick = {
                         val cleanName = displayName.trim().ifBlank { context.getString(R.string.profile_default_name) }
                         val cleanTarget = examTarget.trim().ifBlank { context.getString(R.string.profile_default_target) }
@@ -745,15 +750,10 @@ fun ProfileSheet(
                             customSubjectsRaw.trim()
                         )
                     },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(Dimens.radiusSm),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = IndigoPrimary,
-                        contentColor = TextPrimary
-                    )
-                ) {
-                    Text(stringResource(R.string.profile_save), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+                    topColor = IndigoPrimary,
+                    bottomColor = IndigoPrimary.copy(alpha = 0.8f),
+                    modifier = Modifier.weight(1f)
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -779,7 +779,9 @@ private fun StatCard(
     label: String,
     value: String,
     sublabel: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    numericValue: Int? = null,
+    numericFormat: (Int) -> String = { it.toString() }
 ) {
     Column(
         modifier = modifier
@@ -808,12 +810,21 @@ private fun StatCard(
                 color = TextSecondary
             )
         }
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = TextPrimary
-        )
+        if (numericValue != null) {
+            app.omkar.lockedin.nativeui.ui.theme.AnimatedCounter(
+                value = numericValue,
+                format = numericFormat,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = TextPrimary
+            )
+        } else {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary
+            )
+        }
         Text(
             text = sublabel,
             style = MaterialTheme.typography.labelSmall,

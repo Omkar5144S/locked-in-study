@@ -47,6 +47,7 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -134,8 +135,18 @@ fun MockTestScreen(
     var isSubmitting by remember { mutableStateOf(false) }
     var gradeResult by remember { mutableStateOf<MockGradeResult?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    val byokConfig = remember(context) { runCatching { ByokVault.getConfig(context) }.getOrNull() }
+    var byokConfig by remember(context) { mutableStateOf(runCatching { ByokVault.getConfig(context) }.getOrNull()) }
     val hasByokKey = byokConfig?.isConfigured == true
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                byokConfig = runCatching { ByokVault.getConfig(context) }.getOrNull()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var showAiMockModal by remember { mutableStateOf(false) }
     var isGeneratingAiMock by remember { mutableStateOf(false) }
     var aiMockError by remember { mutableStateOf<String?>(null) }
@@ -298,7 +309,10 @@ fun MockTestScreen(
                 onQuestionCountChange = { questionCount = it },
                 onSubjectFilterChange = { subjectFilter = it },
                 onBack = onClose,
-                onGenerateAiMock = { showAiMockModal = true },
+                onGenerateAiMock = {
+                    byokConfig = runCatching { ByokVault.getConfig(context) }.getOrNull()
+                    showAiMockModal = true
+                },
                 onStart = {
                     val config = MockTestConfig(
                         examType = examType,
@@ -647,10 +661,13 @@ private fun AiMockConfigDialog(
             .take(12)
     }
 
+    var dialogEntered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { dialogEntered = true }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Generate AI mock") },
         text = {
+            app.omkar.lockedin.nativeui.ui.theme.DialogScaleEntry(visible = dialogEntered) {
             if (isGenerating) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -707,6 +724,7 @@ private fun AiMockConfigDialog(
                         }
                     }
                 }
+            }
             }
         },
         confirmButton = {
@@ -930,6 +948,11 @@ private fun MockResultContent(
 ) {
     val palette = LocalLockedInPalette.current
     val weakest = remember(result) { MockTestEngine.weakestChapters(result.perChapter, 5) }
+    var showResultTick by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(1200L)
+        showResultTick = false
+    }
     val scoreColor = when {
         result.accuracyPct >= 75 -> EmeraldFocus
         result.accuracyPct >= 45 -> AmberStreak
@@ -943,12 +966,20 @@ private fun MockResultContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            text = "Mock Result",
-            style = MaterialTheme.typography.headlineSmall,
-            color = TextPrimary,
-            fontWeight = FontWeight.Bold
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = "Mock Result",
+                style = MaterialTheme.typography.headlineSmall,
+                color = TextPrimary,
+                fontWeight = FontWeight.Bold
+            )
+            if (showResultTick) {
+                app.omkar.lockedin.nativeui.ui.theme.SuccessTick(modifier = Modifier.size(28.dp))
+            }
+        }
         Text(text = mockName, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
         if (isAiGenerated) {
             Text(

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -43,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.nativeui.ui.theme.premiumPressScale
 import androidx.compose.ui.unit.sp
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ai.AiRestClient
@@ -105,6 +107,7 @@ fun TodayCommandCenter(
     onDismissBacklog: () -> Unit = {},
     hasByokKey: Boolean = false,
     onExplainChapter: (String, String) -> Unit = { _, _ -> },
+    onOpenNotesForSubject: (String) -> Unit = { _ -> },
     modifier: Modifier = Modifier
 ) {
     val ctx = LocalContext.current
@@ -628,11 +631,11 @@ fun TodayCommandCenter(
                     .background(vivid.warmingStreak.copy(alpha = 0.16f))
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             ) {
-                Text(
-                    text = "${today.streakDays}d",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = vivid.warmingStreak,
-                    fontWeight = FontWeight.Bold
+                app.omkar.lockedin.nativeui.ui.theme.AnimatedCounter(
+                    value = today.streakDays,
+                    format = { "${it}d" },
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = vivid.warmingStreak
                 )
             }
         }
@@ -1141,7 +1144,7 @@ fun TodayCommandCenter(
                 streakDays = today.streakDays,
                 hasByokKey = hasByokKey,
                 onPracticeConcept = onOpenRevisitChapter,
-                onOpenConceptNotes = onExplainChapter
+                onOpenConceptNotes = { subject, _ -> onOpenNotesForSubject(subject) }
             )
         }
     }
@@ -1167,6 +1170,13 @@ private fun DailyQuestsCompactStrip(
         app.omkar.lockedin.nativeui.data.DailyQuestEngine.nextStreakMilestone(streakDays)
     }
     var questsExpanded by remember { mutableStateOf(false) }
+    var showQuestTick by remember { mutableStateOf(false) }
+    LaunchedEffect(showQuestTick) {
+        if (showQuestTick) {
+            kotlinx.coroutines.delay(1200L)
+            showQuestTick = false
+        }
+    }
     Spacer(Modifier.height(8.dp))
     Row(
         modifier = Modifier
@@ -1182,6 +1192,9 @@ private fun DailyQuestsCompactStrip(
             color = TextPrimary,
             fontWeight = FontWeight.SemiBold
         )
+        if (showQuestTick) {
+            app.omkar.lockedin.nativeui.ui.theme.SuccessTick(modifier = Modifier.size(20.dp))
+        }
     }
     if (questsExpanded) {
     Spacer(Modifier.height(4.dp))
@@ -1203,6 +1216,7 @@ private fun DailyQuestsCompactStrip(
                     .clickable(enabled = item.completed && !item.claimed) {
                         if (app.omkar.lockedin.nativeui.data.EconomyAndPetStore.claimDailyQuestReward(ctx, item.quest)) {
                             haptics.confirm()
+                            showQuestTick = true
                             refreshTick++
                         }
                     }
@@ -1328,6 +1342,7 @@ private fun ConceptOfTheDayCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .premiumPressScale()
             .clip(RoundedCornerShape(Dimens.radiusSm))
             .background(palette.primary.copy(alpha = 0.08f))
             .border(1.dp, palette.primary.copy(alpha = 0.25f), RoundedCornerShape(Dimens.radiusSm))

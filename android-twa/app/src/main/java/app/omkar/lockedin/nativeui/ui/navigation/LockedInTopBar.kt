@@ -171,11 +171,10 @@ fun LockedInTopBar(
                         modifier = Modifier.size(13.dp)
                     )
                     Spacer(modifier = Modifier.width(2.dp))
-                    Text(
-                        text = "$streakDays",
-                        style = MaterialTheme.typography.labelMedium.tabular(),
-                        color = AmberStreak,
-                        fontWeight = FontWeight.Bold
+                    app.omkar.lockedin.nativeui.ui.theme.AnimatedCounter(
+                        value = streakDays,
+                        style = MaterialTheme.typography.labelMedium.tabular().copy(fontWeight = FontWeight.Bold),
+                        color = AmberStreak
                     )
                 }
                 Spacer(modifier = Modifier.width(5.dp))

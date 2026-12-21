@@ -148,7 +148,8 @@ fun CloudSyncDialog(
                 }
 
                 Spacer(Modifier.height(4.dp))
-                Button(
+                app.omkar.lockedin.nativeui.ui.theme.PremiumGradientButton(
+                    text = if (state.kind == DriveSyncStatusKind.SYNCING) "Syncing..." else "Sync now",
                     modifier = Modifier.fillMaxWidth(),
                     enabled = state.kind != DriveSyncStatusKind.SYNCING && state.kind != DriveSyncStatusKind.NOT_SIGNED_IN,
                     onClick = {
@@ -157,9 +158,7 @@ fun CloudSyncDialog(
                             Toast.makeText(context, res.getOrElse { it.message ?: "Sync failed" }, Toast.LENGTH_SHORT).show()
                         }
                     }
-                ) {
-                    Text(if (state.kind == DriveSyncStatusKind.SYNCING) "Syncing..." else "Sync now")
-                }
+                )
 
                 OutlinedButton(
                     modifier = Modifier.fillMaxWidth(),

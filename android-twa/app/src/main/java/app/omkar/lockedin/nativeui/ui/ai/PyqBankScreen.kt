@@ -257,12 +257,21 @@ fun PyqBankScreen(
         contract = ActivityResultContracts.TakePicture()
     ) { success ->
         val file = pendingPhotoFile ?: return@rememberLauncherForActivityResult
-        if (!success || !file.exists() || file.length() == 0L) return@rememberLauncherForActivityResult
+        if (!success || !file.exists() || file.length() == 0L) {
+            runCatching { file.delete() }
+            pendingPhotoFile = null
+            return@rememberLauncherForActivityResult
+        }
         photoOcrLoading = true
         photoOcrError = null
         practiceScope.launch {
-            val ocr = withContext(Dispatchers.IO) {
-                DocumentImportPipeline.runMlKitOcr(context, file)
+            val ocr = try {
+                withContext(Dispatchers.IO) {
+                    DocumentImportPipeline.runMlKitOcr(context, file)
+                }
+            } finally {
+                runCatching { file.delete() }
+                pendingPhotoFile = null
             }
             photoOcrLoading = false
             when (ocr) {
@@ -948,16 +957,14 @@ private fun SmartTenPyqView(
                         color = TextSecondary
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
+                        app.omkar.lockedin.nativeui.ui.theme.PremiumGradientButton(
+                            text = "Start 10Q Set",
                             onClick = { onStartSmartDrill(smartSet) },
                             enabled = smartSet.isNotEmpty(),
-                            colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary),
+                            topColor = IndigoPrimary,
+                            bottomColor = IndigoPrimary.copy(alpha = 0.8f),
                             modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp)) // decorative
-                            Spacer(Modifier.width(4.dp))
-                            Text("Start 10Q Set")
-                        }
+                        )
                         OutlinedButton(onClick = onLaunchCbtDrill) {
                             Text("CBT Drill")
                         }

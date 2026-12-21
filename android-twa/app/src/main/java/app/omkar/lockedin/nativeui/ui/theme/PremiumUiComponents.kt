@@ -96,15 +96,18 @@ fun AnimatedCounter(
     style: TextStyle = LocalTextStyle.current,
     color: Color = Color.Unspecified
 ) {
-    var started by remember { mutableStateOf(false) }
-    LaunchedEffect(value) { started = true }
-    val animated by animateIntAsState(
-        targetValue = if (started) value else 0,
-        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
-        label = "animated_counter"
-    )
+    var mountDone by remember { mutableStateOf(false) }
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+        )
+        mountDone = true
+    }
+    val displayed = if (mountDone) value else (value * progress.value).toInt()
     Text(
-        text = format(animated),
+        text = format(displayed),
         modifier = modifier,
         style = style,
         color = color

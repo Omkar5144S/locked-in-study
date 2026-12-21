@@ -1,3 +1,24 @@
+## [3.2.8] — 2026-12-21 (versionCode 295) — Milestone R (Premium UI Polish & Wiring)
+
+### Changed
+- **R1 ShimmerBox**: Replaced `CircularProgressIndicator` in `ConstellationScreen` loading state with 3 `ShimmerBox` skeleton cards.
+- **R2 AnimatedCounter**: Updated `AnimatedCounter` to animate `0 → value` on initial mount only (300ms ease-out, no animation on subsequent updates). Wired to `TodayCommandCenter` streak badge, `ProfileSheet` total focus & streak cards, `LockedInTopBar` streak badge, and `LockedInNavBar` landscape rail streak badge.
+- **R3 SuccessTick**: Wired 400ms path-draw `SuccessTick` (auto-dismiss after 1.2s) on Daily Quest claim (`TodayCommandCenter`) and Mock Test submission result header (`MockTestScreen`).
+- **R4 SheetSlideEntry**: Wrapped `GlassModalBottomSheet` (`GlassSurface.kt`, covering 35+ bottom sheets) and `DocumentImportSheet` content in `SheetSlideEntry` (250ms slide up + fade).
+- **R5 DialogScaleEntry**: Wrapped `AiMockConfigDialog` (`MockTestScreen`) body in `DialogScaleEntry` (0.95 → 1.0 + fade 200ms).
+- **R6 EdgeGradientScrim**: Added 12dp top + bottom `EdgeGradientScrim` to `InsightsScreen` and `ConstellationScreen` scroll containers.
+- **R7 PremiumGradientButton**: Wired vertical gradient 16dp CTA buttons on `Start 10Q Set` (`PyqBankScreen`), `Sync now` (`CloudSyncDialog`), and `Save Profile` (`ProfileSheet`).
+- **R8 premiumPressScale**: Wired 1.02× scale + haptic press feedback on `ConceptOfTheDayCard` (`TodayCommandCenter`) and chapter rows (`ConstellationScreen`).
+- **R9 Icon Audit**: Verified `LockedInDestinations` and top 8 screens; `Icons.Rounded.*` consistent across primary/nav icons, `PodsSection.kt` holds the only `Icons.Outlined.*` usages (default/secondary actions).
+
+### Fixed
+- **R10 Q Recs Fold-in**:
+  - `TodayCommandCenter` Concept of the Day `Notes` button now routes to `onOpenNotesForSubject` → `onOpenNotebook()` instead of `onExplainChapter` (Sensei explain).
+  - `MockTestScreen` now refreshes `byokConfig` on `Lifecycle.Event.ON_RESUME` and when opening the AI mock modal.
+  - `PyqBankScreen` camera capture temp JPEGs in `cacheDir/doc_import` are now deleted in `try/finally` after OCR completes (and on cancelled/empty capture).
+
+---
+
 ## [3.2.7] — 2026-12-21 (versionCode 294) — Milestone Q (Wiring)
 
 ### Added

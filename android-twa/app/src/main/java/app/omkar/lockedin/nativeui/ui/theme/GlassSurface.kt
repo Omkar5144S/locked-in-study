@@ -20,7 +20,11 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -151,6 +155,8 @@ fun GlassModalBottomSheet(
 ) {
     val palette = LocalLockedInPalette.current
     val sheetShape = RoundedCornerShape(topStart = Dimens.radiusLg, topEnd = Dimens.radiusLg)
+    var sheetEntered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { sheetEntered = true }
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier.statusBarsPadding(),
@@ -161,6 +167,7 @@ fun GlassModalBottomSheet(
         scrimColor = Color.Black.copy(alpha = 0.55f),
         dragHandle = null
     ) {
+        SheetSlideEntry(visible = sheetEntered) {
         GlassSurface(
             modifier = Modifier.fillMaxWidth(),
             blurRadius = blurRadius,
@@ -176,6 +183,7 @@ fun GlassModalBottomSheet(
                 BottomSheetDefaults.DragHandle(color = palette.textMuted.copy(alpha = 0.55f))
                 content()
             }
+        }
         }
     }
 }
