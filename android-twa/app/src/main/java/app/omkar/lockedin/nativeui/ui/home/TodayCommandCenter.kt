@@ -1,5 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.home
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,7 +45,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.omkar.lockedin.R
+import app.omkar.lockedin.nativeui.ai.AiRestClient
+import app.omkar.lockedin.nativeui.ai.ByokVault
+import app.omkar.lockedin.nativeui.ai.TutorMode
+import app.omkar.lockedin.nativeui.data.ConceptOfTheDay
+import app.omkar.lockedin.nativeui.data.ConceptOfTheDayEntry
 import app.omkar.lockedin.nativeui.data.DailyMissionEngine
+import app.omkar.lockedin.nativeui.data.FlashcardItem
+import app.omkar.lockedin.nativeui.data.PyqBankStore
+import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.data.ExamModeLogic
 import app.omkar.lockedin.nativeui.data.FocusGoalLogic
 import app.omkar.lockedin.nativeui.data.ReadinessPredictor
@@ -70,6 +79,7 @@ import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import app.omkar.lockedin.nativeui.ui.theme.momentumPress
+import java.util.Calendar
 import java.util.Locale
 
 /**
@@ -1127,13 +1137,23 @@ fun TodayCommandCenter(
         }
 
         if (!isLandscape) {
-            DailyQuestsCompactStrip(streakDays = today.streakDays)
+            DailyQuestsCompactStrip(
+                streakDays = today.streakDays,
+                hasByokKey = hasByokKey,
+                onPracticeConcept = onOpenRevisitChapter,
+                onOpenConceptNotes = onExplainChapter
+            )
         }
     }
 }
 
 @Composable
-private fun DailyQuestsCompactStrip(streakDays: Int) {
+private fun DailyQuestsCompactStrip(
+    streakDays: Int,
+    hasByokKey: Boolean = false,
+    onPracticeConcept: (String, String) -> Unit = { _, _ -> },
+    onOpenConceptNotes: (String, String) -> Unit = { _, _ -> }
+) {
     val ctx = LocalContext.current
     val haptics = app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics()
     var refreshTick by remember { mutableIntStateOf(0) }
@@ -1162,13 +1182,6 @@ private fun DailyQuestsCompactStrip(streakDays: Int) {
             color = TextPrimary,
             fontWeight = FontWeight.SemiBold
         )
-        nextMilestone?.let { ms ->
-            Text(
-                text = "Next milestone: ${ms}d",
-                style = MaterialTheme.typography.labelSmall,
-                color = AmberStreak
-            )
-        }
     }
     if (questsExpanded) {
     Spacer(Modifier.height(4.dp))
@@ -1215,6 +1228,153 @@ private fun DailyQuestsCompactStrip(streakDays: Int) {
             }
         }
     }
+    }
+
+    ConceptOfTheDayCard(
+        hasByokKey = hasByokKey,
+        onPractice = onPracticeConcept,
+        onOpenNotes = onOpenConceptNotes
+    )
+
+    nextMilestone?.let { ms ->
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "Next milestone: ${ms}d",
+            style = MaterialTheme.typography.labelSmall,
+            color = AmberStreak
+        )
+    }
+}
+
+internal const val CONCEPT_DAY_PREFS = "concept_of_day_prefs"
+internal fun conceptDayDismissKey(dateKey: String): String = "concept_day_dismissed_$dateKey"
+
+@Composable
+private fun ConceptOfTheDayCard(
+    hasByokKey: Boolean,
+    onPractice: (String, String) -> Unit,
+    onOpenNotes: (String, String) -> Unit
+) {
+    val ctx = LocalContext.current
+    val palette = LocalLockedInPalette.current
+    val dateKey = remember { StudyHistoryStore.todayKey() }
+    val dayOfYear = remember { Calendar.getInstance().get(Calendar.DAY_OF_YEAR) }
+    val prefs = remember(ctx) { ctx.getSharedPreferences(CONCEPT_DAY_PREFS, Context.MODE_PRIVATE) }
+    var dismissed by remember(dateKey) {
+        mutableStateOf(prefs.getBoolean(conceptDayDismissKey(dateKey), false))
+    }
+    var entry by remember(dateKey) {
+        mutableStateOf(ConceptOfTheDay.loadCached(prefs, dateKey))
+    }
+
+    LaunchedEffect(dateKey, dismissed, hasByokKey) {
+        if (dismissed) return@LaunchedEffect
+        val loaded = withContext(Dispatchers.IO) {
+            val cached = ConceptOfTheDay.loadCached(prefs, dateKey)
+            val base = cached ?: run {
+                val chapters = runCatching {
+                    PyqBankStore.loadBundled(ctx).map { it.subject to it.chapter }.distinct()
+                }.getOrDefault(emptyList())
+                ConceptOfTheDay.buildFallback(dateKey, dayOfYear, chapters).also {
+                    ConceptOfTheDay.saveCached(prefs, it)
+                }
+            }
+            val finalEntry = if (cached == null && hasByokKey) {
+                val config = runCatching { ByokVault.getConfig(ctx) }.getOrNull()
+                if (config != null && config.isConfigured) {
+                    val prompt = "Explain the core concept of ${base.chapter} (${base.subject}) in at most 3 concise lines for exam revision."
+                    val resp = runCatching {
+                        AiRestClient.solveDoubt(
+                            config = config,
+                            streamName = StudyHistoryStore.getExamLabel(ctx).ifBlank { "JEE Main" },
+                            subject = base.subject,
+                            mode = TutorMode.QUICK_FORMULA,
+                            question = prompt
+                        )
+                    }.getOrNull()
+                    val text = resp?.takeIf { it.ok }?.text?.trim().orEmpty()
+                    if (text.isNotBlank()) {
+                        base.copy(summary = text).also { ConceptOfTheDay.saveCached(prefs, it) }
+                    } else base
+                } else base
+            } else base
+            val (front, back) = ConceptOfTheDay.toFlashcardPair(finalEntry)
+            runCatching {
+                RevisionDeckStore.addAutoCard(
+                    context = ctx,
+                    deckId = "concept_day",
+                    card = FlashcardItem(
+                        deckId = "concept_day",
+                        subject = finalEntry.subject,
+                        front = front,
+                        back = back,
+                        sourceTag = "Concept of the Day",
+                        sourceId = "concept_day_$dateKey",
+                        sourceType = ConceptOfTheDay.SOURCE_TYPE
+                    ),
+                    deckTitle = "Concept of the Day",
+                    deckSubject = "All"
+                )
+            }
+            finalEntry
+        }
+        entry = loaded
+    }
+
+    val current = entry ?: return
+    if (dismissed) return
+
+    Spacer(Modifier.height(8.dp))
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Dimens.radiusSm))
+            .background(palette.primary.copy(alpha = 0.08f))
+            .border(1.dp, palette.primary.copy(alpha = 0.25f), RoundedCornerShape(Dimens.radiusSm))
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Concept of the Day — ${current.chapter}",
+                style = MaterialTheme.typography.labelMedium,
+                color = TextPrimary,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "Dismiss",
+                style = MaterialTheme.typography.labelSmall,
+                color = TextMuted,
+                modifier = Modifier
+                    .clickable {
+                        prefs.edit().putBoolean(conceptDayDismissKey(dateKey), true).apply()
+                        dismissed = true
+                    }
+                    .padding(start = 8.dp)
+            )
+        }
+        Text(
+            text = current.summary,
+            style = MaterialTheme.typography.bodySmall,
+            color = TextSecondary,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CtaChip(label = "Practice") {
+                onPractice(current.subject, current.chapter)
+            }
+            CtaChip(label = "Notes") {
+                onOpenNotes(current.subject, current.chapter)
+            }
+        }
     }
 }
 

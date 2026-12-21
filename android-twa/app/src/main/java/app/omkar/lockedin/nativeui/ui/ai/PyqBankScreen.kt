@@ -7,10 +7,12 @@ import android.app.TimePickerDialog
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import app.omkar.lockedin.Application
 import app.omkar.lockedin.nativeui.data.MistakeErrorClass
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +37,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.LocalFireDepartment
@@ -43,8 +46,10 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -78,6 +83,10 @@ import app.omkar.lockedin.nativeui.data.AttemptContext
 import app.omkar.lockedin.nativeui.data.DailyPyqScheduler
 import app.omkar.lockedin.nativeui.data.FormulaBankLogic
 import app.omkar.lockedin.nativeui.data.HintLadderLogic
+import app.omkar.lockedin.nativeui.data.PhotoQuestionFlow
+import app.omkar.lockedin.nativeui.data.SingleQuestionDraft
+import app.omkar.lockedin.nativeui.ocr.DocumentImportPipeline
+import app.omkar.lockedin.nativeui.ocr.OcrResult
 import app.omkar.lockedin.nativeui.data.SpeedAccuracyDotLogic
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.data.WhyWrongLogic
@@ -237,6 +246,69 @@ fun PyqBankScreen(
     val hintCache = remember { mutableStateMapOf<String, String>() }
     var hasByokKey by remember { mutableStateOf(false) }
 
+    // Q3: Photo -> OCR -> PyqAutoClassifier -> editable confirm -> custom_pyq_json
+    var pendingPhotoFile by remember { mutableStateOf<java.io.File?>(null) }
+    var photoOcrLoading by remember { mutableStateOf(false) }
+    var photoOcrError by remember { mutableStateOf<String?>(null) }
+    var photoDraft by remember { mutableStateOf<SingleQuestionDraft?>(null) }
+    var showCameraRationale by remember { mutableStateOf(false) }
+
+    val takePhotoLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val file = pendingPhotoFile ?: return@rememberLauncherForActivityResult
+        if (!success || !file.exists() || file.length() == 0L) return@rememberLauncherForActivityResult
+        photoOcrLoading = true
+        photoOcrError = null
+        practiceScope.launch {
+            val ocr = withContext(Dispatchers.IO) {
+                DocumentImportPipeline.runMlKitOcr(context, file)
+            }
+            photoOcrLoading = false
+            when (ocr) {
+                is OcrResult.Success -> {
+                    photoDraft = PhotoQuestionFlow.draftFromOcrText(
+                        rawText = ocr.normalizedText,
+                        examLabel = StudyHistoryStore.getExamLabel(context).ifBlank { "JEE Main" }
+                    )
+                }
+                OcrResult.Empty, is OcrResult.Unavailable -> {
+                    photoOcrError = "Couldn't read the question — try again"
+                }
+            }
+        }
+    }
+
+    fun launchPhotoCamera() {
+        runCatching {
+            val (file, uri) = DocumentImportPipeline.createCameraCaptureUri(context)
+            pendingPhotoFile = file
+            takePhotoLauncher.launch(uri)
+        }.onFailure {
+            photoOcrError = "Couldn't open camera — try again"
+        }
+    }
+
+    val cameraPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            launchPhotoCamera()
+        } else {
+            showCameraRationale = true
+        }
+    }
+
+    fun onSnapQuestionClick() {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            launchPhotoCamera()
+        } else {
+            cameraPermLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
     LaunchedEffect(mode, practiceIndex, practiceQueue) {
         practiceQuestionShownAtMs = if (mode == PyqMode.PRACTICE) {
             System.currentTimeMillis()
@@ -361,6 +433,13 @@ fun PyqBankScreen(
                 },
                 label = { Text("CBT Arena", maxLines = 1, softWrap = false) }
             )
+            IconButton(onClick = { onSnapQuestionClick() }) {
+                Icon(
+                    imageVector = Icons.Rounded.CameraAlt,
+                    contentDescription = "Snap question",
+                    tint = TextPrimary
+                )
+            }
         }
 
         when (mode) {
@@ -585,7 +664,156 @@ fun PyqBankScreen(
                 }
             )
         }
+
+        if (showCameraRationale) {
+            AlertDialog(
+                onDismissRequest = { showCameraRationale = false },
+                title = { Text("Camera permission needed") },
+                text = { Text("Allow camera access to snap a question and scan it with OCR.") },
+                confirmButton = {
+                    Button(onClick = {
+                        showCameraRationale = false
+                        cameraPermLauncher.launch(Manifest.permission.CAMERA)
+                    }) { Text("Allow") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showCameraRationale = false }) { Text("Cancel") }
+                }
+            )
+        }
+
+        if (photoOcrLoading) {
+            AlertDialog(
+                onDismissRequest = {},
+                title = { Text("Reading question…") },
+                text = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                        Text("Running on-device OCR")
+                    }
+                },
+                confirmButton = {}
+            )
+        }
+
+        photoOcrError?.let { msg ->
+            AlertDialog(
+                onDismissRequest = { photoOcrError = null },
+                title = { Text("OCR Failed") },
+                text = { Text(msg) },
+                confirmButton = {
+                    Button(onClick = {
+                        photoOcrError = null
+                        onSnapQuestionClick()
+                    }) { Text("Retry") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { photoOcrError = null }) { Text("Close") }
+                }
+            )
+        }
+
+        photoDraft?.let { initialDraft ->
+            PhotoQuestionConfirmDialog(
+                initialDraft = initialDraft,
+                onDismiss = { photoDraft = null },
+                onConfirm = { edited ->
+                    photoDraft = null
+                    practiceScope.launch {
+                        val updated = withContext(Dispatchers.IO) {
+                            val prefs = context.getSharedPreferences("pyq_bank_prefs", Context.MODE_PRIVATE)
+                            val existing = prefs.getString(PhotoQuestionFlow.PREF_KEY_CUSTOM_PYQ, "[]").orEmpty()
+                            val nextJson = PhotoQuestionFlow.appendToCustomPyqJson(existing, edited)
+                            prefs.edit().putString(PhotoQuestionFlow.PREF_KEY_CUSTOM_PYQ, nextJson).apply()
+                            runCatching { PyqBankStore.loadBundled(context) }.getOrDefault(questions)
+                        }
+                        questions = updated
+                        Toast.makeText(context, "Question added", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            )
+        }
     }
+}
+
+@Composable
+private fun PhotoQuestionConfirmDialog(
+    initialDraft: SingleQuestionDraft,
+    onDismiss: () -> Unit,
+    onConfirm: (SingleQuestionDraft) -> Unit
+) {
+    var question by remember(initialDraft.id) { mutableStateOf(initialDraft.question) }
+    var optA by remember(initialDraft.id) { mutableStateOf(initialDraft.options.getOrElse(0) { "" }) }
+    var optB by remember(initialDraft.id) { mutableStateOf(initialDraft.options.getOrElse(1) { "" }) }
+    var optC by remember(initialDraft.id) { mutableStateOf(initialDraft.options.getOrElse(2) { "" }) }
+    var optD by remember(initialDraft.id) { mutableStateOf(initialDraft.options.getOrElse(3) { "" }) }
+    var correctIdx by remember(initialDraft.id) { mutableIntStateOf(initialDraft.correctIndex.coerceIn(0, 3)) }
+    var subject by remember(initialDraft.id) { mutableStateOf(initialDraft.subject) }
+    var chapter by remember(initialDraft.id) { mutableStateOf(initialDraft.chapter) }
+    var difficulty by remember(initialDraft.id) { mutableStateOf(initialDraft.difficulty) }
+    val labels = listOf("A", "B", "C", "D")
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Confirm snapped question") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = question,
+                    onValueChange = { question = it },
+                    label = { Text("Question") },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(value = optA, onValueChange = { optA = it }, label = { Text("Option A") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = optB, onValueChange = { optB = it }, label = { Text("Option B") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = optC, onValueChange = { optC = it }, label = { Text("Option C") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = optD, onValueChange = { optD = it }, label = { Text("Option D") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Answer:", style = MaterialTheme.typography.labelMedium)
+                    labels.forEachIndexed { idx, lbl ->
+                        FilterChip(
+                            selected = correctIdx == idx,
+                            onClick = { correctIdx = idx },
+                            label = { Text(lbl) }
+                        )
+                    }
+                }
+                OutlinedTextField(value = subject, onValueChange = { subject = it }, label = { Text("Subject") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = chapter, onValueChange = { chapter = it }, label = { Text("Chapter") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = difficulty, onValueChange = { difficulty = it }, label = { Text("Difficulty") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = question.isNotBlank(),
+                onClick = {
+                    onConfirm(
+                        initialDraft.copy(
+                            question = question.trim(),
+                            options = listOf(optA, optB, optC, optD),
+                            correctIndex = correctIdx,
+                            subject = subject.trim(),
+                            chapter = chapter.trim(),
+                            difficulty = difficulty.trim()
+                        )
+                    )
+                }
+            ) { Text("Save") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }
 
 @Composable

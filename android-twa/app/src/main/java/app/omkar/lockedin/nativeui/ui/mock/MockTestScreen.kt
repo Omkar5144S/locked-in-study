@@ -24,20 +24,28 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,6 +67,10 @@ import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.Application as LockedInApplication
 import app.omkar.lockedin.data.db.MockResultEntity
 import app.omkar.lockedin.data.db.MockTestEntity
+import app.omkar.lockedin.nativeui.ai.AiRestClient
+import app.omkar.lockedin.nativeui.ai.ByokVault
+import app.omkar.lockedin.nativeui.data.AiMockGenerator
+import app.omkar.lockedin.nativeui.data.AiMockRequest
 import app.omkar.lockedin.nativeui.data.MockGradeResult
 import app.omkar.lockedin.nativeui.data.MockTestConfig
 import app.omkar.lockedin.nativeui.data.MockTestEngine
@@ -122,6 +134,57 @@ fun MockTestScreen(
     var isSubmitting by remember { mutableStateOf(false) }
     var gradeResult by remember { mutableStateOf<MockGradeResult?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    val byokConfig = remember(context) { runCatching { ByokVault.getConfig(context) }.getOrNull() }
+    val hasByokKey = byokConfig?.isConfigured == true
+    var showAiMockModal by remember { mutableStateOf(false) }
+    var isGeneratingAiMock by remember { mutableStateOf(false) }
+    var aiMockError by remember { mutableStateOf<String?>(null) }
+    var lastAiRequest by remember { mutableStateOf<AiMockRequest?>(null) }
+
+    fun runAiMockGeneration(request: AiMockRequest) {
+        val cfg = byokConfig ?: return
+        lastAiRequest = request
+        isGeneratingAiMock = true
+        aiMockError = null
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                val resp = runCatching {
+                    AiRestClient.generateStructuredJson(
+                        config = cfg,
+                        systemPrompt = "You are an exam question generator. Return strict JSON array only.",
+                        userPrompt = AiMockGenerator.buildPrompt(request),
+                        maxOutputTokens = 4096
+                    )
+                }.getOrElse {
+                    return@withContext Result.failure(it)
+                }
+                if (!resp.ok) {
+                    return@withContext Result.failure(IllegalStateException(resp.errorMessage.ifBlank { "Generation failed." }))
+                }
+                val parsed = AiMockGenerator.parseGeneratedQuestions(resp.text)
+                if (parsed.isEmpty()) {
+                    return@withContext Result.failure(IllegalStateException("AI returned no valid questions. Try again."))
+                }
+                val entity = AiMockGenerator.toMockTestEntity(request, parsed)
+                val app = context.applicationContext as? LockedInApplication
+                runCatching { app?.getContainer()?.mockTestRepository?.insert(entity) }
+                Result.success(entity to parsed)
+            }
+            isGeneratingAiMock = false
+            result.onSuccess { (entity, parsed) ->
+                showAiMockModal = false
+                selectedAnswers.clear()
+                timePerQuestionMs.clear()
+                activeQuestions = parsed
+                activeMockTest = entity
+                currentIndex = 0
+                remainingSeconds = request.durationMin * 60
+                phase = MockPhase.RUN
+            }.onFailure { err ->
+                aiMockError = err.message ?: "Failed to generate AI mock."
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         allQuestions = withContext(Dispatchers.IO) {
@@ -229,11 +292,13 @@ fun MockTestScreen(
                 subjectFilter = subjectFilter,
                 availableCount = allQuestions.size,
                 errorMessage = errorMessage,
+                hasByokKey = hasByokKey,
                 onExamTypeChange = { examType = it },
                 onDurationChange = { durationMin = it },
                 onQuestionCountChange = { questionCount = it },
                 onSubjectFilterChange = { subjectFilter = it },
                 onBack = onClose,
+                onGenerateAiMock = { showAiMockModal = true },
                 onStart = {
                     val config = MockTestConfig(
                         examType = examType,
@@ -293,6 +358,7 @@ fun MockTestScreen(
                     MockResultContent(
                         mockName = activeMockTest?.name ?: "Mock Test",
                         result = res,
+                        isAiGenerated = activeMockTest?.examType?.contains(AiMockGenerator.SOURCE_AI_GENERATED) == true,
                         onRetake = {
                             phase = MockPhase.START
                             gradeResult = null
@@ -380,8 +446,37 @@ fun MockTestScreen(
             }
         )
     }
+
+    if (showAiMockModal) {
+        AiMockConfigDialog(
+            examLabel = defaultExamLabel,
+            allQuestions = allQuestions,
+            isGenerating = isGeneratingAiMock,
+            onDismiss = { if (!isGeneratingAiMock) showAiMockModal = false },
+            onGenerate = { req -> runAiMockGeneration(req) }
+        )
+    }
+
+    aiMockError?.let { err ->
+        AlertDialog(
+            onDismissRequest = { aiMockError = null },
+            title = { Text("AI Mock Generation Failed") },
+            text = { Text(err) },
+            confirmButton = {
+                Button(onClick = {
+                    val req = lastAiRequest
+                    aiMockError = null
+                    if (req != null) runAiMockGeneration(req)
+                }) { Text("Retry") }
+            },
+            dismissButton = {
+                TextButton(onClick = { aiMockError = null }) { Text("Close") }
+            }
+        )
+    }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MockStartContent(
     examType: String,
@@ -391,11 +486,13 @@ private fun MockStartContent(
     subjectFilter: String,
     availableCount: Int,
     errorMessage: String?,
+    hasByokKey: Boolean,
     onExamTypeChange: (String) -> Unit,
     onDurationChange: (Int) -> Unit,
     onQuestionCountChange: (Int) -> Unit,
     onSubjectFilterChange: (String) -> Unit,
     onBack: () -> Unit,
+    onGenerateAiMock: () -> Unit,
     onStart: () -> Unit
 ) {
     val palette = LocalLockedInPalette.current
@@ -490,7 +587,149 @@ private fun MockStartContent(
             Spacer(Modifier.width(8.dp))
             Text("Start Mock Test", fontWeight = FontWeight.SemiBold)
         }
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+            tooltip = {
+                if (!hasByokKey) {
+                    PlainTooltip { Text("Add Sensei key in Settings") }
+                }
+            },
+            state = rememberTooltipState(),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            OutlinedButton(
+                onClick = onGenerateAiMock,
+                enabled = hasByokKey,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(Dimens.radiusMd)
+            ) {
+                Icon(Icons.Rounded.AutoAwesome, contentDescription = null) // decorative
+                Spacer(Modifier.width(8.dp))
+                Text("Generate AI mock", fontWeight = FontWeight.Medium)
+            }
+        }
+        if (!hasByokKey) {
+            Text(
+                text = "Add Sensei key in Settings to generate AI mocks.",
+                style = MaterialTheme.typography.labelSmall,
+                color = TextMuted
+            )
+        }
     }
+}
+
+@Composable
+private fun AiMockConfigDialog(
+    examLabel: String,
+    allQuestions: List<PyqQuestion>,
+    isGenerating: Boolean,
+    onDismiss: () -> Unit,
+    onGenerate: (AiMockRequest) -> Unit
+) {
+    var subject by remember { mutableStateOf("All") }
+    var chapter by remember { mutableStateOf("") }
+    var count by remember { mutableIntStateOf(15) }
+    var difficulty by remember { mutableStateOf("Medium") }
+    var duration by remember { mutableIntStateOf(30) }
+
+    val subjectOptions = listOf("All", "Physics", "Chemistry", "Maths", "Biology")
+    val countOptions = listOf(15, 30, 60)
+    val difficultyOptions = listOf("Easy", "Medium", "Hard")
+    val durationOptions = listOf(30, 60, 90, 180)
+    val chapterSuggestions = remember(allQuestions, subject) {
+        allQuestions
+            .filter { subject == "All" || it.subject.equals(subject, ignoreCase = true) }
+            .map { it.chapter }
+            .distinct()
+            .sorted()
+            .take(12)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Generate AI mock") },
+        text = {
+            if (isGenerating) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(vertical = 12.dp)
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                    Text("Generating $count questions…", style = MaterialTheme.typography.bodyMedium)
+                }
+            } else {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    MockOptionGroup("Subject") {
+                        subjectOptions.forEach { s ->
+                            FilterChip(selected = subject == s, onClick = { subject = s }, label = { Text(s) })
+                        }
+                    }
+                    OutlinedTextField(
+                        value = chapter,
+                        onValueChange = { chapter = it },
+                        label = { Text("Chapter (optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (chapterSuggestions.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            chapterSuggestions.forEach { ch ->
+                                FilterChip(
+                                    selected = chapter.equals(ch, ignoreCase = true),
+                                    onClick = { chapter = if (chapter == ch) "" else ch },
+                                    label = { Text(ch, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                )
+                            }
+                        }
+                    }
+                    MockOptionGroup("Count") {
+                        countOptions.forEach { c ->
+                            FilterChip(selected = count == c, onClick = { count = c }, label = { Text("$c") })
+                        }
+                    }
+                    MockOptionGroup("Difficulty") {
+                        difficultyOptions.forEach { d ->
+                            FilterChip(selected = difficulty == d, onClick = { difficulty = d }, label = { Text(d) })
+                        }
+                    }
+                    MockOptionGroup("Duration") {
+                        durationOptions.forEach { m ->
+                            FilterChip(selected = duration == m, onClick = { duration = m }, label = { Text("${m}m") })
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !isGenerating,
+                onClick = {
+                    onGenerate(
+                        AiMockRequest(
+                            subject = subject,
+                            chapter = chapter.trim(),
+                            questionCount = count,
+                            difficulty = difficulty,
+                            durationMin = duration,
+                            examLabel = examLabel
+                        )
+                    )
+                }
+            ) { Text("Generate") }
+        },
+        dismissButton = {
+            TextButton(enabled = !isGenerating, onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }
 
 @Composable
@@ -684,6 +923,7 @@ private fun MockRunContent(
 private fun MockResultContent(
     mockName: String,
     result: MockGradeResult,
+    isAiGenerated: Boolean = false,
     onRetake: () -> Unit,
     onBackHome: () -> Unit,
     onReviseWeak: () -> Unit
@@ -710,6 +950,18 @@ private fun MockResultContent(
             fontWeight = FontWeight.Bold
         )
         Text(text = mockName, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+        if (isAiGenerated) {
+            Text(
+                text = AiMockGenerator.REVIEW_DISCLAIMER,
+                style = MaterialTheme.typography.labelSmall,
+                color = AmberStreak,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                    .background(AmberStreak.copy(alpha = 0.14f))
+                    .border(1.dp, AmberStreak.copy(alpha = 0.35f), RoundedCornerShape(Dimens.radiusSm))
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            )
+        }
 
         Column(
             modifier = Modifier

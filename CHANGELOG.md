@@ -1,3 +1,13 @@
+## [3.2.7] — 2026-12-21 (versionCode 294) — Milestone Q (Wiring)
+
+### Added
+- **Q1 Concept of the Day**: Wired `ConceptOfTheDay` into `TodayCommandCenter` below Daily Quests and above Next Milestone, with per-day cache (`concept_of_day_<dateKey>`), optional Sensei 3-line explanation when BYOK key is set, `Practice` / `Notes` actions, per-day dismiss (`concept_day_dismissed_<dateKey>`), and daily `RevisionDeckStore.addAutoCard` dedupe (`concept_day`).
+- **Q2 AI Mock Generator**: Wired `AiMockGenerator` into `MockTestScreen` with outlined `Generate AI mock` button (disabled with `"Add Sensei key in Settings"` tooltip when no BYOK key), config modal (Subject, Chapter, Count, Difficulty, Duration), loading state, error dialog with retry, Room save (`AI_GENERATED`), and result screen disclaimer badge.
+- **Q3 Photo Question Flow**: Wired camera button in `PyqBankScreen` mode bar with `CAMERA` permission check + rationale, `DocumentImportPipeline.runMlKitOcr`, `PhotoQuestionFlow.draftFromOcrText` (`PyqAutoClassifier`), editable confirm dialog, save to `custom_pyq_json`, list refresh, and toast.
+- Added wiring unit tests: `ConceptOfTheDayWiringTest`, `AiMockGeneratorWiringTest`, and `PhotoQuestionFlowWiringTest`.
+
+---
+
 ## [3.2.6] — 2026-12-20 (versionCode 293) — Diagram XML Fix
 
 ### Fixed
