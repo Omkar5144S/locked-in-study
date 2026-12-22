@@ -914,4 +914,15 @@
   <string name="focus_away_subtitle">Resume where you left off?</string>
   <string name="focus_away_resume">Resume</string>
   <string name="focus_away_end">End session</string>
+  <string name="ink_convert_to_text">Convert to text</string>
+  <string name="ink_convert_selection_to_text">Convert selection to text</string>
+  <string name="ink_model_downloading">Downloading offline handwriting model…</string>
+  <string name="ink_model_unavailable">Handwriting model unavailable — keeping ink as-is</string>
+  <string name="ink_export_png">Export PNG</string>
+  <string name="ink_export_png_done">Page saved to Pictures</string>
+  <string name="ink_export_png_failed">Could not export page</string>
+  <string name="ink_bg_lined">Lined</string>
+  <string name="ink_bg_grid">Grid</string>
+  <string name="ink_bg_dot">Dot</string>
+  <string name="ink_bg_blank">Blank</string>
 </resources>

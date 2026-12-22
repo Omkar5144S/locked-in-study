@@ -873,4 +873,15 @@
   <string name="focus_away_subtitle">जहाँ छोड़ा था वहाँ से जारी रखें?</string>
   <string name="focus_away_resume">जारी रखें</string>
   <string name="focus_away_end">सत्र समाप्त करें</string>
+  <string name="ink_convert_to_text">टेक्स्ट में बदलें</string>
+  <string name="ink_convert_selection_to_text">चयन को टेक्स्ट में बदलें</string>
+  <string name="ink_model_downloading">ऑफ़लाइन हस्तलेखन मॉडल डाउनलोड हो रहा है…</string>
+  <string name="ink_model_unavailable">हस्तलेखन मॉडल उपलब्ध नहीं — इंक सुरक्षित रखी गई है</string>
+  <string name="ink_export_png">PNG निर्यात करें</string>
+  <string name="ink_export_png_done">पृष्ठ Pictures में सहेजा गया</string>
+  <string name="ink_export_png_failed">पृष्ठ निर्यात नहीं हो सका</string>
+  <string name="ink_bg_lined">रेखित</string>
+  <string name="ink_bg_grid">ग्रिड</string>
+  <string name="ink_bg_dot">डॉट</string>
+  <string name="ink_bg_blank">सादा</string>
 </resources>

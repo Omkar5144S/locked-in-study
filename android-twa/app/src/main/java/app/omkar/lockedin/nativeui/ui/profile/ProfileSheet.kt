@@ -709,10 +709,10 @@ fun ProfileSheet(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(if (selected) IndigoPrimary else SlateElevated)
+                            .background(if (selected) palette.primary else palette.surface2)
                             .border(
                                 1.dp,
-                                if (selected) IndigoBright else SlateBorder,
+                                if (selected) palette.primaryBright else palette.border,
                                 RoundedCornerShape(50)
                             )
                             .clickable { examTarget = preset }
@@ -721,7 +721,7 @@ fun ProfileSheet(
                         Text(
                             text = preset,
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (selected) TextPrimary else TextSecondary,
+                            color = if (selected) palette.textPrimary else palette.textSecondary,
                             maxLines = 1,
                             softWrap = false
                         )
@@ -766,7 +766,7 @@ fun ProfileSheet(
                             else -> stringResource(R.string.profile_signin_drive_title)
                         },
                         style = MaterialTheme.typography.labelLarge,
-                        color = TextPrimary,
+                        color = palette.textPrimary,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
@@ -787,8 +787,8 @@ fun ProfileSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(Dimens.radiusMd))
-                        .background(SlateElevated)
-                        .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
+                        .background(palette.surface2)
+                        .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
                         .clickable {
                             AccountMigrationManager.signOutToGuest(context)
                             signedInEmail = ""
@@ -832,7 +832,7 @@ fun ProfileSheet(
                     Text(
                         text = stringResource(R.string.profile_sign_out),
                         style = MaterialTheme.typography.labelLarge,
-                        color = TextPrimary,
+                        color = palette.textPrimary,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
@@ -1091,17 +1091,20 @@ private fun StatCard(
 }
 
 @Composable
-private fun profileTextFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = TextPrimary,
-    unfocusedTextColor = TextPrimary,
-    focusedBorderColor = IndigoBright,
-    unfocusedBorderColor = SlateBorder,
-    focusedLabelColor = IndigoBright,
-    unfocusedLabelColor = TextSecondary,
-    cursorColor = IndigoBright,
-    focusedContainerColor = ObsidianBg.copy(alpha = 0.5f),
-    unfocusedContainerColor = ObsidianBg.copy(alpha = 0.35f)
-)
+private fun profileTextFieldColors(): androidx.compose.material3.TextFieldColors {
+    val palette = LocalLockedInPalette.current
+    return OutlinedTextFieldDefaults.colors(
+        focusedTextColor = palette.textPrimary,
+        unfocusedTextColor = palette.textPrimary,
+        focusedBorderColor = palette.primaryBright,
+        unfocusedBorderColor = palette.border,
+        focusedLabelColor = palette.primaryBright,
+        unfocusedLabelColor = palette.textSecondary,
+        cursorColor = palette.primaryBright,
+        focusedContainerColor = palette.surface0.copy(alpha = 0.5f),
+        unfocusedContainerColor = palette.surface0.copy(alpha = 0.35f)
+    )
+}
 
 private fun deriveInitials(name: String): String {
     val parts = name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }

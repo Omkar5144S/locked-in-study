@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.nativeui.ui.theme.premiumPressScale
+import app.omkar.lockedin.nativeui.ui.theme.staggeredFadeUp
 import androidx.compose.ui.unit.sp
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ai.AiRestClient
@@ -997,16 +998,18 @@ fun TodayCommandCenter(
                 color = TextSecondary
             )
         } else {
-            val missionRows = today.missions.chunked(if (isLandscape) 2 else 1)
-            missionRows.forEach { row ->
+            val cols = if (isLandscape) 2 else 1
+            val missionRows = today.missions.chunked(cols)
+            missionRows.forEachIndexed { rowIdx, row ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    row.forEach { mission ->
+                    row.forEachIndexed { colIdx, mission ->
                         Column(
                             modifier = Modifier
                                 .weight(1f)
+                                .staggeredFadeUp(rowIdx * cols + colIdx)
                                 .clip(cardShape)
                                 .background(SlateBorder.copy(alpha = 0.14f))
                                 .momentumPress(reducedMotion = reducedMotion)
@@ -1465,10 +1468,11 @@ fun TodayMissionsStrip(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            today.missions.take(3).forEach { mission ->
+            today.missions.take(3).forEachIndexed { index, mission ->
                 Column(
                     modifier = Modifier
                         .weight(1f)
+                        .staggeredFadeUp(index)
                         .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(SlateBorder.copy(alpha = 0.16f))
                         .momentumPress(reducedMotion = reducedMotion)

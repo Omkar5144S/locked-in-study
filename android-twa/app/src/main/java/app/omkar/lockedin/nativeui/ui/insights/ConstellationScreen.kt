@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -67,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.premiumPressScale
+import app.omkar.lockedin.nativeui.ui.theme.staggeredFadeUp
 import app.omkar.lockedin.nativeui.ai.AiOfflinePolicy
 import app.omkar.lockedin.nativeui.ai.AiRestClient
 import app.omkar.lockedin.nativeui.ai.ByokVault
@@ -500,12 +502,12 @@ fun ConstellationScreen(
                                 text = "${node.subject} • ${node.chapter}",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = TextPrimary
+                                color = palette.textPrimary
                             )
                             Text(
                                 text = "Mastery ${(node.masteryScore * 100).toInt()}% • Recency ${(node.recencyScore * 100).toInt()}%",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = IndigoBright
+                                color = palette.primaryBright
                             )
                         }
                     }
@@ -517,12 +519,12 @@ fun ConstellationScreen(
                             node.masteryScore >= 0.4f -> AmberStreak
                             else -> CrimsonAlert
                         },
-                        trackColor = SlateElevated
+                        trackColor = palette.surface2
                     )
                     Text(
                         text = "PYQs: ${node.correct}/${node.attempted} (${node.totalQuestions} banked) • Mistakes: ${node.unresolvedMistakes} • Cards due: ${node.dueCardCount}/${node.cardCount}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
+                        color = palette.textSecondary
                     )
 
                     if (node.concepts.isNotEmpty()) {
@@ -536,14 +538,14 @@ fun ConstellationScreen(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(Dimens.radiusXs))
-                                        .background(SlateElevated)
-                                        .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusXs))
+                                        .background(palette.surface2)
+                                        .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusXs))
                                         .padding(horizontal = 8.dp, vertical = 4.dp)
                                 ) {
                                     Text(
                                         text = "${concept.tag} · $pct",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = TextPrimary
+                                        color = palette.textPrimary
                                     )
                                 }
                             }
@@ -557,7 +559,7 @@ fun ConstellationScreen(
                         Button(
                             onClick = { onPracticeChapter(node.subject, node.chapter) },
                             modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary),
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
                             shape = RoundedCornerShape(Dimens.radiusSm)
                         ) {
                             Icon(Icons.Rounded.Quiz, contentDescription = null, modifier = Modifier.size(15.dp)) // decorative
@@ -641,11 +643,12 @@ fun ConstellationScreen(
                     color = TextPrimary
                 )
             }
-            items(visibleChapters, key = { it.id }) { chap ->
+            itemsIndexed(visibleChapters, key = { _, it -> it.id }) { index, chap ->
                 val isSel = selectedNode?.id == chap.id
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .staggeredFadeUp(index)
                         .clip(RoundedCornerShape(Dimens.radiusMd))
                         .background(if (isSel) palette.surface2 else palette.surface1)
                         .border(1.dp, if (isSel) palette.primary else palette.border, RoundedCornerShape(Dimens.radiusMd))

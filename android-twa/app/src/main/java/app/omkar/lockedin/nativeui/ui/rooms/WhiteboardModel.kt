@@ -141,6 +141,7 @@ sealed interface WhiteboardEvent {
 
 /** Small versioned wire format safe for unordered/repeated peer delivery and late-join snapshots. */
 object WhiteboardModel {
+    const val MAX_UNDO_STACK = 50
     data class WorldViewportBounds(val left: Float, val top: Float, val right: Float, val bottom: Float)
 
     /**
@@ -729,12 +730,12 @@ object WhiteboardModel {
         val nextState = if (targetMode == WhiteboardMode.SHARED) {
             state.copy(
                 sharedStrokes = nextList,
-                sharedRedoStack = (state.sharedRedoStack + removed).takeLast(40)
+                sharedRedoStack = (state.sharedRedoStack + removed).takeLast(MAX_UNDO_STACK)
             )
         } else {
             state.copy(
                 personalStrokes = nextList,
-                personalRedoStack = (state.personalRedoStack + removed).takeLast(40)
+                personalRedoStack = (state.personalRedoStack + removed).takeLast(MAX_UNDO_STACK)
             )
         }
         return nextState to removed
