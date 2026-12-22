@@ -67,6 +67,7 @@ fun FriendsSheet(
     var inviteInput by remember { mutableStateOf("") }
     var friends by remember { mutableStateOf<List<FriendEntity>>(emptyList()) }
     var incoming by remember { mutableStateOf<List<FriendRequestEntity>>(emptyList()) }
+    var profilesByUid by remember { mutableStateOf<Map<String, PublicProfileEntity>>(emptyMap()) }
     var pendingCount by remember { mutableStateOf(0) }
     var isRefreshing by remember { mutableStateOf(false) }
     var compareTarget by remember { mutableStateOf<FriendEntity?>(null) }
@@ -77,8 +78,13 @@ fun FriendsSheet(
 
     fun reloadLocal() {
         scope.launch {
-            friends = FriendsRepository.listFriends(context)
+            val loadedFriends = FriendsRepository.listFriends(context)
+            friends = loadedFriends
             incoming = FriendsRepository.listIncomingRequests(context)
+            profilesByUid = FriendsRepository.getPublicProfilesMap(
+                context,
+                loadedFriends.map { it.friendUid }
+            )
             pendingCount = FriendsRepository.getPendingCount(context)
         }
     }
@@ -320,6 +326,10 @@ fun FriendsSheet(
                             scope.launch {
                                 challengeWindow = FriendsRepository.startWeeklyChallenge(context)
                                 challengeBaselines = FriendsRepository.readWeeklyBaselines(context)
+                                profilesByUid = FriendsRepository.getPublicProfilesMap(
+                                    context,
+                                    friends.map { it.friendUid }
+                                )
                             }
                         }) {
                             Text(stringResource(R.string.friends_challenge_start))
@@ -332,11 +342,11 @@ fun FriendsSheet(
                             color = palette.textSecondary
                         )
                     } else if (challengeWindow != null) {
-                        val me = remember(friends) { FriendsRepository.buildMyPublicProfile(context) }
+                        val me = remember(friends, profilesByUid) { FriendsRepository.buildMyPublicProfile(context) }
                         val rows: List<FriendLeaderboardEntry> = FriendsLogic.computeLeaderboardEntries(
                             myProfile = me,
                             mutualFriends = friends,
-                            profilesByUid = emptyMap(),
+                            profilesByUid = profilesByUid,
                             baselineMinutesByUid = challengeBaselines
                         )
                         rows.forEachIndexed { idx, row ->

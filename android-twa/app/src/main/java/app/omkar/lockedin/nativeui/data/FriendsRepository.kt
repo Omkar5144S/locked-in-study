@@ -567,6 +567,18 @@ object FriendsRepository {
         db(context)?.publicProfileDao()?.getByUid(uid)
     }
 
+    /** Fetches cached live public profiles for up to [FriendsLogic.MAX_COMPARE_REFRESH_FRIENDS] UIDs. */
+    suspend fun getPublicProfilesMap(
+        context: Context,
+        uids: List<String>
+    ): Map<String, PublicProfileEntity> = withContext(Dispatchers.IO) {
+        val capped = uids.distinct().take(FriendsLogic.MAX_COMPARE_REFRESH_FRIENDS)
+        if (capped.isEmpty()) return@withContext emptyMap()
+        db(context)?.publicProfileDao()?.getByUids(capped)
+            ?.associateBy { it.uid }
+            .orEmpty()
+    }
+
     /** Pull-to-refresh friends, incoming requests, and public_profiles (capped at 20). */
     suspend fun refreshAll(context: Context): Result<Unit> = withContext(Dispatchers.IO) {
         val myUid = currentUid()?.takeIf { it.isNotBlank() }
