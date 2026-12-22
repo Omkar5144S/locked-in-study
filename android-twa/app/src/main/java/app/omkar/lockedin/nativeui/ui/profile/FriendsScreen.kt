@@ -41,9 +41,12 @@ import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.R
 import app.omkar.lockedin.data.db.FriendEntity
 import app.omkar.lockedin.data.db.FriendRequestEntity
+import app.omkar.lockedin.data.db.PublicProfileEntity
+import app.omkar.lockedin.nativeui.data.CompareTile
 import app.omkar.lockedin.nativeui.data.FriendsLogic
 import app.omkar.lockedin.nativeui.data.FriendsRepository
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
+import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 import app.omkar.lockedin.nativeui.ui.theme.GlassModalBottomSheet
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import kotlinx.coroutines.launch
@@ -62,6 +65,8 @@ fun FriendsSheet(
     var incoming by remember { mutableStateOf<List<FriendRequestEntity>>(emptyList()) }
     var pendingCount by remember { mutableStateOf(0) }
     var isRefreshing by remember { mutableStateOf(false) }
+    var compareTarget by remember { mutableStateOf<FriendEntity?>(null) }
+    var compareProfile by remember { mutableStateOf<PublicProfileEntity?>(null) }
 
     fun reloadLocal() {
         scope.launch {
@@ -238,7 +243,14 @@ fun FriendsSheet(
             } else {
                 friends.forEach { friend ->
                     Card(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                compareTarget = friend
+                                scope.launch {
+                                    compareProfile = FriendsRepository.getPublicProfile(context, friend.friendUid)
+                                }
+                            },
                         shape = RoundedCornerShape(Dimens.radiusMd),
                         colors = CardDefaults.cardColors(containerColor = palette.surface1)
                     ) {
@@ -272,6 +284,68 @@ fun FriendsSheet(
             Spacer(Modifier.height(20.dp))
         }
     }
+
+    compareTarget?.let { target ->
+        val me = remember(target.friendUid) { FriendsRepository.buildMyPublicProfile(context) }
+        CompareFriendDialog(
+            friendName = target.displayName,
+            me = me,
+            friendProfile = compareProfile,
+            onDismiss = {
+                compareTarget = null
+                compareProfile = null
+            }
+        )
+    }
+}
+
+@Composable
+private fun CompareFriendDialog(
+    friendName: String,
+    me: PublicProfileEntity,
+    friendProfile: PublicProfileEntity?,
+    onDismiss: () -> Unit
+) {
+    val palette = LocalLockedInPalette.current
+    GlassAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.friends_compare_title, friendName)) },
+        text = {
+            if (friendProfile == null) {
+                Text(
+                    text = stringResource(R.string.friends_compare_missing),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textSecondary
+                )
+            } else {
+                val tiles: List<CompareTile> = FriendsLogic.computeCompareTiles(me, friendProfile)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    tiles.forEach { tile ->
+                        val deltaColor = when {
+                            tile.deltaSign > 0 -> palette.primary
+                            tile.deltaSign < 0 -> MaterialTheme.colorScheme.error
+                            else -> palette.textSecondary
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(tile.label, style = MaterialTheme.typography.labelMedium, color = palette.textSecondary, modifier = Modifier.weight(1.2f))
+                            Text(tile.mine, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = palette.textPrimary, modifier = Modifier.weight(0.8f))
+                            Text(tile.theirs, style = MaterialTheme.typography.bodySmall, color = palette.textSecondary, modifier = Modifier.weight(0.8f))
+                            Text(tile.deltaText, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = deltaColor)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.friends_close))
+            }
+        }
+    )
 }
 
 @Composable
