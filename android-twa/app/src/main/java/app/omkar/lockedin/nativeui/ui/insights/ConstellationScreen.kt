@@ -120,6 +120,9 @@ fun ConstellationScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val motionScale = rememberMotionDurationScale()
+    val reduceEffects = remember(context, motionScale) {
+        motionScale <= 0f || app.omkar.lockedin.nativeui.ui.theme.PerformanceMode.shouldReduceEffects(context)
+    }
     val palette = LocalLockedInPalette.current
 
     var isLoading by remember { mutableStateOf(true) }
@@ -330,7 +333,7 @@ fun ConstellationScreen(
                     Triple(fx, fy, if (i % 3 == 0) 2.2f else 1.2f)
                 }
             }
-            val driftOffset = if (motionScale > 0f) (pulsePhase - 0.95f) * 8f else 0f
+            val driftOffset = if (!reduceEffects) (pulsePhase - 0.95f) * 8f else 0f
 
             Box(
                 modifier = Modifier

@@ -7,9 +7,19 @@ package app.omkar.lockedin.nativeui.data
 object BurnoutMeterLogic {
 
     const val PREF_PREFIX = "burnout_check_"
+    const val PREF_FRIED_MANUAL = "burnout_manual_fried"
     const val HIGH_TREND_THRESHOLD = 7f
     const val PROMPT_TITLE = "How drained are you?"
     const val WARNING_COPY = "You've been at 8+ for 3 days. Consider a lighter day."
+    const val FRIED_LABEL = "I'm fried"
+    const val TAKE_BREAK_LABEL = "Take a break"
+
+    fun isManuallyFried(prefs: android.content.SharedPreferences): Boolean =
+        prefs.getBoolean(PREF_FRIED_MANUAL, false)
+
+    fun setManuallyFried(prefs: android.content.SharedPreferences, fried: Boolean) {
+        prefs.edit().putBoolean(PREF_FRIED_MANUAL, fried).apply()
+    }
 
     data class DailyBurnoutSample(
         val dateKey: String,

@@ -406,6 +406,8 @@ fun TodayCommandCenter(
         val burnoutDismissKey = remember(todayKeyBurnout) { "${burnoutKey}_dismissed" }
         var burnoutSaved by remember { mutableIntStateOf(burnoutPrefs.getInt(burnoutKey, -1)) }
         var burnoutDismissed by remember { mutableStateOf(burnoutPrefs.getBoolean(burnoutDismissKey, false)) }
+        var manuallyFried by remember { mutableStateOf(app.omkar.lockedin.nativeui.data.BurnoutMeterLogic.isManuallyFried(burnoutPrefs)) }
+        var showBreakMusicSheet by remember { mutableStateOf(false) }
         val recentBurnoutScores = remember(burnoutSaved) {
             val cal = java.util.Calendar.getInstance()
             val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
@@ -424,8 +426,8 @@ fun TodayCommandCenter(
                     .fillMaxWidth()
                     .padding(bottom = 10.dp)
                     .clip(RoundedCornerShape(Dimens.radiusSm))
-                    .background(SlateElevated.copy(alpha = 0.85f))
-                    .border(1.dp, SlateBorder.copy(alpha = 0.6f), RoundedCornerShape(Dimens.radiusSm))
+                    .background(palette.surface2.copy(alpha = 0.9f))
+                    .border(1.dp, palette.border.copy(alpha = 0.7f), RoundedCornerShape(Dimens.radiusSm))
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -437,7 +439,7 @@ fun TodayCommandCenter(
                     Text(
                         text = app.omkar.lockedin.nativeui.data.BurnoutMeterLogic.PROMPT_TITLE,
                         style = MaterialTheme.typography.labelLarge,
-                        color = TextPrimary,
+                        color = palette.textPrimary,
                         fontWeight = FontWeight.SemiBold
                     )
                     TextButton(onClick = {
@@ -462,24 +464,77 @@ fun TodayCommandCenter(
                         }
                     }
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            val next = !manuallyFried
+                            manuallyFried = next
+                            app.omkar.lockedin.nativeui.data.BurnoutMeterLogic.setManuallyFried(burnoutPrefs, next)
+                            if (next) {
+                                burnoutSaved = 9
+                                burnoutPrefs.edit().putInt(burnoutKey, 9).apply()
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(app.omkar.lockedin.nativeui.data.BurnoutMeterLogic.FRIED_LABEL, style = MaterialTheme.typography.labelSmall)
+                    }
+                    Button(
+                        onClick = { showBreakMusicSheet = true },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(app.omkar.lockedin.nativeui.data.BurnoutMeterLogic.TAKE_BREAK_LABEL, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
             }
-        } else if (burnoutReport.showWarning) {
+        } else if (burnoutReport.showWarning || manuallyFried) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 10.dp)
                     .clip(RoundedCornerShape(Dimens.radiusSm))
-                    .background(vivid.error.copy(alpha = 0.12f))
-                    .border(1.dp, vivid.error.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusSm))
-                    .padding(10.dp)
+                    .background(palette.error.copy(alpha = 0.12f))
+                    .border(1.dp, palette.error.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusSm))
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
-                    text = app.omkar.lockedin.nativeui.data.BurnoutMeterLogic.WARNING_COPY,
+                    text = if (manuallyFried) "Break mode active — timers softened. Take it easy." else app.omkar.lockedin.nativeui.data.BurnoutMeterLogic.WARNING_COPY,
                     style = MaterialTheme.typography.bodySmall,
-                    color = vivid.error,
+                    color = palette.error,
                     fontWeight = FontWeight.SemiBold
                 )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = { showBreakMusicSheet = true },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(app.omkar.lockedin.nativeui.data.BurnoutMeterLogic.TAKE_BREAK_LABEL, style = MaterialTheme.typography.labelSmall)
+                    }
+                    if (manuallyFried) {
+                        OutlinedButton(
+                            onClick = {
+                                manuallyFried = false
+                                app.omkar.lockedin.nativeui.data.BurnoutMeterLogic.setManuallyFried(burnoutPrefs, false)
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("I'm back", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
             }
+        }
+        if (showBreakMusicSheet) {
+            app.omkar.lockedin.nativeui.ui.audio.MusicShortcutsDialog(
+                onDismiss = { showBreakMusicSheet = false }
+            )
         }
         if (recallState.visible && promptCard != null) {
             Column(

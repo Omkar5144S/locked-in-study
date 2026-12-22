@@ -143,6 +143,10 @@ fun SettingsHub(
     var showAppUpdatesDialog by remember { mutableStateOf(false) }
     var showPrivacyPolicy by remember { mutableStateOf(false) }
     var showTermsOfUse by remember { mutableStateOf(false) }
+    var showMusicShortcuts by remember { mutableStateOf(false) }
+    var performanceMode by remember {
+        mutableStateOf(app.omkar.lockedin.nativeui.ui.theme.PerformanceMode.get(context))
+    }
     // U1: app-open silent update state (throttled 12h in store).
     val installedVersion = BuildConfig.VERSION_NAME
     var updateState by remember { mutableStateOf(UpdateAvailabilityStore.read(context)) }
@@ -383,6 +387,31 @@ fun SettingsHub(
                 )
                 SettingsRowDivider(palette)
                 SettingsRow("Parking lot", "Save distracting thoughts during a session", Icons.Rounded.Timer, onClick = onOpenFocus)
+                SettingsRowDivider(palette)
+                SettingsRow(
+                    "Focus music",
+                    "Spotify, YouTube Music, YouTube lo-fi shortcuts",
+                    Icons.Rounded.Timer,
+                    onClick = { showMusicShortcuts = true }
+                )
+                SettingsRowDivider(palette)
+                SettingsRow(
+                    "Performance mode",
+                    "${performanceMode.label} — animation & particle density",
+                    Icons.Rounded.Timer,
+                    onClick = {
+                        val next = when (performanceMode) {
+                            app.omkar.lockedin.nativeui.ui.theme.PerformanceMode.AUTO ->
+                                app.omkar.lockedin.nativeui.ui.theme.PerformanceMode.FULL
+                            app.omkar.lockedin.nativeui.ui.theme.PerformanceMode.FULL ->
+                                app.omkar.lockedin.nativeui.ui.theme.PerformanceMode.REDUCED
+                            app.omkar.lockedin.nativeui.ui.theme.PerformanceMode.REDUCED ->
+                                app.omkar.lockedin.nativeui.ui.theme.PerformanceMode.AUTO
+                        }
+                        performanceMode = next
+                        app.omkar.lockedin.nativeui.ui.theme.PerformanceMode.set(context, next)
+                    }
+                )
             }
 
             // U2: AI
@@ -455,6 +484,11 @@ fun SettingsHub(
         CloudSyncDialog(
             palette = palette,
             onDismiss = { showCloudSyncDialog = false }
+        )
+    }
+    if (showMusicShortcuts) {
+        app.omkar.lockedin.nativeui.ui.audio.MusicShortcutsDialog(
+            onDismiss = { showMusicShortcuts = false }
         )
     }
     if (showSenseiSettings) {
