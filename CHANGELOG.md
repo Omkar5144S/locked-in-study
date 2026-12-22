@@ -1,3 +1,10 @@
+## [3.3.0.2.2] — 2026-12-22 (versionCode 305) — Hotfix (declineFriendRequest callable + Auto-Sync-off queue flush)
+
+### Fixed
+- **H1**: Added `declineFriendRequest` Admin SDK callable (`asia-south1`, idempotent) in `functions/index.js` and wired `FriendsRepository.declineRequest` + `flushOfflineQueue` through `FriendsCallableClient` (no client delete rule change). Added EN/HI `friends_decline_failed` string, error toast, and queued `Pending` chip.
+- **H2**: `AutoSyncTrigger.onAvailable` and `onColdStartAuthReady` now flush pending friends queue directly when `!FriendsRepository.isFriendsQueueEmpty(ctx)` even if Auto-Sync is disabled.
+- **H3**: Added `DeclineFriendCallableTest` and `FriendsOfflineQueueAutoSyncOffTest`.
+
 ## [3.3.0.2.1] — 2026-12-22 (versionCode 304) — Hotfix (Cloud Function accept/remove, live leaderboard, chaptersDone)
 
 ### Fixed

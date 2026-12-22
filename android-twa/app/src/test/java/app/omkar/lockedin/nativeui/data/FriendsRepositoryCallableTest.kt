@@ -46,6 +46,8 @@ class FriendsRepositoryCallableTest {
                 return Result.success(Unit)
             }
 
+            override suspend fun declineFriendRequest(fromUid: String): Result<Unit> = Result.success(Unit)
+
             override suspend fun removeFriend(friendUid: String): Result<Unit> = Result.success(Unit)
         }
         val req = FriendRequestEntity("friend_1", "Riya", "RIY123", sentAt = 1_000L, status = "PENDING")
@@ -61,6 +63,8 @@ class FriendsRepositoryCallableTest {
             override suspend fun acceptFriendRequest(fromUid: String): Result<Unit> =
                 Result.failure(RuntimeException("network timeout"))
 
+            override suspend fun declineFriendRequest(fromUid: String): Result<Unit> = Result.success(Unit)
+
             override suspend fun removeFriend(friendUid: String): Result<Unit> = Result.success(Unit)
         }
         val req = FriendRequestEntity("friend_2", "Kabir", "KAB123", sentAt = 2_000L, status = "PENDING")
@@ -75,6 +79,8 @@ class FriendsRepositoryCallableTest {
             override suspend fun acceptFriendRequest(fromUid: String): Result<Unit> =
                 Result.failure(IllegalStateException("PERMISSION_DENIED: auth required"))
 
+            override suspend fun declineFriendRequest(fromUid: String): Result<Unit> = Result.success(Unit)
+
             override suspend fun removeFriend(friendUid: String): Result<Unit> = Result.success(Unit)
         }
         val req = FriendRequestEntity("friend_3", "Ananya", "ANA123", sentAt = 3_000L, status = "PENDING")
@@ -88,6 +94,7 @@ class FriendsRepositoryCallableTest {
     fun removeFailureKeepsQueuedAndPending() = runBlocking {
         FriendsRepository.callableClientOverride = object : FriendsCallableClient {
             override suspend fun acceptFriendRequest(fromUid: String): Result<Unit> = Result.success(Unit)
+            override suspend fun declineFriendRequest(fromUid: String): Result<Unit> = Result.success(Unit)
             override suspend fun removeFriend(friendUid: String): Result<Unit> =
                 Result.failure(RuntimeException("service unavailable"))
         }

@@ -79,6 +79,10 @@ Cross-user mutual friend writes are server-only via Admin SDK so client Firestor
   - Deletes `friend_requests/{auth.uid}/incoming/{fromUid}`.
 - Returns `{ ok: true, friendUid: fromUid, alreadyMutual: boolean }`.
 
+### `declineFriendRequest({ fromUid })`
+- Verifies `friend_requests/{auth.uid}/incoming/{fromUid}` exists and deletes it via Admin SDK.
+- Idempotent: returns `{ ok: true, fromUid, alreadyRemoved: true }` if already deleted.
+
 ### `removeFriend({ friendUid })`
 - In a single Admin SDK batch delete, removes both `friends/{auth.uid}/list/{friendUid}` and `friends/{friendUid}/list/{auth.uid}`.
 - Idempotent: deleting an already-absent document succeeds.
@@ -87,5 +91,5 @@ Cross-user mutual friend writes are server-only via Admin SDK so client Firestor
 ### Deployment (Run from a trusted machine, NOT Termux)
 
 ```bash
-firebase deploy --only functions:acceptFriendRequest,functions:removeFriend
+firebase deploy --only functions:acceptFriendRequest,functions:removeFriend,functions:declineFriendRequest
 ```

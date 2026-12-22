@@ -71,6 +71,7 @@ object FriendsLogic {
 
     const val FUNCTIONS_REGION = "asia-south1"
     const val FN_ACCEPT_FRIEND_REQUEST = "acceptFriendRequest"
+    const val FN_DECLINE_FRIEND_REQUEST = "declineFriendRequest"
     const val FN_REMOVE_FRIEND = "removeFriend"
 
     const val OP_SEND_REQUEST = "SEND_REQUEST"
@@ -184,6 +185,7 @@ object FriendsLogic {
 
 interface FriendsCallableClient {
     suspend fun acceptFriendRequest(fromUid: String): Result<Unit>
+    suspend fun declineFriendRequest(fromUid: String): Result<Unit>
     suspend fun removeFriend(friendUid: String): Result<Unit>
 }
 
@@ -234,6 +236,14 @@ object FriendsRepository {
             override suspend fun acceptFriendRequest(fromUid: String): Result<Unit> = runCatching {
                 awaitTask {
                     functions.getHttpsCallable(FriendsLogic.FN_ACCEPT_FRIEND_REQUEST)
+                        .call(mapOf("fromUid" to fromUid))
+                }
+                Unit
+            }
+
+            override suspend fun declineFriendRequest(fromUid: String): Result<Unit> = runCatching {
+                awaitTask {
+                    functions.getHttpsCallable(FriendsLogic.FN_DECLINE_FRIEND_REQUEST)
                         .call(mapOf("fromUid" to fromUid))
                 }
                 Unit
@@ -304,6 +314,8 @@ object FriendsRepository {
         readQueue(context).any { it.type == type && it.targetUid == targetUid }
 
     fun getPendingCount(context: Context): Int = readQueue(context).size
+
+    fun isFriendsQueueEmpty(context: Context): Boolean = getPendingCount(context) == 0
 
     fun buildMyPublicProfile(
         context: Context,
@@ -511,35 +523,38 @@ object FriendsRepository {
         Result.failure(err ?: IllegalStateException("Failed to accept friend request"))
     }
 
-    /** Declines incoming request (deletes doc, no tombstone). */
+    /** Declines incoming request via Cloud Function `declineFriendRequest` (Admin SDK delete). */
     suspend fun declineRequest(context: Context, fromUid: String): Result<Unit> = withContext(Dispatchers.IO) {
-        val myUid = currentUid()?.takeIf { it.isNotBlank() }
+        currentUid()?.takeIf { it.isNotBlank() }
             ?: return@withContext Result.failure(IllegalStateException("Sign in first"))
-        db(context)?.friendRequestDao()?.deleteByFromUid(fromUid)
         val now = System.currentTimeMillis()
-        val fs = firestoreOrNull()
-        if (fs == null || OfflineStateManager.isOffline.value) {
+        val payload = JSONObject().put("fromUid", fromUid).toString()
+        val client = callableClient()
+        if (client == null || isOfflineNow()) {
             saveQueue(
                 context,
-                FriendsLogic.enqueueOp(readQueue(context), QueuedFriendOp(FriendsLogic.OP_DECLINE_REQUEST, fromUid, "{}", now))
+                FriendsLogic.enqueueOp(readQueue(context), QueuedFriendOp(FriendsLogic.OP_DECLINE_REQUEST, fromUid, payload, now))
             )
             return@withContext Result.success(Unit)
         }
-        runCatching {
-            awaitTask {
-                fs.collection(FriendsLogic.COLLECTION_FRIEND_REQUESTS)
-                    .document(myUid)
-                    .collection("incoming")
-                    .document(fromUid)
-                    .delete()
-            }
-            Unit
-        }.onFailure {
+        val res = client.declineFriendRequest(fromUid)
+        if (res.isSuccess) {
+            db(context)?.friendRequestDao()?.deleteByFromUid(fromUid)
             saveQueue(
                 context,
-                FriendsLogic.enqueueOp(readQueue(context), QueuedFriendOp(FriendsLogic.OP_DECLINE_REQUEST, fromUid, "{}", now))
+                readQueue(context).filterNot { it.type == FriendsLogic.OP_DECLINE_REQUEST && it.targetUid == fromUid }
             )
+            return@withContext Result.success(Unit)
         }
+        val err = res.exceptionOrNull()
+        if (isPermissionOrAuthError(err)) {
+            return@withContext Result.failure(err ?: IllegalStateException("PERMISSION_DENIED"))
+        }
+        saveQueue(
+            context,
+            FriendsLogic.enqueueOp(readQueue(context), QueuedFriendOp(FriendsLogic.OP_DECLINE_REQUEST, fromUid, payload, now))
+        )
+        Result.failure(err ?: IllegalStateException("Failed to decline friend request"))
     }
 
     /** Removes mutual friend from both sides via Cloud Function `removeFriend` (Admin SDK batch). */
@@ -728,8 +743,9 @@ object FriendsRepository {
                         database?.friendRequestDao()?.deleteByFromUid(op.targetUid)
                     }
                     FriendsLogic.OP_DECLINE_REQUEST -> {
-                        val firestore = fs ?: error("Firestore unavailable")
-                        awaitTask { firestore.collection(FriendsLogic.COLLECTION_FRIEND_REQUESTS).document(myUid).collection("incoming").document(op.targetUid).delete() }
+                        val c = client ?: error("Functions unavailable")
+                        c.declineFriendRequest(op.targetUid).getOrThrow()
+                        database?.friendRequestDao()?.deleteByFromUid(op.targetUid)
                     }
                     FriendsLogic.OP_REMOVE_FRIEND -> {
                         val c = client ?: error("Functions unavailable")

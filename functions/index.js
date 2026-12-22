@@ -281,3 +281,38 @@ exports.removeFriend = onCall(
     return { ok: true, friendUid };
   }
 );
+
+/**
+ * Declines an incoming friend request using Admin SDK so client delete rules
+ * on friend_requests can remain locked down.
+ * Idempotent: succeeds even if the request document is already absent.
+ */
+exports.declineFriendRequest = onCall(
+  {
+    region: "asia-south1",
+    timeoutSeconds: 15,
+    memory: "256MiB",
+    maxInstances: 10
+  },
+  async (request) => {
+    const uid = request.auth && request.auth.uid;
+    if (!uid) {
+      throw new HttpsError("unauthenticated", "Sign in required to decline friend requests.");
+    }
+
+    const fromUid = typeof request.data?.fromUid === "string" ? request.data.fromUid.trim() : "";
+    if (!fromUid || fromUid === uid) {
+      throw new HttpsError("invalid-argument", "A valid fromUid is required.");
+    }
+
+    const db = admin.firestore();
+    const reqRef = db.doc(`friend_requests/${uid}/incoming/${fromUid}`);
+    const reqSnap = await reqRef.get();
+    if (!reqSnap.exists) {
+      return { ok: true, fromUid, alreadyRemoved: true };
+    }
+
+    await reqRef.delete();
+    return { ok: true, fromUid, alreadyRemoved: false };
+  }
+);

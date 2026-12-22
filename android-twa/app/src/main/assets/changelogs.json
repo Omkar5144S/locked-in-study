@@ -1,5 +1,15 @@
 [
   {
+    "versionCode": 305,
+    "versionName": "3.3.0.2.2",
+    "date": "2026-12-22",
+    "highlights": [
+      "Decline friend requests now uses Cloud Function declineFriendRequest (matches accept/remove)",
+      "Pending friends queue now flushes on reconnect and cold start even when Auto-Sync is off",
+      "Added error toast and Pending chip for failed/offline declines"
+    ]
+  },
+  {
     "versionCode": 304,
     "versionName": "3.3.0.2.1",
     "date": "2026-12-22",

@@ -211,7 +211,8 @@ fun FriendsSheet(
                             color = palette.textPrimary
                         )
                         incoming.forEach { req ->
-                            val isQueued = FriendsRepository.hasPendingOp(context, FriendsLogic.OP_ACCEPT_REQUEST, req.fromUid)
+                            val isQueued = FriendsRepository.hasPendingOp(context, FriendsLogic.OP_ACCEPT_REQUEST, req.fromUid) ||
+                                FriendsRepository.hasPendingOp(context, FriendsLogic.OP_DECLINE_REQUEST, req.fromUid)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -224,7 +225,15 @@ fun FriendsSheet(
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     TextButton(onClick = {
                                         scope.launch {
-                                            FriendsRepository.declineRequest(context, req.fromUid)
+                                            val res = FriendsRepository.declineRequest(context, req.fromUid)
+                                            res.onFailure { err ->
+                                                val msg = if (FriendsRepository.isPermissionOrAuthError(err)) {
+                                                    context.getString(R.string.friends_permission_denied)
+                                                } else {
+                                                    context.getString(R.string.friends_decline_failed)
+                                                }
+                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                            }
                                             reloadLocal()
                                         }
                                     }) { Text(stringResource(R.string.friends_decline)) }

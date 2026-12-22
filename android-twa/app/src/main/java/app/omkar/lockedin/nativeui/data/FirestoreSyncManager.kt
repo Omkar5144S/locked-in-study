@@ -484,7 +484,7 @@ object FirestoreSyncManager {
         val ctx = context.applicationContext
         val p = prefs(ctx)
         val email = AccountMigrationManager.getSignedInEmail(ctx).trim()
-        val uid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+        val uid = runCatching { FirebaseAuth.getInstance().currentUser?.uid }.getOrNull().orEmpty()
         val lastSync = p.getLong(KEY_LAST_SYNC_MS, 0L)
         val autoSync = p.getBoolean(KEY_AUTO_SYNC, true)
         val isOnline = !OfflineStateManager.isOffline.value

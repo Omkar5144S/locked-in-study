@@ -3,8 +3,11 @@ package app.omkar.lockedin.nativeui.data
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import androidx.annotation.VisibleForTesting
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicInteger
@@ -47,6 +50,7 @@ object AutoSyncTrigger {
 
     private val coldStartFiredUid = AtomicReference<String?>(null)
     internal val activeRegistrationCount = AtomicInteger(0)
+    private val friendsFlushScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     @Volatile
     private var connectivityCallback: ConnectivityManager.NetworkCallback? = null
@@ -63,8 +67,7 @@ object AutoSyncTrigger {
         OfflineStateManager.checkNow(appCtx)
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                OfflineStateManager.setOfflineInternal(false)
-                FirestoreSyncManager.onConnectivityRestored(appCtx)
+                onNetworkAvailable(appCtx)
             }
 
             override fun onLost(network: Network) {
@@ -76,6 +79,21 @@ object AutoSyncTrigger {
             connectivityCallback = callback
             registeredCm = cm
             activeRegistrationCount.incrementAndGet()
+        }
+    }
+
+    /**
+     * Handles network availability: clears offline flag, triggers debounced auto-sync,
+     * and flushes any pending friends queue regardless of the Auto-Sync toggle.
+     */
+    @VisibleForTesting
+    internal fun onNetworkAvailable(appCtx: Context) {
+        OfflineStateManager.setOfflineInternal(false)
+        FirestoreSyncManager.onConnectivityRestored(appCtx)
+        if (!FriendsRepository.isFriendsQueueEmpty(appCtx)) {
+            friendsFlushScope.launch {
+                runCatching { FriendsRepository.flushOfflineQueue(appCtx) }
+            }
         }
     }
 
@@ -109,6 +127,11 @@ object AutoSyncTrigger {
         if (cleanUid.isEmpty()) return false
         if (!coldStartFiredUid.compareAndSet(null, cleanUid)) return false
         val appCtx = context.applicationContext
+        if (!FriendsRepository.isFriendsQueueEmpty(appCtx)) {
+            friendsFlushScope.launch {
+                runCatching { FriendsRepository.flushOfflineQueue(appCtx) }
+            }
+        }
         if (!FirestoreSyncManager.isAutoSyncEnabled(appCtx) || !FirestoreSyncManager.canSync(appCtx)) {
             coldStartFiredUid.compareAndSet(cleanUid, null)
             return false

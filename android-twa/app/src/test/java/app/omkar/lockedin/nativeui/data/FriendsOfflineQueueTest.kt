@@ -47,6 +47,8 @@ class FriendsOfflineQueueTest {
                 return Result.success(Unit)
             }
 
+            override suspend fun declineFriendRequest(fromUid: String): Result<Unit> = Result.success(Unit)
+
             override suspend fun removeFriend(friendUid: String): Result<Unit> = Result.success(Unit)
         }
 
