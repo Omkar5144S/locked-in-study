@@ -43,8 +43,11 @@ import app.omkar.lockedin.data.db.FriendEntity
 import app.omkar.lockedin.data.db.FriendRequestEntity
 import app.omkar.lockedin.data.db.PublicProfileEntity
 import app.omkar.lockedin.nativeui.data.CompareTile
+import app.omkar.lockedin.nativeui.data.FriendLeaderboardEntry
 import app.omkar.lockedin.nativeui.data.FriendsLogic
 import app.omkar.lockedin.nativeui.data.FriendsRepository
+import app.omkar.lockedin.nativeui.data.ReferralRepository
+import app.omkar.lockedin.nativeui.data.WeeklyChallengeWindow
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 import app.omkar.lockedin.nativeui.ui.theme.GlassModalBottomSheet
@@ -67,6 +70,9 @@ fun FriendsSheet(
     var isRefreshing by remember { mutableStateOf(false) }
     var compareTarget by remember { mutableStateOf<FriendEntity?>(null) }
     var compareProfile by remember { mutableStateOf<PublicProfileEntity?>(null) }
+    var challengeWindow by remember { mutableStateOf<WeeklyChallengeWindow?>(FriendsRepository.readWeeklyChallengeWindow(context)) }
+    var challengeBaselines by remember { mutableStateOf<Map<String, Int>>(FriendsRepository.readWeeklyBaselines(context)) }
+    val myInviteCode = remember { ReferralRepository.getMyInviteCode(context) }
 
     fun reloadLocal() {
         scope.launch {
@@ -270,12 +276,86 @@ fun FriendsSheet(
                                 )
                             }
                             TextButton(onClick = {
+                                runCatching {
+                                    context.startActivity(FriendsLogic.buildWhatsAppNudgeIntent(friend.displayName, myInviteCode))
+                                }
+                            }) {
+                                Text(stringResource(R.string.friends_nudge))
+                            }
+                            TextButton(onClick = {
                                 scope.launch {
                                     FriendsRepository.removeFriend(context, friend.friendUid)
                                     reloadLocal()
                                 }
                             }) {
                                 Text(stringResource(R.string.friends_remove))
+                            }
+                        }
+                    }
+                }
+            }
+            // Weekly challenge mini-leaderboard (client-computed from public_profiles)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(Dimens.radiusMd),
+                colors = CardDefaults.cardColors(containerColor = palette.surface1)
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.friends_challenge_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.textPrimary
+                        )
+                        TextButton(onClick = {
+                            scope.launch {
+                                challengeWindow = FriendsRepository.startWeeklyChallenge(context)
+                                challengeBaselines = FriendsRepository.readWeeklyBaselines(context)
+                            }
+                        }) {
+                            Text(stringResource(R.string.friends_challenge_start))
+                        }
+                    }
+                    if (friends.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.friends_empty_state),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textSecondary
+                        )
+                    } else if (challengeWindow != null) {
+                        val me = remember(friends) { FriendsRepository.buildMyPublicProfile(context) }
+                        val rows: List<FriendLeaderboardEntry> = FriendsLogic.computeLeaderboardEntries(
+                            myProfile = me,
+                            mutualFriends = friends,
+                            profilesByUid = emptyMap(),
+                            baselineMinutesByUid = challengeBaselines
+                        )
+                        rows.forEachIndexed { idx, row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${idx + 1}. ${if (row.isMe) stringResource(R.string.friends_compare_you) else row.displayName}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = if (row.isMe) FontWeight.Bold else FontWeight.Normal,
+                                    color = palette.textPrimary
+                                )
+                                Text(
+                                    text = "+${row.deltaMinutes}m",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.primary
+                                )
                             }
                         }
                     }
