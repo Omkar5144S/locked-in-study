@@ -1,3 +1,12 @@
+## [3.3.0.3] — 2026-12-22 (versionCode 306) — Guilds · Pods liveness · friend result feedback
+
+### Added
+- **G0**: Guarded `AutoSyncTrigger.onColdStartAuthReady` with `AtomicBoolean friendsFlushedForUid` (reset on UID change) so repeated callbacks cannot double-flush; switched `FriendsRepository.acceptRequest`/`declineRequest`/`removeFriend` to sealed `FriendActionResult` (`Completed` / `QueuedOffline` / `Failed`) and surfaced `friends_queued_offline` toast in `FriendsScreen`.
+- **G1 (Pods polish)**: Added `PodLiveness` helpers and updated `StudyPodsScreen` with batched `PublicProfileDao.getByUids` (cap 20) last-active chips, 24h top-3 activity ticker, DST-safe weekly goal bar (`PROGRESS_BAR_FILL_MS`, reduced-motion safe) with owner-set `PodStore` goal, `PetMood` reflection via `ArlunaCanvasPet`, `Modifier.staggeredFadeUp(index)`, and WhatsApp stale-member nudge. (P7 skipped: Room-backed Pods have no chat view yet.)
+- **G2 (Guild model + rules + repo)**: Added `GuildEntity`, `GuildMemberEntity`, `GuildInviteEntity`, `GuildDao`, Room `MIGRATION_15_16`, `guilds` / `guilds/{gid}/members` / `guild_invites` rules in `firestore.rules`, and `GuildRepository` with offline queue collection allowlist and client-side 20-member cap.
+- **G3 (Guild UI)**: Added `Guilds` entry next to Friends in `ProfileSheet`, `GuildSheet` (list, create with copy/WhatsApp share, join by code with paste, detail with weekly leaderboard, owner kick/edit goal/dissolve, member leave, stale nudge), sharing DST-safe Monday 00:00 baseline snapshot.
+- **G4**: Added EN + HI strings, `GuildMigrationTest`, `GuildRepositoryTest`, `GuildLeaderboardTest`, `PodLivenessTest`, and `FriendsRepositoryResultTest`.
+
 ## [3.3.0.2.2] — 2026-12-22 (versionCode 305) — Hotfix (declineFriendRequest callable + Auto-Sync-off queue flush)
 
 ### Fixed

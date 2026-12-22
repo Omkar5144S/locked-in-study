@@ -185,7 +185,7 @@ object GuildRepository {
         }.getOrNull()
 
     private fun notifyLocalWrite(context: Context) {
-        runCatching { FirestoreSyncManager.notifyLocalWrite(context) }
+        runCatching { FirestoreSyncManager.notifyLocalWrite(context, "guilds") }
     }
 
     private fun readQueue(context: Context): List<QueuedGuildOp> {

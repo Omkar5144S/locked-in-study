@@ -46,7 +46,7 @@ import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.ui.home.ArlunaCanvasPet
 import app.omkar.lockedin.nativeui.ui.rooms.PodStore
 import app.omkar.lockedin.nativeui.ui.theme.LockedInMotion
-import app.omkar.lockedin.nativeui.ui.theme.ScreenColors
+import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
 import app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale
 import app.omkar.lockedin.nativeui.ui.theme.staggeredFadeUp
 import kotlinx.coroutines.Dispatchers
@@ -296,8 +296,8 @@ fun StudyPodsDialogContent(onDismiss: () -> Unit) {
                                         )
                                         if (status != null) {
                                             val chipColor = when (status.tier) {
-                                                LastActiveTier.TODAY -> ScreenColors.EmeraldFocus
-                                                LastActiveTier.YESTERDAY -> ScreenColors.AmberStreak
+                                                LastActiveTier.TODAY -> LockedInColors.EmeraldFocus
+                                                LastActiveTier.YESTERDAY -> LockedInColors.AmberStreak
                                                 LastActiveTier.STALE -> MaterialTheme.colorScheme.onSurfaceVariant
                                             }
                                             Text(

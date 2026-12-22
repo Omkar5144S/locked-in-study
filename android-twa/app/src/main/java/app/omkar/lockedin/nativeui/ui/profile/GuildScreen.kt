@@ -57,7 +57,7 @@ import app.omkar.lockedin.nativeui.ui.pods.PodLiveness
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInMotion
-import app.omkar.lockedin.nativeui.ui.theme.ScreenColors
+import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
 import app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
@@ -562,8 +562,8 @@ private fun GuildDetailContent(
                             )
                             if (status != null) {
                                 val chipColor = when (status.tier) {
-                                    LastActiveTier.TODAY -> ScreenColors.EmeraldFocus
-                                    LastActiveTier.YESTERDAY -> ScreenColors.AmberStreak
+                                    LastActiveTier.TODAY -> LockedInColors.EmeraldFocus
+                                    LastActiveTier.YESTERDAY -> LockedInColors.AmberStreak
                                     LastActiveTier.STALE -> palette.textSecondary
                                 }
                                 Text(

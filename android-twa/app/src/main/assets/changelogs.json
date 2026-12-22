@@ -1,5 +1,16 @@
 [
   {
+    "versionCode": 306,
+    "versionName": "3.3.0.3",
+    "date": "2026-12-22",
+    "highlights": [
+      "Guilds · Pods liveness · friend result feedback",
+      "Added Guilds (create, join by 6-char code, 20-member cap, weekly leaderboard, owner kick/goal/dissolve)",
+      "Study Pods polish: last-active chips, 24h activity ticker, DST-safe weekly goal bar, PetMood status, staggered entry, stale nudge",
+      "Guarded cold-start friends queue flush and added QueuedOffline vs Completed toast feedback"
+    ]
+  },
+  {
     "versionCode": 305,
     "versionName": "3.3.0.2.2",
     "date": "2026-12-22",
