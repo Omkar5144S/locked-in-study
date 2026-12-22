@@ -278,3 +278,42 @@ data class LectureRecordingEntity(
     val transcript: String?,
     val createdAt: Long
 )
+
+/** v3.3.0.2 Group 1: Mutual friends cache. */
+@Entity(tableName = "friends")
+data class FriendEntity(
+    @PrimaryKey val friendUid: String,
+    val displayName: String,
+    val inviteCode: String,
+    val streak: Int = 0,
+    val xp: Int = 0,
+    val focusMinutes: Int = 0,
+    val chaptersDone: Int = 0,
+    val lastSeenAt: Long = 0L,
+    val isMutual: Boolean = false
+)
+
+/** v3.3.0.2 Group 1: Incoming/outgoing friend request cache. */
+@Entity(tableName = "friend_requests")
+data class FriendRequestEntity(
+    @PrimaryKey val fromUid: String,
+    val displayName: String,
+    val inviteCode: String,
+    val sentAt: Long = 0L,
+    val status: String = "PENDING"
+)
+
+/** v3.3.0.2 Group 1: Public profile snapshot cache (mirrors public_profiles/{uid}). */
+@Entity(tableName = "public_profiles")
+data class PublicProfileEntity(
+    @PrimaryKey val uid: String,
+    val displayName: String,
+    val inviteCode: String,
+    val streak: Int = 0,
+    val xp: Int = 0,
+    val focusMinutes: Int = 0,
+    val chaptersDone: Int = 0,
+    val examTarget: String = "",
+    val classLevel: String = "11",
+    val lastSyncedAt: Long = 0L
+)

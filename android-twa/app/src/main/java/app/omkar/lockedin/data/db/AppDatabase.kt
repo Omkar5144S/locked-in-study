@@ -33,9 +33,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DoubtMessageEntity::class,
         NotebookPageEntity::class,
         DefinitionEntity::class,
-        LectureRecordingEntity::class
+        LectureRecordingEntity::class,
+        FriendEntity::class,
+        FriendRequestEntity::class,
+        PublicProfileEntity::class
     ],
-    version = 14,
+    version = 15,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -61,6 +64,9 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun notebookPageDao(): NotebookPageDao
     abstract fun definitionBankDao(): DefinitionBankDao
     abstract fun lectureRecordingDao(): LectureRecordingDao
+    abstract fun friendDao(): FriendDao
+    abstract fun friendRequestDao(): FriendRequestDao
+    abstract fun publicProfileDao(): PublicProfileDao
 
     companion object {
         const val DB_NAME = "lockedin.db"
@@ -317,6 +323,48 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v14 -> v15: v3.3.0.2 Friends model (friends, friend_requests, public_profiles). */
+        val MIGRATION_14_15: Migration = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `friends` (" +
+                        "`friendUid` TEXT NOT NULL, " +
+                        "`displayName` TEXT NOT NULL, " +
+                        "`inviteCode` TEXT NOT NULL, " +
+                        "`streak` INTEGER NOT NULL DEFAULT 0, " +
+                        "`xp` INTEGER NOT NULL DEFAULT 0, " +
+                        "`focusMinutes` INTEGER NOT NULL DEFAULT 0, " +
+                        "`chaptersDone` INTEGER NOT NULL DEFAULT 0, " +
+                        "`lastSeenAt` INTEGER NOT NULL DEFAULT 0, " +
+                        "`isMutual` INTEGER NOT NULL DEFAULT 0, " +
+                        "PRIMARY KEY(`friendUid`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `friend_requests` (" +
+                        "`fromUid` TEXT NOT NULL, " +
+                        "`displayName` TEXT NOT NULL, " +
+                        "`inviteCode` TEXT NOT NULL, " +
+                        "`sentAt` INTEGER NOT NULL DEFAULT 0, " +
+                        "`status` TEXT NOT NULL DEFAULT 'PENDING', " +
+                        "PRIMARY KEY(`fromUid`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `public_profiles` (" +
+                        "`uid` TEXT NOT NULL, " +
+                        "`displayName` TEXT NOT NULL, " +
+                        "`inviteCode` TEXT NOT NULL, " +
+                        "`streak` INTEGER NOT NULL DEFAULT 0, " +
+                        "`xp` INTEGER NOT NULL DEFAULT 0, " +
+                        "`focusMinutes` INTEGER NOT NULL DEFAULT 0, " +
+                        "`chaptersDone` INTEGER NOT NULL DEFAULT 0, " +
+                        "`examTarget` TEXT NOT NULL DEFAULT '', " +
+                        "`classLevel` TEXT NOT NULL DEFAULT '11', " +
+                        "`lastSyncedAt` INTEGER NOT NULL DEFAULT 0, " +
+                        "PRIMARY KEY(`uid`))"
+                )
+            }
+        }
+
         fun build(context: Context, name: String = DB_NAME): AppDatabase {
             // Milestone D10: Room deletes corrupt files itself, so detect a bad
             // header first and record the recovery notice before reopening.
@@ -351,7 +399,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_10_11,
                     MIGRATION_11_12,
                     MIGRATION_12_13,
-                    MIGRATION_13_14
+                    MIGRATION_13_14,
+                    MIGRATION_14_15
                 )
                 .build()
             // Room opens lazily; force it so corruption is caught by the wrapper, not a later query.

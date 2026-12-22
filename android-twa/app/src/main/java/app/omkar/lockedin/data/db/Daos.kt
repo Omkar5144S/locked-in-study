@@ -540,3 +540,69 @@ interface LectureRecordingDao {
     @Query("DELETE FROM lecture_recordings")
     suspend fun clear()
 }
+
+/** v3.3.0.2 Group 1: Friends DAO. */
+@Dao
+interface FriendDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(friend: FriendEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(friends: List<FriendEntity>)
+
+    @Query("SELECT * FROM friends ORDER BY isMutual DESC, displayName ASC")
+    suspend fun listAll(): List<FriendEntity>
+
+    @Query("SELECT * FROM friends WHERE friendUid = :uid LIMIT 1")
+    suspend fun getByUid(uid: String): FriendEntity?
+
+    @Query("DELETE FROM friends WHERE friendUid = :uid")
+    suspend fun deleteByUid(uid: String)
+
+    @Query("DELETE FROM friends")
+    suspend fun clear()
+}
+
+/** v3.3.0.2 Group 1: Friend Requests DAO. */
+@Dao
+interface FriendRequestDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(request: FriendRequestEntity)
+
+    @Query("SELECT * FROM friend_requests WHERE status = 'PENDING' ORDER BY sentAt DESC")
+    suspend fun listPending(): List<FriendRequestEntity>
+
+    @Query("SELECT * FROM friend_requests ORDER BY sentAt DESC")
+    suspend fun listAll(): List<FriendRequestEntity>
+
+    @Query("SELECT * FROM friend_requests WHERE fromUid = :fromUid LIMIT 1")
+    suspend fun getByFromUid(fromUid: String): FriendRequestEntity?
+
+    @Query("DELETE FROM friend_requests WHERE fromUid = :fromUid")
+    suspend fun deleteByFromUid(fromUid: String)
+
+    @Query("DELETE FROM friend_requests")
+    suspend fun clear()
+}
+
+/** v3.3.0.2 Group 1: Public Profiles DAO. */
+@Dao
+interface PublicProfileDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(profile: PublicProfileEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(profiles: List<PublicProfileEntity>)
+
+    @Query("SELECT * FROM public_profiles WHERE uid = :uid LIMIT 1")
+    suspend fun getByUid(uid: String): PublicProfileEntity?
+
+    @Query("SELECT * FROM public_profiles WHERE uid IN (:uids)")
+    suspend fun getByUids(uids: List<String>): List<PublicProfileEntity>
+
+    @Query("SELECT * FROM public_profiles ORDER BY lastSyncedAt DESC")
+    suspend fun listAll(): List<PublicProfileEntity>
+
+    @Query("DELETE FROM public_profiles")
+    suspend fun clear()
+}

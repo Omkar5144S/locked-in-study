@@ -522,6 +522,7 @@ object FirestoreSyncManager {
         if (isAutoSyncEnabled(ctx) && canSync(ctx)) {
             scheduleDebouncedSync(ctx)
         }
+        FriendsRepository.schedulePublicProfileWrite(ctx)
     }
 
     fun onConnectivityRestored(context: Context) {
@@ -658,6 +659,7 @@ object FirestoreSyncManager {
                     SyncDiagnostics.formatStatus(runResult)
                 }
                 startMetaListener(ctx)
+                runCatching { FriendsRepository.flushOfflineQueue(ctx) }
                 message
             }.onFailure { err ->
                 val now = System.currentTimeMillis()
