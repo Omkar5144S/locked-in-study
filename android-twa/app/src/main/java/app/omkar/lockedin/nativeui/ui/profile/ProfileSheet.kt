@@ -893,6 +893,7 @@ fun ProfileSheet(
 
             // Invite Friends (one-level referral, capped at 10)
             val inviteCode = remember(signedInEmail) { ReferralRepository.getMyInviteCode(context) }
+            var showFriendsSheet by remember { mutableStateOf(false) }
             var referralCount by remember { mutableIntStateOf(ReferralRepository.getKnownReferralCount(context)) }
             LaunchedEffect(Unit) {
                 val coinsAwarded = ReferralRepository.syncReferrerRewards(context)
@@ -976,6 +977,17 @@ fun ProfileSheet(
                         }
                     }
                 }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { showFriendsSheet = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(Dimens.radiusXs)
+                ) {
+                    Text(stringResource(R.string.friends_add_cta), maxLines = 1)
+                }
+            }
+            if (showFriendsSheet) {
+                FriendsSheet(onDismiss = { showFriendsSheet = false })
             }
 
             // Action Buttons

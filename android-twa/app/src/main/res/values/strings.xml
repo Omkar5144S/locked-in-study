@@ -935,4 +935,27 @@
   <string name="updater_sig_mismatch_title">Signature mismatch</string>
   <string name="updater_sig_mismatch_body">Downloaded APK doesn\'t match installed signature — grab it from GitHub manually.</string>
   <string name="updater_open_github">Open GitHub Releases</string>
+  <string name="friends_title">Friends</string>
+  <string name="friends_add_cta">Add friend · Compare · Compete</string>
+  <string name="friends_add_title">Add a friend</string>
+  <string name="friends_invite_input_label">Invite code or UID</string>
+  <string name="friends_paste">Paste</string>
+  <string name="friends_send_request">Send request</string>
+  <string name="friends_pending_chip">Pending sync: %1$d</string>
+  <string name="friends_pending_single">Pending</string>
+  <string name="friends_incoming_banner">Incoming requests (%1$d)</string>
+  <string name="friends_accept">Accept</string>
+  <string name="friends_decline">Decline</string>
+  <string name="friends_list_header">Mutual friends (%1$d)</string>
+  <string name="friends_empty_state">Add friends to start competing.</string>
+  <string name="friends_remove">Remove</string>
+  <string name="friends_refresh">Refresh</string>
+  <string name="friends_refreshing">Syncing…</string>
+  <string name="friends_compare_title">Compare with %1$s</string>
+  <string name="friends_compare_missing">Friend hasn\'t synced yet</string>
+  <string name="friends_compare_you">You</string>
+  <string name="friends_challenge_title">Weekly challenge</string>
+  <string name="friends_challenge_start">Start weekly challenge</string>
+  <string name="friends_nudge">Nudge</string>
+  <string name="friends_close">Close</string>
 </resources>

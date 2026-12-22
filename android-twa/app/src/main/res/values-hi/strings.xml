@@ -894,4 +894,27 @@
   <string name="updater_sig_mismatch_title">हस्ताक्षर मेल नहीं खाया</string>
   <string name="updater_sig_mismatch_body">डाउनलोड किया गया APK इंस्टॉल किए गए हस्ताक्षर से मेल नहीं खाता — इसे GitHub से मैन्युअल रूप से डाउनलोड करें।</string>
   <string name="updater_open_github">GitHub Releases खोलें</string>
+  <string name="friends_title">दोस्त</string>
+  <string name="friends_add_cta">दोस्त जोड़ें · तुलना · चुनौती</string>
+  <string name="friends_add_title">दोस्त जोड़ें</string>
+  <string name="friends_invite_input_label">इनवाइट कोड या UID</string>
+  <string name="friends_paste">पेस्ट करें</string>
+  <string name="friends_send_request">अनुरोध भेजें</string>
+  <string name="friends_pending_chip">लंबित सिंक: %1$d</string>
+  <string name="friends_pending_single">लंबित</string>
+  <string name="friends_incoming_banner">आए हुए अनुरोध (%1$d)</string>
+  <string name="friends_accept">स्वीकार करें</string>
+  <string name="friends_decline">अस्वीकार करें</string>
+  <string name="friends_list_header">आपसी दोस्त (%1$d)</string>
+  <string name="friends_empty_state">प्रतिस्पर्धा शुरू करने के लिए दोस्त जोड़ें।</string>
+  <string name="friends_remove">हटाएँ</string>
+  <string name="friends_refresh">रीफ़्रेश</string>
+  <string name="friends_refreshing">सिंक हो रहा है…</string>
+  <string name="friends_compare_title">%1$s से तुलना</string>
+  <string name="friends_compare_missing">दोस्त ने अभी तक सिंक नहीं किया है</string>
+  <string name="friends_compare_you">आप</string>
+  <string name="friends_challenge_title">साप्ताहिक चुनौती</string>
+  <string name="friends_challenge_start">साप्ताहिक चुनौती शुरू करें</string>
+  <string name="friends_nudge">याद दिलाएँ</string>
+  <string name="friends_close">बंद करें</string>
 </resources>
