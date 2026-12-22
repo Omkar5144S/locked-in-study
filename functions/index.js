@@ -163,3 +163,121 @@ exports.senseiProxy = onCall(
     };
   }
 );
+
+/**
+ * Accepts an incoming friend request using Admin SDK so both mutual friend docs
+ * can be written atomically without allowing cross-user client writes.
+ * Idempotent: succeeds if friend docs already exist.
+ */
+exports.acceptFriendRequest = onCall(
+  {
+    region: "asia-south1",
+    timeoutSeconds: 15,
+    memory: "256MiB",
+    maxInstances: 10
+  },
+  async (request) => {
+    const uid = request.auth && request.auth.uid;
+    if (!uid) {
+      throw new HttpsError("unauthenticated", "Sign in required to accept friend requests.");
+    }
+
+    const fromUid = typeof request.data?.fromUid === "string" ? request.data.fromUid.trim() : "";
+    if (!fromUid || fromUid === uid) {
+      throw new HttpsError("invalid-argument", "A valid fromUid is required.");
+    }
+
+    const db = admin.firestore();
+    const reqRef = db.doc(`friend_requests/${uid}/incoming/${fromUid}`);
+    const myFriendRef = db.doc(`friends/${uid}/list/${fromUid}`);
+    const theirFriendRef = db.doc(`friends/${fromUid}/list/${uid}`);
+
+    const [reqSnap, myFriendSnap, theirFriendSnap] = await Promise.all([
+      reqRef.get(),
+      myFriendRef.get(),
+      theirFriendRef.get()
+    ]);
+
+    if (!reqSnap.exists && !(myFriendSnap.exists && theirFriendSnap.exists)) {
+      throw new HttpsError("not-found", "Friend request not found.");
+    }
+
+    if (myFriendSnap.exists && theirFriendSnap.exists && !reqSnap.exists) {
+      return { ok: true, friendUid: fromUid, alreadyMutual: true };
+    }
+
+    const [myProfileSnap, theirProfileSnap] = await Promise.all([
+      db.doc(`public_profiles/${uid}`).get(),
+      db.doc(`public_profiles/${fromUid}`).get()
+    ]);
+
+    const reqData = reqSnap.exists ? reqSnap.data() || {} : {};
+    const myProfile = myProfileSnap.exists ? myProfileSnap.data() || {} : {};
+    const theirProfile = theirProfileSnap.exists ? theirProfileSnap.data() || {} : {};
+
+    const nowMs = Date.now();
+    const serverTs = admin.firestore.FieldValue.serverTimestamp();
+
+    const myFriendDoc = {
+      friendUid: fromUid,
+      displayName: String(theirProfile.displayName || reqData.displayName || "Scholar").slice(0, 50),
+      inviteCode: String(theirProfile.inviteCode || reqData.inviteCode || "").slice(0, 16),
+      mutual: true,
+      isMutual: true,
+      since: serverTs,
+      updatedAt: nowMs
+    };
+
+    const theirFriendDoc = {
+      friendUid: uid,
+      displayName: String(myProfile.displayName || "Scholar").slice(0, 50),
+      inviteCode: String(myProfile.inviteCode || "").slice(0, 16),
+      mutual: true,
+      isMutual: true,
+      since: serverTs,
+      updatedAt: nowMs
+    };
+
+    const batch = db.batch();
+    batch.set(myFriendRef, myFriendDoc, { merge: true });
+    batch.set(theirFriendRef, theirFriendDoc, { merge: true });
+    if (reqSnap.exists) {
+      batch.delete(reqRef);
+    }
+    await batch.commit();
+
+    return { ok: true, friendUid: fromUid, alreadyMutual: false };
+  }
+);
+
+/**
+ * Removes a mutual friend from both users' lists atomically via Admin SDK.
+ * Idempotent: succeeds even if one or both docs are already absent.
+ */
+exports.removeFriend = onCall(
+  {
+    region: "asia-south1",
+    timeoutSeconds: 15,
+    memory: "256MiB",
+    maxInstances: 10
+  },
+  async (request) => {
+    const uid = request.auth && request.auth.uid;
+    if (!uid) {
+      throw new HttpsError("unauthenticated", "Sign in required to remove a friend.");
+    }
+
+    const friendUid = typeof request.data?.friendUid === "string" ? request.data.friendUid.trim() : "";
+    if (!friendUid || friendUid === uid) {
+      throw new HttpsError("invalid-argument", "A valid friendUid is required.");
+    }
+
+    const db = admin.firestore();
+    const batch = db.batch();
+    batch.delete(db.doc(`friends/${uid}/list/${friendUid}`));
+    batch.delete(db.doc(`friends/${friendUid}/list/${uid}`));
+    await batch.commit();
+
+    return { ok: true, friendUid };
+  }
+);

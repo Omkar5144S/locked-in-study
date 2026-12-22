@@ -3,6 +3,7 @@ package app.omkar.lockedin.nativeui.data
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.annotation.VisibleForTesting
 import androidx.core.content.edit
 import app.omkar.lockedin.Application
 import app.omkar.lockedin.data.db.FriendEntity
@@ -11,6 +12,8 @@ import app.omkar.lockedin.data.db.PublicProfileEntity
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.functions.FirebaseFunctionsException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -65,6 +68,10 @@ object FriendsLogic {
     const val COLLECTION_PUBLIC_PROFILES = "public_profiles"
     const val COLLECTION_FRIEND_REQUESTS = "friend_requests"
     const val COLLECTION_FRIENDS = "friends"
+
+    const val FUNCTIONS_REGION = "asia-south1"
+    const val FN_ACCEPT_FRIEND_REQUEST = "acceptFriendRequest"
+    const val FN_REMOVE_FRIEND = "removeFriend"
 
     const val OP_SEND_REQUEST = "SEND_REQUEST"
     const val OP_ACCEPT_REQUEST = "ACCEPT_REQUEST"
@@ -175,6 +182,11 @@ object FriendsLogic {
         }
 }
 
+interface FriendsCallableClient {
+    suspend fun acceptFriendRequest(fromUid: String): Result<Unit>
+    suspend fun removeFriend(friendUid: String): Result<Unit>
+}
+
 object FriendsRepository {
     private const val PREFS_NAME = "lockedin_friends_prefs"
     private const val KEY_QUEUE = "offline_queue_json"
@@ -185,6 +197,54 @@ object FriendsRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var publicProfileJob: Job? = null
 
+    @VisibleForTesting
+    @Volatile
+    internal var callableClientOverride: FriendsCallableClient? = null
+
+    @VisibleForTesting
+    @Volatile
+    internal var currentUidOverride: (() -> String?)? = null
+
+    @VisibleForTesting
+    @Volatile
+    internal var isOfflineOverride: (() -> Boolean)? = null
+
+    private fun isOfflineNow(): Boolean =
+        isOfflineOverride?.invoke() ?: OfflineStateManager.isOffline.value
+
+    private fun callableClient(): FriendsCallableClient? {
+        callableClientOverride?.let { return it }
+        val functions = runCatching { FirebaseFunctions.getInstance(FriendsLogic.FUNCTIONS_REGION) }.getOrNull()
+            ?: return null
+        return object : FriendsCallableClient {
+            override suspend fun acceptFriendRequest(fromUid: String): Result<Unit> = runCatching {
+                awaitTask {
+                    functions.getHttpsCallable(FriendsLogic.FN_ACCEPT_FRIEND_REQUEST)
+                        .call(mapOf("fromUid" to fromUid))
+                }
+                Unit
+            }
+
+            override suspend fun removeFriend(friendUid: String): Result<Unit> = runCatching {
+                awaitTask {
+                    functions.getHttpsCallable(FriendsLogic.FN_REMOVE_FRIEND)
+                        .call(mapOf("friendUid" to friendUid))
+                }
+                Unit
+            }
+        }
+    }
+
+    fun isPermissionOrAuthError(err: Throwable?): Boolean {
+        if (err == null) return false
+        if (err is FirebaseFunctionsException) {
+            return err.code == FirebaseFunctionsException.Code.PERMISSION_DENIED ||
+                err.code == FirebaseFunctionsException.Code.UNAUTHENTICATED
+        }
+        val msg = err.message.orEmpty().uppercase()
+        return msg.contains("PERMISSION_DENIED") || msg.contains("UNAUTHENTICATED")
+    }
+
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -193,7 +253,8 @@ object FriendsRepository {
 
     private fun firestoreOrNull(): FirebaseFirestore? = runCatching { FirebaseFirestore.getInstance() }.getOrNull()
 
-    fun currentUid(): String? = runCatching { FirebaseAuth.getInstance().currentUser?.uid }.getOrNull()
+    fun currentUid(): String? =
+        currentUidOverride?.invoke() ?: runCatching { FirebaseAuth.getInstance().currentUser?.uid }.getOrNull()
 
     fun readQueue(context: Context): List<QueuedFriendOp> {
         val raw = prefs(context).getString(KEY_QUEUE, null).orEmpty()
@@ -375,41 +436,18 @@ object FriendsRepository {
         }
     }
 
-    /** Accepts incoming request: writes both mutual friend docs and removes request. */
+    /** Accepts incoming request via Cloud Function `acceptFriendRequest` (Admin SDK batch). */
     suspend fun acceptRequest(context: Context, req: FriendRequestEntity): Result<Unit> = withContext(Dispatchers.IO) {
-        val myUid = currentUid()?.takeIf { it.isNotBlank() }
+        currentUid()?.takeIf { it.isNotBlank() }
             ?: return@withContext Result.failure(IllegalStateException("Sign in first"))
-        val me = buildMyPublicProfile(context)
         val now = System.currentTimeMillis()
-        val database = db(context)
-        database?.friendDao()?.upsert(
-            FriendEntity(
-                friendUid = req.fromUid,
-                displayName = req.displayName,
-                inviteCode = req.inviteCode,
-                lastSeenAt = now,
-                isMutual = true
-            )
-        )
-        database?.friendRequestDao()?.deleteByFromUid(req.fromUid)
-
-        val myDoc = mapOf(
-            "friendUid" to req.fromUid,
-            "displayName" to req.displayName,
-            "inviteCode" to req.inviteCode,
-            "isMutual" to true,
-            "updatedAt" to now
-        )
-        val theirDoc = mapOf(
-            "friendUid" to myUid,
-            "displayName" to me.displayName,
-            "inviteCode" to me.inviteCode,
-            "isMutual" to true,
-            "updatedAt" to now
-        )
-        val fs = firestoreOrNull()
-        if (fs == null || OfflineStateManager.isOffline.value) {
-            val payload = JSONObject().put("myDoc", JSONObject(myDoc)).put("theirDoc", JSONObject(theirDoc)).toString()
+        val payload = JSONObject()
+            .put("fromUid", req.fromUid)
+            .put("displayName", req.displayName)
+            .put("inviteCode", req.inviteCode)
+            .toString()
+        val client = callableClient()
+        if (client == null || isOfflineNow()) {
             saveQueue(
                 context,
                 FriendsLogic.enqueueOp(
@@ -419,33 +457,37 @@ object FriendsRepository {
             )
             return@withContext Result.success(Unit)
         }
-        runCatching {
-            val batch = fs.batch()
-            batch.set(
-                fs.collection(FriendsLogic.COLLECTION_FRIENDS).document(myUid).collection("list").document(req.fromUid),
-                myDoc,
-                SetOptions.merge()
-            )
-            batch.set(
-                fs.collection(FriendsLogic.COLLECTION_FRIENDS).document(req.fromUid).collection("list").document(myUid),
-                theirDoc,
-                SetOptions.merge()
-            )
-            batch.delete(
-                fs.collection(FriendsLogic.COLLECTION_FRIEND_REQUESTS).document(myUid).collection("incoming").document(req.fromUid)
-            )
-            awaitTask { batch.commit() }
-            Unit
-        }.onFailure {
-            val payload = JSONObject().put("myDoc", JSONObject(myDoc)).put("theirDoc", JSONObject(theirDoc)).toString()
-            saveQueue(
-                context,
-                FriendsLogic.enqueueOp(
-                    readQueue(context),
-                    QueuedFriendOp(FriendsLogic.OP_ACCEPT_REQUEST, req.fromUid, payload, now)
+        val res = client.acceptFriendRequest(req.fromUid)
+        if (res.isSuccess) {
+            val database = db(context)
+            database?.friendDao()?.upsert(
+                FriendEntity(
+                    friendUid = req.fromUid,
+                    displayName = req.displayName,
+                    inviteCode = req.inviteCode,
+                    lastSeenAt = now,
+                    isMutual = true
                 )
             )
+            database?.friendRequestDao()?.deleteByFromUid(req.fromUid)
+            saveQueue(
+                context,
+                readQueue(context).filterNot { it.type == FriendsLogic.OP_ACCEPT_REQUEST && it.targetUid == req.fromUid }
+            )
+            return@withContext Result.success(Unit)
         }
+        val err = res.exceptionOrNull()
+        if (isPermissionOrAuthError(err)) {
+            return@withContext Result.failure(err ?: IllegalStateException("PERMISSION_DENIED"))
+        }
+        saveQueue(
+            context,
+            FriendsLogic.enqueueOp(
+                readQueue(context),
+                QueuedFriendOp(FriendsLogic.OP_ACCEPT_REQUEST, req.fromUid, payload, now)
+            )
+        )
+        Result.failure(err ?: IllegalStateException("Failed to accept friend request"))
     }
 
     /** Declines incoming request (deletes doc, no tombstone). */
@@ -479,32 +521,38 @@ object FriendsRepository {
         }
     }
 
-    /** Removes mutual friend from both sides. */
+    /** Removes mutual friend from both sides via Cloud Function `removeFriend` (Admin SDK batch). */
     suspend fun removeFriend(context: Context, friendUid: String): Result<Unit> = withContext(Dispatchers.IO) {
-        val myUid = currentUid()?.takeIf { it.isNotBlank() }
+        currentUid()?.takeIf { it.isNotBlank() }
             ?: return@withContext Result.failure(IllegalStateException("Sign in first"))
-        db(context)?.friendDao()?.deleteByUid(friendUid)
         val now = System.currentTimeMillis()
-        val fs = firestoreOrNull()
-        if (fs == null || OfflineStateManager.isOffline.value) {
+        val payload = JSONObject().put("friendUid", friendUid).toString()
+        val client = callableClient()
+        if (client == null || isOfflineNow()) {
             saveQueue(
                 context,
-                FriendsLogic.enqueueOp(readQueue(context), QueuedFriendOp(FriendsLogic.OP_REMOVE_FRIEND, friendUid, "{}", now))
+                FriendsLogic.enqueueOp(readQueue(context), QueuedFriendOp(FriendsLogic.OP_REMOVE_FRIEND, friendUid, payload, now))
             )
             return@withContext Result.success(Unit)
         }
-        runCatching {
-            val batch = fs.batch()
-            batch.delete(fs.collection(FriendsLogic.COLLECTION_FRIENDS).document(myUid).collection("list").document(friendUid))
-            batch.delete(fs.collection(FriendsLogic.COLLECTION_FRIENDS).document(friendUid).collection("list").document(myUid))
-            awaitTask { batch.commit() }
-            Unit
-        }.onFailure {
+        val res = client.removeFriend(friendUid)
+        if (res.isSuccess) {
+            db(context)?.friendDao()?.deleteByUid(friendUid)
             saveQueue(
                 context,
-                FriendsLogic.enqueueOp(readQueue(context), QueuedFriendOp(FriendsLogic.OP_REMOVE_FRIEND, friendUid, "{}", now))
+                readQueue(context).filterNot { it.type == FriendsLogic.OP_REMOVE_FRIEND && it.targetUid == friendUid }
             )
+            return@withContext Result.success(Unit)
         }
+        val err = res.exceptionOrNull()
+        if (isPermissionOrAuthError(err)) {
+            return@withContext Result.failure(err ?: IllegalStateException("PERMISSION_DENIED"))
+        }
+        saveQueue(
+            context,
+            FriendsLogic.enqueueOp(readQueue(context), QueuedFriendOp(FriendsLogic.OP_REMOVE_FRIEND, friendUid, payload, now))
+        )
+        Result.failure(err ?: IllegalStateException("Failed to remove friend"))
     }
 
     suspend fun listFriends(context: Context): List<FriendEntity> = withContext(Dispatchers.IO) {
@@ -600,22 +648,28 @@ object FriendsRepository {
 
     suspend fun flushOfflineQueue(context: Context): Int = withContext(Dispatchers.IO) {
         val myUid = currentUid()?.takeIf { it.isNotBlank() } ?: return@withContext 0
-        val fs = firestoreOrNull() ?: return@withContext 0
+        val fs = firestoreOrNull()
+        val client = callableClient()
+        if (fs == null && client == null) return@withContext 0
         val queue = readQueue(context)
         if (queue.isEmpty()) return@withContext 0
+        val database = db(context)
+        val now = System.currentTimeMillis()
         val remaining = mutableListOf<QueuedFriendOp>()
         var flushed = 0
         for (op in queue) {
             val ok = runCatching {
                 when (op.type) {
                     FriendsLogic.OP_UPSERT_PUBLIC_PROFILE -> {
+                        val firestore = fs ?: error("Firestore unavailable")
                         val map = jsonToMap(JSONObject(op.payloadJson))
-                        awaitTask { fs.collection(FriendsLogic.COLLECTION_PUBLIC_PROFILES).document(myUid).set(map, SetOptions.merge()) }
+                        awaitTask { firestore.collection(FriendsLogic.COLLECTION_PUBLIC_PROFILES).document(myUid).set(map, SetOptions.merge()) }
                     }
                     FriendsLogic.OP_SEND_REQUEST -> {
+                        val firestore = fs ?: error("Firestore unavailable")
                         val map = jsonToMap(JSONObject(op.payloadJson))
                         awaitTask {
-                            fs.collection(FriendsLogic.COLLECTION_FRIEND_REQUESTS)
+                            firestore.collection(FriendsLogic.COLLECTION_FRIEND_REQUESTS)
                                 .document(op.targetUid)
                                 .collection("incoming")
                                 .document(myUid)
@@ -623,23 +677,30 @@ object FriendsRepository {
                         }
                     }
                     FriendsLogic.OP_ACCEPT_REQUEST -> {
-                        val root = JSONObject(op.payloadJson)
-                        val myDoc = jsonToMap(root.getJSONObject("myDoc"))
-                        val theirDoc = jsonToMap(root.getJSONObject("theirDoc"))
-                        val batch = fs.batch()
-                        batch.set(fs.collection(FriendsLogic.COLLECTION_FRIENDS).document(myUid).collection("list").document(op.targetUid), myDoc, SetOptions.merge())
-                        batch.set(fs.collection(FriendsLogic.COLLECTION_FRIENDS).document(op.targetUid).collection("list").document(myUid), theirDoc, SetOptions.merge())
-                        batch.delete(fs.collection(FriendsLogic.COLLECTION_FRIEND_REQUESTS).document(myUid).collection("incoming").document(op.targetUid))
-                        awaitTask { batch.commit() }
+                        val c = client ?: error("Functions unavailable")
+                        c.acceptFriendRequest(op.targetUid).getOrThrow()
+                        val payloadObj = runCatching { JSONObject(op.payloadJson) }.getOrNull()
+                        val displayName = payloadObj?.optString("displayName")?.takeIf { it.isNotBlank() } ?: "Scholar"
+                        val inviteCode = payloadObj?.optString("inviteCode").orEmpty()
+                        database?.friendDao()?.upsert(
+                            FriendEntity(
+                                friendUid = op.targetUid,
+                                displayName = displayName,
+                                inviteCode = inviteCode,
+                                lastSeenAt = now,
+                                isMutual = true
+                            )
+                        )
+                        database?.friendRequestDao()?.deleteByFromUid(op.targetUid)
                     }
                     FriendsLogic.OP_DECLINE_REQUEST -> {
-                        awaitTask { fs.collection(FriendsLogic.COLLECTION_FRIEND_REQUESTS).document(myUid).collection("incoming").document(op.targetUid).delete() }
+                        val firestore = fs ?: error("Firestore unavailable")
+                        awaitTask { firestore.collection(FriendsLogic.COLLECTION_FRIEND_REQUESTS).document(myUid).collection("incoming").document(op.targetUid).delete() }
                     }
                     FriendsLogic.OP_REMOVE_FRIEND -> {
-                        val batch = fs.batch()
-                        batch.delete(fs.collection(FriendsLogic.COLLECTION_FRIENDS).document(myUid).collection("list").document(op.targetUid))
-                        batch.delete(fs.collection(FriendsLogic.COLLECTION_FRIENDS).document(op.targetUid).collection("list").document(myUid))
-                        awaitTask { batch.commit() }
+                        val c = client ?: error("Functions unavailable")
+                        c.removeFriend(op.targetUid).getOrThrow()
+                        database?.friendDao()?.deleteByUid(op.targetUid)
                     }
                 }
             }.isSuccess

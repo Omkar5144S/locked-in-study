@@ -1,6 +1,10 @@
-# Free AI Tier (`senseiProxy` Cloud Function)
+# Cloud Functions (`functions/index.js`)
 
-LOCKED-IN Study ships a zero-key client proxy for users who do not configure a BYOK API key.
+LOCKED-IN Study hosts three Firebase callable Cloud Functions in region `asia-south1` (Node.js 20, `functions/package.json`).
+
+## 1. Free AI Tier (`senseiProxy`)
+
+Zero-key client proxy for users who do not configure a BYOK API key.
 
 - **Region**: `asia-south1`
 - **Runtime**: Node.js 20 (`functions/package.json`)
@@ -58,3 +62,30 @@ To disable without shipping an app update:
 - BYOK key present → direct BYOK call (with 5-surface streaming).
 - No BYOK key + signed-in Firebase user → `senseiProxy` callable (non-streaming).
 - Proxy failure / quota exhausted / offline / guest → falls back cleanly to offline policy message. Never hard-fails chat.
+
+## 2. Friends Callables (`acceptFriendRequest`, `removeFriend`)
+
+Cross-user mutual friend writes are server-only via Admin SDK so client Firestore rules never allow writing another user's `friends/{otherUid}/list` subcollection.
+
+- **Region**: `asia-south1` (matches `senseiProxy`)
+- **Secrets**: None required (uses ambient Firebase Admin SDK auth)
+- **Auth**: Firebase Auth required (`request.auth.uid`)
+
+### `acceptFriendRequest({ fromUid })`
+- Verifies `friend_requests/{auth.uid}/incoming/{fromUid}` exists (or both mutual friend docs already exist for idempotency).
+- In a single Admin SDK batch write:
+  - Writes `friends/{auth.uid}/list/{fromUid}` (`displayName`, `inviteCode`, `mutual: true`, `isMutual: true`, `since: serverTimestamp`, `updatedAt`).
+  - Writes `friends/{fromUid}/list/{auth.uid}` (`displayName`, `inviteCode`, `mutual: true`, `isMutual: true`, `since: serverTimestamp`, `updatedAt`).
+  - Deletes `friend_requests/{auth.uid}/incoming/{fromUid}`.
+- Returns `{ ok: true, friendUid: fromUid, alreadyMutual: boolean }`.
+
+### `removeFriend({ friendUid })`
+- In a single Admin SDK batch delete, removes both `friends/{auth.uid}/list/{friendUid}` and `friends/{friendUid}/list/{auth.uid}`.
+- Idempotent: deleting an already-absent document succeeds.
+- Returns `{ ok: true, friendUid }`.
+
+### Deployment (Run from a trusted machine, NOT Termux)
+
+```bash
+firebase deploy --only functions:acceptFriendRequest,functions:removeFriend
+```
