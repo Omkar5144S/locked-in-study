@@ -16,10 +16,15 @@ enum class AppThemeId(
     val priceCoins: Int,
     val subtitle: String
 ) {
+    OBSIDIAN_TEAL("obsidian_teal", "Obsidian Teal", 0, "Default dark obsidian, teal & warm amber"),
+    WARM_EMBER("warm_ember", "Warm Ember", 0, "Deep espresso, ember orange & gold"),
+    VIOLET_FOCUS("violet_focus", "Violet Focus", 0, "Deep plum, violet & magenta"),
+    DAYBREAK_PAPER("daybreak_paper", "Daybreak Paper", 0, "Warm ivory paper, indigo & forest"),
+    CLEAN_SLATE("clean_slate", "Clean Slate", 0, "Crisp minimal white, blue & orange"),
     MIDNIGHT_OBSIDIAN("midnight_obsidian", "Midnight Obsidian", 0, "Default deep indigo & slate"),
     OBSIDIAN_TACTICAL("obsidian_tactical", "Obsidian Tactical", 0, "Deep tactical OLED (#090B10) & indigo"),
     E_INK_PAPER("e_ink_paper", "E-Ink Paper / Daylight", 0, "Warm paper (#F6F4EE) for bright daylight"),
-    NORDIC_SLATE("nordic_slate", "Nordic Slate", 0, "Cool slate (#0D1520) & glacier cyan"),
+    NORDIC_SLATE("nordic_slate", "Nordic Slate", 0, "Slate blue (#0F172A), sky & violet"),
     AMBER_TERMINAL("amber_terminal", "Amber Terminal (2 AM)", 0, "Low-blue-light #0C0907 & #FFB74D"),
     CYBER_OBSIDIAN("cyber_obsidian", "Cyber Obsidian", 0, "Electric cyan (#00F5D4) on deep obsidian"),
     MIDNIGHT_GOLD("midnight_gold", "Midnight Gold", 0, "Solar gold (#FACC15) on midnight black"),
@@ -33,7 +38,17 @@ enum class AppThemeId(
     DEEP_NEBULA("deep_nebula", "Deep Nebula (v3)", 0, "Nebula violet & rose on midnight slate");
 
     companion object {
-        fun fromId(id: String?): AppThemeId = entries.firstOrNull { it.id == id } ?: MIDNIGHT_OBSIDIAN
+        /** W2 curated 6-theme palette shown in Settings → Appearance. */
+        val PREMIUM_THEMES: List<AppThemeId> = listOf(
+            OBSIDIAN_TEAL,
+            WARM_EMBER,
+            NORDIC_SLATE,
+            VIOLET_FOCUS,
+            DAYBREAK_PAPER,
+            CLEAN_SLATE
+        )
+
+        fun fromId(id: String?): AppThemeId = entries.firstOrNull { it.id == id } ?: OBSIDIAN_TEAL
     }
 }
 
@@ -121,6 +136,11 @@ data class EconomyState(
     val totalXp: Int = 0,
     val streakFreezes: Int = 0,
     val unlockedThemes: Set<AppThemeId> = setOf(
+        AppThemeId.OBSIDIAN_TEAL,
+        AppThemeId.WARM_EMBER,
+        AppThemeId.VIOLET_FOCUS,
+        AppThemeId.DAYBREAK_PAPER,
+        AppThemeId.CLEAN_SLATE,
         AppThemeId.MIDNIGHT_OBSIDIAN,
         AppThemeId.OBSIDIAN_TACTICAL,
         AppThemeId.E_INK_PAPER,
@@ -131,7 +151,7 @@ data class EconomyState(
         AppThemeId.EMERALD_STEALTH,
         AppThemeId.AMOLED_BLACK
     ),
-    val activeTheme: AppThemeId = AppThemeId.MIDNIGHT_OBSIDIAN,
+    val activeTheme: AppThemeId = AppThemeId.OBSIDIAN_TEAL,
     val unlockedPets: Set<StudyPetId> = setOf(StudyPetId.EMBER_FOX),
     val activePet: StudyPetId = StudyPetId.EMBER_FOX,
     val unlockedAccessories: Set<PetAccessory> = emptySet(),
@@ -495,6 +515,11 @@ object EconomyAndPetStore {
 
     private fun readFromPrefs(p: SharedPreferences): EconomyState {
         val defaultThemes = setOf(
+            AppThemeId.OBSIDIAN_TEAL.id,
+            AppThemeId.WARM_EMBER.id,
+            AppThemeId.VIOLET_FOCUS.id,
+            AppThemeId.DAYBREAK_PAPER.id,
+            AppThemeId.CLEAN_SLATE.id,
             AppThemeId.MIDNIGHT_OBSIDIAN.id,
             AppThemeId.OBSIDIAN_TACTICAL.id,
             AppThemeId.E_INK_PAPER.id,
@@ -507,6 +532,11 @@ object EconomyAndPetStore {
         )
         val rawThemes = p.getStringSet(KEY_UNLOCKED_THEMES, defaultThemes) ?: defaultThemes
         val unlockedThemes = rawThemes.map { AppThemeId.fromId(it) }.toMutableSet().apply {
+            add(AppThemeId.OBSIDIAN_TEAL)
+            add(AppThemeId.WARM_EMBER)
+            add(AppThemeId.VIOLET_FOCUS)
+            add(AppThemeId.DAYBREAK_PAPER)
+            add(AppThemeId.CLEAN_SLATE)
             add(AppThemeId.MIDNIGHT_OBSIDIAN)
             add(AppThemeId.OBSIDIAN_TACTICAL)
             add(AppThemeId.E_INK_PAPER)
@@ -524,8 +554,8 @@ object EconomyAndPetStore {
             add(StudyPetId.EMBER_FOX)
         }
 
-        val activeTheme = AppThemeId.fromId(p.getString(KEY_ACTIVE_THEME, AppThemeId.MIDNIGHT_OBSIDIAN.id))
-            .let { if (it in unlockedThemes) it else AppThemeId.MIDNIGHT_OBSIDIAN }
+        val activeTheme = AppThemeId.fromId(p.getString(KEY_ACTIVE_THEME, AppThemeId.OBSIDIAN_TEAL.id))
+            .let { if (it in unlockedThemes) it else AppThemeId.OBSIDIAN_TEAL }
 
         val activePet = StudyPetId.fromId(p.getString(KEY_ACTIVE_PET, StudyPetId.EMBER_FOX.id))
             .let { if (it in unlockedPets) it else StudyPetId.EMBER_FOX }

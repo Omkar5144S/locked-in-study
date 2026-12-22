@@ -867,4 +867,10 @@
   <string name="profile_class_12">कक्षा 12</string>
   <string name="profile_coaching_batch">कोचिंग / बैच (वैकल्पिक)</string>
   <string name="profile_coaching_batch_placeholder">जैसे Allen DLP · Batch A</string>
+  <string name="profile_theme_overline">थीम</string>
+  <string name="profile_edit_toggle">प्रोफ़ाइल संपादित करें</string>
+  <string name="focus_away_title">आपके जाने पर सत्र रोका गया</string>
+  <string name="focus_away_subtitle">जहाँ छोड़ा था वहाँ से जारी रखें?</string>
+  <string name="focus_away_resume">जारी रखें</string>
+  <string name="focus_away_end">सत्र समाप्त करें</string>
 </resources>

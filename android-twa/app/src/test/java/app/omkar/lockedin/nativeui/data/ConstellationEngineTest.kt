@@ -61,4 +61,28 @@ class ConstellationEngineTest {
         assertTrue(prompt.contains("Kinematics"))
         assertTrue(prompt.contains("Physics"))
     }
+
+    @Test
+    fun constellationStarTiersMatchMasteryThresholds() {
+        assertEquals(
+            app.omkar.lockedin.nativeui.ui.insights.ConstellationStarTier.DIM,
+            app.omkar.lockedin.nativeui.ui.insights.constellationStarTier(0, 0f)
+        )
+        assertEquals(
+            app.omkar.lockedin.nativeui.ui.insights.ConstellationStarTier.FAINT_PULSE,
+            app.omkar.lockedin.nativeui.ui.insights.constellationStarTier(5, 0.25f)
+        )
+        assertEquals(
+            app.omkar.lockedin.nativeui.ui.insights.ConstellationStarTier.STEADY,
+            app.omkar.lockedin.nativeui.ui.insights.constellationStarTier(5, 0.55f)
+        )
+        assertEquals(
+            app.omkar.lockedin.nativeui.ui.insights.ConstellationStarTier.BRIGHT,
+            app.omkar.lockedin.nativeui.ui.insights.constellationStarTier(5, 0.80f)
+        )
+        assertEquals(
+            app.omkar.lockedin.nativeui.ui.insights.ConstellationStarTier.GOLDEN,
+            app.omkar.lockedin.nativeui.ui.insights.constellationStarTier(5, 0.95f)
+        )
+    }
 }

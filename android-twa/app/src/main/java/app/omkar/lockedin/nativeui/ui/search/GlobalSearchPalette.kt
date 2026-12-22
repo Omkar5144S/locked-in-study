@@ -84,9 +84,13 @@ fun GlobalSearchPalette(
                     recencyDays = ((now - it.updatedAtMs) / day).toInt().coerceAtLeast(0)
                 )
             }
-            val questions = PyqBankStore.loadBundled(context) +
-                PyqBankStore.loadImported(context) +
-                PyqBankStore.loadCachedCustom(context)
+            val classConfig = app.omkar.lockedin.nativeui.data.ClassLevelFilter.readConfig(context)
+            val questions = app.omkar.lockedin.nativeui.data.ClassLevelFilter.filterQuestions(
+                PyqBankStore.loadBundled(context) +
+                    PyqBankStore.loadImported(context) +
+                    PyqBankStore.loadCachedCustom(context),
+                classConfig
+            )
             val pyqs = questions.take(400).map {
                 CommandIndex.Entry(
                     id = "pyq:${it.id}",

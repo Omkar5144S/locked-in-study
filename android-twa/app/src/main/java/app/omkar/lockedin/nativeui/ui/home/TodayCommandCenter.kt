@@ -113,7 +113,7 @@ fun TodayCommandCenter(
     val ctx = LocalContext.current
     val palette = LocalLockedInPalette.current
     // C3: Vivid token overlay for Today accents (dark-first, WCAG AA checked).
-    val vivid = VividTokens.Dark
+    val vivid = VividTokens.current
     val isHindi = Locale.getDefault().language.startsWith("hi")
     val cardShape = RoundedCornerShape(Dimens.radiusMd)
     var recallState by remember { mutableStateOf(RecallBeforeTodayLogic.PromptState()) }

@@ -2218,20 +2218,110 @@ fun FocusHomeScreen(
         }
     }
 
-    // Milestone C7: 10s+ background grace prompt.
+    // Milestone C7 / W6: Premium full-screen app-leave resume overlay (>30s absence).
     if (uiState.showGraceResumePrompt) {
-        GlassAlertDialog(
-            onDismissRequest = { onDismissGraceResume() },
-            containerColor = SlateSurface,
-            title = { Text(stringResource(R.string.focus_c_resume_title), color = TextPrimary, style = MaterialTheme.typography.titleMedium) },
-            text = { Text(stringResource(R.string.focus_c_resume_desc), color = TextSecondary, style = MaterialTheme.typography.bodySmall) },
-            confirmButton = {
-                Button(onClick = { onAcceptGraceResume() }) { Text(stringResource(R.string.focus_c_resume)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { onDismissGraceResume() }) { Text(stringResource(R.string.focus_c_not_now), color = TextMuted) }
+        val overlayPalette = LocalLockedInPalette.current
+        val overlayMotionScale = app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale()
+        val overlayAnim = remember { androidx.compose.animation.core.Animatable(if (overlayMotionScale <= 0f) 1f else 0f) }
+        val overlayScope = rememberCoroutineScope()
+        LaunchedEffect(Unit) {
+            if (overlayMotionScale > 0f) {
+                overlayAnim.animateTo(1f, tween((300 * overlayMotionScale).toInt().coerceAtLeast(1)))
             }
-        )
+        }
+        fun dismissWithChoice(action: () -> Unit) {
+            if (overlayMotionScale <= 0f) {
+                action()
+            } else {
+                overlayScope.launch {
+                    overlayAnim.animateTo(0f, tween((200 * overlayMotionScale).toInt().coerceAtLeast(1)))
+                    action()
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    alpha = overlayAnim.value
+                    val s = if (overlayMotionScale <= 0f) 1f else 0.98f + 0.02f * overlayAnim.value
+                    scaleX = s
+                    scaleY = s
+                }
+                .background(overlayPalette.surface0.copy(alpha = 0.94f))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            overlayPalette.primary.copy(alpha = 0.14f),
+                            Color.Transparent,
+                            overlayPalette.accent.copy(alpha = 0.10f)
+                        )
+                    )
+                )
+                .clickable(enabled = false) {}
+                .padding(horizontal = 28.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(104.dp)
+                        .clip(CircleShape)
+                        .background(overlayPalette.surface1)
+                        .border(1.dp, overlayPalette.primary.copy(alpha = 0.45f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    StudyPetPreview(
+                        petId = economyState.activePet,
+                        petMood = app.omkar.lockedin.nativeui.data.PetMood.IDLE,
+                        petLevel = economyState.petLevel,
+                        modifier = Modifier.size(84.dp)
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.focus_away_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = overlayPalette.textPrimary,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+                Text(
+                    text = stringResource(R.string.focus_away_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = overlayPalette.textSecondary,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+                Spacer(Modifier.height(4.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    app.omkar.lockedin.nativeui.ui.theme.PremiumGradientButton(
+                        text = stringResource(R.string.focus_away_resume),
+                        onClick = { dismissWithChoice { onAcceptGraceResume() } },
+                        topColor = overlayPalette.primary,
+                        bottomColor = overlayPalette.primary.copy(alpha = 0.82f),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedButton(
+                        onClick = { dismissWithChoice { onDismissGraceResume() } },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(Dimens.radiusMd),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, overlayPalette.border)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.focus_away_end),
+                            color = overlayPalette.textSecondary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        }
     }
 
     // Milestone D6: chapter explain result.

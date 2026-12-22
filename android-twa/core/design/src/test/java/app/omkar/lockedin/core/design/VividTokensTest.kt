@@ -45,6 +45,35 @@ class VividTokensTest {
         assertTrue("WCAG AA failures: $failures", failures.isEmpty())
     }
 
+    @Test
+    fun allSixPremiumThemesPassWcagAAOnAllSurfaces() {
+        assertEquals(6, VividTokens.premiumThemes.size)
+        assertEquals(VividTokens.ObsidianTeal, VividTokens.current)
+        val failures = mutableListOf<String>()
+        VividTokens.premiumThemes.forEach { spec ->
+            val surfaces = listOf(
+                "bg" to spec.background,
+                "surface" to spec.surface,
+                "elev" to spec.elevation
+            )
+            val foregrounds = VividTokens.accentPairs(spec) + listOf(
+                "textPrimary" to spec.textPrimary,
+                "textSecondary" to spec.textSecondary,
+                "accentSecondary" to spec.accentSecondary
+            )
+            foregrounds.forEach { (fgName, fg) ->
+                surfaces.forEach { (bgName, bg) ->
+                    val ratio = WcagContrast.contrastRatio(fg, bg)
+                    if (!WcagContrast.meetsWcagAA(fg, bg)) {
+                        failures += "${spec.name}.$fgName on $bgName=%.2f".format(ratio)
+                    }
+                }
+            }
+            assertTrue("${spec.name} passesWcagAA() returned false", VividTokens.passesWcagAA(spec))
+        }
+        assertTrue("WCAG AA failures: $failures", failures.isEmpty())
+    }
+
     private fun androidx.compose.ui.graphics.Color.toArgb(): Long {
         val r = (red * 255f + 0.5f).toLong()
         val g = (green * 255f + 0.5f).toLong()

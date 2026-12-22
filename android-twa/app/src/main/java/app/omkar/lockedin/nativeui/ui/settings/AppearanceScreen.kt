@@ -74,7 +74,7 @@ fun AppearanceScreen(
             Text(
                 text = "Appearance",
                 style = MaterialTheme.typography.titleLarge,
-                color = TextPrimary,
+                color = palette.textPrimary,
                 fontWeight = FontWeight.Bold
             )
             Row(
@@ -86,13 +86,13 @@ fun AppearanceScreen(
                     Text(
                         text = "Adaptive time-of-day background",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextPrimary,
+                        color = palette.textPrimary,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Shifts ambient background subtly from morning amber to night blue",
                         style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
+                        color = palette.textSecondary
                     )
                 }
                 Switch(
@@ -111,13 +111,13 @@ fun AppearanceScreen(
                     Text(
                         text = "Hide mascot",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextPrimary,
+                        color = palette.textPrimary,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Remove the companion overlay from the Focus screen",
                         style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
+                        color = palette.textSecondary
                     )
                 }
                 Switch(
@@ -130,64 +130,69 @@ fun AppearanceScreen(
             Text(
                 text = stringResource(R.string.appearance_theme_preview),
                 style = MaterialTheme.typography.labelLarge,
-                color = TextPrimary,
+                color = palette.textPrimary,
                 fontWeight = FontWeight.SemiBold
             )
             LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
+                columns = GridCells.Fixed(2),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 220.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .heightIn(max = 280.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(AppThemeId.entries, key = { it.id }) { themeId ->
+                items(AppThemeId.PREMIUM_THEMES, key = { it.id }) { themeId ->
                     val themePalette = remember(themeId) { paletteForTheme(themeId) }
                     val isActive = economyState.activeTheme == themeId
-                    val isUnlocked = themeId in economyState.unlockedThemes || economyState.isAdminUnlimited
                     Column(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(Dimens.radiusSm))
-                            .background(themePalette.surface1)
+                            .clip(RoundedCornerShape(Dimens.radiusMd))
+                            .background(themePalette.surface0)
                             .border(
                                 width = if (isActive) 2.dp else 1.dp,
-                                color = if (isActive) palette.primary else themePalette.border,
-                                shape = RoundedCornerShape(Dimens.radiusSm)
+                                color = if (isActive) themePalette.primary else themePalette.border,
+                                shape = RoundedCornerShape(Dimens.radiusMd)
                             )
                             .clickable {
-                                if (isUnlocked) {
-                                    EconomyAndPetStore.purchaseOrSelectTheme(context, themeId)
-                                } else {
-                                    onDismiss()
-                                    onOpenThemeStore()
-                                }
+                                EconomyAndPetStore.purchaseOrSelectTheme(context, themeId)
                             }
-                            .padding(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Box(
-                                modifier = Modifier
-                                    .size(10.dp)
-                                    .clip(CircleShape)
-                                    .background(themePalette.primary)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(Dimens.radiusSm))
+                                .background(themePalette.surface1)
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Aa",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = themePalette.textPrimary
                             )
-                            Box(
-                                modifier = Modifier
-                                    .size(10.dp)
-                                    .clip(CircleShape)
-                                    .background(themePalette.secondary)
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(10.dp)
-                                    .clip(CircleShape)
-                                    .background(themePalette.accent)
-                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(12.dp)
+                                        .clip(CircleShape)
+                                        .background(themePalette.primary)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(12.dp)
+                                        .clip(CircleShape)
+                                        .background(themePalette.accent)
+                                )
+                            }
                         }
                         Text(
                             text = themeId.displayName,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
                             color = themePalette.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis

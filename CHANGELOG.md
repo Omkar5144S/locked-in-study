@@ -1,3 +1,15 @@
+## [3.3.0] — 2026-12-22 (versionCode 300) — Milestone W (The Redesign — Visual Identity & Polish)
+
+### Added
+- **W2 — Color-theory theme overhaul**: Extended `VividTokens` with 6 WCAG AA-calibrated harmonized themes (`Obsidian Teal` default dark, `Warm Ember`, `Nordic Slate`, `Violet Focus`, `Daybreak Paper`, `Clean Slate`) and live `VividTokens.current` override. All 6 themes are free and unlocked; existing users keep their saved theme while new users default to `Obsidian Teal`. `LockedInTheme` animates palette changes over 200ms (instant under reduced motion). Settings → Appearance now renders a 2-column grid of 6 live preview swatches.
+- **W3 — Constellation redesign**: Star-field canvas with subtle animated drift (static when reduced motion is enabled), 5 mastery star tiers (dim / faint pulse / steady / bright / golden bright), pinch-zoom + pan (`detectTransformGestures`), double-tap zoom reset, "All classes" filter toggle, empty state ("Complete a chapter to light its star"), and "Stars / List view" toggle preserving the full chapter list.
+- **W4 — Fluid animations & haptics sweep**: Added Milestone W motion tokens to `LockedInMotion` (`NAV_TRANSITION_MS = 300`, `TAB_CHIP_FILL_MS = 200`, `PROGRESS_BAR_FILL_MS = 400`, `SHEET_EXIT_MS = 200`, `CARD_STAGGER_DELAY_MS = 40`, max 8 items, `CARD_STAGGER_DURATION_MS = 300`), `cardStaggerDelayMs()`, and GPU-deferred `Modifier.staggeredFadeUp(index)` respecting system reduced motion.
+- **W5 — Profile redesign**: Redesigned `ProfileSheet` as a premium identity card with a 1dp `accentPrimary → accentSecondary` gradient border, 64dp gradient avatar, pet level/evolution title, class + exam line, subtle coaching/batch chip, 3 `AnimatedCounter` stat tiles (Focus / Streak / Exam Days), inline theme & pet preview strip, tap-to-copy + Share invite code, and collapsible "Edit Profile" section (default collapsed) preserving every existing field.
+- **W6 — App-leave overlay premium**: Replaced the C7 `>30s` absence `GlassAlertDialog` in `FocusHomeScreen` with a full-screen theme-tinted overlay featuring the companion mascot, "Session paused while you were away", gradient "Resume" and outlined "End session" CTAs, 300ms fade+scale enter and 200ms fade exit (instant under reduced motion). `<10s` no-op and `10–30s` auto-resume remain unchanged.
+
+### Fixed
+- **W1 — Milestone V follow-ups**: Replaced hardcoded `currentYear = 2026` in `ClassLevelFilter.inferClassFromTarget` with `Calendar.getInstance().get(Calendar.YEAR)`. Applied `ClassLevelFilter.filterQuestions` in `DailyPyqReceiver.weakestChapterName` and `GlobalSearchPalette` so daily notifications and global search respect the active class filter.
+
 ## [3.2.12] — 2026-12-22 (versionCode 299) — Milestone V (Class Levels, Full JEE Syllabus, Mascot Moods, Migration Hardening)
 
 ### Added

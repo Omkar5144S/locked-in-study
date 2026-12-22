@@ -48,7 +48,10 @@ object ClassLevelFilter {
      * Explicit "Class 11/12", dropper or Boards wins; otherwise an exam year
      * in the current or next session means Class 12, later years mean Class 11.
      */
-    fun inferClassFromTarget(target: String?, currentYear: Int = 2026): String {
+    fun inferClassFromTarget(
+        target: String?,
+        currentYear: Int = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+    ): String {
         val raw = target?.trim().orEmpty()
         if (raw.isEmpty()) return DEFAULT_CLASS
         val lower = raw.lowercase()

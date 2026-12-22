@@ -16,7 +16,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import app.omkar.lockedin.core.design.AuroraThemeTokens
+import app.omkar.lockedin.core.design.VividPaletteSpec
+import app.omkar.lockedin.core.design.VividTokens
 import app.omkar.lockedin.nativeui.data.AppThemeId
 import kotlin.math.max
 import kotlin.math.min
@@ -155,7 +159,7 @@ fun adaptiveLayoutMetrics(screenWidthDp: Int): AdaptiveLayoutMetrics = when {
 }
 
 val LocalLockedInPalette = staticCompositionLocalOf {
-    paletteForTheme(AppThemeId.MIDNIGHT_OBSIDIAN)
+    paletteForTheme(AppThemeId.OBSIDIAN_TEAL)
 }
 
 @Composable
@@ -199,7 +203,44 @@ private fun darkPalette(
     isLight = false
 )
 
+fun vividSpecForTheme(themeId: AppThemeId): VividPaletteSpec = when (themeId) {
+    AppThemeId.OBSIDIAN_TEAL -> VividTokens.ObsidianTeal
+    AppThemeId.WARM_EMBER -> VividTokens.WarmEmber
+    AppThemeId.NORDIC_SLATE -> VividTokens.NordicSlate
+    AppThemeId.VIOLET_FOCUS -> VividTokens.VioletFocus
+    AppThemeId.DAYBREAK_PAPER -> VividTokens.DaybreakPaper
+    AppThemeId.CLEAN_SLATE -> VividTokens.CleanSlate
+    AppThemeId.E_INK_PAPER, AppThemeId.PRISM_DAYLIGHT -> VividTokens.DaybreakPaper
+    else -> VividTokens.ObsidianTeal
+}
+
+private fun VividPaletteSpec.toLockedInPalette(id: AppThemeId): LockedInPalette = LockedInPalette(
+    id = id,
+    surface0 = background,
+    surface1 = surface,
+    surface2 = elevation,
+    surface3 = if (isLight) Color.White else stepDarkSurface(elevation, 1),
+    border = elevationBorder,
+    primary = deepFocus,
+    primaryBright = deepFocus,
+    primaryDim = deepFocus.copy(alpha = if (isLight) 0.14f else 0.22f),
+    secondary = recovery,
+    secondaryDim = recovery.copy(alpha = if (isLight) 0.14f else 0.22f),
+    accent = accentSecondary,
+    error = error,
+    success = recovery,
+    textPrimary = textPrimary,
+    textSecondary = textSecondary,
+    textMuted = textSecondary.copy(alpha = 0.78f),
+    isLight = isLight
+)
+
 fun paletteForTheme(themeId: AppThemeId): LockedInPalette = when (themeId) {
+    AppThemeId.OBSIDIAN_TEAL -> VividTokens.ObsidianTeal.toLockedInPalette(themeId)
+    AppThemeId.WARM_EMBER -> VividTokens.WarmEmber.toLockedInPalette(themeId)
+    AppThemeId.VIOLET_FOCUS -> VividTokens.VioletFocus.toLockedInPalette(themeId)
+    AppThemeId.DAYBREAK_PAPER -> VividTokens.DaybreakPaper.toLockedInPalette(themeId)
+    AppThemeId.CLEAN_SLATE -> VividTokens.CleanSlate.toLockedInPalette(themeId)
     AppThemeId.MIDNIGHT_OBSIDIAN -> darkPalette(
         id = AppThemeId.MIDNIGHT_OBSIDIAN,
         surface0 = ObsidianBg,
@@ -240,20 +281,7 @@ fun paletteForTheme(themeId: AppThemeId): LockedInPalette = when (themeId) {
         textMuted = Color(0xFF4B5563),
         isLight = true
     )
-    AppThemeId.NORDIC_SLATE -> darkPalette(
-        id = AppThemeId.NORDIC_SLATE,
-        surface0 = NordicSlateBg,
-        border = Color(0xFF2A3D58),
-        primary = Color(0xFF38BDF8),
-        primaryBright = Color(0xFF7DD3FC),
-        primaryDim = Color(0xFF0C4A6E),
-        secondary = Color(0xFF34D399),
-        secondaryDim = Color(0xFF064E3B),
-        accent = Color(0xFFFBBF24),
-        textPrimary = Color(0xFFF1F5F9),
-        textSecondary = Color(0xFFCBD5E1),
-        textMuted = Color(0xFF94A3B8)
-    )
+    AppThemeId.NORDIC_SLATE -> VividTokens.NordicSlate.toLockedInPalette(AppThemeId.NORDIC_SLATE)
     AppThemeId.AMBER_TERMINAL -> darkPalette(
         id = AppThemeId.AMBER_TERMINAL,
         surface0 = AmberTerminalBg,
@@ -451,13 +479,40 @@ private fun LockedInPalette.toColorScheme(): ColorScheme = if (isLight) {
 
 @Composable
 fun LockedInTheme(
-    activeTheme: AppThemeId = AppThemeId.MIDNIGHT_OBSIDIAN,
+    activeTheme: AppThemeId = AppThemeId.OBSIDIAN_TEAL,
     content: @Composable () -> Unit
 ) {
-    val palette = paletteForTheme(activeTheme)
-    CompositionLocalProvider(LocalLockedInPalette provides palette) {
+    val target = paletteForTheme(activeTheme)
+    val vividSpec = vividSpecForTheme(activeTheme)
+    VividTokens.current = vividSpec
+
+    val scale = rememberMotionDurationScale()
+    val animMs = if (scale <= 0f) 0 else 200
+    val animSpec = tween<Color>(durationMillis = animMs)
+
+    val animatedPalette = if (animMs == 0) {
+        target
+    } else {
+        target.copy(
+            surface0 = animateColorAsState(target.surface0, animSpec, label = "t_s0").value,
+            surface1 = animateColorAsState(target.surface1, animSpec, label = "t_s1").value,
+            surface2 = animateColorAsState(target.surface2, animSpec, label = "t_s2").value,
+            surface3 = animateColorAsState(target.surface3, animSpec, label = "t_s3").value,
+            border = animateColorAsState(target.border, animSpec, label = "t_border").value,
+            primary = animateColorAsState(target.primary, animSpec, label = "t_primary").value,
+            primaryBright = animateColorAsState(target.primaryBright, animSpec, label = "t_primaryB").value,
+            primaryDim = animateColorAsState(target.primaryDim, animSpec, label = "t_primaryD").value,
+            secondary = animateColorAsState(target.secondary, animSpec, label = "t_secondary").value,
+            secondaryDim = animateColorAsState(target.secondaryDim, animSpec, label = "t_secondaryD").value,
+            accent = animateColorAsState(target.accent, animSpec, label = "t_accent").value,
+            textPrimary = animateColorAsState(target.textPrimary, animSpec, label = "t_tp").value,
+            textSecondary = animateColorAsState(target.textSecondary, animSpec, label = "t_ts").value
+        )
+    }
+
+    CompositionLocalProvider(LocalLockedInPalette provides animatedPalette) {
         MaterialTheme(
-            colorScheme = palette.toColorScheme(),
+            colorScheme = animatedPalette.toColorScheme(),
             typography = LockedInTypography,
             content = content
         )

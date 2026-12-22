@@ -10,8 +10,13 @@ import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
 /**
@@ -43,6 +48,19 @@ object LockedInMotion {
     const val LIST_RISE_DP = 8
     const val LIST_STAGGER_MS = 30
     const val LIST_APPEAR_MS = 180
+
+    // Milestone W motion sweep tokens
+    const val NAV_TRANSITION_MS = 300
+    const val TAB_CHIP_FILL_MS = 200
+    const val PROGRESS_BAR_FILL_MS = 400
+    const val SHEET_EXIT_MS = 200
+    const val CARD_STAGGER_DELAY_MS = 40
+    const val CARD_STAGGER_MAX_ITEMS = 8
+    const val CARD_STAGGER_DURATION_MS = 300
+
+    /** Compute clamped stagger delay for card entry on scroll (max 8 items, 40ms step). */
+    fun cardStaggerDelayMs(index: Int, scale: Float): Int =
+        duration(CARD_STAGGER_DELAY_MS * index.coerceIn(0, CARD_STAGGER_MAX_ITEMS), scale)
 
     /** Scale a base duration with the system setting, capped at 400 ms. */
     fun duration(baseMs: Int, scale: Float): Int =
@@ -94,3 +112,29 @@ fun rememberMotionDurationScale(): Float {
 @Composable
 fun rememberSheetProgress(): Animatable<Float, androidx.compose.animation.core.AnimationVector1D> =
     remember { Animatable(0f) }
+
+/**
+ * Milestone W staggered card fade-up (40ms delay, max 8 items, 300ms ease-out).
+ * Deferred to GPU Draw/Layer phase via [graphicsLayer]; instant when reduced motion is enabled.
+ */
+@Composable
+fun Modifier.staggeredFadeUp(index: Int): Modifier {
+    val scale = rememberMotionDurationScale()
+    if (scale <= 0f) return this
+    val progress = remember { Animatable(0f) }
+    val risePx = with(LocalDensity.current) { 12.dp.toPx() }
+    LaunchedEffect(index, scale) {
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(
+                durationMillis = LockedInMotion.duration(LockedInMotion.CARD_STAGGER_DURATION_MS, scale),
+                delayMillis = LockedInMotion.cardStaggerDelayMs(index, scale),
+                easing = androidx.compose.animation.core.FastOutSlowInEasing
+            )
+        )
+    }
+    return this.graphicsLayer {
+        alpha = progress.value
+        translationY = (1f - progress.value) * risePx
+    }
+}

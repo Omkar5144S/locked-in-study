@@ -356,7 +356,8 @@ object DailyPyqScheduler {
         }.getOrNull()
         if (!repoChapter.isNullOrBlank()) return repoChapter
         return runCatching {
-            val questions = PyqBankStore.loadBundled(context)
+            val classConfig = ClassLevelFilter.readConfig(context)
+            val questions = ClassLevelFilter.filterQuestions(PyqBankStore.loadBundled(context), classConfig)
             val accuracies = PyqBankLogic.chapterAccuracy(questions, PyqBankStore.getStats(context))
             PyqBankLogic.weakestChapters(accuracies, limit = 1).firstOrNull()?.chapter
         }.getOrNull()?.takeIf { it.isNotBlank() }

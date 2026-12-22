@@ -908,4 +908,10 @@
   <string name="profile_class_12">Class 12</string>
   <string name="profile_coaching_batch">Coaching / Batch (optional)</string>
   <string name="profile_coaching_batch_placeholder">e.g. Allen DLP · Batch A</string>
+  <string name="profile_theme_overline">THEME</string>
+  <string name="profile_edit_toggle">Edit Profile</string>
+  <string name="focus_away_title">Session paused while you were away</string>
+  <string name="focus_away_subtitle">Resume where you left off?</string>
+  <string name="focus_away_resume">Resume</string>
+  <string name="focus_away_end">End session</string>
 </resources>

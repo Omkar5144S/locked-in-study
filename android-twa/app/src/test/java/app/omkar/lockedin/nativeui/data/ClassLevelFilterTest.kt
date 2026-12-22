@@ -82,4 +82,64 @@ class ClassLevelFilterTest {
         assertTrue("user_coaching_batch" in keys)
         assertTrue("show_all_classes" in keys)
     }
+
+    @Test
+    fun inferClassFromTargetRespectsDynamicCurrentYear() {
+        assertEquals("12", ClassLevelFilter.inferClassFromTarget("JEE 2027", currentYear = 2026))
+        assertEquals("11", ClassLevelFilter.inferClassFromTarget("JEE 2028", currentYear = 2026))
+        assertEquals("12", ClassLevelFilter.inferClassFromTarget("JEE 2028", currentYear = 2027))
+        assertEquals("11", ClassLevelFilter.inferClassFromTarget("JEE 2029", currentYear = 2027))
+        val calendarYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+        assertEquals("12", ClassLevelFilter.inferClassFromTarget("JEE ${calendarYear + 1}"))
+        assertEquals("11", ClassLevelFilter.inferClassFromTarget("JEE ${calendarYear + 2}"))
+    }
+
+    @Test
+    fun filterQuestionsMatchesClassFilterForDailyAndSearch() {
+        val q11 = PyqQuestion(
+            id = "q11",
+            subject = "Physics",
+            chapter = "Kinematics",
+            exam = "JEE Main",
+            difficulty = "Easy",
+            q = "Velocity problem",
+            opts = listOf("a", "b", "c", "d"),
+            ans = 0,
+            solution = "",
+            trap = "",
+            tags = emptyList(),
+            source = "bundled"
+        )
+        val q12 = PyqQuestion(
+            id = "q12",
+            subject = "Physics",
+            chapter = "Current Electricity",
+            exam = "JEE Main",
+            difficulty = "Medium",
+            q = "Resistor problem",
+            opts = listOf("a", "b", "c", "d"),
+            ans = 0,
+            solution = "",
+            trap = "",
+            tags = emptyList(),
+            source = "bundled"
+        )
+        val class11Only = ClassLevelFilter.filterQuestions(
+            listOf(q11, q12),
+            ClassLevelFilter.Config(userClass = "11", showAllClasses = false)
+        )
+        assertEquals(listOf("q11"), class11Only.map { it.id })
+
+        val class12Only = ClassLevelFilter.filterQuestions(
+            listOf(q11, q12),
+            ClassLevelFilter.Config(userClass = "12", showAllClasses = false)
+        )
+        assertEquals(listOf("q12"), class12Only.map { it.id })
+
+        val showAll = ClassLevelFilter.filterQuestions(
+            listOf(q11, q12),
+            ClassLevelFilter.Config(userClass = "11", showAllClasses = true)
+        )
+        assertEquals(listOf("q11", "q12"), showAll.map { it.id })
+    }
 }

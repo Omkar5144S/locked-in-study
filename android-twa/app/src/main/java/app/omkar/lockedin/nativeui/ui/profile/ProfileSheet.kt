@@ -4,8 +4,24 @@ import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import android.content.Intent
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import app.omkar.lockedin.nativeui.data.ExamCountdownLogic
+import app.omkar.lockedin.nativeui.data.StudyHistoryStore
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.core.content.FileProvider
 import androidx.compose.foundation.background
@@ -158,23 +174,41 @@ fun ProfileSheet(
     }
 
     val context = LocalContext.current
+    val palette = LocalLockedInPalette.current
+    val clipboard = LocalClipboardManager.current
+    val motionScale = rememberMotionDurationScale()
     val economyState by EconomyAndPetStore.state.collectAsState()
     var petRenameInput by remember(economyState.petCustomName, economyState.activePet) {
         mutableStateOf(economyState.petCustomName)
     }
+    var editExpanded by remember { mutableStateOf(false) }
+    var themePickerExpanded by remember { mutableStateOf(false) }
     var showAccountBackupSheet by remember { mutableStateOf(false) }
     var signedInEmail by remember { mutableStateOf(AccountMigrationManager.getSignedInEmail(context)) }
     var justSignedOutLabel by remember { mutableStateOf(false) }
     val signOutCardAlpha = remember { Animatable(1f) }
+    val heroEnter = remember { Animatable(if (motionScale <= 0f) 1f else 0f) }
     val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        if (motionScale > 0f) {
+            heroEnter.animateTo(1f, tween((200 * motionScale).toInt().coerceAtLeast(1)))
+        }
+    }
     LaunchedEffect(showAccountBackupSheet) {
         if (!showAccountBackupSheet) {
             signedInEmail = AccountMigrationManager.getSignedInEmail(context)
         }
     }
     val hasDriveToken = !AccountMigrationManager.getCachedDriveAccessToken(context).isNullOrBlank()
+    val daysToExam = remember(context) {
+        ExamCountdownLogic.daysUntilExam(
+            StudyHistoryStore.getExamDateKey(context),
+            StudyHistoryStore.todayKey()
+        )
+    }
 
     val previewInitials = initials.ifBlank { deriveInitials(displayName) }.take(2).uppercase()
+    val heroBorderBrush = Brush.linearGradient(listOf(palette.primary, palette.accent))
 
     GlassModalBottomSheet(
         onDismissRequest = onDismiss
@@ -185,165 +219,305 @@ fun ProfileSheet(
                 .tactileSheetEntrance()
                 .verticalScroll(rememberScrollState())
                 .padding(start = Dimens.space5, end = Dimens.space5, top = Dimens.space3, bottom = Dimens.space4),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Avatar + Title Header
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            // W5 Hero Identity Card (1dp accentPrimary -> accentSecondary gradient border)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        alpha = heroEnter.value
+                        val s = 0.98f + 0.02f * heroEnter.value
+                        scaleX = s
+                        scaleY = s
+                    }
+                    .clip(RoundedCornerShape(Dimens.radiusLg))
+                    .background(palette.surface1)
+                    .border(1.dp, heroBorderBrush, RoundedCornerShape(Dimens.radiusLg))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clip(CircleShape)
-                        .background(Brush.linearGradient(listOf(IndigoPrimary, IndigoBright)))
-                        .border(2.dp, SlateBorder, CircleShape),
-                    contentAlignment = Alignment.Center
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text(
-                        text = previewInitials,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = TextPrimary
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(CircleShape)
+                            .background(Brush.linearGradient(listOf(palette.primary, palette.accent)))
+                            .border(2.dp, palette.surface0, CircleShape),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = displayName.ifBlank { stringResource(R.string.profile_default_name) },
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary
+                            text = previewInitials,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (palette.isLight) androidx.compose.ui.graphics.Color.White else palette.textPrimary
                         )
-                        if (economyState.hasMaxTierBadge) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(AmberDim.copy(alpha = 0.45f))
-                                    .border(1.dp, AmberStreak, RoundedCornerShape(50))
-                                    .padding(horizontal = Dimens.space2, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.profile_celestial_badge),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = AmberStreak,
-                                    fontWeight = FontWeight.Bold
-                                )
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = displayName.ifBlank { stringResource(R.string.profile_default_name) },
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (economyState.hasMaxTierBadge) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(AmberDim.copy(alpha = 0.45f))
+                                        .border(1.dp, AmberStreak, RoundedCornerShape(50))
+                                        .padding(horizontal = Dimens.space2, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.profile_celestial_badge),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = AmberStreak,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
+                        Text(
+                            text = "Lv.${economyState.petLevel} ${economyState.effectivePetName} · ${economyState.petEvolutionTier.title}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = palette.primary,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Class $selectedClassLevel · ${examTarget.ifBlank { stringResource(R.string.profile_default_target) }}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                    Text(
-                        text = examTarget.ifBlank { stringResource(R.string.profile_default_target) },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = IndigoBright
-                    )
+                }
+                if (coachingBatch.isNotBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(palette.surface2)
+                            .border(1.dp, palette.border, RoundedCornerShape(50))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = coachingBatch,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
 
-            // Active Companion Evolution & Custom Naming Card
+            // W5 3-Tile Premium Stats Row: Total Focus · Current Streak · Days to Exam
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                StatCard(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.Timer,
+                    iconTint = palette.primary,
+                    badgeBg = palette.primaryDim,
+                    label = "FOCUS",
+                    value = formatMinutes(totalFocusMinutes),
+                    numericValue = totalFocusMinutes,
+                    numericFormat = ::formatMinutes,
+                    sublabel = "≈ ${(totalFocusMinutes / 25).coerceAtLeast(0)} sessions"
+                )
+                StatCard(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.LocalFireDepartment,
+                    iconTint = palette.accent,
+                    badgeBg = palette.accent.copy(alpha = 0.16f),
+                    label = "STREAK",
+                    value = "${streakDays}d",
+                    numericValue = streakDays,
+                    numericFormat = { "${it}d" },
+                    sublabel = if (streakDays > 0) "Active" else "Start today"
+                )
+                StatCard(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.CalendarMonth,
+                    iconTint = palette.success,
+                    badgeBg = palette.secondaryDim,
+                    label = "EXAM",
+                    value = if (daysToExam != null) "${daysToExam}d" else "—",
+                    numericValue = daysToExam,
+                    numericFormat = { "${it}d" },
+                    sublabel = if (daysToExam != null) "Days left" else "Set date"
+                )
+            }
+
+            // W5 Appearance Preview Strip: Current Theme swatch + Equipped Pet mini-preview
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusMd))
-                    .background(SlateElevated)
-                    .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
-                    .padding(Dimens.space3),
+                    .background(palette.surface1)
+                    .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
+                    .clickable { themePickerExpanded = !themePickerExpanded }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                Icon(Icons.Rounded.Palette, contentDescription = null, tint = palette.primary, modifier = Modifier.size(18.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.profile_theme_overline),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textMuted
+                    )
+                    Text(
+                        text = economyState.activeTheme.displayName,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.size(14.dp).clip(CircleShape).background(palette.primary))
+                    Box(modifier = Modifier.size(14.dp).clip(CircleShape).background(palette.accent))
+                }
                 Box(
                     modifier = Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(Dimens.radiusMd))
-                        .background(SlateSurface.copy(alpha = 0.75f))
-                        .border(1.dp, IndigoBright.copy(alpha = 0.4f), RoundedCornerShape(Dimens.radiusMd)),
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(Dimens.radiusSm))
+                        .background(palette.surface2)
+                        .border(1.dp, palette.primary.copy(alpha = 0.35f), RoundedCornerShape(Dimens.radiusSm)),
                     contentAlignment = Alignment.Center
                 ) {
                     StudyPetPreview(
                         petId = economyState.activePet,
                         petMood = economyState.petMood,
                         petLevel = economyState.petLevel,
-                        modifier = Modifier.size(50.dp)
+                        modifier = Modifier.size(32.dp)
                     )
                 }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.space1)) {
-                    Text(
-                        text = stringResource(
-                            R.string.profile_pet_level_title,
-                            economyState.effectivePetName,
-                            economyState.petLevel,
-                            economyState.petEvolutionTier.title
-                        ),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = TextPrimary,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        OutlinedTextField(
-                            value = petRenameInput,
-                            onValueChange = { if (it.length <= 24) petRenameInput = it },
-                            placeholder = { Text(economyState.activePet.displayName) },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Button(
-                            onClick = {
-                                val (_, msg) = EconomyAndPetStore.renamePet(context, petRenameInput)
-                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                            },
-                            shape = RoundedCornerShape(Dimens.radiusSm)
+            }
+
+            AnimatedVisibility(
+                visible = themePickerExpanded,
+                enter = fadeIn(tween(180)) + expandVertically(tween(200)),
+                exit = fadeOut(tween(140)) + shrinkVertically(tween(180))
+            ) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.space2)
+                ) {
+                    AppThemeId.PREMIUM_THEMES.forEach { themeId ->
+                        val selected = economyState.activeTheme == themeId
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(Dimens.radiusSm))
+                                .background(if (selected) palette.primary else palette.surface2)
+                                .border(1.dp, if (selected) palette.primary else palette.border, RoundedCornerShape(Dimens.radiusSm))
+                                .clickable { EconomyAndPetStore.purchaseOrSelectTheme(context, themeId) }
+                                .padding(horizontal = 10.dp, vertical = 7.dp)
                         ) {
-                            Text(stringResource(R.string.profile_rename), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                text = themeId.displayName,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selected && !palette.isLight) palette.surface0 else if (selected) androidx.compose.ui.graphics.Color.White else palette.textSecondary,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                            )
                         }
                     }
                 }
             }
 
-            // Live Stats Row: Total Focus Minutes + Current Streak
+            // W5 Collapsible "Edit Profile" Section (default collapsed; all existing fields preserved)
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(Dimens.radiusMd))
+                    .background(palette.surface1)
+                    .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
+                    .clickable { editExpanded = !editExpanded }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                val activeDayCount = remember(totalFocusMinutes) {
-                    runCatching {
-                        app.omkar.lockedin.nativeui.data.StudyHistoryStore
-                            .getDailyMinutesMap(context)
-                            .count { it.value > 0 }
-                    }.getOrDefault(0)
-                }
-                StatCard(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Rounded.Timer,
-                    iconTint = IndigoBright,
-                    badgeBg = IndigoDim.copy(alpha = 0.4f),
-                    label = stringResource(R.string.profile_stat_total_focus),
-                    value = formatMinutes(totalFocusMinutes),
-                    numericValue = totalFocusMinutes,
-                    numericFormat = ::formatMinutes,
-                    sublabel = if (activeDayCount > 0) {
-                        "across $activeDayCount ${if (activeDayCount == 1) "day" else "days"}"
-                    } else {
-                        "≈ ${(totalFocusMinutes / 25).coerceAtLeast(0)} sessions"
-                    }
+                Text(
+                    text = stringResource(R.string.profile_edit_toggle),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.textPrimary
                 )
-                StatCard(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Rounded.LocalFireDepartment,
-                    iconTint = AmberStreak,
-                    badgeBg = AmberDim.copy(alpha = 0.35f),
-                    label = stringResource(R.string.profile_stat_current_streak),
-                    value = if (streakDays == 1) stringResource(R.string.profile_streak_day, streakDays) else stringResource(R.string.profile_streak_days, streakDays),
-                    numericValue = streakDays,
-                    numericFormat = { if (it == 1) "${it} day" else "${it} days" },
-                    sublabel = if (streakDays > 0) stringResource(R.string.profile_streak_keep_going) else stringResource(R.string.profile_streak_start_today)
+                Icon(
+                    imageVector = if (editExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = if (editExpanded) "Collapse" else "Expand",
+                    tint = palette.textSecondary
                 )
             }
+
+            AnimatedVisibility(
+                visible = editExpanded,
+                enter = fadeIn(tween(180)) + expandVertically(tween(220)),
+                exit = fadeOut(tween(140)) + shrinkVertically(tween(200))
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Companion Rename
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(Dimens.radiusMd))
+                            .background(palette.surface2)
+                            .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
+                            .padding(Dimens.space3),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.space1)) {
+                            Text(
+                                text = stringResource(
+                                    R.string.profile_pet_level_title,
+                                    economyState.effectivePetName,
+                                    economyState.petLevel,
+                                    economyState.petEvolutionTier.title
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.textSecondary
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = petRenameInput,
+                                    onValueChange = { if (it.length <= 24) petRenameInput = it },
+                                    placeholder = { Text(economyState.activePet.displayName) },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Button(
+                                    onClick = {
+                                        val (_, msg) = EconomyAndPetStore.renamePet(context, petRenameInput)
+                                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                    },
+                                    shape = RoundedCornerShape(Dimens.radiusSm)
+                                ) {
+                                    Text(stringResource(R.string.profile_rename), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
 
             // Editable Display Name + Initials
             Row(
@@ -552,6 +726,8 @@ fun ProfileSheet(
                             softWrap = false
                         )
                     }
+                }
+            }
                 }
             }
 
@@ -769,20 +945,35 @@ fun ProfileSheet(
                     Text(
                         text = stringResource(R.string.referral_your_code, inviteCode),
                         style = MaterialTheme.typography.titleSmall,
-                        color = TextPrimary,
+                        color = palette.textPrimary,
                         fontWeight = FontWeight.Bold
                     )
-                    OutlinedButton(
-                        onClick = { ReferralRepository.shareInviteCode(context) },
-                        shape = RoundedCornerShape(Dimens.radiusXs)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Share,
-                            contentDescription = null, // decorative
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.referral_share_cta), maxLines = 1)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                clipboard.setText(AnnotatedString(inviteCode))
+                                Toast.makeText(context, "Invite code copied", Toast.LENGTH_SHORT).show()
+                            },
+                            shape = RoundedCornerShape(Dimens.radiusXs)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ContentCopy,
+                                contentDescription = "Copy invite code",
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { ReferralRepository.shareInviteCode(context) },
+                            shape = RoundedCornerShape(Dimens.radiusXs)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = null, // decorative
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.referral_share_cta), maxLines = 1)
+                        }
                     }
                 }
             }
