@@ -133,6 +133,7 @@ object SyncRoomBridge {
                 put("normalizedName", e.normalizedName)
                 put("weight", e.weight.toDouble())
                 put("order", e.order)
+                put("classLevel", e.classLevel)
             }
         }
 
@@ -487,7 +488,10 @@ object SyncRoomBridge {
                         name = o.optString("name"),
                         normalizedName = o.optString("normalizedName"),
                         weight = o.optDouble("weight", 1.0).toFloat(),
-                        order = o.optInt("order")
+                        order = o.optInt("order"),
+                        classLevel = o.optString("classLevel", "").ifBlank {
+                            app.omkar.lockedin.data.ChapterClassCatalog.classLevelForId(o.optString("id", r.id))
+                        }
                     )
                 }}
                 if (entities.isNotEmpty()) db.syllabusChapterDao().insertAll(entities)

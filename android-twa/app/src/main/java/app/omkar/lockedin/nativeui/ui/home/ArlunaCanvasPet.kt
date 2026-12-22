@@ -18,6 +18,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -445,6 +446,18 @@ fun ArlunaCanvasPet(
     )
     val reducedMotion = rememberReducedMotionFlag()
     val accentColor = CompanionAnimationPolicy.speciesAccentColor(petId)
+    val moodEnergy by animateFloatAsState(
+        targetValue = when (petMood) {
+            PetMood.EXCITED -> 1f
+            PetMood.PROUD -> 0.8f
+            PetMood.CELEBRATING -> 0.7f
+            PetMood.THINKING -> 0.35f
+            PetMood.SAD, PetMood.SLEEPING -> -0.5f
+            PetMood.IDLE, PetMood.STUDYING -> 0f
+        },
+        animationSpec = tween(durationMillis = 200),
+        label = "pet_mood_transition"
+    )
 
     val flickerPhase: Float
     val glowPulse: Float
@@ -1019,7 +1032,7 @@ fun ArlunaCanvasPet(
         ) {
             drawStudyCompanion3D(
                 flickerPhase = flickerPhase,
-                glowPulse = glowPulse,
+                glowPulse = glowPulse * (1f + moodEnergy * 0.16f),
                 breathPhase = breathPhase,
                 blinkCycle = idleVisuals.blinkProgress,
                 isFocusing = isFocusing || petMood == PetMood.STUDYING,
@@ -1069,13 +1082,15 @@ private fun DrawScope.drawStudyCompanion3D(
 
     val sweepX = (-velX / MAX_VELOCITY * 8f).coerceIn(-9f, 9f)
     val lookOffsetX = ((velX / MAX_VELOCITY * 2.2f).coerceIn(-2.5f, 2.5f) + idle.headTurnX).coerceIn(-9f, 9f)
-    val lookOffsetY = ((velY / MAX_VELOCITY * 1.4f).coerceIn(-2f, 2f) + idle.headTurnY).coerceIn(-6f, 6f)
+    val moodLookY = if (petMood == PetMood.THINKING) -r * 0.05f else 0f
+    val lookOffsetY = (((velY / MAX_VELOCITY * 1.4f).coerceIn(-2f, 2f) + idle.headTurnY).coerceIn(-6f, 6f) + moodLookY)
 
     val (glowPrimary, glowSecondary) = CompanionAnimationPolicy.speciesGlowColors(petId)
     val baseGlowAlpha = when {
         isLocked -> 0.14f
         tier == PetEvolutionTier.CELESTIAL -> 0.54f
-        petMood == PetMood.CELEBRATING -> 0.50f
+        petMood == PetMood.CELEBRATING || petMood == PetMood.EXCITED || petMood == PetMood.PROUD -> 0.50f
+        petMood == PetMood.THINKING -> 0.26f
         isFocusing -> 0.42f
         petMood == PetMood.SLEEPING -> 0.16f
         petMood == PetMood.SAD -> 0.16f
@@ -1517,7 +1532,7 @@ private fun DrawScope.drawEmberFox3D(
         eyeColor = LockedInColors.TranslucentOrange900,
         irisColor = LockedInColors.AmberStreak,
         isBlinking = petMood == PetMood.SLEEPING || blinkCycle > 0.55f,
-        isHappyArc = petMood == PetMood.CELEBRATING
+        isHappyArc = (petMood == PetMood.CELEBRATING || petMood == PetMood.EXCITED || petMood == PetMood.PROUD)
     )
 }
 
@@ -1679,7 +1694,7 @@ private fun DrawScope.drawAxolotl3D(
             eyeColor = LockedInColors.Indigo950,
             irisColor = null,
             isBlinking = petMood == PetMood.SLEEPING || blinkCycle > 0.55f,
-            isHappyArc = petMood == PetMood.CELEBRATING
+            isHappyArc = (petMood == PetMood.CELEBRATING || petMood == PetMood.EXCITED || petMood == PetMood.PROUD)
         )
     }
 }
@@ -2009,7 +2024,7 @@ private fun DrawScope.drawMechaCube3D(
             strokeWidth = (r * 0.08f).coerceAtLeast(1.8f),
             cap = StrokeCap.Round
         )
-    } else if (petMood == PetMood.CELEBRATING) {
+    } else if ((petMood == PetMood.CELEBRATING || petMood == PetMood.EXCITED || petMood == PetMood.PROUD)) {
         drawArc(
             color = LockedInColors.Cyan200,
             startAngle = 195f,
@@ -2196,7 +2211,7 @@ private fun DrawScope.drawSproutDragon3D(
         eyeColor = LockedInColors.EmeraldDim,
         irisColor = LockedInColors.MidnightGoldAccent2,
         isBlinking = petMood == PetMood.SLEEPING || blinkCycle > 0.94f,
-        isHappyArc = petMood == PetMood.CELEBRATING
+        isHappyArc = (petMood == PetMood.CELEBRATING || petMood == PetMood.EXCITED || petMood == PetMood.PROUD)
     )
     drawCircle(LockedInColors.EmeraldDim, radius = (r * 0.04f).coerceAtLeast(1f), center = Offset(cx - r * 0.10f, cy + r * 0.34f))
     drawCircle(LockedInColors.EmeraldDim, radius = (r * 0.04f).coerceAtLeast(1f), center = Offset(cx + r * 0.10f, cy + r * 0.34f))
@@ -2277,7 +2292,7 @@ private fun DrawScope.drawCyberCat3D(
         eyeColor = LockedInColors.TranslucentBlue90016,
         irisColor = LockedInColors.Cyan400,
         isBlinking = petMood == PetMood.SLEEPING || blinkCycle > 0.94f,
-        isHappyArc = petMood == PetMood.CELEBRATING
+        isHappyArc = (petMood == PetMood.CELEBRATING || petMood == PetMood.EXCITED || petMood == PetMood.PROUD)
     )
 }
 

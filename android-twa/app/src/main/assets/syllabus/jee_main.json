@@ -16,7 +16,8 @@
           "topics": [
             "Centre of Mass",
             "Collisions"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "current_electricity",
@@ -27,7 +28,8 @@
           "weight": 1.0,
           "topics": [
             "Current Electricity"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "emi_alternating_current",
@@ -39,7 +41,8 @@
           "topics": [
             "EMI",
             "Alternating Current"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "electrostatics_capacitance",
@@ -51,7 +54,8 @@
           "topics": [
             "Electrostatics",
             "Capacitance"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "gravitation",
@@ -62,7 +66,8 @@
           "weight": 1.0,
           "topics": [
             "Gravitation"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "kinematics",
@@ -73,7 +78,8 @@
           "weight": 1.0,
           "topics": [
             "Kinematics"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "laws_of_motion",
@@ -84,7 +90,8 @@
           "weight": 1.0,
           "topics": [
             "Laws of Motion"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "modern_physics_semiconductors",
@@ -96,7 +103,8 @@
           "topics": [
             "Modern Physics",
             "Semiconductors"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "moving_charges_magnetism",
@@ -108,7 +116,8 @@
           "topics": [
             "Moving Charges",
             "Magnetism"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "oscillations_waves",
@@ -120,7 +129,8 @@
           "topics": [
             "Oscillations",
             "Waves"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "properties_of_matter_fluids",
@@ -132,7 +142,8 @@
           "topics": [
             "Properties of Matter",
             "Fluids"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "ray_wave_optics",
@@ -144,7 +155,8 @@
           "topics": [
             "Ray",
             "Wave Optics"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "rotational_motion",
@@ -155,7 +167,8 @@
           "weight": 1.0,
           "topics": [
             "Rotational Motion"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "thermal_physics_thermodynamics",
@@ -167,7 +180,8 @@
           "topics": [
             "Thermal Physics",
             "Thermodynamics"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "units_dimensions",
@@ -179,7 +193,8 @@
           "topics": [
             "Units",
             "Dimensions"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "work_energy_power",
@@ -191,6 +206,274 @@
           "topics": [
             "Work, Energy",
             "Power"
+          ],
+          "classLevel": "11"
+        },
+        {
+          "id": "motion_in_a_straight_line",
+          "name": "Motion in a Straight Line",
+          "aliases": [
+            "Motion in a Straight Line"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "Distance & Displacement",
+            "Speed & Velocity",
+            "Acceleration",
+            "Kinematic Graphs"
+          ]
+        },
+        {
+          "id": "motion_in_a_plane",
+          "name": "Motion in a Plane",
+          "aliases": [
+            "Motion in a Plane"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "Projectile Motion",
+            "Uniform Circular Motion",
+            "Relative Velocity",
+            "Vectors in 2D"
+          ]
+        },
+        {
+          "id": "friction",
+          "name": "Friction",
+          "aliases": [
+            "Friction"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "Static & Kinetic Friction",
+            "Angle of Repose",
+            "Friction on Inclined Planes"
+          ]
+        },
+        {
+          "id": "circular_motion",
+          "name": "Circular Motion",
+          "aliases": [
+            "Circular Motion"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "Centripetal Force",
+            "Banking of Roads",
+            "Vertical Circular Motion"
+          ]
+        },
+        {
+          "id": "centre_of_mass",
+          "name": "Centre of Mass",
+          "aliases": [
+            "Centre of Mass"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "Centre of Mass of Systems",
+            "Centre of Mass of Rigid Bodies",
+            "Motion of Centre of Mass"
+          ]
+        },
+        {
+          "id": "collisions",
+          "name": "Collisions",
+          "aliases": [
+            "Collisions"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "Elastic Collisions",
+            "Inelastic Collisions",
+            "Coefficient of Restitution"
+          ]
+        },
+        {
+          "id": "moment_of_inertia",
+          "name": "Moment of Inertia",
+          "aliases": [
+            "Moment of Inertia"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "Moment of Inertia Theorems",
+            "Moment of Inertia of Standard Bodies",
+            "Radius of Gyration"
+          ]
+        },
+        {
+          "id": "simple_harmonic_motion",
+          "name": "Simple Harmonic Motion",
+          "aliases": [
+            "Simple Harmonic Motion"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "SHM Equations",
+            "Energy in SHM",
+            "Pendulums",
+            "Damped Oscillations"
+          ]
+        },
+        {
+          "id": "sound_waves_doppler",
+          "name": "Sound Waves & Doppler Effect",
+          "aliases": [
+            "Sound Waves & Doppler Effect"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "Speed of Sound",
+            "Beats",
+            "Standing Waves in Pipes",
+            "Doppler Effect"
+          ]
+        },
+        {
+          "id": "heat_transfer_calorimetry",
+          "name": "Heat Transfer & Calorimetry",
+          "aliases": [
+            "Heat Transfer & Calorimetry"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "Specific Heat & Calorimetry",
+            "Conduction",
+            "Convection",
+            "Radiation & Stefan Law"
+          ]
+        },
+        {
+          "id": "elasticity_surface_tension",
+          "name": "Elasticity, Surface Tension & Viscosity",
+          "aliases": [
+            "Elasticity, Surface Tension & Viscosity"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "Stress & Strain",
+            "Hooke Law",
+            "Surface Tension",
+            "Viscosity & Terminal Velocity"
+          ]
+        },
+        {
+          "id": "electric_charges_fields",
+          "name": "Electric Charges & Fields",
+          "aliases": [
+            "Electric Charges & Fields"
+          ],
+          "weight": 1.0,
+          "classLevel": "12",
+          "noQuestions": true,
+          "topics": [
+            "Coulomb Law",
+            "Electric Field",
+            "Electric Dipole",
+            "Gauss Law"
+          ]
+        },
+        {
+          "id": "electrostatics_potential",
+          "name": "Electrostatic Potential & Capacitance",
+          "aliases": [
+            "Electrostatic Potential & Capacitance"
+          ],
+          "weight": 1.0,
+          "classLevel": "12",
+          "noQuestions": true,
+          "topics": [
+            "Electric Potential",
+            "Equipotential Surfaces",
+            "Capacitors",
+            "Energy Stored in Capacitors"
+          ]
+        },
+        {
+          "id": "electromagnetic_waves",
+          "name": "Electromagnetic Waves",
+          "aliases": [
+            "Electromagnetic Waves"
+          ],
+          "weight": 1.0,
+          "classLevel": "12",
+          "noQuestions": true,
+          "topics": [
+            "Displacement Current",
+            "Electromagnetic Spectrum",
+            "Poynting Vector",
+            "Wave Properties"
+          ]
+        },
+        {
+          "id": "dual_nature_atoms_nuclei",
+          "name": "Dual Nature, Atoms & Nuclei",
+          "aliases": [
+            "Dual Nature, Atoms & Nuclei"
+          ],
+          "weight": 1.0,
+          "classLevel": "12",
+          "noQuestions": true,
+          "topics": [
+            "Photoelectric Effect",
+            "de Broglie Wavelength",
+            "Bohr Model",
+            "Radioactivity & Nuclear Reactions"
+          ]
+        },
+        {
+          "id": "semiconductor_devices",
+          "name": "Semiconductor Devices & Logic Gates",
+          "aliases": [
+            "Semiconductor Devices & Logic Gates"
+          ],
+          "weight": 1.0,
+          "classLevel": "12",
+          "noQuestions": true,
+          "topics": [
+            "Diodes & Rectifiers",
+            "Transistors",
+            "Logic Gates",
+            "Zener Diode"
+          ]
+        },
+        {
+          "id": "experimental_skills",
+          "name": "Experimental Skills & Practical Physics",
+          "aliases": [
+            "Experimental Skills & Practical Physics"
+          ],
+          "weight": 1.0,
+          "classLevel": "both",
+          "noQuestions": true,
+          "topics": [
+            "Vernier Calipers",
+            "Screw Gauge",
+            "Meter Bridge",
+            "Potentiometer Experiments"
           ]
         }
       ]
@@ -209,7 +492,8 @@
           "topics": [
             "Aldehydes, Ketones",
             "Acids"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "amines_biomolecules_polymers",
@@ -221,7 +505,8 @@
           "topics": [
             "Amines, Biomolecules",
             "Polymers"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "atomic_structure",
@@ -232,7 +517,8 @@
           "weight": 1.0,
           "topics": [
             "Atomic Structure"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "chemical_bonding",
@@ -243,7 +529,8 @@
           "weight": 1.0,
           "topics": [
             "Chemical Bonding"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "chemical_kinetics",
@@ -254,7 +541,8 @@
           "weight": 1.0,
           "topics": [
             "Chemical Kinetics"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "coordination_compounds",
@@ -265,7 +553,8 @@
           "weight": 1.0,
           "topics": [
             "Coordination Compounds"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "equilibrium",
@@ -276,7 +565,8 @@
           "weight": 1.0,
           "topics": [
             "Equilibrium"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "goc_isomerism",
@@ -288,7 +578,8 @@
           "topics": [
             "GOC",
             "Isomerism"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "haloalkanes_alcohols_ethers",
@@ -300,7 +591,8 @@
           "topics": [
             "Haloalkanes, Alcohols",
             "Ethers"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "hydrocarbons",
@@ -311,7 +603,8 @@
           "weight": 1.0,
           "topics": [
             "Hydrocarbons"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "mole_concept_stoichiometry",
@@ -323,7 +616,8 @@
           "topics": [
             "Mole Concept",
             "Stoichiometry"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "periodic_table_block_elements",
@@ -335,7 +629,8 @@
           "topics": [
             "Periodic Table",
             "Block Elements"
-          ]
+          ],
+          "classLevel": "both"
         },
         {
           "id": "redox_electrochemistry",
@@ -347,7 +642,8 @@
           "topics": [
             "Redox",
             "Electrochemistry"
-          ]
+          ],
+          "classLevel": "both"
         },
         {
           "id": "solutions",
@@ -358,7 +654,8 @@
           "weight": 1.0,
           "topics": [
             "Solutions"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "states_of_matter",
@@ -369,7 +666,8 @@
           "weight": 1.0,
           "topics": [
             "States of Matter"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "surface_chemistry_metallurgy",
@@ -381,7 +679,8 @@
           "topics": [
             "Surface Chemistry",
             "Metallurgy"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "thermodynamics",
@@ -392,6 +691,257 @@
           "weight": 1.0,
           "topics": [
             "Thermodynamics"
+          ],
+          "classLevel": "11"
+        },
+        {
+          "id": "some_basic_concepts_chemistry",
+          "name": "Some Basic Concepts of Chemistry",
+          "aliases": [
+            "Some Basic Concepts of Chemistry"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "Laws of Chemical Combination",
+            "Atomic & Molecular Masses",
+            "Stoichiometry"
+          ]
+        },
+        {
+          "id": "structure_of_atom",
+          "name": "Structure of Atom",
+          "aliases": [
+            "Structure of Atom"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "Bohr Model",
+            "Quantum Mechanical Model",
+            "Electronic Configuration",
+            "Spectra"
+          ]
+        },
+        {
+          "id": "classification_elements_periodicity",
+          "name": "Classification of Elements & Periodicity",
+          "aliases": [
+            "Classification of Elements & Periodicity"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "Periodic Trends",
+            "Ionisation Enthalpy",
+            "Electronegativity",
+            "Atomic Radii"
+          ]
+        },
+        {
+          "id": "ionic_equilibrium",
+          "name": "Ionic Equilibrium",
+          "aliases": [
+            "Ionic Equilibrium"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "Acids & Bases",
+            "pH & Buffers",
+            "Solubility Product",
+            "Hydrolysis"
+          ]
+        },
+        {
+          "id": "hydrogen_compounds",
+          "name": "Hydrogen & Its Compounds",
+          "aliases": [
+            "Hydrogen & Its Compounds"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "Position of Hydrogen",
+            "Hydrides",
+            "Water & Hydrogen Peroxide"
+          ]
+        },
+        {
+          "id": "s_block_elements",
+          "name": "s-Block Elements",
+          "aliases": [
+            "s-Block Elements"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "Alkali Metals",
+            "Alkaline Earth Metals",
+            "Compounds of s-Block"
+          ]
+        },
+        {
+          "id": "p_block_elements_13_14",
+          "name": "p-Block Elements (Group 13 & 14)",
+          "aliases": [
+            "p-Block Elements (Group 13 & 14)"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "Boron Family",
+            "Carbon Family",
+            "Important Compounds"
+          ]
+        },
+        {
+          "id": "organic_basic_principles",
+          "name": "Organic Chemistry: Basic Principles",
+          "aliases": [
+            "Organic Chemistry: Basic Principles"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "IUPAC Nomenclature",
+            "Electronic Effects",
+            "Reaction Intermediates",
+            "Purification & Analysis"
+          ]
+        },
+        {
+          "id": "alkanes_alkenes_alkynes",
+          "name": "Alkanes, Alkenes & Alkynes",
+          "aliases": [
+            "Alkanes, Alkenes & Alkynes"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "Conformations",
+            "Markovnikov Rule",
+            "Ozonolysis",
+            "Polymerisation"
+          ]
+        },
+        {
+          "id": "solid_state",
+          "name": "The Solid State",
+          "aliases": [
+            "The Solid State"
+          ],
+          "weight": 1.0,
+          "classLevel": "12",
+          "noQuestions": true,
+          "topics": [
+            "Crystal Lattices",
+            "Packing Efficiency",
+            "Defects in Solids",
+            "Electrical Properties"
+          ]
+        },
+        {
+          "id": "electrochemistry_cells",
+          "name": "Electrochemistry: Cells & Nernst Equation",
+          "aliases": [
+            "Electrochemistry: Cells & Nernst Equation"
+          ],
+          "weight": 1.0,
+          "classLevel": "12",
+          "noQuestions": true,
+          "topics": [
+            "Galvanic Cells",
+            "Nernst Equation",
+            "Conductance",
+            "Electrolysis & Faraday Laws"
+          ]
+        },
+        {
+          "id": "d_f_block_elements",
+          "name": "d- and f-Block Elements",
+          "aliases": [
+            "d- and f-Block Elements"
+          ],
+          "weight": 1.0,
+          "classLevel": "12",
+          "noQuestions": true,
+          "topics": [
+            "Transition Elements",
+            "Lanthanoids",
+            "Actinoids",
+            "Interstitial Compounds"
+          ]
+        },
+        {
+          "id": "p_block_elements_15_18",
+          "name": "p-Block Elements (Group 15-18)",
+          "aliases": [
+            "p-Block Elements (Group 15-18)"
+          ],
+          "weight": 1.0,
+          "classLevel": "12",
+          "noQuestions": true,
+          "topics": [
+            "Nitrogen Family",
+            "Oxygen Family",
+            "Halogens",
+            "Noble Gases"
+          ]
+        },
+        {
+          "id": "biomolecules_polymers",
+          "name": "Biomolecules & Polymers",
+          "aliases": [
+            "Biomolecules & Polymers"
+          ],
+          "weight": 1.0,
+          "classLevel": "12",
+          "noQuestions": true,
+          "topics": [
+            "Carbohydrates",
+            "Proteins & Enzymes",
+            "Vitamins & Nucleic Acids",
+            "Addition & Condensation Polymers"
+          ]
+        },
+        {
+          "id": "chemistry_everyday_life",
+          "name": "Chemistry in Everyday Life",
+          "aliases": [
+            "Chemistry in Everyday Life"
+          ],
+          "weight": 1.0,
+          "classLevel": "12",
+          "noQuestions": true,
+          "topics": [
+            "Drugs & Medicines",
+            "Food Preservatives",
+            "Cleansing Agents"
+          ]
+        },
+        {
+          "id": "practical_organic_chemistry",
+          "name": "Purification & Characterisation of Organic Compounds",
+          "aliases": [
+            "Purification & Characterisation of Organic Compounds"
+          ],
+          "weight": 1.0,
+          "classLevel": "12",
+          "noQuestions": true,
+          "topics": [
+            "Qualitative Analysis",
+            "Quantitative Analysis",
+            "Chromatography"
           ]
         }
       ]
@@ -409,7 +959,8 @@
           "weight": 1.0,
           "topics": [
             "Application of Derivatives"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "conic_sections",
@@ -420,7 +971,8 @@
           "weight": 1.0,
           "topics": [
             "Conic Sections"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "differential_equations_area",
@@ -432,7 +984,8 @@
           "topics": [
             "Differential Equations",
             "Area"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "indefinite_definite_integration",
@@ -444,7 +997,8 @@
           "topics": [
             "Indefinite",
             "Definite Integration"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "limits_continuity",
@@ -456,7 +1010,8 @@
           "topics": [
             "Limits",
             "Continuity"
-          ]
+          ],
+          "classLevel": "both"
         },
         {
           "id": "mathematical_reasoning",
@@ -467,7 +1022,8 @@
           "weight": 1.0,
           "topics": [
             "Mathematical Reasoning"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "matrices_determinants",
@@ -479,7 +1035,8 @@
           "topics": [
             "Matrices",
             "Determinants"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "p_c_and_binomial_theorem",
@@ -492,7 +1049,8 @@
             "P",
             "C",
             "Binomial Theorem"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "probability_statistics",
@@ -504,7 +1062,8 @@
           "topics": [
             "Probability",
             "Statistics"
-          ]
+          ],
+          "classLevel": "both"
         },
         {
           "id": "quadratic_complex_numbers",
@@ -516,7 +1075,8 @@
           "topics": [
             "Quadratic",
             "Complex Numbers"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "sequences_series",
@@ -528,7 +1088,8 @@
           "topics": [
             "Sequences",
             "Series"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "sets_relations_functions",
@@ -540,7 +1101,8 @@
           "topics": [
             "Sets, Relations",
             "Functions"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "straight_lines_circles",
@@ -552,7 +1114,8 @@
           "topics": [
             "Straight Lines",
             "Circles"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "trigonometry_inverse_trig",
@@ -564,7 +1127,8 @@
           "topics": [
             "Trigonometry",
             "Inverse Trig"
-          ]
+          ],
+          "classLevel": "both"
         },
         {
           "id": "vectors_3d_geometry",
@@ -576,6 +1140,282 @@
           "topics": [
             "Vectors",
             "3D Geometry"
+          ],
+          "classLevel": "12"
+        },
+        {
+          "id": "trigonometric_identities_equations",
+          "name": "Trigonometric Identities & Equations",
+          "aliases": [
+            "Trigonometric Identities & Equations"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "Trigonometric Ratios",
+            "Identities",
+            "Trigonometric Equations"
+          ]
+        },
+        {
+          "id": "quadratic_equations",
+          "name": "Quadratic Equations",
+          "aliases": [
+            "Quadratic Equations"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "Roots & Coefficients",
+            "Nature of Roots",
+            "Quadratic Inequalities"
+          ]
+        },
+        {
+          "id": "complex_numbers",
+          "name": "Complex Numbers",
+          "aliases": [
+            "Complex Numbers"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "Algebra of Complex Numbers",
+            "Modulus & Argument",
+            "De Moivre Theorem"
+          ]
+        },
+        {
+          "id": "linear_inequalities",
+          "name": "Linear Inequalities",
+          "aliases": [
+            "Linear Inequalities"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "Linear Inequalities in One Variable",
+            "Linear Inequalities in Two Variables"
+          ]
+        },
+        {
+          "id": "permutations_combinations",
+          "name": "Permutations & Combinations",
+          "aliases": [
+            "Permutations & Combinations"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "Fundamental Principle of Counting",
+            "Permutations",
+            "Combinations",
+            "Circular Permutations"
+          ]
+        },
+        {
+          "id": "binomial_theorem",
+          "name": "Binomial Theorem",
+          "aliases": [
+            "Binomial Theorem"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "Binomial Expansion",
+            "General Term",
+            "Binomial Coefficients"
+          ]
+        },
+        {
+          "id": "arithmetic_progressions",
+          "name": "Arithmetic Progressions",
+          "aliases": [
+            "Arithmetic Progressions"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "nth Term",
+            "Sum of AP",
+            "AM & GM"
+          ]
+        },
+        {
+          "id": "geometric_progressions",
+          "name": "Geometric Progressions",
+          "aliases": [
+            "Geometric Progressions"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "nth Term",
+            "Sum of GP",
+            "Infinite GP",
+            "AGP"
+          ]
+        },
+        {
+          "id": "differentiation",
+          "name": "Differentiation",
+          "aliases": [
+            "Differentiation"
+          ],
+          "weight": 1.0,
+          "classLevel": "12",
+          "noQuestions": true,
+          "topics": [
+            "Derivative Rules",
+            "Implicit Differentiation",
+            "Logarithmic Differentiation",
+            "Parametric Differentiation"
+          ]
+        },
+        {
+          "id": "continuity_differentiability",
+          "name": "Continuity & Differentiability",
+          "aliases": [
+            "Continuity & Differentiability"
+          ],
+          "weight": 1.0,
+          "classLevel": "12",
+          "noQuestions": true,
+          "topics": [
+            "Continuity",
+            "Differentiability",
+            "Rolle & Lagrange Theorems"
+          ]
+        },
+        {
+          "id": "maxima_minima",
+          "name": "Maxima & Minima",
+          "aliases": [
+            "Maxima & Minima"
+          ],
+          "weight": 1.0,
+          "classLevel": "12",
+          "noQuestions": true,
+          "topics": [
+            "Local Extrema",
+            "Absolute Extrema",
+            "Optimisation Problems"
+          ]
+        },
+        {
+          "id": "definite_integrals",
+          "name": "Definite Integrals",
+          "aliases": [
+            "Definite Integrals"
+          ],
+          "weight": 1.0,
+          "classLevel": "12",
+          "noQuestions": true,
+          "topics": [
+            "Properties of Definite Integrals",
+            "Integration by Parts",
+            "Definite Integrals as Limit of Sum"
+          ]
+        },
+        {
+          "id": "area_under_curves",
+          "name": "Area Under Curves",
+          "aliases": [
+            "Area Under Curves"
+          ],
+          "weight": 1.0,
+          "classLevel": "12",
+          "noQuestions": true,
+          "topics": [
+            "Area Between Curves",
+            "Area Under Parametric Curves"
+          ]
+        },
+        {
+          "id": "differential_equations",
+          "name": "Differential Equations",
+          "aliases": [
+            "Differential Equations"
+          ],
+          "weight": 1.0,
+          "classLevel": "12",
+          "noQuestions": true,
+          "topics": [
+            "Order & Degree",
+            "Variable Separable",
+            "Homogeneous Equations",
+            "Linear Differential Equations"
+          ]
+        },
+        {
+          "id": "three_dimensional_geometry",
+          "name": "Three-Dimensional Geometry",
+          "aliases": [
+            "Three-Dimensional Geometry"
+          ],
+          "weight": 1.0,
+          "classLevel": "12",
+          "noQuestions": true,
+          "topics": [
+            "Direction Cosines",
+            "Line in Space",
+            "Plane in Space",
+            "Angle & Distance"
+          ]
+        },
+        {
+          "id": "statistics",
+          "name": "Statistics",
+          "aliases": [
+            "Statistics"
+          ],
+          "weight": 1.0,
+          "classLevel": "11",
+          "noQuestions": true,
+          "topics": [
+            "Measures of Central Tendency",
+            "Mean Deviation",
+            "Variance & Standard Deviation"
+          ]
+        },
+        {
+          "id": "probability",
+          "name": "Probability",
+          "aliases": [
+            "Probability"
+          ],
+          "weight": 1.0,
+          "classLevel": "12",
+          "noQuestions": true,
+          "topics": [
+            "Conditional Probability",
+            "Bayes Theorem",
+            "Random Variables",
+            "Binomial Distribution"
+          ]
+        },
+        {
+          "id": "vectors",
+          "name": "Vectors",
+          "aliases": [
+            "Vectors"
+          ],
+          "weight": 1.0,
+          "classLevel": "12",
+          "noQuestions": true,
+          "topics": [
+            "Vector Algebra",
+            "Dot Product",
+            "Cross Product",
+            "Scalar Triple Product"
           ]
         }
       ]

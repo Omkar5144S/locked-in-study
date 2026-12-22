@@ -204,10 +204,14 @@ class StudentContextRepository(
 
         val syllabus = runCatching {
             container?.syllabusRepository?.let { repo ->
-                val summary = repo.getCompletion()
-                val chapters = repo.getChapters("")
+                val classConfig = ClassLevelFilter.readConfig(ctx)
+                val classFilter: (app.omkar.lockedin.data.db.SyllabusChapterEntity) -> Boolean =
+                    { ClassLevelFilter.isVisible(it.classLevel, classConfig) }
+                val summary = repo.getCompletion(chapterFilter = classFilter)
                 val nextId = summary.uncoveredChapterIds.firstOrNull()
-                val allChapters = repo.getSubjects().flatMap { s -> repo.getChapters(s.id).map { s.name to it } }
+                val allChapters = repo.getSubjects().flatMap { s ->
+                    repo.getChapters(s.id).filter(classFilter).map { s.name to it }
+                }
                 val next = allChapters.firstOrNull { it.second.id == nextId }
                 StudentContextLogic.SyllabusCompletion(
                     percent = summary.masteryPercent.toInt(),

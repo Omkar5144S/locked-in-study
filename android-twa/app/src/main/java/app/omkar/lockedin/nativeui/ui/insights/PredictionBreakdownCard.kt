@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.Application as LockedInApplication
 import app.omkar.lockedin.nativeui.data.PyqBankLogic
+import app.omkar.lockedin.nativeui.data.ClassLevelFilter
 import app.omkar.lockedin.nativeui.data.PyqBankStore
 import app.omkar.lockedin.nativeui.data.ReadinessPredictor
 import app.omkar.lockedin.nativeui.data.ReadinessReport
@@ -73,10 +74,14 @@ fun PredictionBreakdownSection(
         report = withContext(Dispatchers.IO) {
             runCatching {
                 val container = app.getContainer()
+                val classConfig = ClassLevelFilter.readConfig(context)
                 val subjects = container.syllabusRepository.getSubjects()
                 val chapters = subjects.flatMap { container.syllabusRepository.getChapters(it.id) }
+                    .filter { ClassLevelFilter.isVisible(it.classLevel, classConfig) }
                 val aliases = container.syllabusRepository.getAliases()
-                val questions = PyqBankStore.loadBundled(context)
+                val questions = ClassLevelFilter.filterQuestions(
+                    PyqBankStore.loadBundled(context), classConfig
+                )
                 val repoAcc = PyqBankLogic.chapterAccuracyFromRepo(container.pyqAttemptRepository, questions)
                 val acc = repoAcc.ifEmpty { PyqBankLogic.chapterAccuracy(questions, PyqBankStore.getStats(context)) }
                 ReadinessPredictor.compute(subjects, chapters, aliases, acc)

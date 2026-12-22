@@ -131,7 +131,11 @@ fun CbtScreen(
             val prefs = context.getSharedPreferences("lockedin_prefs", Context.MODE_PRIVATE)
             val stream = AcademicStreams.getSelectedStream(prefs)
             val defaultBp = initialBlueprint ?: CbtBlueprintId.defaultForStream(stream.id)
-            val questions = runCatching { PyqBankStore.loadBundled(context) }.getOrDefault(emptyList())
+            val classConfig = app.omkar.lockedin.nativeui.data.ClassLevelFilter.readConfig(context)
+            val questions = app.omkar.lockedin.nativeui.data.ClassLevelFilter.filterQuestions(
+                runCatching { PyqBankStore.loadBundled(context) }.getOrDefault(emptyList()),
+                classConfig
+            )
             val active = CbtSessionStore.loadActiveSession(context)
             val hist = CbtSessionStore.loadHistory(context)
             QuadData(defaultBp, questions, active, hist)

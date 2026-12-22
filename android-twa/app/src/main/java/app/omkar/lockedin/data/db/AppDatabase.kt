@@ -35,7 +35,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DefinitionEntity::class,
         LectureRecordingEntity::class
     ],
-    version = 13,
+    version = 14,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -302,6 +302,21 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v13 -> v14: Milestone V adds classLevel to syllabus_chapters and backfills JEE/NEET. */
+        val MIGRATION_13_14: Migration = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `syllabus_chapters` ADD COLUMN `classLevel` TEXT NOT NULL DEFAULT 'both'"
+                )
+                for ((id, level) in app.omkar.lockedin.data.ChapterClassCatalog.ID_CLASS_LEVEL) {
+                    db.execSQL(
+                        "UPDATE `syllabus_chapters` SET `classLevel` = ? WHERE `id` = ?",
+                        arrayOf(level, id)
+                    )
+                }
+            }
+        }
+
         fun build(context: Context, name: String = DB_NAME): AppDatabase {
             // Milestone D10: Room deletes corrupt files itself, so detect a bad
             // header first and record the recovery notice before reopening.
@@ -335,7 +350,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_9_10,
                     MIGRATION_10_11,
                     MIGRATION_11_12,
-                    MIGRATION_12_13
+                    MIGRATION_12_13,
+                    MIGRATION_13_14
                 )
                 .build()
             // Room opens lazily; force it so corruption is caught by the wrapper, not a later query.

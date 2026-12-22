@@ -116,7 +116,11 @@ fun ConstellationScreen(
 
     LaunchedEffect(Unit) {
         val built = withContext(Dispatchers.IO) {
-            val questions = runCatching { PyqBankStore.loadBundled(context) }.getOrDefault(emptyList())
+            val classConfig = app.omkar.lockedin.nativeui.data.ClassLevelFilter.readConfig(context)
+            val questions = app.omkar.lockedin.nativeui.data.ClassLevelFilter.filterQuestions(
+                runCatching { PyqBankStore.loadBundled(context) }.getOrDefault(emptyList()),
+                classConfig
+            )
             val stats = PyqBankStore.getStats(context)
             val mistakes = runCatching { StudyHistoryStore.getAllFlaggedMistakes(context).mistakes }.getOrDefault(emptyList())
             val cards = runCatching { RevisionDeckStore.loadAllDecks(context).flatMap { it.cards } }.getOrDefault(emptyList())

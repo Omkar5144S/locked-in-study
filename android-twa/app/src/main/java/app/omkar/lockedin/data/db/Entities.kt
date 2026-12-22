@@ -80,7 +80,9 @@ data class SyllabusChapterEntity(
     val name: String,
     val normalizedName: String,
     val weight: Float,
-    val order: Int
+    val order: Int,
+    @androidx.room.ColumnInfo(defaultValue = "both")
+    val classLevel: String = "both"
 )
 
 @Entity(tableName = "syllabus_topics")

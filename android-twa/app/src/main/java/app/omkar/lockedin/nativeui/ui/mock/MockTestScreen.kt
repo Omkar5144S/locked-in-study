@@ -71,6 +71,9 @@ import app.omkar.lockedin.data.db.MockTestEntity
 import app.omkar.lockedin.nativeui.ai.AiRestClient
 import app.omkar.lockedin.nativeui.ai.ByokVault
 import app.omkar.lockedin.nativeui.data.AiMockGenerator
+import app.omkar.lockedin.nativeui.data.ClassLevelFilter
+import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
+import app.omkar.lockedin.nativeui.data.PetMood
 import app.omkar.lockedin.nativeui.data.AiMockRequest
 import app.omkar.lockedin.nativeui.data.MockGradeResult
 import app.omkar.lockedin.nativeui.data.MockTestConfig
@@ -199,7 +202,11 @@ fun MockTestScreen(
 
     LaunchedEffect(Unit) {
         allQuestions = withContext(Dispatchers.IO) {
-            runCatching { PyqBankStore.loadBundled(context) }.getOrDefault(emptyList())
+            val classConfig = ClassLevelFilter.readConfig(context)
+            ClassLevelFilter.filterQuestions(
+                runCatching { PyqBankStore.loadBundled(context) }.getOrDefault(emptyList()),
+                classConfig
+            )
         }
     }
 
@@ -273,6 +280,7 @@ fun MockTestScreen(
                 }
             }
             gradeResult = graded
+            EconomyAndPetStore.setPetMood(PetMood.PROUD)
             isSubmitting = false
             phase = MockPhase.RESULT
         }

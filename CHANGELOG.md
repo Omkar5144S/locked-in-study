@@ -1,3 +1,12 @@
+## [3.2.12] — 2026-12-22 (versionCode 299) — Milestone V (Class Levels, Full JEE Syllabus, Mascot Moods, Migration Hardening)
+
+### Added
+- **V1 — Class level on syllabus chapters**: `SyllabusChapterEntity.classLevel` (`11`, `12`, or `both`), Room `MIGRATION_13_14` (`ALTER TABLE` + 183-id backfill), schema `14.json`, and sync round-trip support in `SyncRoomBridge`. `ChapterClassCatalog` is generated from the bundled JEE/NEET assets and keeps filters + backfill in sync.
+- **V2 — Class selector & filtering**: Profile now has a Class 11 / Class 12 selector and optional Coaching/Batch (40 chars max), stored as `user_class_level` / `user_coaching_batch` and synced along with `show_all_classes`. Settings → Study adds a "Show all classes" switch. Chapter filtering applies to PYQ Browse, CBT chapter filter, Focus Today/syllabus, StudentContext, Constellation, Concept of the Day, Formula Bank, Mock Test picker, Prediction breakdown and Study Journal. New users default to Class 11; existing users infer from `student_exam_target`.
+- **V3 — Full JEE Main syllabus**: `jee_main.json` expanded from 48 to 99 chapters (33 per subject) while preserving all existing chapter ids/names/aliases; the 51 new chapters are marked `"noQuestions": true` and selected by class. NEET syllabus (135 chapters) now carries `classLevel` for every chapter. PYQ Browse lists no-question chapters with a "No PYQs yet — upload via Photo→Question" hint.
+- **V4 — Expressive mascot moods**: `PetMood` adds `EXCITED`, `THINKING`, `PROUD` with labels; `ArlunaCanvasPet` renders mood-specific glow/expressions with 200ms transitions (reduced-motion safe). Wired XP/focus/PYQ/review/doubt rewards → `EXCITED`, AI doubt streaming → `THINKING`, streak milestones/session completion/mock submission → `PROUD`, all auto-settling to `IDLE`. Deleted dead `RoamingCompanionMascot.kt` (no callers).
+- **V5 — StorageMigrator hardening**: Replaced `runCatching` around v2 migration in both `migrate()` paths with `try/catch (Exception)` so fatal `Error`s are not silently swallowed; `StorageMigratorV2Test` passes standalone 5 consecutive runs.
+
 ## [3.2.11] — 2026-12-22 (versionCode 298) — Milestone U (Auto-Update Check, Settings Sections, Mascot Polish, T Recommendations)
 
 ### Added

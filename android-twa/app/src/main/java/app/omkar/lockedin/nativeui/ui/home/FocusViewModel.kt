@@ -296,7 +296,9 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     private val todayPrefKeys = setOf(
         KEY_STREAK_DAYS, KEY_TODAY_MINUTES, KEY_TODAY_DATE, KEY_LAST_STREAK_DATE,
         KEY_CUSTOM_MINUTES, KEY_SUBJECT_TAG, KEY_STRICT_MODE, KEY_STUDENT_INITIALS,
-        KEY_STUDENT_TARGET, KEY_FLOATING_HUD_ENABLED
+        KEY_STUDENT_TARGET, KEY_FLOATING_HUD_ENABLED,
+        app.omkar.lockedin.nativeui.data.ClassLevelFilter.KEY_USER_CLASS,
+        app.omkar.lockedin.nativeui.data.ClassLevelFilter.KEY_SHOW_ALL
     )
     private val todayPrefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == null || key in todayPrefKeys) refreshToday()
@@ -507,9 +509,13 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 val daysToExam = ExamCountdownLogic.daysUntilExam(examKey, todayString())
                 val dueCards = RevisionDeckStore.loadAllDecks(ctx)
                     .sumOf { deck -> ReviewScheduler.dueCards(deck.cards).size }
-                val questions = PyqBankStore.loadBundled(ctx) +
-                    PyqBankStore.loadImported(ctx) +
-                    PyqBankStore.loadCachedCustom(ctx)
+                val classConfig = app.omkar.lockedin.nativeui.data.ClassLevelFilter.readConfig(ctx)
+                val questions = app.omkar.lockedin.nativeui.data.ClassLevelFilter.filterQuestions(
+                    PyqBankStore.loadBundled(ctx) +
+                        PyqBankStore.loadImported(ctx) +
+                        PyqBankStore.loadCachedCustom(ctx),
+                    classConfig
+                )
                 // Phase 2: prefer Room chapter_stats; fall back to legacy stats_json
                 // when Room has no migrated or recorded attempts yet.
                 val repoAccuracies = runCatching {
@@ -586,8 +592,11 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                     if (repo == null) null else {
                         val subjects = repo.getSubjects()
                         val chapters = subjects.flatMap { repo.getChapters(it.id) }
+                            .filter { app.omkar.lockedin.nativeui.data.ClassLevelFilter.isVisible(it.classLevel, classConfig) }
                         val aliases = repo.getAliases()
-                        val completion = repo.getCompletion()
+                        val completion = repo.getCompletion(
+                            chapterFilter = { app.omkar.lockedin.nativeui.data.ClassLevelFilter.isVisible(it.classLevel, classConfig) }
+                        )
                         val next = PyqBankLogic.weakestUncoveredChapters(accuracies, chapters, aliases, 1).firstOrNull()
                         val subject = subjects.firstOrNull { it.id == next?.subjectId }?.name
                         val readiness = ReadinessPredictor.compute(subjects, chapters, aliases, accuracies)

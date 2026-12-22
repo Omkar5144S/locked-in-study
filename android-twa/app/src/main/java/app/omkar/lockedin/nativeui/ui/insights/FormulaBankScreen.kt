@@ -56,7 +56,13 @@ fun FormulaBankScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
-    val filtered = remember(entries, query) { FormulaBankLogic.search(entries, query) }
+    val classConfig = remember(context) { app.omkar.lockedin.nativeui.data.ClassLevelFilter.readConfig(context) }
+    val scopedEntries = remember(entries, classConfig) {
+        entries.filter {
+            app.omkar.lockedin.nativeui.data.ClassLevelFilter.isChapterVisible(it.subject, it.chapter, classConfig)
+        }
+    }
+    val filtered = remember(scopedEntries, query) { FormulaBankLogic.search(scopedEntries, query) }
     val grouped = remember(filtered) { FormulaBankLogic.groupBySubject(filtered) }
 
     Column(

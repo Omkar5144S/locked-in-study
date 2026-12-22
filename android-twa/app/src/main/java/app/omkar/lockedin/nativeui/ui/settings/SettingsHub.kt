@@ -90,6 +90,7 @@ import app.omkar.lockedin.nativeui.data.FocusGoalLogic
 import app.omkar.lockedin.nativeui.data.SigningSha1Helper
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.data.db.SyllabusSubjectEntity
+import app.omkar.lockedin.data.ChapterClassCatalog
 import app.omkar.lockedin.data.db.SyllabusChapterEntity
 import app.omkar.lockedin.data.db.SyllabusTopicEntity
 import app.omkar.lockedin.data.db.ChapterAliasEntity
@@ -197,6 +198,9 @@ fun SettingsHub(
         app.omkar.lockedin.nativeui.ai.AiKeyStore(context).activeProvider() != null
     }
     var syllabusImported by remember { mutableStateOf(false) }
+    var showAllClasses by remember {
+        mutableStateOf(app.omkar.lockedin.nativeui.data.ClassLevelFilter.showAllClasses(context))
+    }
     LaunchedEffect(context) {
         syllabusImported = withContext(Dispatchers.IO) {
             context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
@@ -302,9 +306,19 @@ fun SettingsHub(
                 SettingsRowDivider(palette)
                 SettingsRow(
                     "Syllabus",
-                    if (syllabusImported) "JEE Main syllabus (48 chapters)" else "Import JEE Main syllabus",
+                    if (syllabusImported) "JEE Main syllabus (99 chapters)" else "Import JEE Main syllabus",
                     Icons.Rounded.Book,
                     onClick = { showSyllabusDialog = true }
+                )
+                SettingsRowDivider(palette)
+                SettingsSwitchRow(
+                    title = "Show all classes",
+                    summary = "Show Class 11 and Class 12 chapters together",
+                    checked = showAllClasses,
+                    onCheckedChange = { enabled ->
+                        showAllClasses = enabled
+                        app.omkar.lockedin.nativeui.data.ClassLevelFilter.setShowAllClasses(context, enabled)
+                    }
                 )
                 SettingsRowDivider(palette)
                 SettingsRow(
@@ -504,7 +518,7 @@ fun SettingsHub(
         GlassAlertDialog(
             onDismissRequest = { showSyllabusDialog = false },
             title = { Text("Syllabus") },
-            text = { Text(if (syllabusImported) "Syllabus: JEE Main (48 chapters)" else "Import the bundled JEE Main syllabus.") },
+            text = { Text(if (syllabusImported) "Syllabus: JEE Main (99 chapters)" else "Import the bundled JEE Main syllabus.") },
             confirmButton = {
                 GlassDialogButton(if (syllabusImported) "Re-import" else "Import JEE Main syllabus") {
                     scope.launch {
@@ -524,7 +538,10 @@ fun SettingsHub(
                                     val chapters = s.getJSONArray("chapters")
                                     for (ci in 0 until chapters.length()) {
                                         val c = chapters.getJSONObject(ci); val cid = c.getString("id")
-                                        chapterRows += SyllabusChapterEntity(cid, sid, c.getString("name"), cid, c.getDouble("weight").toFloat(), ci)
+                                        val classLevel = c.optString("classLevel", "").ifBlank {
+                                            ChapterClassCatalog.classLevelForId(cid)
+                                        }
+                                        chapterRows += SyllabusChapterEntity(cid, sid, c.getString("name"), cid, c.getDouble("weight").toFloat(), ci, classLevel)
                                         val topics = c.getJSONArray("topics")
                                         for (ti in 0 until topics.length()) topicRows += SyllabusTopicEntity("${cid}_$ti", cid, topics.getString(ti), ti)
                                         val aliases = c.getJSONArray("aliases")
@@ -545,7 +562,7 @@ fun SettingsHub(
                                 runCatching { app.getContainer().studentContextRepository.refresh(force = true) }
                             }
                         }
-                        if (result.isSuccess) { syllabusImported = true; syllabusMessage = "JEE Main syllabus imported (48 chapters)" }
+                        if (result.isSuccess) { syllabusImported = true; syllabusMessage = "JEE Main syllabus imported (99 chapters)" }
                         else syllabusMessage = "Could not import syllabus: ${result.exceptionOrNull()?.localizedMessage ?: "unknown error"}"
                     }
                 }

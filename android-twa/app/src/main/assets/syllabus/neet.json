@@ -15,7 +15,8 @@
           "weight": 1.0,
           "topics": [
             "Physical World"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "units_measurements",
@@ -26,7 +27,8 @@
           "weight": 1.0,
           "topics": [
             "Units & Measurements"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "motion_in_a_straight_line",
@@ -37,7 +39,8 @@
           "weight": 1.0,
           "topics": [
             "Motion in a Straight Line"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "motion_in_a_plane",
@@ -48,7 +51,8 @@
           "weight": 1.0,
           "topics": [
             "Motion in a Plane"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "laws_of_motion",
@@ -59,7 +63,8 @@
           "weight": 1.0,
           "topics": [
             "Laws of Motion"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "work_energy_power",
@@ -70,7 +75,8 @@
           "weight": 1.0,
           "topics": [
             "Work, Energy & Power"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "system_of_particles_rotational_motion",
@@ -81,7 +87,8 @@
           "weight": 1.0,
           "topics": [
             "System of Particles & Rotational Motion"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "gravitation",
@@ -92,7 +99,8 @@
           "weight": 1.0,
           "topics": [
             "Gravitation"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "mechanical_properties_of_solids",
@@ -103,7 +111,8 @@
           "weight": 1.0,
           "topics": [
             "Mechanical Properties of Solids"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "mechanical_properties_of_fluids",
@@ -114,7 +123,8 @@
           "weight": 1.0,
           "topics": [
             "Mechanical Properties of Fluids"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "thermal_properties_of_matter",
@@ -125,7 +135,8 @@
           "weight": 1.0,
           "topics": [
             "Thermal Properties of Matter"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "thermodynamics_physics",
@@ -136,7 +147,8 @@
           "weight": 1.0,
           "topics": [
             "Thermodynamics (Physics)"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "kinetic_theory_of_gases",
@@ -147,7 +159,8 @@
           "weight": 1.0,
           "topics": [
             "Kinetic Theory of Gases"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "oscillations",
@@ -158,7 +171,8 @@
           "weight": 1.0,
           "topics": [
             "Oscillations"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "waves",
@@ -169,18 +183,21 @@
           "weight": 1.0,
           "topics": [
             "Waves"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "electric_charges_fields",
           "name": "Electric Charges & Fields",
           "aliases": [
-            "Electric Charges & Fields"
+            "Electric Charges & Fields",
+            "Electrostatics & Fields"
           ],
           "weight": 1.0,
           "topics": [
             "Electric Charges & Fields"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "electrostatic_potential_capacitance",
@@ -191,7 +208,8 @@
           "weight": 1.0,
           "topics": [
             "Electrostatic Potential & Capacitance"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "current_electricity",
@@ -202,7 +220,8 @@
           "weight": 1.0,
           "topics": [
             "Current Electricity"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "moving_charges_magnetism",
@@ -213,7 +232,8 @@
           "weight": 1.0,
           "topics": [
             "Moving Charges & Magnetism"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "magnetism_matter",
@@ -224,7 +244,8 @@
           "weight": 1.0,
           "topics": [
             "Magnetism & Matter"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "electromagnetic_induction",
@@ -235,7 +256,8 @@
           "weight": 1.0,
           "topics": [
             "Electromagnetic Induction"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "alternating_current",
@@ -246,7 +268,8 @@
           "weight": 1.0,
           "topics": [
             "Alternating Current"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "electromagnetic_waves",
@@ -257,7 +280,8 @@
           "weight": 1.0,
           "topics": [
             "Electromagnetic Waves"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "ray_optics_optical_instruments",
@@ -268,7 +292,8 @@
           "weight": 1.0,
           "topics": [
             "Ray Optics & Optical Instruments"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "wave_optics",
@@ -279,7 +304,8 @@
           "weight": 1.0,
           "topics": [
             "Wave Optics"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "dual_nature_of_radiation_matter",
@@ -290,7 +316,8 @@
           "weight": 1.0,
           "topics": [
             "Dual Nature of Radiation & Matter"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "atoms",
@@ -301,7 +328,8 @@
           "weight": 1.0,
           "topics": [
             "Atoms"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "nuclei",
@@ -312,7 +340,8 @@
           "weight": 1.0,
           "topics": [
             "Nuclei"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "semiconductor_electronics",
@@ -323,7 +352,8 @@
           "weight": 1.0,
           "topics": [
             "Semiconductor Electronics"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "communication_systems",
@@ -334,7 +364,8 @@
           "weight": 1.0,
           "topics": [
             "Communication Systems"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "vectors_kinematics_review",
@@ -345,7 +376,8 @@
           "weight": 1.0,
           "topics": [
             "Vectors & Kinematics Review"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "projectile_relative_motion",
@@ -356,7 +388,8 @@
           "weight": 1.0,
           "topics": [
             "Projectile & Relative Motion"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "friction_circular_motion",
@@ -367,7 +400,8 @@
           "weight": 1.0,
           "topics": [
             "Friction & Circular Motion"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "centre_of_mass_collisions",
@@ -378,7 +412,8 @@
           "weight": 1.0,
           "topics": [
             "Centre of Mass & Collisions"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "torque_angular_momentum",
@@ -389,7 +424,8 @@
           "weight": 1.0,
           "topics": [
             "Torque & Angular Momentum"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "simple_harmonic_motion",
@@ -400,7 +436,8 @@
           "weight": 1.0,
           "topics": [
             "Simple Harmonic Motion"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "doppler_effect_sound_waves",
@@ -411,7 +448,8 @@
           "weight": 1.0,
           "topics": [
             "Doppler Effect & Sound Waves"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "heat_transfer_calorimetry",
@@ -422,7 +460,8 @@
           "weight": 1.0,
           "topics": [
             "Heat Transfer & Calorimetry"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "fluid_dynamics_bernoulli",
@@ -433,7 +472,8 @@
           "weight": 1.0,
           "topics": [
             "Fluid Dynamics & Bernoulli"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "gauss_law_electric_dipole",
@@ -444,7 +484,8 @@
           "weight": 1.0,
           "topics": [
             "Gauss Law & Electric Dipole"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "kirchhoff_laws_circuits",
@@ -455,7 +496,8 @@
           "weight": 1.0,
           "topics": [
             "Kirchhoff Laws & Circuits"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "lorentz_force_biot_savart",
@@ -466,7 +508,8 @@
           "weight": 1.0,
           "topics": [
             "Lorentz Force & Biot-Savart"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "lcr_circuits_resonance",
@@ -477,7 +520,8 @@
           "weight": 1.0,
           "topics": [
             "LCR Circuits & Resonance"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "mirror_lens_formula",
@@ -488,7 +532,8 @@
           "weight": 1.0,
           "topics": [
             "Mirror & Lens Formula"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "logic_gates_diodes",
@@ -499,7 +544,8 @@
           "weight": 1.0,
           "topics": [
             "Logic Gates & Diodes"
-          ]
+          ],
+          "classLevel": "12"
         }
       ]
     },
@@ -516,7 +562,8 @@
           "weight": 1.0,
           "topics": [
             "Some Basic Concepts of Chemistry"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "structure_of_atom",
@@ -527,7 +574,8 @@
           "weight": 1.0,
           "topics": [
             "Structure of Atom"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "classification_of_elements_periodicity",
@@ -538,7 +586,8 @@
           "weight": 1.0,
           "topics": [
             "Classification of Elements & Periodicity"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "chemical_bonding_molecular_structure",
@@ -549,7 +598,8 @@
           "weight": 1.0,
           "topics": [
             "Chemical Bonding & Molecular Structure"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "states_of_matter",
@@ -560,7 +610,8 @@
           "weight": 1.0,
           "topics": [
             "States of Matter"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "chemical_thermodynamics",
@@ -571,7 +622,8 @@
           "weight": 1.0,
           "topics": [
             "Chemical Thermodynamics"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "chemical_equilibrium",
@@ -582,7 +634,8 @@
           "weight": 1.0,
           "topics": [
             "Chemical Equilibrium"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "ionic_equilibrium",
@@ -593,7 +646,8 @@
           "weight": 1.0,
           "topics": [
             "Ionic Equilibrium"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "redox_reactions",
@@ -604,7 +658,8 @@
           "weight": 1.0,
           "topics": [
             "Redox Reactions"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "hydrogen",
@@ -615,7 +670,8 @@
           "weight": 1.0,
           "topics": [
             "Hydrogen"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "s_block_elements",
@@ -626,7 +682,8 @@
           "weight": 1.0,
           "topics": [
             "s-Block Elements"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "p_block_elements_class_11",
@@ -637,7 +694,8 @@
           "weight": 1.0,
           "topics": [
             "p-Block Elements (Class 11)"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "organic_chemistry_basic_principles",
@@ -648,7 +706,8 @@
           "weight": 1.0,
           "topics": [
             "Organic Chemistry: Basic Principles"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "hydrocarbons",
@@ -659,7 +718,8 @@
           "weight": 1.0,
           "topics": [
             "Hydrocarbons"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "environmental_chemistry",
@@ -670,7 +730,8 @@
           "weight": 1.0,
           "topics": [
             "Environmental Chemistry"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "the_solid_state",
@@ -681,7 +742,8 @@
           "weight": 1.0,
           "topics": [
             "The Solid State"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "solutions",
@@ -692,7 +754,8 @@
           "weight": 1.0,
           "topics": [
             "Solutions"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "electrochemistry",
@@ -703,7 +766,8 @@
           "weight": 1.0,
           "topics": [
             "Electrochemistry"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "chemical_kinetics",
@@ -714,7 +778,8 @@
           "weight": 1.0,
           "topics": [
             "Chemical Kinetics"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "surface_chemistry",
@@ -725,7 +790,8 @@
           "weight": 1.0,
           "topics": [
             "Surface Chemistry"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "general_principles_of_isolation_of_elements",
@@ -736,7 +802,8 @@
           "weight": 1.0,
           "topics": [
             "General Principles of Isolation of Elements"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "p_block_elements_class_12",
@@ -747,7 +814,8 @@
           "weight": 1.0,
           "topics": [
             "p-Block Elements (Class 12)"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "d_and_f_block_elements",
@@ -758,7 +826,8 @@
           "weight": 1.0,
           "topics": [
             "d- and f-Block Elements"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "coordination_compounds",
@@ -769,7 +838,8 @@
           "weight": 1.0,
           "topics": [
             "Coordination Compounds"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "haloalkanes_haloarenes",
@@ -780,7 +850,8 @@
           "weight": 1.0,
           "topics": [
             "Haloalkanes & Haloarenes"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "alcohols_phenols_ethers",
@@ -791,7 +862,8 @@
           "weight": 1.0,
           "topics": [
             "Alcohols, Phenols & Ethers"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "aldehydes_ketones_carboxylic_acids",
@@ -802,7 +874,8 @@
           "weight": 1.0,
           "topics": [
             "Aldehydes, Ketones & Carboxylic Acids"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "amines",
@@ -813,7 +886,8 @@
           "weight": 1.0,
           "topics": [
             "Amines"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "biomolecules_chemistry",
@@ -824,7 +898,8 @@
           "weight": 1.0,
           "topics": [
             "Biomolecules (Chemistry)"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "polymers",
@@ -835,7 +910,8 @@
           "weight": 1.0,
           "topics": [
             "Polymers"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "chemistry_in_everyday_life",
@@ -846,7 +922,8 @@
           "weight": 1.0,
           "topics": [
             "Chemistry in Everyday Life"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "mole_concept_stoichiometry",
@@ -857,7 +934,8 @@
           "weight": 1.0,
           "topics": [
             "Mole Concept & Stoichiometry"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "quantum_numbers_orbitals",
@@ -868,7 +946,8 @@
           "weight": 1.0,
           "topics": [
             "Quantum Numbers & Orbitals"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "vsepr_hybridisation",
@@ -879,7 +958,8 @@
           "weight": 1.0,
           "topics": [
             "VSEPR & Hybridisation"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "entropy_gibbs_free_energy",
@@ -890,7 +970,8 @@
           "weight": 1.0,
           "topics": [
             "Entropy & Gibbs Free Energy"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "buffer_solutions_solubility_product",
@@ -901,7 +982,8 @@
           "weight": 1.0,
           "topics": [
             "Buffer Solutions & Solubility Product"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "isomerism_stereochemistry",
@@ -912,7 +994,8 @@
           "weight": 1.0,
           "topics": [
             "Isomerism & Stereochemistry"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "reaction_mechanisms_goc",
@@ -923,7 +1006,8 @@
           "weight": 1.0,
           "topics": [
             "Reaction Mechanisms & GOC"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "alkanes_alkenes_alkynes",
@@ -934,7 +1018,8 @@
           "weight": 1.0,
           "topics": [
             "Alkanes, Alkenes & Alkynes"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "aromatic_compounds_benzene",
@@ -945,7 +1030,8 @@
           "weight": 1.0,
           "topics": [
             "Aromatic Compounds & Benzene"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "colligative_properties_raoult_law",
@@ -956,7 +1042,8 @@
           "weight": 1.0,
           "topics": [
             "Colligative Properties & Raoult Law"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "nernst_equation_faraday_laws",
@@ -967,7 +1054,8 @@
           "weight": 1.0,
           "topics": [
             "Nernst Equation & Faraday Laws"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "order_molecularity",
@@ -978,7 +1066,8 @@
           "weight": 1.0,
           "topics": [
             "Order & Molecularity"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "crystal_field_theory",
@@ -989,7 +1078,8 @@
           "weight": 1.0,
           "topics": [
             "Crystal Field Theory"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "named_organic_reactions",
@@ -1000,7 +1090,8 @@
           "weight": 1.0,
           "topics": [
             "Named Organic Reactions"
-          ]
+          ],
+          "classLevel": "12"
         }
       ]
     },
@@ -1017,7 +1108,8 @@
           "weight": 1.0,
           "topics": [
             "The Living World"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "biological_classification",
@@ -1028,7 +1120,8 @@
           "weight": 1.0,
           "topics": [
             "Biological Classification"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "plant_kingdom",
@@ -1039,7 +1132,8 @@
           "weight": 1.0,
           "topics": [
             "Plant Kingdom"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "animal_kingdom",
@@ -1050,7 +1144,8 @@
           "weight": 1.0,
           "topics": [
             "Animal Kingdom"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "morphology_of_flowering_plants",
@@ -1061,7 +1156,8 @@
           "weight": 1.0,
           "topics": [
             "Morphology of Flowering Plants"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "anatomy_of_flowering_plants",
@@ -1072,7 +1168,8 @@
           "weight": 1.0,
           "topics": [
             "Anatomy of Flowering Plants"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "structural_organisation_in_animals",
@@ -1083,7 +1180,8 @@
           "weight": 1.0,
           "topics": [
             "Structural Organisation in Animals"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "cell_the_unit_of_life",
@@ -1094,7 +1192,8 @@
           "weight": 1.0,
           "topics": [
             "Cell: The Unit of Life"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "biomolecules_biology",
@@ -1105,7 +1204,8 @@
           "weight": 1.0,
           "topics": [
             "Biomolecules (Biology)"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "cell_cycle_cell_division",
@@ -1116,7 +1216,8 @@
           "weight": 1.0,
           "topics": [
             "Cell Cycle & Cell Division"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "transport_in_plants",
@@ -1127,7 +1228,8 @@
           "weight": 1.0,
           "topics": [
             "Transport in Plants"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "mineral_nutrition",
@@ -1138,7 +1240,8 @@
           "weight": 1.0,
           "topics": [
             "Mineral Nutrition"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "photosynthesis_in_higher_plants",
@@ -1149,7 +1252,8 @@
           "weight": 1.0,
           "topics": [
             "Photosynthesis in Higher Plants"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "respiration_in_plants",
@@ -1160,7 +1264,8 @@
           "weight": 1.0,
           "topics": [
             "Respiration in Plants"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "plant_growth_development",
@@ -1171,7 +1276,8 @@
           "weight": 1.0,
           "topics": [
             "Plant Growth & Development"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "digestion_absorption",
@@ -1182,7 +1288,8 @@
           "weight": 1.0,
           "topics": [
             "Digestion & Absorption"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "breathing_exchange_of_gases",
@@ -1193,7 +1300,8 @@
           "weight": 1.0,
           "topics": [
             "Breathing & Exchange of Gases"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "body_fluids_circulation",
@@ -1204,7 +1312,8 @@
           "weight": 1.0,
           "topics": [
             "Body Fluids & Circulation"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "excretory_products_elimination",
@@ -1215,7 +1324,8 @@
           "weight": 1.0,
           "topics": [
             "Excretory Products & Elimination"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "locomotion_movement",
@@ -1226,7 +1336,8 @@
           "weight": 1.0,
           "topics": [
             "Locomotion & Movement"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "neural_control_coordination",
@@ -1237,7 +1348,8 @@
           "weight": 1.0,
           "topics": [
             "Neural Control & Coordination"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "chemical_coordination_integration",
@@ -1248,7 +1360,8 @@
           "weight": 1.0,
           "topics": [
             "Chemical Coordination & Integration"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "reproduction_in_organisms",
@@ -1259,7 +1372,8 @@
           "weight": 1.0,
           "topics": [
             "Reproduction in Organisms"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "sexual_reproduction_in_flowering_plants",
@@ -1270,7 +1384,8 @@
           "weight": 1.0,
           "topics": [
             "Sexual Reproduction in Flowering Plants"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "human_reproduction",
@@ -1281,7 +1396,8 @@
           "weight": 1.0,
           "topics": [
             "Human Reproduction"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "reproductive_health",
@@ -1292,7 +1408,8 @@
           "weight": 1.0,
           "topics": [
             "Reproductive Health"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "principles_of_inheritance_variation",
@@ -1303,7 +1420,8 @@
           "weight": 1.0,
           "topics": [
             "Principles of Inheritance & Variation"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "molecular_basis_of_inheritance",
@@ -1314,7 +1432,8 @@
           "weight": 1.0,
           "topics": [
             "Molecular Basis of Inheritance"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "evolution",
@@ -1325,7 +1444,8 @@
           "weight": 1.0,
           "topics": [
             "Evolution"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "human_health_disease",
@@ -1336,7 +1456,8 @@
           "weight": 1.0,
           "topics": [
             "Human Health & Disease"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "strategies_for_enhancement_in_food_production",
@@ -1347,7 +1468,8 @@
           "weight": 1.0,
           "topics": [
             "Strategies for Enhancement in Food Production"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "microbes_in_human_welfare",
@@ -1358,7 +1480,8 @@
           "weight": 1.0,
           "topics": [
             "Microbes in Human Welfare"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "biotechnology_principles_processes",
@@ -1369,7 +1492,8 @@
           "weight": 1.0,
           "topics": [
             "Biotechnology: Principles & Processes"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "biotechnology_its_applications",
@@ -1380,7 +1504,8 @@
           "weight": 1.0,
           "topics": [
             "Biotechnology & Its Applications"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "organisms_populations",
@@ -1391,7 +1516,8 @@
           "weight": 1.0,
           "topics": [
             "Organisms & Populations"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "ecosystem",
@@ -1402,7 +1528,8 @@
           "weight": 1.0,
           "topics": [
             "Ecosystem"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "biodiversity_conservation",
@@ -1413,7 +1540,8 @@
           "weight": 1.0,
           "topics": [
             "Biodiversity & Conservation"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "environmental_issues",
@@ -1424,7 +1552,8 @@
           "weight": 1.0,
           "topics": [
             "Environmental Issues"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "dna_replication_transcription",
@@ -1435,7 +1564,8 @@
           "weight": 1.0,
           "topics": [
             "DNA Replication & Transcription"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "translation_genetic_code",
@@ -1446,7 +1576,8 @@
           "weight": 1.0,
           "topics": [
             "Translation & Genetic Code"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "mitosis_meiosis_mechanisms",
@@ -1457,7 +1588,8 @@
           "weight": 1.0,
           "topics": [
             "Mitosis & Meiosis Mechanisms"
-          ]
+          ],
+          "classLevel": "11"
         },
         {
           "id": "mendelian_genetics_punnett_squares",
@@ -1468,7 +1600,8 @@
           "weight": 1.0,
           "topics": [
             "Mendelian Genetics & Punnett Squares"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "biogeochemical_cycles",
@@ -1479,7 +1612,8 @@
           "weight": 1.0,
           "topics": [
             "Biogeochemical Cycles"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "immune_system_vaccines",
@@ -1490,7 +1624,8 @@
           "weight": 1.0,
           "topics": [
             "Immune System & Vaccines"
-          ]
+          ],
+          "classLevel": "12"
         },
         {
           "id": "human_endocrine_glands",
@@ -1501,7 +1636,8 @@
           "weight": 1.0,
           "topics": [
             "Human Endocrine Glands"
-          ]
+          ],
+          "classLevel": "11"
         }
       ]
     }

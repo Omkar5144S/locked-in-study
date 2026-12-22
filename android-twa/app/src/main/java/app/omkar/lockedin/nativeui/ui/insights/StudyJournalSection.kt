@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.Application as LockedInApplication
+import app.omkar.lockedin.nativeui.data.ClassLevelFilter
 import app.omkar.lockedin.nativeui.data.JournalDaySummary
 import app.omkar.lockedin.nativeui.data.RetentionLogic
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
@@ -65,7 +66,12 @@ fun StudyJournalSection(
                 val imported = context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, android.content.Context.MODE_PRIVATE)
                     .getBoolean("syllabus_imported_jee_main", false)
                 val syllabusPct = if (imported && container != null) {
-                    runCatching { container.syllabusRepository.getCompletion().masteryPercent }.getOrNull()
+                    val classConfig = ClassLevelFilter.readConfig(context)
+                    runCatching {
+                        container.syllabusRepository.getCompletion(
+                            chapterFilter = { ClassLevelFilter.isVisible(it.classLevel, classConfig) }
+                        ).masteryPercent
+                    }.getOrNull()
                 } else null
                 val streak = context.getSharedPreferences(FocusViewModel.PREFS_NAME, android.content.Context.MODE_PRIVATE)
                     .getInt("streak_days", 0)

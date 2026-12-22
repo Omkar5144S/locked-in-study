@@ -228,8 +228,13 @@ class SyllabusRepository(
         app.omkar.lockedin.nativeui.data.ChapterNormalizer.replaceAliases(it)
     }
 
-    suspend fun getCompletion(subjectId: String? = null): CompletionSummary {
-        val chapters = chapterDao.getAll().filter { subjectId == null || it.subjectId == subjectId }
+    suspend fun getCompletion(
+        subjectId: String? = null,
+        chapterFilter: ((SyllabusChapterEntity) -> Boolean)? = null
+    ): CompletionSummary {
+        val chapters = chapterDao.getAll()
+            .filter { subjectId == null || it.subjectId == subjectId }
+            .filter { chapterFilter?.invoke(it) ?: true }
         val aliases = aliasDao.getAll()
         val stats = chapterStatsDao.getAll().filter { it.totalCount > 0 }
         val coveredIds = aliases.filter { alias ->

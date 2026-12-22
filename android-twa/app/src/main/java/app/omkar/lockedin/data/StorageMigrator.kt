@@ -87,12 +87,14 @@ object StorageMigrator {
                 Log.i(TAG, "already migrated")
                 var v2Rows = 0
                 var v2Skipped = false
-                runCatching { migrateV2(appContext, database, questions) }
-                    .onSuccess {
-                        v2Rows = it.rows
-                        v2Skipped = it.skippedAlreadyDone
-                    }
-                    .onFailure { Log.e(TAG, "Migration v2 failed", it) }
+                // Do not swallow fatal Errors (e.g. missing native libs) — only recoverable Exceptions.
+                try {
+                    val v2 = migrateV2(appContext, database, questions)
+                    v2Rows = v2.rows
+                    v2Skipped = v2.skippedAlreadyDone
+                } catch (e: Exception) {
+                    Log.e(TAG, "Migration v2 failed", e)
+                }
                 return@withContext MigrationReport(
                     skippedAlreadyDone = true,
                     chapterStatsRows = v2Rows,
@@ -180,12 +182,14 @@ object StorageMigrator {
 
             var v2Rows = 0
             var v2Skipped = false
-            runCatching { migrateV2(appContext, database, questions) }
-                .onSuccess {
-                    v2Rows = it.rows
-                    v2Skipped = it.skippedAlreadyDone
-                }
-                .onFailure { Log.e(TAG, "Migration v2 failed", it) }
+            // Do not swallow fatal Errors — only recoverable Exceptions.
+            try {
+                val v2 = migrateV2(appContext, database, questions)
+                v2Rows = v2.rows
+                v2Skipped = v2.skippedAlreadyDone
+            } catch (e: Exception) {
+                Log.e(TAG, "Migration v2 failed", e)
+            }
 
             Log.i(
                 TAG,

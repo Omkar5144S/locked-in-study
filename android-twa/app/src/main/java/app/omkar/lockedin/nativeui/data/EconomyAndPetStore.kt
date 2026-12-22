@@ -60,7 +60,10 @@ enum class PetMood(val label: String) {
     STUDYING("Locked In"),
     CELEBRATING("Hyped!"),
     SLEEPING("Resting"),
-    SAD("Down")
+    SAD("Down"),
+    EXCITED("Excited!"),
+    THINKING("Thinking…"),
+    PROUD("Proud")
 }
 
 enum class PetEvolutionTier(
@@ -607,6 +610,7 @@ object EconomyAndPetStore {
         }
         DailyQuestStore.recordFocusMinutes(context, focusMinutes)
         if (awarded > 0) {
+            setPetMood(PetMood.EXCITED)
             app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playCoinAward(context)
         }
         return awarded
@@ -621,6 +625,7 @@ object EconomyAndPetStore {
         }
         DailyQuestStore.recordReviewCards(context, cardsReviewed)
         if (coins > 0) {
+            setPetMood(PetMood.EXCITED)
             app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playCoinAward(context)
         }
         return coins
@@ -635,6 +640,7 @@ object EconomyAndPetStore {
         }
         DailyQuestStore.recordPyqSolved(context, answeredCount)
         if (coins > 0) {
+            setPetMood(PetMood.EXCITED)
             app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playCoinAward(context)
         }
         return coins
@@ -654,6 +660,7 @@ object EconomyAndPetStore {
         val milestone = DailyQuestEngine.newlyReachedMilestone(streakDays, claimed) ?: return null
         if (!DailyQuestStore.markMilestoneClaimed(context, milestone)) return null
         ledger.update { EconomyLogic.applyStreakMilestoneReward(it, milestone) }
+        setPetMood(PetMood.PROUD)
         app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playStreakMilestone(context)
         return milestone
     }
@@ -661,18 +668,20 @@ object EconomyAndPetStore {
     fun awardSessionCompletionBonus(context: Context) {
         init(context)
         ledger.update { EconomyLogic.applyCompletionBonus(it) }
+        setPetMood(PetMood.PROUD)
         app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playCoinAward(context)
     }
 
     fun awardDoubtSolved(context: Context): Int {
         init(context)
         val earnedCoins = 10
-        ledger.update { cur ->
+        ledger.updateWithResult { cur ->
             cur.copy(
                 coins = cur.coins + earnedCoins,
                 totalXp = cur.totalXp + 15,
-                petXp = cur.petXp + 10
-            )
+                petXp = cur.petXp + 10,
+                petMoodRaw = PetMood.EXCITED
+            ) to earnedCoins
         }
         app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playCoinAward(context)
         return earnedCoins

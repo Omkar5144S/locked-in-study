@@ -1310,10 +1310,15 @@ private fun ConceptOfTheDayCard(
     LaunchedEffect(dateKey, dismissed, hasByokKey) {
         if (dismissed) return@LaunchedEffect
         val loaded = withContext(Dispatchers.IO) {
-            val cached = ConceptOfTheDay.loadCached(prefs, dateKey)
+            val classConfig = app.omkar.lockedin.nativeui.data.ClassLevelFilter.readConfig(ctx)
+            val cached = ConceptOfTheDay.loadCached(prefs, dateKey)?.takeIf {
+                app.omkar.lockedin.nativeui.data.ClassLevelFilter.isChapterVisible(it.subject, it.chapter, classConfig)
+            }
             val base = cached ?: run {
                 val chapters = runCatching {
-                    PyqBankStore.loadBundled(ctx).map { it.subject to it.chapter }.distinct()
+                    app.omkar.lockedin.nativeui.data.ClassLevelFilter.filterQuestions(
+                        PyqBankStore.loadBundled(ctx), classConfig
+                    ).map { it.subject to it.chapter }.distinct()
                 }.getOrDefault(emptyList())
                 ConceptOfTheDay.buildFallback(dateKey, dayOfYear, chapters).also {
                     ConceptOfTheDay.saveCached(prefs, it)

@@ -903,4 +903,9 @@
   <string name="widget_mission_default_1">1. Start a 25m focus sprint</string>
   <string name="widget_mission_default_2">2. Clear due flashcards</string>
   <string name="widget_mission_default_3">3. Solve 10 weak-chapter PYQs</string>
+  <string name="profile_class_label">Your class</string>
+  <string name="profile_class_11">Class 11</string>
+  <string name="profile_class_12">Class 12</string>
+  <string name="profile_coaching_batch">Coaching / Batch (optional)</string>
+  <string name="profile_coaching_batch_placeholder">e.g. Allen DLP · Batch A</string>
 </resources>

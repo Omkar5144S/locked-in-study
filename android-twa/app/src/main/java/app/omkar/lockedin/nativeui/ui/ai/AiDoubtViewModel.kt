@@ -452,6 +452,7 @@ HAVING SUM(minutes) >= 120;
                     byokConfig = config
                 )
             }
+            EconomyAndPetStore.setPetMood(app.omkar.lockedin.nativeui.data.PetMood.THINKING)
             try {
                 val fullPrompt = PromptContextFormatter.formatWithContext(
                     question = cleanQuestion,
@@ -541,6 +542,9 @@ HAVING SUM(minutes) >= 120;
                 }
             } finally {
                 activeJob = null
+                if (EconomyAndPetStore.state.value.petMood == app.omkar.lockedin.nativeui.data.PetMood.THINKING) {
+                    EconomyAndPetStore.setPetMood(app.omkar.lockedin.nativeui.data.PetMood.IDLE)
+                }
             }
         }
     }

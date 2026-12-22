@@ -862,4 +862,9 @@
   <string name="widget_mission_default_1">1. 25 मिनट का फ़ोकस स्प्रिंट शुरू करें</string>
   <string name="widget_mission_default_2">2. बकाया फ़्लैशकार्ड पूरा करें</string>
   <string name="widget_mission_default_3">3. कमज़ोर अध्याय के 10 PYQ हल करें</string>
+  <string name="profile_class_label">आपकी कक्षा</string>
+  <string name="profile_class_11">कक्षा 11</string>
+  <string name="profile_class_12">कक्षा 12</string>
+  <string name="profile_coaching_batch">कोचिंग / बैच (वैकल्पिक)</string>
+  <string name="profile_coaching_batch_placeholder">जैसे Allen DLP · Batch A</string>
 </resources>

@@ -112,6 +112,8 @@ fun ProfileSheet(
     initialStreamId: String = AcademicStreamId.SCIENCE_JEE_NEET.id,
     initialCustomStreamName: String = "",
     initialCustomSubjects: String = "",
+    initialClassLevel: String = app.omkar.lockedin.nativeui.data.ClassLevelFilter.DEFAULT_CLASS,
+    initialCoachingBatch: String = "",
     totalFocusMinutes: Int,
     streakDays: Int,
     onSave: (
@@ -120,7 +122,9 @@ fun ProfileSheet(
         initials: String,
         streamId: String,
         customStreamName: String,
-        customSubjectsRaw: String
+        customSubjectsRaw: String,
+        classLevel: String,
+        coachingBatch: String
     ) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -130,6 +134,12 @@ fun ProfileSheet(
     var selectedStreamId by remember(initialStreamId) { mutableStateOf(initialStreamId) }
     var customStreamName by remember(initialCustomStreamName) { mutableStateOf(initialCustomStreamName) }
     var customSubjectsRaw by remember(initialCustomSubjects) { mutableStateOf(initialCustomSubjects) }
+    var selectedClassLevel by remember(initialClassLevel) {
+        mutableStateOf(app.omkar.lockedin.nativeui.data.ClassLevelFilter.normalizeClass(initialClassLevel))
+    }
+    var coachingBatch by remember(initialCoachingBatch) {
+        mutableStateOf(app.omkar.lockedin.nativeui.data.ClassLevelFilter.sanitizeCoachingBatch(initialCoachingBatch))
+    }
 
     val streamChoices = remember {
         listOf(
@@ -448,6 +458,60 @@ fun ProfileSheet(
                 )
             }
 
+            // Milestone V: class level selector + optional coaching/batch.
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = stringResource(R.string.profile_class_label),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
+                ) {
+                    listOf(
+                        app.omkar.lockedin.nativeui.data.ClassLevelFilter.CLASS_11 to stringResource(R.string.profile_class_11),
+                        app.omkar.lockedin.nativeui.data.ClassLevelFilter.CLASS_12 to stringResource(R.string.profile_class_12)
+                    ).forEach { (value, label) ->
+                        val selected = selectedClassLevel == value
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(50))
+                                .background(if (selected) IndigoPrimary else SlateElevated)
+                                .border(
+                                    1.dp,
+                                    if (selected) IndigoBright else SlateBorder,
+                                    RoundedCornerShape(50)
+                                )
+                                .clickable { selectedClassLevel = value }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selected) TextPrimary else TextSecondary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
+            OutlinedTextField(
+                value = coachingBatch,
+                onValueChange = {
+                    coachingBatch = app.omkar.lockedin.nativeui.data.ClassLevelFilter
+                        .sanitizeCoachingBatch(it)
+                },
+                label = { Text(stringResource(R.string.profile_coaching_batch)) },
+                placeholder = { Text(stringResource(R.string.profile_coaching_batch_placeholder)) },
+                singleLine = true,
+                colors = profileTextFieldColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
+
             // Editable Class / Exam Target
             OutlinedTextField(
                 value = examTarget,
@@ -747,7 +811,9 @@ fun ProfileSheet(
                             cleanInitials,
                             selectedStreamId,
                             customStreamName.trim(),
-                            customSubjectsRaw.trim()
+                            customSubjectsRaw.trim(),
+                            selectedClassLevel,
+                            coachingBatch
                         )
                     },
                     topColor = IndigoPrimary,

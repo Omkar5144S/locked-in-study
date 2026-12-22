@@ -1284,6 +1284,21 @@ class NativeMainActivity : ComponentActivity() {
                             EconomyAndPetStore.setPetMood(PetMood.IDLE)
                         }
                     }
+                    // Milestone V: transient EXCITED/PROUD/THINKING moods settle back to IDLE.
+                    LaunchedEffect(economyState.petMood) {
+                        val mood = economyState.petMood
+                        val resetMs = when (mood) {
+                            PetMood.EXCITED, PetMood.PROUD -> 2_500L
+                            PetMood.THINKING -> 15_000L
+                            else -> 0L
+                        }
+                        if (resetMs > 0L) {
+                            kotlinx.coroutines.delay(resetMs)
+                            if (EconomyAndPetStore.state.value.petMood == mood) {
+                                EconomyAndPetStore.setPetMood(PetMood.IDLE)
+                            }
+                        }
+                    }
                     // U3: SAD reaction (broken streak) falls back to IDLE after 2s.
                     var mascotSparkleTrigger by remember { androidx.compose.runtime.mutableIntStateOf(0) }
                     var mascotLastXp by remember { androidx.compose.runtime.mutableIntStateOf(economyState.totalXp) }
@@ -1886,10 +1901,13 @@ class NativeMainActivity : ComponentActivity() {
                             initialStreamId = savedStreamId,
                             initialCustomStreamName = savedCustomStreamName,
                             initialCustomSubjects = savedCustomSubjects,
+                            initialClassLevel = app.omkar.lockedin.nativeui.data.ClassLevelFilter.userClassLevel(prefs),
+                            initialCoachingBatch = app.omkar.lockedin.nativeui.data.ClassLevelFilter.coachingBatch(prefs),
                             totalFocusMinutes = profileTotalMinutes,
                             streakDays = uiState.streakDays,
-                            onSave = { name, target, initials, streamId, customStreamName, customSubjectsRaw ->
+                            onSave = { name, target, initials, streamId, customStreamName, customSubjectsRaw, classLevel, coachingBatch ->
                                 prefs.edit { putString(FocusViewModel.KEY_STUDENT_NAME, name); putString(FocusViewModel.KEY_STUDENT_TARGET, target); putString(FocusViewModel.KEY_STUDENT_INITIALS, initials) }
+                                app.omkar.lockedin.nativeui.data.ClassLevelFilter.saveProfilePrefs(prefs, classLevel, coachingBatch)
                                 AcademicStreams.saveSelectedStream(
                                     prefs = prefs,
                                     streamId = streamId,

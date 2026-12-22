@@ -1087,10 +1087,17 @@ private fun BrowsePyqView(
     onOpenQuestion: (PyqQuestion, List<PyqQuestion>) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val classConfig = remember(context) {
+        app.omkar.lockedin.nativeui.data.ClassLevelFilter.readConfig(context)
+    }
+    val scopedQuestions = remember(questions, classConfig) {
+        app.omkar.lockedin.nativeui.data.ClassLevelFilter.filterQuestions(questions, classConfig)
+    }
     val hasActiveFilter = searchQuery.isNotBlank() || difficultyFilter != "All" ||
         examFilter != "All" || trapTagFilter != "All" || bookmarkedOnly
-    val exams = remember(questions) { listOf("All") + PyqBankLogic.extractExams(questions) }
-    val trapTags = remember(questions) { listOf("All") + PyqBankLogic.extractTrapTags(questions, limit = 12) }
+    val exams = remember(scopedQuestions) { listOf("All") + PyqBankLogic.extractExams(scopedQuestions) }
+    val trapTags = remember(scopedQuestions) { listOf("All") + PyqBankLogic.extractTrapTags(scopedQuestions, limit = 12) }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
@@ -1139,11 +1146,11 @@ private fun BrowsePyqView(
 
         if (hasActiveFilter) {
             val filtered = remember(
-                questions, bookmarks, searchQuery, selectedSubject, selectedChapter,
+                scopedQuestions, bookmarks, searchQuery, selectedSubject, selectedChapter,
                 difficultyFilter, examFilter, trapTagFilter, bookmarkedOnly
             ) {
                 PyqBankLogic.filterQuestions(
-                    questions = questions,
+                    questions = scopedQuestions,
                     bookmarks = bookmarks,
                     query = searchQuery,
                     subject = selectedSubject.ifBlank { "All" },
@@ -1215,16 +1222,16 @@ private fun BrowsePyqView(
 
         when (step) {
             BrowseStep.SUBJECTS -> {
-                val subjects = remember(questions) {
+                val subjects = remember(scopedQuestions) {
                     listOf("Physics", "Chemistry", "Maths", "Biology").filter { subj ->
-                        questions.any { it.subject.equals(subj, ignoreCase = true) }
-                    } + questions.map { it.subject }.distinct().filterNot {
+                        scopedQuestions.any { it.subject.equals(subj, ignoreCase = true) }
+                    } + scopedQuestions.map { it.subject }.distinct().filterNot {
                         it in listOf("Physics", "Chemistry", "Maths", "Biology")
                     }
                 }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(subjects, key = { it }) { subj ->
-                        val list = questions.filter { it.subject == subj }
+                        val list = scopedQuestions.filter { it.subject == subj }
                         val attempted = list.count { (stats[it.id]?.attempted ?: 0) > 0 }
                         BrowseCardRow(
                             title = subj,
@@ -1236,17 +1243,38 @@ private fun BrowsePyqView(
             }
 
             BrowseStep.CHAPTERS -> {
-                val subjList = remember(questions, selectedSubject) {
-                    questions.filter { it.subject == selectedSubject }
+                val subjList = remember(scopedQuestions, selectedSubject) {
+                    scopedQuestions.filter { it.subject == selectedSubject }
                 }
-                val chapters = remember(subjList) { subjList.map { it.chapter }.distinct().sorted() }
+                val subjectSlug = when (selectedSubject.trim().lowercase()) {
+                    "physics", "phy" -> "physics"
+                    "chemistry", "chem" -> "chemistry"
+                    "maths", "math", "mathematics" -> "maths"
+                    "biology", "bio" -> "biology"
+                    else -> ""
+                }
+                val examId = if (selectedSubject.equals("Biology", ignoreCase = true)) {
+                    "neet"
+                } else {
+                    app.omkar.lockedin.data.ChapterClassCatalog.examIdForLabel(StudyHistoryStore.getExamLabel(context))
+                }
+                val catalogChapters = remember(examId, subjectSlug, classConfig) {
+                    app.omkar.lockedin.data.ChapterClassCatalog.chaptersForExam(examId)
+                        .filter { it.subjectId == subjectSlug }
+                        .filter { app.omkar.lockedin.nativeui.data.ClassLevelFilter.isVisible(it.classLevel, classConfig) }
+                        .map { it.name }
+                }
+                val chapters = remember(subjList, catalogChapters) {
+                    (subjList.map { it.chapter } + catalogChapters).distinct().sorted()
+                }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(chapters, key = { "${selectedSubject}_$it" }) { chap ->
                         val cList = subjList.filter { it.chapter == chap }
                         val attempted = cList.count { (stats[it.id]?.attempted ?: 0) > 0 }
                         BrowseCardRow(
                             title = chap,
-                            subtitle = "${cList.size} questions • $attempted attempted",
+                            subtitle = if (cList.isEmpty()) "No PYQs yet — upload via Photo→Question"
+                            else "${cList.size} questions • $attempted attempted",
                             onClick = { onSelectChapter(chap) }
                         )
                     }
@@ -1254,8 +1282,16 @@ private fun BrowsePyqView(
             }
 
             BrowseStep.QUESTIONS -> {
-                val qList = remember(questions, selectedSubject, selectedChapter) {
-                    questions.filter { it.subject == selectedSubject && it.chapter == selectedChapter }
+                val qList = remember(scopedQuestions, selectedSubject, selectedChapter) {
+                    scopedQuestions.filter { it.subject == selectedSubject && it.chapter == selectedChapter }
+                }
+                if (qList.isEmpty()) {
+                    Text(
+                        text = "No PYQs yet — upload via Photo→Question",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
                 }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(qList, key = { it.id }) { item ->
