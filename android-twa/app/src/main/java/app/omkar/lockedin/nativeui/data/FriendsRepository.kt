@@ -209,6 +209,20 @@ object FriendsRepository {
     @Volatile
     internal var isOfflineOverride: (() -> Boolean)? = null
 
+    @VisibleForTesting
+    @Volatile
+    internal var chaptersDoneProviderOverride: (() -> Int)? = null
+
+    @Volatile
+    internal var cachedChaptersDone: Int = 0
+
+    suspend fun readMasteredChaptersCount(context: Context): Int = withContext(Dispatchers.IO) {
+        val count = chaptersDoneProviderOverride?.invoke()
+            ?: runCatching { db(context)?.chapterStatsDao()?.countMastered() ?: 0 }.getOrDefault(0)
+        cachedChaptersDone = count
+        count
+    }
+
     private fun isOfflineNow(): Boolean =
         isOfflineOverride?.invoke() ?: OfflineStateManager.isOffline.value
 
@@ -291,7 +305,11 @@ object FriendsRepository {
 
     fun getPendingCount(context: Context): Int = readQueue(context).size
 
-    fun buildMyPublicProfile(context: Context, nowMs: Long = System.currentTimeMillis()): PublicProfileEntity {
+    fun buildMyPublicProfile(
+        context: Context,
+        nowMs: Long = System.currentTimeMillis(),
+        chaptersDoneOverride: Int? = null
+    ): PublicProfileEntity {
         val uid = currentUid().orEmpty()
         val focusPrefs = context.getSharedPreferences("lockedin_native_focus", Context.MODE_PRIVATE)
         val displayName = focusPrefs.getString("student_name", "Scholar")?.ifBlank { "Scholar" } ?: "Scholar"
@@ -302,7 +320,9 @@ object FriendsRepository {
         val streak = StudyHistoryStore.getStreakDays(context)
         val xp = EconomyAndPetStore.state.value.totalXp
         val focusMin = StudyHistoryStore.getUnifiedDailyStudyMinutes(context)
-        val chaptersDone = 0
+        val chaptersDone = chaptersDoneOverride
+            ?: chaptersDoneProviderOverride?.invoke()
+            ?: cachedChaptersDone
         return PublicProfileEntity(
             uid = uid,
             displayName = displayName,
@@ -331,7 +351,8 @@ object FriendsRepository {
         val uid = currentUid()?.takeIf { it.isNotBlank() }
             ?: return@withContext Result.failure(IllegalStateException("Not signed in"))
         val now = System.currentTimeMillis()
-        val profile = buildMyPublicProfile(context, now)
+        val chaptersDone = readMasteredChaptersCount(context)
+        val profile = buildMyPublicProfile(context, now, chaptersDoneOverride = chaptersDone)
         runCatching { db(context)?.publicProfileDao()?.upsert(profile) }
         val data = mapOf(
             "displayName" to profile.displayName,
@@ -587,6 +608,7 @@ object FriendsRepository {
             ?: return@withContext Result.failure(IllegalStateException("Firestore unavailable"))
         val database = db(context) ?: return@withContext Result.failure(IllegalStateException("DB unavailable"))
         val now = System.currentTimeMillis()
+        readMasteredChaptersCount(context)
         runCatching {
             flushOfflineQueue(context)
             // Incoming requests
@@ -726,7 +748,8 @@ object FriendsRepository {
     suspend fun startWeeklyChallenge(context: Context, nowMs: Long = System.currentTimeMillis()): WeeklyChallengeWindow =
         withContext(Dispatchers.IO) {
             val window = FriendsLogic.computeCurrentWeekWindow(nowMs)
-            val me = buildMyPublicProfile(context, nowMs)
+            val chaptersDone = readMasteredChaptersCount(context)
+            val me = buildMyPublicProfile(context, nowMs, chaptersDoneOverride = chaptersDone)
             val friends = listFriends(context)
             val baselines = JSONObject()
             baselines.put(me.uid, me.focusMinutes)

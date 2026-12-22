@@ -245,6 +245,9 @@ abstract class ChapterStatsDao {
     @Query("SELECT COUNT(*) FROM chapter_stats")
     abstract suspend fun count(): Int
 
+    @Query("SELECT COUNT(*) FROM chapter_stats WHERE totalCount >= 5 AND (correctCount * 100 / totalCount) >= 80")
+    abstract suspend fun countMastered(): Int
+
     @Query("DELETE FROM chapter_stats")
     abstract suspend fun clear()
 

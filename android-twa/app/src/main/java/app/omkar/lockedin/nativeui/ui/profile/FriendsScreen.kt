@@ -78,6 +78,7 @@ fun FriendsSheet(
 
     fun reloadLocal() {
         scope.launch {
+            FriendsRepository.readMasteredChaptersCount(context)
             val loadedFriends = FriendsRepository.listFriends(context)
             friends = loadedFriends
             incoming = FriendsRepository.listIncomingRequests(context)
