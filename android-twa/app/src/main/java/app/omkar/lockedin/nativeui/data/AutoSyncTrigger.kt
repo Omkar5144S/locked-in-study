@@ -4,11 +4,10 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -38,15 +37,16 @@ class DebouncedSyncScheduler(
 }
 
 /**
- * Lifecycle-aware auto-sync trigger (H1).
- * - Cold start: after auth ready + UID present -> debounced sync (5s).
- * - ConnectivityManager.NetworkCallback: onAvailable -> debounced sync (2s).
- * - Unregisters callback on [stop].
+ * Single lifecycle-aware connectivity observer & auto-sync trigger (H1 + G0b).
+ * Owns the ONE NetworkCallback for the process:
+ * - updates OfflineStateManager.isOffline
+ * - triggers FirestoreSyncManager.onConnectivityRestored (2s debounce)
+ * - cold-start hook fires once per UID (5s debounce)
  */
 object AutoSyncTrigger {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val coldStartFiredUid = AtomicReference<String?>(null)
+    internal val activeRegistrationCount = AtomicInteger(0)
 
     @Volatile
     private var connectivityCallback: ConnectivityManager.NetworkCallback? = null
@@ -60,15 +60,22 @@ object AutoSyncTrigger {
         val appCtx = context.applicationContext
         val cm = appCtx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             ?: return
+        OfflineStateManager.checkNow(appCtx)
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
+                OfflineStateManager.setOfflineInternal(false)
                 FirestoreSyncManager.onConnectivityRestored(appCtx)
+            }
+
+            override fun onLost(network: Network) {
+                OfflineStateManager.checkNow(appCtx)
             }
         }
         runCatching {
             cm.registerDefaultNetworkCallback(callback)
             connectivityCallback = callback
             registeredCm = cm
+            activeRegistrationCount.incrementAndGet()
         }
     }
 
@@ -80,6 +87,16 @@ object AutoSyncTrigger {
         registeredCm = null
         if (cb != null && cm != null) {
             runCatching { cm.unregisterNetworkCallback(cb) }
+            activeRegistrationCount.updateAndGet { (it - 1).coerceAtLeast(0) }
+        }
+    }
+
+    internal fun ensureSingleRegistration(registerBlock: () -> Boolean): Boolean {
+        synchronized(this) {
+            if (activeRegistrationCount.get() > 0) return false
+            val ok = registerBlock()
+            if (ok) activeRegistrationCount.incrementAndGet()
+            return ok
         }
     }
 
@@ -100,7 +117,10 @@ object AutoSyncTrigger {
         return true
     }
 
-    internal fun resetColdStartForTest() {
+    internal fun resetForTest() {
         coldStartFiredUid.set(null)
+        activeRegistrationCount.set(0)
+        connectivityCallback = null
+        registeredCm = null
     }
 }

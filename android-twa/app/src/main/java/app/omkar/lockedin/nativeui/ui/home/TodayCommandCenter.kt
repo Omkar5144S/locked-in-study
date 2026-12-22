@@ -1382,12 +1382,20 @@ private fun ConceptOfTheDayCard(
                     ConceptOfTheDay.saveCached(prefs, it)
                 }
             }
-            val finalEntry = if (cached == null && hasByokKey) {
-                val config = runCatching { ByokVault.getConfig(ctx) }.getOrNull()
-                if (config != null && config.isConfigured) {
+            val finalEntry = if (cached == null) {
+                val config = runCatching { ByokVault.getConfig(ctx) }.getOrNull() ?: app.omkar.lockedin.nativeui.ai.ByokConfig()
+                val isOnline = !app.omkar.lockedin.nativeui.data.OfflineStateManager.isOffline.value
+                val isSignedIn = runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser != null }.getOrDefault(false)
+                val route = app.omkar.lockedin.nativeui.ai.SenseiRouter.selectRoute(
+                    hasByokKey = hasByokKey && config.isConfigured,
+                    isSignedIn = isSignedIn,
+                    isOnline = isOnline
+                )
+                if (route != app.omkar.lockedin.nativeui.ai.SenseiRouter.Route.OFFLINE_FALLBACK) {
                     val prompt = "Explain the core concept of ${base.chapter} (${base.subject}) in at most 3 concise lines for exam revision."
                     val resp = runCatching {
-                        AiRestClient.solveDoubt(
+                        app.omkar.lockedin.nativeui.ai.SenseiRouter.solveDoubtWithFallback(
+                            context = ctx,
                             config = config,
                             streamName = StudyHistoryStore.getExamLabel(ctx).ifBlank { "JEE Main" },
                             subject = base.subject,

@@ -15,8 +15,14 @@ object MasteryRepository {
 
     suspend fun explain(context: Context, prompt: String, stream: String = "JEE"): Result<String> {
         val config = ByokVault.getConfig(context)
-        if (!config.isConfigured) return Result.failure(IllegalStateException(NO_KEY))
-        val resp = AiRestClient.solveDoubt(config, stream, "General", TutorMode.STEP_BY_STEP, prompt.take(8_000))
+        val resp = app.omkar.lockedin.nativeui.ai.SenseiRouter.solveDoubtWithFallback(
+            context = context,
+            config = config,
+            streamName = stream,
+            subject = "General",
+            mode = TutorMode.STEP_BY_STEP,
+            question = prompt.take(8_000)
+        )
         return if (resp.ok && resp.text.isNotBlank()) Result.success(resp.text)
         else Result.failure(IllegalStateException(AiOfflinePolicy.messageFor(resp)))
     }

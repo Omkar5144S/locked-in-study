@@ -54,4 +54,24 @@ class AutoSyncTriggerTest {
             scope.cancel()
         }
     }
+
+    @Test
+    fun singleNetworkCallbackRegistrationPerLifecycle() {
+        AutoSyncTrigger.resetForTest()
+        val registrations = AtomicInteger(0)
+
+        val first = AutoSyncTrigger.ensureSingleRegistration {
+            registrations.incrementAndGet()
+            true
+        }
+        val second = AutoSyncTrigger.ensureSingleRegistration {
+            registrations.incrementAndGet()
+            true
+        }
+        assertEquals(true, first)
+        assertEquals(false, second)
+        assertEquals(1, registrations.get())
+        assertEquals(1, AutoSyncTrigger.activeRegistrationCount.get())
+        AutoSyncTrigger.resetForTest()
+    }
 }

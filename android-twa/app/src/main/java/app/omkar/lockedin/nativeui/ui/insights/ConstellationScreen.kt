@@ -596,13 +596,9 @@ fun ConstellationScreen(
                                 isGeneratingSummary = true
                                 clusterSummaryError = null
                                 val cfg = withContext(Dispatchers.IO) { ByokVault.getConfig(context) }
-                                if (!cfg.isConfigured) {
-                                    clusterSummaryError = "Add a free BYOK API key in Settings -> AI Key to generate cluster summaries."
-                                    isGeneratingSummary = false
-                                    return@launch
-                                }
                                 val prompt = ConstellationEngine.buildClusterSummaryPrompt(node)
-                                val res = AiRestClient.solveDoubt(
+                                val res = app.omkar.lockedin.nativeui.ai.SenseiRouter.solveDoubtWithFallback(
+                                    context = context,
                                     config = cfg,
                                     streamName = "JEE / NEET",
                                     subject = node.subject,

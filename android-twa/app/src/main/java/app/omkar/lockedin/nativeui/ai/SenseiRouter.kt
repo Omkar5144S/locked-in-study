@@ -111,4 +111,55 @@ object SenseiRouter {
             conn?.disconnect()
         }
     }
+
+    /**
+     * Routes a doubt/prompt through BYOK when configured, otherwise the free Sensei Cloud Function
+     * proxy when signed in and online, otherwise soft-fails cleanly.
+     */
+    suspend fun solveDoubtWithFallback(
+        context: android.content.Context,
+        config: ByokConfig,
+        streamName: String,
+        subject: String,
+        mode: TutorMode,
+        question: String,
+        systemPrompt: String = "You are Sensei, a concise JEE/NEET study tutor."
+    ): AiRestResponse {
+        val isOnline = !app.omkar.lockedin.nativeui.data.OfflineStateManager.isOffline.value
+        val authUser = runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser }.getOrNull()
+        return when (selectRoute(hasByokKey = config.isConfigured, isSignedIn = authUser != null, isOnline = isOnline)) {
+            Route.BYOK_STREAMING -> AiRestClient.solveDoubt(
+                config = config,
+                streamName = streamName,
+                subject = subject,
+                mode = mode,
+                question = question
+            )
+            Route.FREE_PROXY -> {
+                val projectId = runCatching {
+                    com.google.firebase.FirebaseApp.getInstance().options.projectId.orEmpty()
+                }.getOrDefault("")
+                val idToken = withContext(Dispatchers.IO) {
+                    runCatching {
+                        com.google.android.gms.tasks.Tasks.await(authUser!!.getIdToken(false)).token.orEmpty()
+                    }.getOrDefault("")
+                }
+                val proxy = callFreeProxy(
+                    projectId = projectId,
+                    idToken = idToken,
+                    prompt = question,
+                    systemPrompt = systemPrompt
+                )
+                if (proxy.ok && proxy.text.isNotBlank()) {
+                    AiRestResponse(ok = true, text = proxy.text)
+                } else {
+                    AiRestResponse(ok = false, errorMessage = proxy.errorMessage.ifBlank { "Free AI proxy unavailable." })
+                }
+            }
+            Route.OFFLINE_FALLBACK -> AiRestResponse(
+                ok = false,
+                errorMessage = "Sign in to use free Sensei AI, or add a BYOK key in Settings."
+            )
+        }
+    }
 }
