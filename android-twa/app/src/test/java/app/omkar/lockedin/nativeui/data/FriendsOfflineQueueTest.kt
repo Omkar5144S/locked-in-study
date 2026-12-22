@@ -56,7 +56,7 @@ class FriendsOfflineQueueTest {
         FriendsRepository.isOfflineOverride = { true }
         val req = FriendRequestEntity("friend_off", "Dev", "DEV123", sentAt = 5_000L, status = "PENDING")
         val enqueueResult = FriendsRepository.acceptRequest(context, req)
-        assertTrue(enqueueResult.isSuccess)
+        assertEquals(FriendActionResult.QueuedOffline, enqueueResult)
         assertEquals(0, callCount)
         assertTrue(FriendsRepository.hasPendingOp(context, FriendsLogic.OP_ACCEPT_REQUEST, "friend_off"))
 

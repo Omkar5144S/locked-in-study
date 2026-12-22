@@ -48,7 +48,7 @@ class DeclineFriendCallableTest {
             override suspend fun removeFriend(friendUid: String): Result<Unit> = Result.success(Unit)
         }
         val res = FriendsRepository.declineRequest(context, "req_1")
-        assertTrue(res.isSuccess)
+        assertEquals(FriendActionResult.Completed, res)
         assertEquals("req_1", declinedFrom)
         assertFalse(FriendsRepository.hasPendingOp(context, FriendsLogic.OP_DECLINE_REQUEST, "req_1"))
     }
@@ -62,7 +62,7 @@ class DeclineFriendCallableTest {
             override suspend fun removeFriend(friendUid: String): Result<Unit> = Result.success(Unit)
         }
         val res = FriendsRepository.declineRequest(context, "req_2")
-        assertTrue(res.isFailure)
+        assertTrue(res is FriendActionResult.Failed)
         assertTrue(FriendsRepository.hasPendingOp(context, FriendsLogic.OP_DECLINE_REQUEST, "req_2"))
     }
 
@@ -75,8 +75,8 @@ class DeclineFriendCallableTest {
             override suspend fun removeFriend(friendUid: String): Result<Unit> = Result.success(Unit)
         }
         val res = FriendsRepository.declineRequest(context, "req_3")
-        assertTrue(res.isFailure)
-        assertTrue(FriendsRepository.isPermissionOrAuthError(res.exceptionOrNull()))
+        assertTrue(res is FriendActionResult.Failed)
+        assertTrue(FriendsRepository.isPermissionOrAuthError((res as FriendActionResult.Failed).cause))
         assertFalse(FriendsRepository.hasPendingOp(context, FriendsLogic.OP_DECLINE_REQUEST, "req_3"))
     }
 
@@ -92,7 +92,7 @@ class DeclineFriendCallableTest {
             override suspend fun removeFriend(friendUid: String): Result<Unit> = Result.success(Unit)
         }
         FriendsRepository.isOfflineOverride = { true }
-        assertTrue(FriendsRepository.declineRequest(context, "req_off").isSuccess)
+        assertEquals(FriendActionResult.QueuedOffline, FriendsRepository.declineRequest(context, "req_off"))
         assertEquals(0, calls)
         assertTrue(FriendsRepository.hasPendingOp(context, FriendsLogic.OP_DECLINE_REQUEST, "req_off"))
 

@@ -10,6 +10,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
@@ -49,6 +50,8 @@ class DebouncedSyncScheduler(
 object AutoSyncTrigger {
 
     private val coldStartFiredUid = AtomicReference<String?>(null)
+    private val lastFriendsFlushUid = AtomicReference<String?>(null)
+    private val friendsFlushedForUid = AtomicBoolean(false)
     internal val activeRegistrationCount = AtomicInteger(0)
     private val friendsFlushScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -125,13 +128,17 @@ object AutoSyncTrigger {
     fun onColdStartAuthReady(context: Context, uid: String?): Boolean {
         val cleanUid = uid?.trim().orEmpty()
         if (cleanUid.isEmpty()) return false
-        if (!coldStartFiredUid.compareAndSet(null, cleanUid)) return false
         val appCtx = context.applicationContext
-        if (!FriendsRepository.isFriendsQueueEmpty(appCtx)) {
+        val prevFlushUid = lastFriendsFlushUid.getAndSet(cleanUid)
+        if (prevFlushUid != cleanUid) {
+            friendsFlushedForUid.set(false)
+        }
+        if (!FriendsRepository.isFriendsQueueEmpty(appCtx) && friendsFlushedForUid.compareAndSet(false, true)) {
             friendsFlushScope.launch {
                 runCatching { FriendsRepository.flushOfflineQueue(appCtx) }
             }
         }
+        if (!coldStartFiredUid.compareAndSet(null, cleanUid)) return false
         if (!FirestoreSyncManager.isAutoSyncEnabled(appCtx) || !FirestoreSyncManager.canSync(appCtx)) {
             coldStartFiredUid.compareAndSet(cleanUid, null)
             return false
@@ -142,6 +149,8 @@ object AutoSyncTrigger {
 
     internal fun resetForTest() {
         coldStartFiredUid.set(null)
+        lastFriendsFlushUid.set(null)
+        friendsFlushedForUid.set(false)
         activeRegistrationCount.set(0)
         connectivityCallback = null
         registeredCm = null

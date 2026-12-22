@@ -52,7 +52,7 @@ class FriendsRepositoryCallableTest {
         }
         val req = FriendRequestEntity("friend_1", "Riya", "RIY123", sentAt = 1_000L, status = "PENDING")
         val res = FriendsRepository.acceptRequest(context, req)
-        assertTrue(res.isSuccess)
+        assertEquals(FriendActionResult.Completed, res)
         assertEquals("friend_1", acceptedFrom)
         assertFalse(FriendsRepository.hasPendingOp(context, FriendsLogic.OP_ACCEPT_REQUEST, "friend_1"))
     }
@@ -69,7 +69,7 @@ class FriendsRepositoryCallableTest {
         }
         val req = FriendRequestEntity("friend_2", "Kabir", "KAB123", sentAt = 2_000L, status = "PENDING")
         val res = FriendsRepository.acceptRequest(context, req)
-        assertTrue(res.isFailure)
+        assertTrue(res is FriendActionResult.Failed)
         assertTrue(FriendsRepository.hasPendingOp(context, FriendsLogic.OP_ACCEPT_REQUEST, "friend_2"))
     }
 
@@ -85,8 +85,8 @@ class FriendsRepositoryCallableTest {
         }
         val req = FriendRequestEntity("friend_3", "Ananya", "ANA123", sentAt = 3_000L, status = "PENDING")
         val res = FriendsRepository.acceptRequest(context, req)
-        assertTrue(res.isFailure)
-        assertTrue(FriendsRepository.isPermissionOrAuthError(res.exceptionOrNull()))
+        assertTrue(res is FriendActionResult.Failed)
+        assertTrue(FriendsRepository.isPermissionOrAuthError((res as FriendActionResult.Failed).cause))
         assertFalse(FriendsRepository.hasPendingOp(context, FriendsLogic.OP_ACCEPT_REQUEST, "friend_3"))
     }
 
@@ -99,7 +99,7 @@ class FriendsRepositoryCallableTest {
                 Result.failure(RuntimeException("service unavailable"))
         }
         val res = FriendsRepository.removeFriend(context, "friend_4")
-        assertTrue(res.isFailure)
+        assertTrue(res is FriendActionResult.Failed)
         assertTrue(FriendsRepository.hasPendingOp(context, FriendsLogic.OP_REMOVE_FRIEND, "friend_4"))
     }
 }

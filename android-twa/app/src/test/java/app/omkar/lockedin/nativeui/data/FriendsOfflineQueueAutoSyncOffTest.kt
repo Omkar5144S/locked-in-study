@@ -61,7 +61,7 @@ class FriendsOfflineQueueAutoSyncOffTest {
         // Seed 1 pending accept while offline
         FriendsRepository.isOfflineOverride = { true }
         val req = FriendRequestEntity("queued_uid", "Meera", "MEE123", sentAt = 1_000L, status = "PENDING")
-        assertTrue(FriendsRepository.acceptRequest(context, req).isSuccess)
+        assertEquals(FriendActionResult.QueuedOffline, FriendsRepository.acceptRequest(context, req))
         assertFalse(FriendsRepository.isFriendsQueueEmpty(context))
 
         // Auto-sync is OFF; reconnect should still flush friends queue directly
@@ -78,5 +78,37 @@ class FriendsOfflineQueueAutoSyncOffTest {
         }
         assertEquals(1, calls.get())
         assertTrue(FriendsRepository.isFriendsQueueEmpty(context))
+    }
+
+    @Test
+    fun rapidColdStartAuthReadyCallbacksFlushFriendsQueueOnce() = runBlocking {
+        val latch = CountDownLatch(1)
+        val calls = AtomicInteger(0)
+        FriendsRepository.callableClientOverride = object : FriendsCallableClient {
+            override suspend fun acceptFriendRequest(fromUid: String): Result<Unit> {
+                calls.incrementAndGet()
+                latch.countDown()
+                return Result.success(Unit)
+            }
+            override suspend fun declineFriendRequest(fromUid: String): Result<Unit> = Result.success(Unit)
+            override suspend fun removeFriend(friendUid: String): Result<Unit> = Result.success(Unit)
+        }
+
+        FriendsRepository.isOfflineOverride = { true }
+        val req = FriendRequestEntity("cold_uid", "Aarav", "AAR123", sentAt = 2_000L, status = "PENDING")
+        assertEquals(FriendActionResult.QueuedOffline, FriendsRepository.acceptRequest(context, req))
+
+        assertFalse(FirestoreSyncManager.isAutoSyncEnabled(context))
+        FriendsRepository.isOfflineOverride = { false }
+        AutoSyncTrigger.onColdStartAuthReady(context, "me_uid")
+        AutoSyncTrigger.onColdStartAuthReady(context, "me_uid")
+
+        assertTrue("Expected cold-start flush", latch.await(5, TimeUnit.SECONDS))
+        var waited = 0
+        while (!FriendsRepository.isFriendsQueueEmpty(context) && waited < 40) {
+            Thread.sleep(25)
+            waited++
+        }
+        assertEquals(1, calls.get())
     }
 }

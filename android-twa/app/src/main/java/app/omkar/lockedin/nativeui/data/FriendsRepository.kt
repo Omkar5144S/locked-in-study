@@ -33,6 +33,12 @@ import kotlin.coroutines.resumeWithException
 
 enum class FriendRequestStatus { PENDING, ACCEPTED, DECLINED }
 
+sealed class FriendActionResult {
+    data object Completed : FriendActionResult()
+    data object QueuedOffline : FriendActionResult()
+    data class Failed(val code: String? = null, val cause: Throwable? = null) : FriendActionResult()
+}
+
 data class CompareTile(
     val label: String,
     val mine: String,
@@ -470,9 +476,9 @@ object FriendsRepository {
     }
 
     /** Accepts incoming request via Cloud Function `acceptFriendRequest` (Admin SDK batch). */
-    suspend fun acceptRequest(context: Context, req: FriendRequestEntity): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun acceptRequest(context: Context, req: FriendRequestEntity): FriendActionResult = withContext(Dispatchers.IO) {
         currentUid()?.takeIf { it.isNotBlank() }
-            ?: return@withContext Result.failure(IllegalStateException("Sign in first"))
+            ?: return@withContext FriendActionResult.Failed("UNAUTHENTICATED", IllegalStateException("Sign in first"))
         val now = System.currentTimeMillis()
         val payload = JSONObject()
             .put("fromUid", req.fromUid)
@@ -488,7 +494,7 @@ object FriendsRepository {
                     QueuedFriendOp(FriendsLogic.OP_ACCEPT_REQUEST, req.fromUid, payload, now)
                 )
             )
-            return@withContext Result.success(Unit)
+            return@withContext FriendActionResult.QueuedOffline
         }
         val res = client.acceptFriendRequest(req.fromUid)
         if (res.isSuccess) {
@@ -507,11 +513,11 @@ object FriendsRepository {
                 context,
                 readQueue(context).filterNot { it.type == FriendsLogic.OP_ACCEPT_REQUEST && it.targetUid == req.fromUid }
             )
-            return@withContext Result.success(Unit)
+            return@withContext FriendActionResult.Completed
         }
         val err = res.exceptionOrNull()
         if (isPermissionOrAuthError(err)) {
-            return@withContext Result.failure(err ?: IllegalStateException("PERMISSION_DENIED"))
+            return@withContext FriendActionResult.Failed("PERMISSION_DENIED", err ?: IllegalStateException("PERMISSION_DENIED"))
         }
         saveQueue(
             context,
@@ -520,13 +526,13 @@ object FriendsRepository {
                 QueuedFriendOp(FriendsLogic.OP_ACCEPT_REQUEST, req.fromUid, payload, now)
             )
         )
-        Result.failure(err ?: IllegalStateException("Failed to accept friend request"))
+        FriendActionResult.Failed(err?.message, err ?: IllegalStateException("Failed to accept friend request"))
     }
 
     /** Declines incoming request via Cloud Function `declineFriendRequest` (Admin SDK delete). */
-    suspend fun declineRequest(context: Context, fromUid: String): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun declineRequest(context: Context, fromUid: String): FriendActionResult = withContext(Dispatchers.IO) {
         currentUid()?.takeIf { it.isNotBlank() }
-            ?: return@withContext Result.failure(IllegalStateException("Sign in first"))
+            ?: return@withContext FriendActionResult.Failed("UNAUTHENTICATED", IllegalStateException("Sign in first"))
         val now = System.currentTimeMillis()
         val payload = JSONObject().put("fromUid", fromUid).toString()
         val client = callableClient()
@@ -535,7 +541,7 @@ object FriendsRepository {
                 context,
                 FriendsLogic.enqueueOp(readQueue(context), QueuedFriendOp(FriendsLogic.OP_DECLINE_REQUEST, fromUid, payload, now))
             )
-            return@withContext Result.success(Unit)
+            return@withContext FriendActionResult.QueuedOffline
         }
         val res = client.declineFriendRequest(fromUid)
         if (res.isSuccess) {
@@ -544,23 +550,23 @@ object FriendsRepository {
                 context,
                 readQueue(context).filterNot { it.type == FriendsLogic.OP_DECLINE_REQUEST && it.targetUid == fromUid }
             )
-            return@withContext Result.success(Unit)
+            return@withContext FriendActionResult.Completed
         }
         val err = res.exceptionOrNull()
         if (isPermissionOrAuthError(err)) {
-            return@withContext Result.failure(err ?: IllegalStateException("PERMISSION_DENIED"))
+            return@withContext FriendActionResult.Failed("PERMISSION_DENIED", err ?: IllegalStateException("PERMISSION_DENIED"))
         }
         saveQueue(
             context,
             FriendsLogic.enqueueOp(readQueue(context), QueuedFriendOp(FriendsLogic.OP_DECLINE_REQUEST, fromUid, payload, now))
         )
-        Result.failure(err ?: IllegalStateException("Failed to decline friend request"))
+        FriendActionResult.Failed(err?.message, err ?: IllegalStateException("Failed to decline friend request"))
     }
 
     /** Removes mutual friend from both sides via Cloud Function `removeFriend` (Admin SDK batch). */
-    suspend fun removeFriend(context: Context, friendUid: String): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun removeFriend(context: Context, friendUid: String): FriendActionResult = withContext(Dispatchers.IO) {
         currentUid()?.takeIf { it.isNotBlank() }
-            ?: return@withContext Result.failure(IllegalStateException("Sign in first"))
+            ?: return@withContext FriendActionResult.Failed("UNAUTHENTICATED", IllegalStateException("Sign in first"))
         val now = System.currentTimeMillis()
         val payload = JSONObject().put("friendUid", friendUid).toString()
         val client = callableClient()
@@ -569,7 +575,7 @@ object FriendsRepository {
                 context,
                 FriendsLogic.enqueueOp(readQueue(context), QueuedFriendOp(FriendsLogic.OP_REMOVE_FRIEND, friendUid, payload, now))
             )
-            return@withContext Result.success(Unit)
+            return@withContext FriendActionResult.QueuedOffline
         }
         val res = client.removeFriend(friendUid)
         if (res.isSuccess) {
@@ -578,17 +584,17 @@ object FriendsRepository {
                 context,
                 readQueue(context).filterNot { it.type == FriendsLogic.OP_REMOVE_FRIEND && it.targetUid == friendUid }
             )
-            return@withContext Result.success(Unit)
+            return@withContext FriendActionResult.Completed
         }
         val err = res.exceptionOrNull()
         if (isPermissionOrAuthError(err)) {
-            return@withContext Result.failure(err ?: IllegalStateException("PERMISSION_DENIED"))
+            return@withContext FriendActionResult.Failed("PERMISSION_DENIED", err ?: IllegalStateException("PERMISSION_DENIED"))
         }
         saveQueue(
             context,
             FriendsLogic.enqueueOp(readQueue(context), QueuedFriendOp(FriendsLogic.OP_REMOVE_FRIEND, friendUid, payload, now))
         )
-        Result.failure(err ?: IllegalStateException("Failed to remove friend"))
+        FriendActionResult.Failed(err?.message, err ?: IllegalStateException("Failed to remove friend"))
     }
 
     suspend fun listFriends(context: Context): List<FriendEntity> = withContext(Dispatchers.IO) {

@@ -44,6 +44,7 @@ import app.omkar.lockedin.data.db.FriendRequestEntity
 import app.omkar.lockedin.data.db.PublicProfileEntity
 import app.omkar.lockedin.nativeui.data.CompareTile
 import app.omkar.lockedin.nativeui.data.FriendLeaderboardEntry
+import app.omkar.lockedin.nativeui.data.FriendActionResult
 import app.omkar.lockedin.nativeui.data.FriendsLogic
 import app.omkar.lockedin.nativeui.data.FriendsRepository
 import app.omkar.lockedin.nativeui.data.ReferralRepository
@@ -225,28 +226,38 @@ fun FriendsSheet(
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     TextButton(onClick = {
                                         scope.launch {
-                                            val res = FriendsRepository.declineRequest(context, req.fromUid)
-                                            res.onFailure { err ->
-                                                val msg = if (FriendsRepository.isPermissionOrAuthError(err)) {
-                                                    context.getString(R.string.friends_permission_denied)
-                                                } else {
-                                                    context.getString(R.string.friends_decline_failed)
+                                            when (val res = FriendsRepository.declineRequest(context, req.fromUid)) {
+                                                is FriendActionResult.Completed -> Unit
+                                                is FriendActionResult.QueuedOffline -> {
+                                                    Toast.makeText(context, context.getString(R.string.friends_queued_offline), Toast.LENGTH_SHORT).show()
                                                 }
-                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                                is FriendActionResult.Failed -> {
+                                                    val msg = if (res.code == "PERMISSION_DENIED" || FriendsRepository.isPermissionOrAuthError(res.cause)) {
+                                                        context.getString(R.string.friends_permission_denied)
+                                                    } else {
+                                                        context.getString(R.string.friends_decline_failed)
+                                                    }
+                                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                                }
                                             }
                                             reloadLocal()
                                         }
                                     }) { Text(stringResource(R.string.friends_decline)) }
                                     Button(onClick = {
                                         scope.launch {
-                                            val res = FriendsRepository.acceptRequest(context, req)
-                                            res.onFailure { err ->
-                                                val msg = if (FriendsRepository.isPermissionOrAuthError(err)) {
-                                                    context.getString(R.string.friends_permission_denied)
-                                                } else {
-                                                    context.getString(R.string.friends_accept_failed)
+                                            when (val res = FriendsRepository.acceptRequest(context, req)) {
+                                                is FriendActionResult.Completed -> Unit
+                                                is FriendActionResult.QueuedOffline -> {
+                                                    Toast.makeText(context, context.getString(R.string.friends_queued_offline), Toast.LENGTH_SHORT).show()
                                                 }
-                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                                is FriendActionResult.Failed -> {
+                                                    val msg = if (res.code == "PERMISSION_DENIED" || FriendsRepository.isPermissionOrAuthError(res.cause)) {
+                                                        context.getString(R.string.friends_permission_denied)
+                                                    } else {
+                                                        context.getString(R.string.friends_accept_failed)
+                                                    }
+                                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                                }
                                             }
                                             reloadLocal()
                                         }
@@ -311,14 +322,19 @@ fun FriendsSheet(
                             }
                             TextButton(onClick = {
                                 scope.launch {
-                                    val res = FriendsRepository.removeFriend(context, friend.friendUid)
-                                    res.onFailure { err ->
-                                        val msg = if (FriendsRepository.isPermissionOrAuthError(err)) {
-                                            context.getString(R.string.friends_permission_denied)
-                                        } else {
-                                            context.getString(R.string.friends_remove_failed)
+                                    when (val res = FriendsRepository.removeFriend(context, friend.friendUid)) {
+                                        is FriendActionResult.Completed -> Unit
+                                        is FriendActionResult.QueuedOffline -> {
+                                            Toast.makeText(context, context.getString(R.string.friends_queued_offline), Toast.LENGTH_SHORT).show()
                                         }
-                                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                        is FriendActionResult.Failed -> {
+                                            val msg = if (res.code == "PERMISSION_DENIED" || FriendsRepository.isPermissionOrAuthError(res.cause)) {
+                                                context.getString(R.string.friends_permission_denied)
+                                            } else {
+                                                context.getString(R.string.friends_remove_failed)
+                                            }
+                                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                        }
                                     }
                                     reloadLocal()
                                 }
