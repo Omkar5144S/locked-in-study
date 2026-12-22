@@ -588,20 +588,23 @@ object FirestoreSyncManager {
                 val message = if (!isMigrationDone(ctx)) {
                     when (FirestoreConflictEngine.decideInitialMigration(localHasData, cloudHasData)) {
                         FirestoreConflictEngine.InitialMigrationDecision.SEED_LOCAL_TO_CLOUD -> {
-                            pushPayloadBatched(db, uid, localPayload, now)
-                            markSyncComplete(ctx, now)
-                            "Initial seed uploaded to Firestore"
+                            val written = pushPayloadBatched(db, uid, localPayload, now)
+                            val runResult = SyncRunResult(attempted = written, succeeded = written, failed = 0, finishedAtMs = now)
+                            markSyncComplete(ctx, now, runResult)
+                            SyncDiagnostics.formatStatus(runResult)
                         }
                         FirestoreConflictEngine.InitialMigrationDecision.PULL_AND_MERGE_FROM_CLOUD -> {
                             val merged = SyncConflictResolver.merge(localPayload, cloudPayload, now)
                             applyMergedPayload(ctx, merged)
-                            pushPayloadBatched(db, uid, merged, now)
-                            markSyncComplete(ctx, now)
-                            "Migrated and merged with Firestore"
+                            val written = pushPayloadBatched(db, uid, merged, now)
+                            val runResult = SyncRunResult(attempted = written, succeeded = written, failed = 0, finishedAtMs = now)
+                            markSyncComplete(ctx, now, runResult)
+                            SyncDiagnostics.formatStatus(runResult)
                         }
                         FirestoreConflictEngine.InitialMigrationDecision.NO_OP_BOTH_EMPTY -> {
-                            markSyncComplete(ctx, now)
-                            "Synced · just now"
+                            val runResult = SyncRunResult(attempted = 0, succeeded = 0, failed = 0, finishedAtMs = now)
+                            markSyncComplete(ctx, now, runResult)
+                            SyncDiagnostics.formatStatus(runResult)
                         }
                     }
                 } else {
@@ -647,18 +650,31 @@ object FirestoreSyncManager {
                         data = toPush,
                         prefs = SyncSerializer.filterSyncablePrefs(localPayload.prefs)
                     )
-                    if (toPush.isNotEmpty() || pushPayload.prefs.isNotEmpty()) {
+                    val written = if (toPush.isNotEmpty() || pushPayload.prefs.isNotEmpty()) {
                         pushPayloadBatched(db, uid, pushPayload, now)
-                    }
-                    markSyncComplete(ctx, now)
-                    "Synced · just now"
+                    } else 0
+                    val runResult = SyncRunResult(attempted = written, succeeded = written, failed = 0, finishedAtMs = now)
+                    markSyncComplete(ctx, now, runResult)
+                    SyncDiagnostics.formatStatus(runResult)
                 }
                 startMetaListener(ctx)
                 message
             }.onFailure { err ->
+                val now = System.currentTimeMillis()
+                val errCode = SyncDiagnostics.extractErrorCode(err)
+                val errMsg = err.message.orEmpty()
+                val runResult = SyncRunResult(
+                    attempted = 1,
+                    succeeded = 0,
+                    failed = 1,
+                    lastErrorCode = errCode,
+                    lastErrorMessage = errMsg,
+                    finishedAtMs = now
+                )
+                SyncDiagnostics.record(ctx, runResult)
                 _uiState.value = _uiState.value.copy(
                     kind = DriveSyncStatusKind.ERROR,
-                    message = err.message ?: "Firestore sync failed"
+                    message = SyncDiagnostics.formatStatus(runResult)
                 )
             }
         }
@@ -697,16 +713,17 @@ object FirestoreSyncManager {
         }
     }
 
-    private fun markSyncComplete(context: Context, nowMs: Long) {
+    private fun markSyncComplete(context: Context, nowMs: Long, result: SyncRunResult = SyncRunResult(finishedAtMs = nowMs)) {
+        SyncDiagnostics.record(context, result)
         prefs(context).edit {
             putLong(KEY_LAST_SYNC_MS, nowMs)
             putBoolean(KEY_MIGRATION_V1_DONE, true)
         }
         _uiState.value = _uiState.value.copy(
-            kind = DriveSyncStatusKind.SYNCED,
+            kind = if (result.failed > 0) DriveSyncStatusKind.ERROR else DriveSyncStatusKind.SYNCED,
             lastSyncAtMs = nowMs,
             pendingQueueSize = 0,
-            message = "Synced · just now",
+            message = SyncDiagnostics.formatStatus(result),
             conflict = null
         )
     }
@@ -753,7 +770,7 @@ object FirestoreSyncManager {
         uid: String,
         payload: SyncPayload,
         nowMs: Long
-    ) {
+    ): Int {
         data class WriteOp(
             val collection: String,
             val docId: String,
@@ -836,6 +853,7 @@ object FirestoreSyncManager {
             }
             awaitTask { batch.commit() }
         }
+        return ops.size
     }
 
     private suspend fun buildLocalPayload(context: Context, updatedAtMs: Long): SyncPayload {

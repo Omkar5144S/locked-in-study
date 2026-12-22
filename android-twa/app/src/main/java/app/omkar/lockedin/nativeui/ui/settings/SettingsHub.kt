@@ -908,12 +908,25 @@ private fun DiagnosticsDialog(onDismiss: () -> Unit) {
     val lastCrashDate = remember(context) { CrashLogger.getLastCrashDateWithinDays(context, 30) }
     val uid = remember(context) { PresenceAuth.getUid(context).ifBlank { "(none)" } }
     val email = remember(context) { AccountMigrationManager.getSignedInEmail(context).ifBlank { "(guest)" } }
-    val summaryText = remember(appVersion, signingSha1, uid, email, lastCrashDate) {
+    val projectId = remember {
+        app.omkar.lockedin.nativeui.data.FirebaseRoomsRepositoryProjectId.PROJECT_ID
+    }
+    val syncDiag = remember(context) { app.omkar.lockedin.nativeui.data.SyncDiagnostics.read(context) }
+    val pendingQueue = app.omkar.lockedin.nativeui.data.SyncRepository.uiState.collectAsStateWithLifecycle().value.pendingQueueSize
+    val lastSyncTs = remember(syncDiag) { app.omkar.lockedin.nativeui.data.SyncDiagnostics.formatTimestamp(syncDiag.finishedAtMs) }
+    val summaryText = remember(appVersion, signingSha1, uid, email, projectId, syncDiag, pendingQueue, lastCrashDate) {
         buildString {
             appendLine("App: v$appVersion (${BuildConfig.VERSION_CODE})")
             appendLine("Signing SHA-1: $signingSha1")
+            appendLine("Project ID: $projectId")
             appendLine("Firebase uid: $uid")
             appendLine("Account: $email")
+            appendLine("Last sync: $lastSyncTs")
+            appendLine("Sync attempted/succeeded/failed: ${syncDiag.attempted}/${syncDiag.succeeded}/${syncDiag.failed}")
+            if (syncDiag.lastErrorCode.isNotBlank()) {
+                appendLine("Last sync error: ${syncDiag.lastErrorCode} — ${syncDiag.lastErrorMessage}")
+            }
+            appendLine("Pending offline queue: $pendingQueue")
             appendLine("Last crash: ${lastCrashDate ?: "None"}")
         }.trim()
     }
@@ -945,6 +958,23 @@ private fun DiagnosticsDialog(onDismiss: () -> Unit) {
                     style = MaterialTheme.typography.labelSmall,
                     color = palette.textSecondary
                 )
+                Text(
+                    text = "Project: $projectId · UID: $uid",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.textSecondary
+                )
+                Text(
+                    text = "Last sync: $lastSyncTs · ${syncDiag.attempted}/${syncDiag.succeeded}/${syncDiag.failed} (queue: $pendingQueue)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.textSecondary
+                )
+                if (syncDiag.lastErrorCode.isNotBlank()) {
+                    Text(
+                        text = "Last error: ${syncDiag.lastErrorCode} — ${app.omkar.lockedin.nativeui.data.SyncDiagnostics.hintForError(syncDiag.lastErrorCode, syncDiag.lastErrorMessage)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.error
+                    )
+                }
                 if (lastCrashDate != null) {
                     Text(
                         text = stringResource(R.string.profile_last_crash, lastCrashDate),
