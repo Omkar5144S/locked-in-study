@@ -157,13 +157,17 @@ object FriendsLogic {
         return filtered + newOp
     }
 
-    /** Builds WhatsApp deep-link intent for nudging a friend (no push infra). */
-    fun buildWhatsAppNudgeUri(friendName: String, myInviteCode: String): Uri {
+    /** Builds WhatsApp deep-link URL string (pure JVM, testable without Android Uri). */
+    fun buildWhatsAppNudgeUrl(friendName: String, myInviteCode: String): String {
         val safeName = friendName.trim().ifBlank { "buddy" }
         val codePart = myInviteCode.trim().takeIf { it.isNotEmpty() }?.let { " (code: $it)" }.orEmpty()
         val message = "Hey $safeName! Let's lock in on LOCKED-IN Study today — join me$codePart https://github.com/Omkar5144S/locked-in-study/releases/latest"
-        return Uri.parse("https://wa.me/?text=" + Uri.encode(message))
+        return "https://wa.me/?text=" + java.net.URLEncoder.encode(message, "UTF-8").replace("+", "%20")
     }
+
+    /** Builds WhatsApp deep-link intent for nudging a friend (no push infra). */
+    fun buildWhatsAppNudgeUri(friendName: String, myInviteCode: String): Uri =
+        Uri.parse(buildWhatsAppNudgeUrl(friendName, myInviteCode))
 
     fun buildWhatsAppNudgeIntent(friendName: String, myInviteCode: String): Intent =
         Intent(Intent.ACTION_VIEW, buildWhatsAppNudgeUri(friendName, myInviteCode)).apply {

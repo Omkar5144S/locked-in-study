@@ -1,5 +1,17 @@
 [
   {
+    "versionCode": 303,
+    "versionName": "3.3.0.2",
+    "date": "2026-12-22",
+    "highlights": [
+      "Friends: add friends by invite code or UID, accept/decline requests, offline pending chips",
+      "Compare: side-by-side Streak, Focus today, XP, Chapters, and Exam target deltas",
+      "Compete: local Mon–Sun weekly challenge mini-leaderboard + WhatsApp nudge deep link",
+      "SenseiRouter wired into Constellation, Concept of the Day, and Mastery explain",
+      "Single deduplicated connectivity NetworkCallback across OfflineStateManager & AutoSyncTrigger"
+    ]
+  },
+  {
     "versionCode": 302,
     "versionName": "3.3.0.1.1",
     "date": "2026-12-22",

@@ -54,6 +54,7 @@ import app.omkar.lockedin.nativeui.ui.theme.GlassModalBottomSheet
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import kotlinx.coroutines.launch
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun FriendsSheet(
     onDismiss: () -> Unit

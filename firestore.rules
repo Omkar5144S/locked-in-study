@@ -708,6 +708,22 @@ service cloud.firestore {
       allow create, update, delete: if isAuthenticated() && request.auth.uid == uid;
     }
 
+    match /public_profiles/{uid} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && request.auth.uid == uid;
+    }
+
+    match /friend_requests/{toUid}/incoming/{fromUid} {
+      allow create: if isAuthenticated() && request.auth.uid == fromUid;
+      allow read, delete: if isAuthenticated() && request.auth.uid == toUid;
+      allow update: if false;
+    }
+
+    match /friends/{uid}/list/{friendUid} {
+      allow read: if isAuthenticated() && request.auth.uid == uid;
+      allow create, update, delete: if isAuthenticated() && request.auth.uid == uid;
+    }
+
     match /pyq_bank/{pyqId} {
       allow read: if true;
 

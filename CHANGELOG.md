@@ -1,3 +1,13 @@
+## [3.3.0.2] — 2026-12-22 (versionCode 303) — Friends, Compare, Weekly Challenge & Group 0 Polish
+
+### Added
+- **G0**: Wired `SenseiRouter.solveDoubtWithFallback` into `ConstellationScreen`, `TodayCommandCenter`, and `MasteryRepository`; deduplicated `NetworkCallback` so `AutoSyncTrigger` owns the single callback updating `OfflineStateManager`.
+- **G1**: Added `FriendEntity`, `FriendRequestEntity`, `PublicProfileEntity`, DAOs, Room `MIGRATION_14_15` (`15.json`), and debounced 30s `public_profiles/{uid}` write.
+- **G2**: Added `FriendsSheet` from Profile invite card — add friend by invite code/UID, paste, incoming banner, accept/decline/remove, offline queue with `Pending` chip.
+- **G3**: Added side-by-side `CompareFriendDialog` with `+/-` deltas and 20-friend capped refresh.
+- **G4**: Added DST-safe Mon–Sun weekly challenge mini-leaderboard + WhatsApp nudge deep link.
+- **G5**: Added `public_profiles`, `friend_requests`, `friends` match blocks to `firestore.rules`, EN/HI strings, and unit tests.
+
 ## [3.3.0.1.1] — 2026-12-22 (versionCode 302) — Hotfix (Auto-Sync, Changelog, Updater Parity, SenseiRouter)
 
 ### Fixed
