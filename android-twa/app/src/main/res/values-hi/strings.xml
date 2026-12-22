@@ -958,4 +958,8 @@
   <string name="guild_leave_confirm_title">यह गिल्ड छोड़ें?</string>
   <string name="guild_full_error">गिल्ड भर गया है</string>
   <string name="guild_invalid_code">अमान्य इनवाइट कोड</string>
+  <string name="guild_removed_toast">आपको %1$s से हटा दिया गया</string>
+  <string name="guild_dissolved_toast">गिल्ड %1$s भंग कर दिया गया</string>
+  <string name="guild_queued_offline">कतार में — ऑनलाइन होने पर सिंक होगा</string>
+  <string name="guild_pending_chip">लंबित</string>
 </resources>

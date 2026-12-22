@@ -13,8 +13,14 @@ import app.omkar.lockedin.data.db.GuildMemberEntity
 import app.omkar.lockedin.data.db.PublicProfileEntity
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -144,6 +150,12 @@ sealed class GuildActionResult<out T> {
     data class Error(val code: String, val message: String) : GuildActionResult<Nothing>()
 }
 
+data class GuildReconcileResult(
+    val kickedGuildNames: List<String> = emptyList(),
+    val dissolvedGuildNames: List<String> = emptyList(),
+    val updatedCount: Int = 0
+)
+
 /**
  * v3.3.0.3 Group 2: Offline-first Guild repository.
  * Client-side rules enforce ownership & self-join; client enforces 20-member cap.
@@ -153,6 +165,14 @@ object GuildRepository {
     private const val KEY_QUEUE = "offline_queue_json"
     private const val KEY_BASELINES_PREFIX = "guild_baseline_"
     private const val KEY_WEEK_PREFIX = "guild_week_start_"
+    const val MAX_RECONCILE_GUILDS = 5
+
+    private val _lastError = MutableStateFlow<String?>(null)
+    val lastError: StateFlow<String?> = _lastError.asStateFlow()
+
+    fun clearLastError() {
+        _lastError.value = null
+    }
 
     @VisibleForTesting
     internal var remoteClientOverride: GuildRemoteClient? = null
@@ -229,6 +249,35 @@ object GuildRepository {
         saveQueue(context, GuildLogic.enqueueOp(readQueue(context), op))
     }
 
+    fun isGuildQueueEmpty(context: Context): Boolean = readQueue(context).isEmpty()
+
+    fun getPendingGuildIds(context: Context): Set<String> =
+        readQueue(context).mapNotNull { op ->
+            op.targetId.substringBefore(':').takeIf { it.isNotBlank() }
+        }.toSet()
+
+    fun isGuildPending(context: Context, guildId: String): Boolean =
+        guildId in getPendingGuildIds(context)
+
+    fun observeMyGuilds(context: Context): Flow<List<GuildEntity>> =
+        db(context)?.guildDao()?.observeGuilds() ?: flowOf(emptyList())
+
+    fun observeMembers(context: Context, guildId: String): Flow<List<GuildMemberEntity>> =
+        db(context)?.guildDao()?.observeMembers(guildId) ?: flowOf(emptyList())
+
+    private fun extractErrorCode(err: Throwable?): String {
+        if (err is FirebaseFirestoreException) return err.code.name
+        val msg = err?.message.orEmpty().uppercase()
+        if (msg.contains("PERMISSION_DENIED")) return "PERMISSION_DENIED"
+        if (msg.contains("UNAUTHENTICATED")) return "UNAUTHENTICATED"
+        return "UNKNOWN"
+    }
+
+    private fun isAuthOrPermissionError(err: Throwable?): Boolean {
+        val code = extractErrorCode(err)
+        return code == "PERMISSION_DENIED" || code == "UNAUTHENTICATED"
+    }
+
     suspend fun listMyGuilds(context: Context): List<GuildEntity> = withContext(Dispatchers.IO) {
         db(context)?.guildDao()?.listGuilds().orEmpty()
     }
@@ -297,15 +346,34 @@ object GuildRepository {
         if (remote == null || isOfflineNow()) {
             enqueue(
                 context,
-                QueuedGuildOp(GuildLogic.OP_CREATE, GuildLogic.COLLECTION_GUILDS, guildId, encodeGuild(guild), nowMs)
+                QueuedGuildOp(
+                    GuildLogic.OP_CREATE,
+                    GuildLogic.COLLECTION_GUILDS,
+                    guildId,
+                    encodeGuild(guild, member.displayName),
+                    nowMs
+                )
             )
             return@withContext GuildActionResult.Success(guild)
         }
         val res = remote.createGuild(guild, member, invite)
         if (res.isFailure) {
+            val err = res.exceptionOrNull()
+            if (isAuthOrPermissionError(err)) {
+                val code = extractErrorCode(err)
+                val msg = err?.message ?: code
+                _lastError.value = msg
+                return@withContext GuildActionResult.Error(code, msg)
+            }
             enqueue(
                 context,
-                QueuedGuildOp(GuildLogic.OP_CREATE, GuildLogic.COLLECTION_GUILDS, guildId, encodeGuild(guild), nowMs)
+                QueuedGuildOp(
+                    GuildLogic.OP_CREATE,
+                    GuildLogic.COLLECTION_GUILDS,
+                    guildId,
+                    encodeGuild(guild, member.displayName),
+                    nowMs
+                )
             )
         }
         GuildActionResult.Success(guild)
@@ -377,6 +445,13 @@ object GuildRepository {
         }
         val addRes = remote.addMember(myMember)
         if (addRes.isFailure) {
+            val err = addRes.exceptionOrNull()
+            if (isAuthOrPermissionError(err)) {
+                val code = extractErrorCode(err)
+                val msg = err?.message ?: code
+                _lastError.value = msg
+                return@withContext GuildActionResult.Error(code, msg)
+            }
             enqueue(
                 context,
                 QueuedGuildOp(
@@ -418,6 +493,13 @@ object GuildRepository {
         }
         val res = remote.deleteMember(guildId, myUid)
         if (res.isFailure) {
+            val err = res.exceptionOrNull()
+            if (isAuthOrPermissionError(err)) {
+                val code = extractErrorCode(err)
+                val msg = err?.message ?: code
+                _lastError.value = msg
+                return@withContext GuildActionResult.Error(code, msg)
+            }
             enqueue(
                 context,
                 QueuedGuildOp(GuildLogic.OP_LEAVE, "guilds/$guildId/members", "$guildId:$myUid", "", nowMs)
@@ -456,6 +538,13 @@ object GuildRepository {
         }
         val res = remote.deleteMember(guildId, targetUid)
         if (res.isFailure) {
+            val err = res.exceptionOrNull()
+            if (isAuthOrPermissionError(err)) {
+                val code = extractErrorCode(err)
+                val msg = err?.message ?: code
+                _lastError.value = msg
+                return@withContext GuildActionResult.Error(code, msg)
+            }
             enqueue(
                 context,
                 QueuedGuildOp(GuildLogic.OP_KICK, "guilds/$guildId/members", "$guildId:$targetUid", "", nowMs)
@@ -499,6 +588,13 @@ object GuildRepository {
         }
         val res = remote.deleteGuildBatch(guildId, memberUids, guild.inviteCode)
         if (res.isFailure) {
+            val err = res.exceptionOrNull()
+            if (isAuthOrPermissionError(err)) {
+                val code = extractErrorCode(err)
+                val msg = err?.message ?: code
+                _lastError.value = msg
+                return@withContext GuildActionResult.Error(code, msg)
+            }
             enqueue(
                 context,
                 QueuedGuildOp(
@@ -551,6 +647,13 @@ object GuildRepository {
         }
         val res = remote.updateGuild(guildId, updates)
         if (res.isFailure) {
+            val err = res.exceptionOrNull()
+            if (isAuthOrPermissionError(err)) {
+                val code = extractErrorCode(err)
+                val msg = err?.message ?: code
+                _lastError.value = msg
+                return@withContext GuildActionResult.Error(code, msg)
+            }
             enqueue(
                 context,
                 QueuedGuildOp(GuildLogic.OP_UPDATE, GuildLogic.COLLECTION_GUILDS, guildId, encodeGuild(updated), nowMs)
@@ -615,7 +718,167 @@ object GuildRepository {
         db(context)?.publicProfileDao()?.getByUids(capped)?.associateBy { it.uid }.orEmpty()
     }
 
-    private fun encodeGuild(g: GuildEntity): String = JSONObject()
+    /**
+     * Drains queued guild operations from `lockedin_guilds_prefs` to Firestore.
+     * Transient failures stay queued; PERMISSION_DENIED / UNAUTHENTICATED drop without requeueing
+     * and surface an error via [lastError].
+     */
+    suspend fun flushOfflineQueue(context: Context): Int = withContext(Dispatchers.IO) {
+        val myUid = currentUid()?.takeIf { it.isNotBlank() } ?: return@withContext 0
+        val remote = remoteClient() ?: return@withContext 0
+        val queue = readQueue(context)
+        if (queue.isEmpty()) return@withContext 0
+        val remaining = mutableListOf<QueuedGuildOp>()
+        var flushed = 0
+        for (op in queue) {
+            val result: Result<Unit> = runCatching {
+                when (op.type) {
+                    GuildLogic.OP_CREATE -> {
+                        val obj = JSONObject(op.payloadJson)
+                        val guild = decodeGuild(obj)
+                        val ownerName = obj.optString("ownerDisplayName").ifBlank { "You" }
+                        val creator = GuildMemberEntity(
+                            guildId = guild.guildId,
+                            uid = guild.ownerUid.ifBlank { myUid },
+                            displayName = ownerName,
+                            joinedAt = guild.createdAt
+                        )
+                        val invite = GuildInviteEntity(
+                            code = guild.inviteCode,
+                            guildId = guild.guildId,
+                            ownerUid = guild.ownerUid.ifBlank { myUid },
+                            createdAt = guild.createdAt
+                        )
+                        remote.createGuild(guild, creator, invite).getOrThrow()
+                    }
+                    GuildLogic.OP_JOIN -> {
+                        val member = decodeMember(JSONObject(op.payloadJson))
+                        remote.addMember(member).getOrThrow()
+                    }
+                    GuildLogic.OP_LEAVE, GuildLogic.OP_KICK -> {
+                        val parts = op.targetId.split(':', limit = 2)
+                        val gid = parts.getOrNull(0).orEmpty()
+                        val uid = parts.getOrNull(1).orEmpty()
+                        if (gid.isNotBlank() && uid.isNotBlank()) {
+                            remote.deleteMember(gid, uid).getOrThrow()
+                        }
+                    }
+                    GuildLogic.OP_DISSOLVE -> {
+                        val obj = JSONObject(op.payloadJson)
+                        val inviteCode = obj.optString("inviteCode")
+                        val arr = obj.optJSONArray("members") ?: JSONArray()
+                        val memberUids = buildList {
+                            for (i in 0 until arr.length()) {
+                                val u = arr.optString(i)
+                                if (u.isNotBlank()) add(u)
+                            }
+                        }
+                        remote.deleteGuildBatch(op.targetId, memberUids, inviteCode).getOrThrow()
+                    }
+                    GuildLogic.OP_UPDATE -> {
+                        val guild = decodeGuild(JSONObject(op.payloadJson))
+                        remote.updateGuild(
+                            guild.guildId,
+                            mapOf(
+                                "name" to guild.name,
+                                "weeklyGoalMinutes" to guild.weeklyGoalMinutes,
+                                "lastSyncedAt" to guild.lastSyncedAt
+                            )
+                        ).getOrThrow()
+                    }
+                }
+            }
+            if (result.isSuccess) {
+                flushed++
+            } else {
+                val err = result.exceptionOrNull()
+                if (isAuthOrPermissionError(err)) {
+                    val code = extractErrorCode(err)
+                    _lastError.value = err?.message?.ifBlank { code } ?: code
+                } else {
+                    remaining.add(op)
+                }
+            }
+        }
+        saveQueue(context, remaining)
+        flushed
+    }
+
+    /**
+     * Reconciles up to [maxGuilds] locally-known guilds against Firestore in a single pass.
+     * - Missing guild doc remotely -> remove locally & report in [GuildReconcileResult.dissolvedGuildNames].
+     * - Current user missing from remote members -> remove locally & report in [GuildReconcileResult.kickedGuildNames].
+     * - Otherwise -> upsert remote guild + members and delete stale local member rows.
+     */
+    suspend fun reconcileMyGuilds(
+        context: Context,
+        maxGuilds: Int = MAX_RECONCILE_GUILDS
+    ): GuildReconcileResult = withContext(Dispatchers.IO) {
+        val myUid = currentUid()?.takeIf { it.isNotBlank() } ?: return@withContext GuildReconcileResult()
+        val remote = remoteClient() ?: return@withContext GuildReconcileResult()
+        if (isOfflineNow()) return@withContext GuildReconcileResult()
+        val dao = db(context)?.guildDao() ?: return@withContext GuildReconcileResult()
+        val pendingCreateIds = readQueue(context)
+            .filter { it.type == GuildLogic.OP_CREATE }
+            .map { it.targetId }
+            .toSet()
+        val pendingJoinKeys = readQueue(context)
+            .filter { it.type == GuildLogic.OP_JOIN }
+            .map { it.targetId }
+            .toSet()
+
+        val localGuilds = dao.listGuilds().take(maxGuilds)
+        val kicked = mutableListOf<String>()
+        val dissolved = mutableListOf<String>()
+        var updated = 0
+
+        for (localGuild in localGuilds) {
+            if (localGuild.guildId in pendingCreateIds) continue
+            val guildRes = remote.getGuild(localGuild.guildId)
+            if (guildRes.isFailure) continue
+            val remoteGuild = guildRes.getOrNull()
+            if (remoteGuild == null) {
+                dao.deleteMembersForGuild(localGuild.guildId)
+                dao.deleteInvitesForGuild(localGuild.guildId)
+                dao.deleteGuild(localGuild.guildId)
+                dissolved.add(localGuild.name)
+                continue
+            }
+            dao.upsertGuild(remoteGuild)
+
+            val membersRes = remote.listMembers(localGuild.guildId)
+            if (membersRes.isFailure) continue
+            val remoteMembers = membersRes.getOrNull().orEmpty()
+            val remoteUids = remoteMembers.map { it.uid }.toSet()
+
+            if (myUid !in remoteUids && "${localGuild.guildId}:$myUid" !in pendingJoinKeys) {
+                dao.deleteMembersForGuild(localGuild.guildId)
+                dao.deleteInvitesForGuild(localGuild.guildId)
+                dao.deleteGuild(localGuild.guildId)
+                kicked.add(remoteGuild.name)
+                continue
+            }
+
+            val localMembers = dao.listMembers(localGuild.guildId)
+            for (lm in localMembers) {
+                if (lm.uid !in remoteUids) {
+                    dao.deleteMember(localGuild.guildId, lm.uid)
+                }
+            }
+            if (remoteMembers.isNotEmpty()) {
+                dao.upsertMembers(remoteMembers)
+            }
+            updated++
+        }
+
+        GuildReconcileResult(
+            kickedGuildNames = kicked,
+            dissolvedGuildNames = dissolved,
+            updatedCount = updated
+        )
+    }
+
+    private fun encodeGuild(g: GuildEntity, ownerDisplayName: String? = null): String = JSONObject()
         .put("guildId", g.guildId)
         .put("name", g.name)
         .put("ownerUid", g.ownerUid)
@@ -625,7 +888,20 @@ object GuildRepository {
         .put("createdAt", g.createdAt)
         .put("inviteCode", g.inviteCode)
         .put("lastSyncedAt", g.lastSyncedAt)
+        .apply { if (!ownerDisplayName.isNullOrBlank()) put("ownerDisplayName", ownerDisplayName) }
         .toString()
+
+    private fun decodeGuild(o: JSONObject): GuildEntity = GuildEntity(
+        guildId = o.optString("guildId"),
+        name = o.optString("name", "Guild"),
+        ownerUid = o.optString("ownerUid"),
+        examTarget = o.optString("examTarget", "JEE"),
+        classLevel = o.optString("classLevel", "11"),
+        weeklyGoalMinutes = o.optInt("weeklyGoalMinutes", 0),
+        createdAt = o.optLong("createdAt", 0L),
+        inviteCode = o.optString("inviteCode"),
+        lastSyncedAt = o.optLong("lastSyncedAt", 0L)
+    )
 
     private fun encodeMember(m: GuildMemberEntity): String = JSONObject()
         .put("guildId", m.guildId)
@@ -633,6 +909,13 @@ object GuildRepository {
         .put("displayName", m.displayName)
         .put("joinedAt", m.joinedAt)
         .toString()
+
+    private fun decodeMember(o: JSONObject): GuildMemberEntity = GuildMemberEntity(
+        guildId = o.optString("guildId"),
+        uid = o.optString("uid"),
+        displayName = o.optString("displayName", "Student"),
+        joinedAt = o.optLong("joinedAt", 0L)
+    )
 }
 
 private class FirestoreGuildRemoteClient(

@@ -1,5 +1,15 @@
 [
   {
+    "versionCode": 307,
+    "versionName": "3.3.0.3.1",
+    "date": "2026-12-22",
+    "highlights": [
+      "Offline guild queue now drains on reconnect and cold start even with Auto-Sync off",
+      "GuildSheet reconciles local guilds against Firestore on open and pull-to-refresh",
+      "Added removed/dissolved/queued EN + HI toasts and Pending chip for offline guild ops"
+    ]
+  },
+  {
     "versionCode": 306,
     "versionName": "3.3.0.3",
     "date": "2026-12-22",

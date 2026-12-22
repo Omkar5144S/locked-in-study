@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface SessionEntityDao {
@@ -625,6 +626,9 @@ interface GuildDao {
     @Query("SELECT * FROM guilds ORDER BY createdAt DESC")
     suspend fun listGuilds(): List<GuildEntity>
 
+    @Query("SELECT * FROM guilds ORDER BY createdAt DESC")
+    fun observeGuilds(): Flow<List<GuildEntity>>
+
     @Query("DELETE FROM guilds WHERE guildId = :guildId")
     suspend fun deleteGuild(guildId: String)
 
@@ -636,6 +640,9 @@ interface GuildDao {
 
     @Query("SELECT * FROM guild_members WHERE guildId = :guildId ORDER BY joinedAt ASC")
     suspend fun listMembers(guildId: String): List<GuildMemberEntity>
+
+    @Query("SELECT * FROM guild_members WHERE guildId = :guildId ORDER BY joinedAt ASC")
+    fun observeMembers(guildId: String): Flow<List<GuildMemberEntity>>
 
     @Query("DELETE FROM guild_members WHERE guildId = :guildId AND uid = :uid")
     suspend fun deleteMember(guildId: String, uid: String)

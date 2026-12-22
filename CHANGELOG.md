@@ -1,3 +1,10 @@
+## [3.3.0.3.1] — 2026-12-22 (versionCode 307) — Hotfix (guild queue drain + remote reconcile)
+
+### Fixed
+- **H1**: Added `GuildRepository.flushOfflineQueue` and `isGuildQueueEmpty`; wired `AutoSyncTrigger.onNetworkAvailable` (independent of `isAutoSyncEnabled`) and `onColdStartAuthReady` (guarded by `guildFlushedForUid`, reset on UID change) plus `FirestoreSyncManager.syncNow`. Transient failures remain queued with `Pending` chip; `PERMISSION_DENIED` / `UNAUTHENTICATED` surface error via `lastError` without requeueing or flipping local state.
+- **H2**: Added `GuildRepository.reconcileMyGuilds` (capped at 5 local guilds) + Room `Flow` observers (`GuildDao.observeGuilds`, `observeMembers`). `GuildSheet` reconciles on open and pull-to-refresh, showing removed/dissolved toasts.
+- **H3**: Added EN + HI strings (`guild_removed_toast`, `guild_dissolved_toast`, `guild_queued_offline`, `guild_pending_chip`), `GuildOfflineQueueFlushTest`, `GuildColdStartFlushOnceTest`, and `GuildRemoteReconcileTest`.
+
 ## [3.3.0.3] — 2026-12-22 (versionCode 306) — Guilds · Pods liveness · friend result feedback
 
 ### Added

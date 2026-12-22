@@ -52,6 +52,8 @@ object AutoSyncTrigger {
     private val coldStartFiredUid = AtomicReference<String?>(null)
     private val lastFriendsFlushUid = AtomicReference<String?>(null)
     private val friendsFlushedForUid = AtomicBoolean(false)
+    private val lastGuildFlushUid = AtomicReference<String?>(null)
+    private val guildFlushedForUid = AtomicBoolean(false)
     internal val activeRegistrationCount = AtomicInteger(0)
     private val friendsFlushScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -98,6 +100,11 @@ object AutoSyncTrigger {
                 runCatching { FriendsRepository.flushOfflineQueue(appCtx) }
             }
         }
+        if (!GuildRepository.isGuildQueueEmpty(appCtx)) {
+            friendsFlushScope.launch {
+                runCatching { GuildRepository.flushOfflineQueue(appCtx) }
+            }
+        }
     }
 
     @Synchronized
@@ -138,6 +145,15 @@ object AutoSyncTrigger {
                 runCatching { FriendsRepository.flushOfflineQueue(appCtx) }
             }
         }
+        val prevGuildFlushUid = lastGuildFlushUid.getAndSet(cleanUid)
+        if (prevGuildFlushUid != cleanUid) {
+            guildFlushedForUid.set(false)
+        }
+        if (!GuildRepository.isGuildQueueEmpty(appCtx) && guildFlushedForUid.compareAndSet(false, true)) {
+            friendsFlushScope.launch {
+                runCatching { GuildRepository.flushOfflineQueue(appCtx) }
+            }
+        }
         if (!coldStartFiredUid.compareAndSet(null, cleanUid)) return false
         if (!FirestoreSyncManager.isAutoSyncEnabled(appCtx) || !FirestoreSyncManager.canSync(appCtx)) {
             coldStartFiredUid.compareAndSet(cleanUid, null)
@@ -151,6 +167,8 @@ object AutoSyncTrigger {
         coldStartFiredUid.set(null)
         lastFriendsFlushUid.set(null)
         friendsFlushedForUid.set(false)
+        lastGuildFlushUid.set(null)
+        guildFlushedForUid.set(false)
         activeRegistrationCount.set(0)
         connectivityCallback = null
         registeredCm = null

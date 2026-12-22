@@ -660,6 +660,7 @@ object FirestoreSyncManager {
                 }
                 startMetaListener(ctx)
                 runCatching { FriendsRepository.flushOfflineQueue(ctx) }
+                runCatching { GuildRepository.flushOfflineQueue(ctx) }
                 message
             }.onFailure { err ->
                 val now = System.currentTimeMillis()

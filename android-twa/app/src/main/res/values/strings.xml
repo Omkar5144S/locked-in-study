@@ -999,4 +999,8 @@
   <string name="guild_leave_confirm_title">Leave this guild?</string>
   <string name="guild_full_error">Guild is full</string>
   <string name="guild_invalid_code">Invalid invite code</string>
+  <string name="guild_removed_toast">You were removed from %1$s</string>
+  <string name="guild_dissolved_toast">Guild %1$s was dissolved</string>
+  <string name="guild_queued_offline">Queued — will sync when online</string>
+  <string name="guild_pending_chip">Pending</string>
 </resources>

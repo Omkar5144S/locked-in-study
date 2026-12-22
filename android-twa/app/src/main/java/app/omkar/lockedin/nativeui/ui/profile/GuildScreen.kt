@@ -30,9 +30,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,18 +76,46 @@ fun GuildSheet(onDismiss: () -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val myUid = remember { runCatching { FirebaseAuth.getInstance().currentUser?.uid }.getOrNull().orEmpty() }
 
-    var guilds by remember { mutableStateOf<List<GuildEntity>>(emptyList()) }
+    val guilds by remember(context) { GuildRepository.observeMyGuilds(context) }
+        .collectAsState(initial = emptyList())
+    val lastError by GuildRepository.lastError.collectAsState()
+    var pendingGuildIds by remember { mutableStateOf(GuildRepository.getPendingGuildIds(context)) }
+    var isRefreshing by remember { mutableStateOf(false) }
     var selectedGuild by remember { mutableStateOf<GuildEntity?>(null) }
     var createdCodeGuild by remember { mutableStateOf<GuildEntity?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var joinCode by remember { mutableStateOf("") }
     var statusText by remember { mutableStateOf<String?>(null) }
 
-    suspend fun reloadGuilds() {
-        guilds = GuildRepository.listMyGuilds(context)
+    LaunchedEffect(lastError) {
+        val err = lastError
+        if (!err.isNullOrBlank()) {
+            Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+            GuildRepository.clearLastError()
+        }
     }
 
-    LaunchedEffect(Unit) { reloadGuilds() }
+    suspend fun runReconcile() {
+        isRefreshing = true
+        try {
+            val res = GuildRepository.reconcileMyGuilds(context)
+            res.kickedGuildNames.forEach { gName ->
+                Toast.makeText(context, context.getString(R.string.guild_removed_toast, gName), Toast.LENGTH_SHORT).show()
+            }
+            res.dissolvedGuildNames.forEach { gName ->
+                Toast.makeText(context, context.getString(R.string.guild_dissolved_toast, gName), Toast.LENGTH_SHORT).show()
+            }
+            pendingGuildIds = GuildRepository.getPendingGuildIds(context)
+            val current = selectedGuild
+            if (current != null && guilds.none { it.guildId == current.guildId }) {
+                selectedGuild = null
+            }
+        } finally {
+            isRefreshing = false
+        }
+    }
+
+    LaunchedEffect(Unit) { runReconcile() }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -99,18 +129,23 @@ fun GuildSheet(onDismiss: () -> Unit) {
                 myUid = myUid,
                 onBack = {
                     selectedGuild = null
-                    scope.launch { reloadGuilds() }
+                    pendingGuildIds = GuildRepository.getPendingGuildIds(context)
                 },
                 onGuildUpdated = { updated ->
                     selectedGuild = updated
-                    scope.launch { reloadGuilds() }
+                    pendingGuildIds = GuildRepository.getPendingGuildIds(context)
                 },
                 onGuildRemoved = {
                     selectedGuild = null
-                    scope.launch { reloadGuilds() }
+                    pendingGuildIds = GuildRepository.getPendingGuildIds(context)
                 }
             )
         } else {
+            PullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = { scope.launch { runReconcile() } },
+                modifier = Modifier.fillMaxWidth()
+            ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -171,7 +206,10 @@ fun GuildSheet(onDismiss: () -> Unit) {
                                         is GuildActionResult.Success -> {
                                             joinCode = ""
                                             statusText = null
-                                            reloadGuilds()
+                                            pendingGuildIds = GuildRepository.getPendingGuildIds(context)
+                                            if (res.data.guildId in pendingGuildIds) {
+                                                Toast.makeText(context, context.getString(R.string.guild_queued_offline), Toast.LENGTH_SHORT).show()
+                                            }
                                             selectedGuild = res.data
                                         }
                                         is GuildActionResult.Error -> {
@@ -237,23 +275,39 @@ fun GuildSheet(onDismiss: () -> Unit) {
                                         color = palette.textSecondary
                                     )
                                 }
-                                if (guild.ownerUid == myUid) {
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        shape = RoundedCornerShape(6.dp)
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.guild_owner_chip),
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                                        )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    if (guild.guildId in pendingGuildIds) {
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.secondaryContainer,
+                                            shape = RoundedCornerShape(6.dp)
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.guild_pending_chip),
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                                            )
+                                        }
+                                    }
+                                    if (guild.ownerUid == myUid) {
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.primaryContainer,
+                                            shape = RoundedCornerShape(6.dp)
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.guild_owner_chip),
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -267,7 +321,10 @@ fun GuildSheet(onDismiss: () -> Unit) {
                     when (val res = GuildRepository.createGuild(context, name, exam, classLevel, goalMinutes)) {
                         is GuildActionResult.Success -> {
                             createdCodeGuild = res.data
-                            reloadGuilds()
+                            pendingGuildIds = GuildRepository.getPendingGuildIds(context)
+                            if (res.data.guildId in pendingGuildIds) {
+                                Toast.makeText(context, context.getString(R.string.guild_queued_offline), Toast.LENGTH_SHORT).show()
+                            }
                         }
                         is GuildActionResult.Error -> {
                             Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
@@ -387,7 +444,8 @@ private fun GuildDetailContent(
     val motionScale = rememberMotionDurationScale()
     val isOwner = guild.ownerUid == myUid
 
-    var members by remember(guild.guildId) { mutableStateOf<List<GuildMemberEntity>>(emptyList()) }
+    val members by remember(context, guild.guildId) { GuildRepository.observeMembers(context, guild.guildId) }
+        .collectAsState(initial = emptyList())
     var profilesByUid by remember(guild.guildId) { mutableStateOf<Map<String, PublicProfileEntity>>(emptyMap()) }
     var baselines by remember(guild.guildId) { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var kickTargetUid by remember { mutableStateOf<String?>(null) }
@@ -397,20 +455,32 @@ private fun GuildDetailContent(
     var goalInput by remember { mutableStateOf("") }
 
     suspend fun loadDetail(forceRefresh: Boolean = false) {
-        val loadedMembers = GuildRepository.listMembers(context, guild.guildId)
-        val loadedProfiles = GuildRepository.refreshGuildProfiles(context, loadedMembers.map { it.uid })
+        if (forceRefresh) {
+            val rec = GuildRepository.reconcileMyGuilds(context)
+            rec.kickedGuildNames.forEach { gName ->
+                Toast.makeText(context, context.getString(R.string.guild_removed_toast, gName), Toast.LENGTH_SHORT).show()
+            }
+            rec.dissolvedGuildNames.forEach { gName ->
+                Toast.makeText(context, context.getString(R.string.guild_dissolved_toast, gName), Toast.LENGTH_SHORT).show()
+            }
+            if (guild.name in rec.kickedGuildNames || guild.name in rec.dissolvedGuildNames) {
+                onGuildRemoved()
+                return
+            }
+        }
+        val currentMembers = if (members.isNotEmpty()) members else GuildRepository.listMembers(context, guild.guildId)
+        val loadedProfiles = GuildRepository.refreshGuildProfiles(context, currentMembers.map { it.uid })
         val loadedBaselines = GuildRepository.getOrInitWeeklyBaselines(
             context = context,
             guildId = guild.guildId,
             memberProfiles = loadedProfiles,
             forceRefresh = forceRefresh
         )
-        members = loadedMembers
         profilesByUid = loadedProfiles
         baselines = loadedBaselines
     }
 
-    LaunchedEffect(guild.guildId) { loadDetail() }
+    LaunchedEffect(guild.guildId, members.map { it.uid }) { loadDetail() }
 
     val leaderboard = remember(guild, members, profilesByUid, baselines, myUid) {
         GuildLogic.computeLeaderboard(guild, members, profilesByUid, baselines, myUid)
