@@ -16,13 +16,13 @@ class PodLivenessTest {
         PublicProfileEntity(
             uid = uid,
             displayName = name,
+            inviteCode = "TST123",
             streak = 1,
-            focusMinutes = focusMinutes,
             xp = 100,
+            focusMinutes = focusMinutes,
+            chaptersDone = 2,
             examTarget = "JEE",
             classLevel = "12",
-            chaptersDone = 2,
-            updatedAt = updatedAt,
             lastSyncedAt = updatedAt
         )
 

@@ -317,3 +317,35 @@ data class PublicProfileEntity(
     val classLevel: String = "11",
     val lastSyncedAt: Long = 0L
 )
+
+/** v3.3.0.3 Group 2: Guilds model (mirrors guilds/{guildId}). */
+@Entity(tableName = "guilds")
+data class GuildEntity(
+    @PrimaryKey val guildId: String,
+    val name: String,
+    val ownerUid: String,
+    val examTarget: String,
+    val classLevel: String,
+    val weeklyGoalMinutes: Int = 0,
+    val createdAt: Long = 0L,
+    val inviteCode: String = "",
+    val lastSyncedAt: Long = 0L
+)
+
+/** v3.3.0.3 Group 2: Guild members cache (mirrors guilds/{guildId}/members/{uid}). */
+@Entity(tableName = "guild_members", primaryKeys = ["guildId", "uid"])
+data class GuildMemberEntity(
+    val guildId: String,
+    val uid: String,
+    val displayName: String,
+    val joinedAt: Long = 0L
+)
+
+/** v3.3.0.3 Group 2: Guild invite code lookup cache (mirrors guild_invites/{code}). */
+@Entity(tableName = "guild_invites")
+data class GuildInviteEntity(
+    @PrimaryKey val code: String,
+    val guildId: String,
+    val ownerUid: String,
+    val createdAt: Long = 0L
+)

@@ -39,14 +39,14 @@ object PodLiveness {
     const val MAX_PROFILE_BATCH = 20
 
     /**
-     * P1: Classifies member last-active status from `public_profiles.updatedAt`.
+     * P1: Classifies member last-active status from `public_profiles.lastSyncedAt`.
      * Returns null when [profile] is missing or has no timestamp.
      */
     fun lastActiveStatus(
         profile: PublicProfileEntity?,
         nowMs: Long = System.currentTimeMillis()
     ): LastActiveStatus? {
-        val updatedAt = profile?.updatedAt ?: return null
+        val updatedAt = profile?.lastSyncedAt ?: return null
         if (updatedAt <= 0L) return null
         val ageMs = (nowMs - updatedAt).coerceAtLeast(0L)
         return when {
@@ -68,12 +68,12 @@ object PodLiveness {
     ): List<String> {
         val cutoff = nowMs - DAY_MS
         val active = profiles
-            .filter { it.updatedAt in (cutoff + 1)..nowMs }
-            .sortedByDescending { it.updatedAt }
+            .filter { it.lastSyncedAt in (cutoff + 1)..nowMs }
+            .sortedByDescending { it.lastSyncedAt }
             .take(3)
         return active.map { p ->
             val name = p.displayName.trim().ifBlank { "A member" }
-            val ago = SyncRepository.formatRelativeAgo(p.updatedAt, nowMs)
+            val ago = SyncRepository.formatRelativeAgo(p.lastSyncedAt, nowMs)
             "$name wrapped a session · $ago"
         }
     }

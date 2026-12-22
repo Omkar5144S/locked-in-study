@@ -609,3 +609,49 @@ interface PublicProfileDao {
     @Query("DELETE FROM public_profiles")
     suspend fun clear()
 }
+
+/** v3.3.0.3 Group 2: Guilds DAO. */
+@Dao
+interface GuildDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertGuild(guild: GuildEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertGuilds(guilds: List<GuildEntity>)
+
+    @Query("SELECT * FROM guilds WHERE guildId = :guildId LIMIT 1")
+    suspend fun getGuild(guildId: String): GuildEntity?
+
+    @Query("SELECT * FROM guilds ORDER BY createdAt DESC")
+    suspend fun listGuilds(): List<GuildEntity>
+
+    @Query("DELETE FROM guilds WHERE guildId = :guildId")
+    suspend fun deleteGuild(guildId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMember(member: GuildMemberEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMembers(members: List<GuildMemberEntity>)
+
+    @Query("SELECT * FROM guild_members WHERE guildId = :guildId ORDER BY joinedAt ASC")
+    suspend fun listMembers(guildId: String): List<GuildMemberEntity>
+
+    @Query("DELETE FROM guild_members WHERE guildId = :guildId AND uid = :uid")
+    suspend fun deleteMember(guildId: String, uid: String)
+
+    @Query("DELETE FROM guild_members WHERE guildId = :guildId")
+    suspend fun deleteMembersForGuild(guildId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertInvite(invite: GuildInviteEntity)
+
+    @Query("SELECT * FROM guild_invites WHERE code = :code LIMIT 1")
+    suspend fun getInvite(code: String): GuildInviteEntity?
+
+    @Query("DELETE FROM guild_invites WHERE code = :code")
+    suspend fun deleteInvite(code: String)
+
+    @Query("DELETE FROM guild_invites WHERE guildId = :guildId")
+    suspend fun deleteInvitesForGuild(guildId: String)
+}
