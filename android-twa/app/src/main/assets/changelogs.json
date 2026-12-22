@@ -1,0 +1,16 @@
+[
+  {
+    "versionCode": 301,
+    "versionName": "3.3.0.1",
+    "date": "2026-12-22",
+    "highlights": [
+      "Theme token polish across Edit Profile & Constellation plus staggered card animations",
+      "Ink engine refinements: bounded 50-step undo/redo, Hindi/English handwriting-to-text strings",
+      "Burnout 'I'm fried' toggle with break music shortcuts (Spotify, YT Music, YouTube)",
+      "Low-end device PerformanceMode (Auto / Full / Reduced) for smoother scrolling",
+      "Free AI tier proxy scaffold (senseiProxy) with automatic BYOK & offline fallback",
+      "Honest Firestore sync status, auto-sync triggers, and Diagnostics copy in Settings → Data",
+      "In-app APK updater with progress, permission guidance, and post-update What's New sheet"
+    ]
+  }
+]

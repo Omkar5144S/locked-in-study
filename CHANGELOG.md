@@ -1,3 +1,11 @@
+## [3.3.0.1] — 2026-12-22 (versionCode 301) — Polish, Ink, Burnout, Low-End, Free AI Proxy, Honest Sync & Updater
+
+### Added
+- **A0–A2**: Theme token migration in `ProfileSheet` and `ConstellationScreen`, `Modifier.staggeredFadeUp` on mission cards and chapter rows, `LockedInMotionTest`, `MAX_UNDO_STACK = 50` in `WhiteboardModel`, and EN/HI handwriting & PNG export string resources.
+- **B1–B4**: Burnout "I'm fried" manual toggle + "Take a break" music CTA, `PerformanceMode` (Auto / Full / Reduced) low-end device optimization, zero-SDK `MusicShortcuts` (Spotify, YT Music, YouTube), `functions/senseiProxy` Node 20 Cloud Function scaffold + `docs/FREE_AI_TIER.md`, and `SenseiRouter` with BYOK/offline fallback.
+- **C1–C3**: `SyncDiagnostics` honest sync result tracking (never reports "Synced" on error or 0 docs), `PERMISSION_DENIED` App Check hint, and enriched Diagnostics dialog (project ID, UID, attempted/succeeded/failed, last error, pending queue, timestamp).
+- **D1–D2**: Cold-start updater throttle tightened to 4h, bundled `assets/changelogs.json`, `ChangelogStore` (upgrade-only post-update sheet), and Settings → About → "What's new".
+
 ## [3.3.0] — 2026-12-22 (versionCode 300) — Milestone W (The Redesign — Visual Identity & Polish)
 
 ### Added

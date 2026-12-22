@@ -38,7 +38,7 @@ public final class GitHubReleaseUpdater {
     private static final String PREFS = "lockedin_updater_prefs";
     private static final String KEY_LAST_CHECK_MS = "last_update_check_ms";
     private static final String KEY_SKIPPED_TAG = "skipped_version_tag";
-    private static final long THROTTLE_MS = 6L * 60L * 60L * 1000L; // 6 hours
+    private static final long THROTTLE_MS = 4L * 60L * 60L * 1000L; // 4 hours minimum cold-start throttle
     private static volatile String pendingVersion = "";
     private static volatile String pendingApkUrl = "";
     private static volatile String pendingTag = "";

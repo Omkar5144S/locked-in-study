@@ -141,6 +141,7 @@ fun SettingsHub(
     var showGoalDialog by remember { mutableStateOf(false) }
     var showStudyPlanDialog by remember { mutableStateOf(false) }
     var showAppUpdatesDialog by remember { mutableStateOf(false) }
+    var showWhatsNewDialog by remember { mutableStateOf(false) }
     var showPrivacyPolicy by remember { mutableStateOf(false) }
     var showTermsOfUse by remember { mutableStateOf(false) }
     var showMusicShortcuts by remember { mutableStateOf(false) }
@@ -464,6 +465,8 @@ fun SettingsHub(
             SettingsGroupCard(palette) {
                 SettingsRow("App Updates", updateSummary, Icons.Rounded.Info, onClick = { showAppUpdatesDialog = true })
                 SettingsRowDivider(palette)
+                SettingsRow("What's new", "Changes in v${BuildConfig.VERSION_NAME}", Icons.Rounded.Info, onClick = { showWhatsNewDialog = true })
+                SettingsRowDivider(palette)
                 SettingsRow("Privacy Policy", "How your data is stored and used", Icons.Rounded.Shield, onClick = { showPrivacyPolicy = true })
                 SettingsRowDivider(palette)
                 SettingsRow("Terms of Use", "Terms for using LOCKED-IN Study", Icons.Rounded.Book, onClick = { showTermsOfUse = true })
@@ -489,6 +492,11 @@ fun SettingsHub(
     if (showMusicShortcuts) {
         app.omkar.lockedin.nativeui.ui.audio.MusicShortcutsDialog(
             onDismiss = { showMusicShortcuts = false }
+        )
+    }
+    if (showWhatsNewDialog) {
+        app.omkar.lockedin.nativeui.data.ChangelogDialog(
+            onDismiss = { showWhatsNewDialog = false }
         )
     }
     if (showSenseiSettings) {
