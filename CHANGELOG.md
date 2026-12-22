@@ -1,3 +1,12 @@
+## [3.3.0.1.1] — 2026-12-22 (versionCode 302) — Hotfix (Auto-Sync, Changelog, Updater Parity, SenseiRouter)
+
+### Fixed
+- **H1 — Auto-sync wiring**: Added lifecycle-aware `AutoSyncTrigger` (`DebouncedSyncScheduler` + `ConnectivityManager.NetworkCallback` unregistered in `onDestroy()`). Cold-start fires once per UID with `SyncDiagnostics.LOCAL_WRITE_DEBOUNCE_MS` (5s); reconnect uses `SyncDiagnostics.RECONNECT_DEBOUNCE_MS` (2s). Confirmed 12 `AppContainer` repositories + `RevisionDeckStore` + `StudyHistoryStore` delegate to `FirestoreSyncManager.notifyLocalWrite`.
+- **H2 — Post-update changelog wiring**: `NativeMainActivity` calls `ChangelogStore.checkAndMarkIfFreshInstall()` before first frame and presents the dismissible `ChangelogDialog` after `withFrameNanos {}` only on real `versionCode` upgrades.
+- **H3 — Updater parity**: `StreamingApkUpdater` now gates install on `canRequestPackageInstalls()`, emits per-OEM guidance (`STOCK` / `MIUI` / `VIVO` / `IQOO`) with deep link to `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES`, catches signature mismatches with a GitHub manual-download dialog, and routes `SettingsHub` Update/Download buttons through the in-app streaming installer.
+- **H4 — SenseiRouter wiring**: Wired `SenseiRouter.selectRoute` + `callFreeProxy` into `CopilotController.sendPrompt` when no BYOK key is configured.
+- **H5 — Localization & tests**: Added EN/HI updater dialog strings and unit tests (`AutoSyncTriggerTest`, `ChangelogStoreTest`, `StreamingApkUpdaterPermissionTest`).
+
 ## [3.3.0.1] — 2026-12-22 (versionCode 301) — Polish, Ink, Burnout, Low-End, Free AI Proxy, Honest Sync & Updater
 
 ### Added

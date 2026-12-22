@@ -925,4 +925,14 @@
   <string name="ink_bg_grid">Grid</string>
   <string name="ink_bg_dot">Dot</string>
   <string name="ink_bg_blank">Blank</string>
+  <string name="updater_unknown_sources_title">Allow "Install unknown apps"</string>
+  <string name="updater_oem_steps_stock">Tap Open Settings, enable "Allow from this source" for LOCKED-IN, then tap Update again.</string>
+  <string name="updater_oem_steps_miui">MIUI / HyperOS: Tap Open Settings, turn on "Allow from this source", confirm the warning timer, then tap Update again.</string>
+  <string name="updater_oem_steps_vivo">Vivo: Tap Open Settings, enable "Allow from this source" (or Settings → Security → Install unknown apps → LOCKED-IN), then tap Update again.</string>
+  <string name="updater_oem_steps_iqoo">iQOO: Tap Open Settings, enable "Allow from this source" (or Settings → Privacy → Special app access → Install unknown apps → LOCKED-IN), then tap Update again.</string>
+  <string name="updater_open_settings">Open Settings</string>
+  <string name="updater_cancel">Cancel</string>
+  <string name="updater_sig_mismatch_title">Signature mismatch</string>
+  <string name="updater_sig_mismatch_body">Downloaded APK doesn\'t match installed signature — grab it from GitHub manually.</string>
+  <string name="updater_open_github">Open GitHub Releases</string>
 </resources>

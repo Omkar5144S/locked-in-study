@@ -17,5 +17,9 @@ class ChangelogStoreTest {
     @Test
     fun showsOnlyOnRealUpgrade() {
         assertTrue(ChangelogStore.shouldShowChangelog(lastSeenVersionCode = 300, currentVersionCode = 301))
+        assertTrue(ChangelogStore.shouldShowChangelog(lastSeenVersionCode = 301, currentVersionCode = 302))
+        assertFalse(ChangelogStore.shouldShowChangelog(lastSeenVersionCode = 302, currentVersionCode = 302))
+        assertFalse(ChangelogStore.shouldShowChangelog(lastSeenVersionCode = 303, currentVersionCode = 302))
+        assertFalse(ChangelogStore.shouldShowChangelog(lastSeenVersionCode = -1, currentVersionCode = 302))
     }
 }

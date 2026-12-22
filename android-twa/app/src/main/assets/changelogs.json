@@ -1,5 +1,17 @@
 [
   {
+    "versionCode": 302,
+    "versionName": "3.3.0.1.1",
+    "date": "2026-12-22",
+    "highlights": [
+      "Auto-sync now fires automatically on cold start (5s debounce) and network reconnect (2s debounce)",
+      "Post-update What's New sheet now appears cleanly after first frame on real upgrades",
+      "In-app updater adds per-OEM unknown-sources guidance (Stock / MIUI / Vivo / iQOO) and signature-mismatch dialog",
+      "Settings Update/Download buttons now use the in-app streaming APK installer",
+      "SenseiRouter free proxy wired into CopilotController when no BYOK key is configured"
+    ]
+  },
+  {
     "versionCode": 301,
     "versionName": "3.3.0.1",
     "date": "2026-12-22",

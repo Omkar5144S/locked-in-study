@@ -257,13 +257,30 @@ class NativeMainActivity : ComponentActivity() {
         handleIncomingShare(intent)
 
         val prefs = getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
+        // H2: check before first frame; fresh install persists silently, downgrade never shows.
+        val shouldShowChangelogOnStart = app.omkar.lockedin.nativeui.data.ChangelogStore
+            .checkAndMarkIfFreshInstall(this)
 
         setContent {
+            // H2: show dismissible post-update changelog sheet only after the first frame renders.
+            var showChangelogDialog by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(shouldShowChangelogOnStart) {
+                if (shouldShowChangelogOnStart) {
+                    androidx.compose.runtime.withFrameNanos { }
+                    showChangelogDialog = true
+                }
+            }
             // Initialize non-essential services after UI is displayed to improve cold start.
             LaunchedEffect(Unit) {
                 SoundscapeController.init(this@NativeMainActivity)
                 EconomyAndPetStore.init(this@NativeMainActivity)
                 ProgressSyncCoordinator.start(applicationContext)
+                // H1: real auto-sync trigger (connectivity callback + once-per-UID 5s cold-start sync).
+                app.omkar.lockedin.nativeui.data.AutoSyncTrigger.start(applicationContext)
+                val authUid = runCatching {
+                    com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+                }.getOrNull()
+                app.omkar.lockedin.nativeui.data.AutoSyncTrigger.onColdStartAuthReady(applicationContext, authUid)
             }
 
             val economyState by EconomyAndPetStore.state.collectAsStateWithLifecycle()
@@ -448,6 +465,8 @@ class NativeMainActivity : ComponentActivity() {
                 var updateProgress by remember { mutableStateOf<Int?>(null) }
                 var availableApkUrl by remember { mutableStateOf<String?>(null) }
                 var availableVersionLabel by remember { mutableStateOf<String?>(null) }
+                var showUnknownSourcesDialog by remember { mutableStateOf(false) }
+                var signatureMismatchUrl by remember { mutableStateOf<String?>(null) }
                 var activeRevisionDeck by remember { mutableStateOf<RevisionDeck?>(null) }
                 var activeStudyVideo by remember { mutableStateOf<StudyVideo?>(null) }
                 var activeStudyNextVideos by remember { mutableStateOf<List<StudyVideo>>(emptyList()) }
@@ -1726,37 +1745,115 @@ class NativeMainActivity : ComponentActivity() {
                         )
                     }
 
-                    val installAvailableUpdateAction: () -> Unit = {
-                        val url = availableApkUrl
-                        if (url != null) {
-                            updateStatus = "Downloading update… 0%"
-                            updateProgress = 0
-                            StreamingApkUpdater.downloadAndInstall(
-                                this@NativeMainActivity,
-                                url,
-                                object : StreamingApkUpdater.DownloadCallback {
-                                    override fun onProgress(percent: Int, status: String) {
-                                        runOnUiThread {
-                                            if (percent >= 0) {
-                                                updateProgress = percent
-                                                updateStatus = if (status == "completed") {
-                                                    "Download complete. Launching installer…"
-                                                } else {
-                                                    "Downloading update… $percent%"
-                                                }
+                    val startInAppApkInstall: (String) -> Unit = { url ->
+                        updateStatus = "Downloading update… 0%"
+                        updateProgress = 0
+                        StreamingApkUpdater.downloadAndInstall(
+                            this@NativeMainActivity,
+                            url,
+                            object : StreamingApkUpdater.DownloadCallback {
+                                override fun onProgress(percent: Int, status: String) {
+                                    runOnUiThread {
+                                        if (percent >= 0) {
+                                            updateProgress = percent
+                                            updateStatus = if (status == "completed") {
+                                                "Download complete. Launching installer…"
+                                            } else {
+                                                "Downloading update… $percent%"
                                             }
                                         }
                                     }
+                                }
 
-                                    override fun onError(message: String) {
-                                        runOnUiThread {
-                                            updateProgress = null
-                                            updateStatus = message
-                                        }
+                                override fun onError(message: String) {
+                                    runOnUiThread {
+                                        updateProgress = null
+                                        updateStatus = message
                                     }
                                 }
-                            )
+
+                                override fun onPermissionRequired() {
+                                    runOnUiThread {
+                                        updateProgress = null
+                                        updateStatus = getString(R.string.updater_unknown_sources_title)
+                                        showUnknownSourcesDialog = true
+                                    }
+                                }
+
+                                override fun onSignatureMismatch(releasePageUrl: String) {
+                                    runOnUiThread {
+                                        updateProgress = null
+                                        updateStatus = getString(R.string.updater_sig_mismatch_title)
+                                        signatureMismatchUrl = releasePageUrl
+                                    }
+                                }
+                            }
+                        )
+                    }
+
+                    val installAvailableUpdateAction: () -> Unit = {
+                        val url = availableApkUrl
+                        if (url != null) {
+                            startInAppApkInstall(url)
                         }
+                    }
+
+                    if (showChangelogDialog) {
+                        app.omkar.lockedin.nativeui.data.ChangelogDialog(
+                            onDismiss = { showChangelogDialog = false }
+                        )
+                    }
+
+                    if (showUnknownSourcesDialog) {
+                        val oemStepsRes = when (StreamingApkUpdater.resolveOemType()) {
+                            StreamingApkUpdater.OemType.MIUI -> R.string.updater_oem_steps_miui
+                            StreamingApkUpdater.OemType.VIVO -> R.string.updater_oem_steps_vivo
+                            StreamingApkUpdater.OemType.IQOO -> R.string.updater_oem_steps_iqoo
+                            StreamingApkUpdater.OemType.STOCK -> R.string.updater_oem_steps_stock
+                        }
+                        app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog(
+                            onDismissRequest = { showUnknownSourcesDialog = false },
+                            title = { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.updater_unknown_sources_title)) },
+                            text = { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(oemStepsRes)) },
+                            confirmButton = {
+                                androidx.compose.material3.TextButton(onClick = {
+                                    showUnknownSourcesDialog = false
+                                    runCatching {
+                                        startActivity(StreamingApkUpdater.buildUnknownAppSourcesIntent(this@NativeMainActivity))
+                                    }
+                                }) {
+                                    androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.updater_open_settings))
+                                }
+                            },
+                            dismissButton = {
+                                androidx.compose.material3.TextButton(onClick = { showUnknownSourcesDialog = false }) {
+                                    androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.updater_cancel))
+                                }
+                            }
+                        )
+                    }
+
+                    signatureMismatchUrl?.let { releaseUrl ->
+                        app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog(
+                            onDismissRequest = { signatureMismatchUrl = null },
+                            title = { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.updater_sig_mismatch_title)) },
+                            text = { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.updater_sig_mismatch_body)) },
+                            confirmButton = {
+                                androidx.compose.material3.TextButton(onClick = {
+                                    signatureMismatchUrl = null
+                                    runCatching {
+                                        startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(releaseUrl)))
+                                    }
+                                }) {
+                                    androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.updater_open_github))
+                                }
+                            },
+                            dismissButton = {
+                                androidx.compose.material3.TextButton(onClick = { signatureMismatchUrl = null }) {
+                                    androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.updater_cancel))
+                                }
+                            }
+                        )
                     }
 
                     if (showAboutSheet) {
@@ -1837,6 +1934,7 @@ class NativeMainActivity : ComponentActivity() {
                                     showAccessibilityRationale = true
                                 }
                             },
+                            onInstallApk = startInAppApkInstall,
                             onDismiss = { showSettingsHub = false }
                         )
                     } else if (showSettings) {
@@ -2168,6 +2266,11 @@ class NativeMainActivity : ComponentActivity() {
         notebookViewModel.flushPendingNotebookWrites()
         roomsViewModel.setAppForeground(false)
         AccountSyncManager.stop()
+    }
+
+    override fun onDestroy() {
+        app.omkar.lockedin.nativeui.data.AutoSyncTrigger.stop()
+        super.onDestroy()
     }
 
     private fun requestHighestRefreshRate() {

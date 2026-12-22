@@ -125,6 +125,7 @@ fun SettingsHub(
     onAiAssistantChanged: () -> Unit = {},
     strictModeEnabled: Boolean = false,
     onToggleStrictMode: (Boolean) -> Unit = {},
+    onInstallApk: ((String) -> Unit)? = null,
     onDismiss: () -> Unit = {},
 ) {
     val palette = LocalLockedInPalette.current
@@ -241,9 +242,14 @@ fun SettingsHub(
                 UpdateAvailableBanner(
                     version = bannerVersion,
                     onDownload = {
-                        runCatching {
-                            val url = UpdateAvailabilityStore.releasePageUrl(updateState)
-                            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+                        val apkUrl = updateState.apkUrl?.takeIf { it.isNotBlank() }
+                        if (apkUrl != null && onInstallApk != null) {
+                            onInstallApk(apkUrl)
+                        } else {
+                            runCatching {
+                                val url = UpdateAvailabilityStore.releasePageUrl(updateState)
+                                context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+                            }
                         }
                     },
                     onDismiss = {
@@ -671,6 +677,7 @@ fun SettingsHub(
             state = updateState,
             installedVersion = installedVersion,
             onStateChanged = { updateState = it },
+            onInstallApk = onInstallApk,
             onDismiss = { showAppUpdatesDialog = false }
         )
     }
@@ -691,6 +698,7 @@ private fun AppUpdatesDialog(
     state: UpdateAvailabilityStore.State,
     installedVersion: String,
     onStateChanged: (UpdateAvailabilityStore.State) -> Unit,
+    onInstallApk: ((String) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -735,10 +743,15 @@ private fun AppUpdatesDialog(
             Row {
                 if (available) {
                     TextButton(onClick = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW, UpdateAvailabilityStore.releasePageUrl(state).toUri())
-                            )
+                        val apkUrl = state.apkUrl?.takeIf { it.isNotBlank() }
+                        if (apkUrl != null && onInstallApk != null) {
+                            onInstallApk(apkUrl)
+                        } else {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, UpdateAvailabilityStore.releasePageUrl(state).toUri())
+                                )
+                            }
                         }
                     }) { Text("Download") }
                 }

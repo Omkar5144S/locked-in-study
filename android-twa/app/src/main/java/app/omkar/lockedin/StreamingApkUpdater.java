@@ -4,7 +4,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Environment;
+import android.provider.Settings;
 import androidx.core.content.FileProvider;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -74,6 +76,62 @@ public final class StreamingApkUpdater {
     public interface DownloadCallback {
         void onProgress(int percent, String status);
         void onError(String message);
+        default void onPermissionRequired() {
+            onError("Allow \"Install unknown apps\" for LOCKED-IN in Settings, then try again.");
+        }
+        default void onSignatureMismatch(String releasePageUrl) {
+            onError("Downloaded APK doesn't match installed signature — grab it from GitHub manually: " + releasePageUrl);
+        }
+    }
+
+    public enum OemType {
+        STOCK,
+        MIUI,
+        VIVO,
+        IQOO
+    }
+
+    public static OemType resolveOemType() {
+        return resolveOemType(Build.MANUFACTURER, Build.BRAND);
+    }
+
+    public static OemType resolveOemType(String manufacturer, String brand) {
+        String m = manufacturer != null ? manufacturer.toLowerCase(Locale.US) : "";
+        String b = brand != null ? brand.toLowerCase(Locale.US) : "";
+        if (m.contains("iqoo") || b.contains("iqoo")) return OemType.IQOO;
+        if (m.contains("vivo") || b.contains("vivo")) return OemType.VIVO;
+        if (m.contains("xiaomi") || m.contains("redmi") || m.contains("poco")
+                || b.contains("xiaomi") || b.contains("redmi") || b.contains("poco")) {
+            return OemType.MIUI;
+        }
+        return OemType.STOCK;
+    }
+
+    public static boolean canInstallPackages(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true;
+        try {
+            return context.getPackageManager().canRequestPackageInstalls();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public static Intent buildUnknownAppSourcesIntent(Context context) {
+        Intent intent = new Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:" + context.getPackageName())
+        );
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        return intent;
+    }
+
+    public static boolean isSignatureMismatchError(String message) {
+        if (message == null || message.isEmpty()) return false;
+        String lower = message.toLowerCase(Locale.US);
+        return lower.contains("install_failed_update_incompatible")
+                || lower.contains("signatures do not match")
+                || lower.contains("signature mismatch")
+                || lower.contains("install_parse_failed_inconsistent_certificates");
     }
 
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
@@ -436,6 +494,10 @@ public final class StreamingApkUpdater {
     }
 
     private static void launchApkInstaller(Context context, File apkFile, DownloadCallback callback) {
+        if (!canInstallPackages(context)) {
+            callback.onPermissionRequired();
+            return;
+        }
         try {
             Uri apkUri = FileProvider.getUriForFile(
                     context,
@@ -447,7 +509,12 @@ public final class StreamingApkUpdater {
             install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(install);
         } catch (Exception e) {
-            callback.onError("Could not launch the APK installer: " + e.getMessage());
+            String msg = e.getMessage() != null ? e.getMessage() : "";
+            if (isSignatureMismatchError(msg)) {
+                callback.onSignatureMismatch(RELEASES_WEB_LATEST_URL);
+            } else {
+                callback.onError("Could not launch the APK installer: " + msg);
+            }
         }
     }
 

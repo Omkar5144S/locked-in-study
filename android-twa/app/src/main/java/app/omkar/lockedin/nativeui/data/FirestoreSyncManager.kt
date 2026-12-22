@@ -390,7 +390,7 @@ object FirestoreSyncManager {
     const val KEY_LOCAL_MODIFIED_MS = "local_modified_at_ms"
     const val KEY_MIGRATION_V1_DONE = "firestore_sync_v1_done"
 
-    private const val DEBOUNCE_MS = 5_000L
+    private const val DEBOUNCE_MS = SyncDiagnostics.LOCAL_WRITE_DEBOUNCE_MS
     private const val META_DOC_ID = "sync_meta"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -528,7 +528,7 @@ object FirestoreSyncManager {
         val ctx = context.applicationContext
         refreshUiState(ctx)
         if (isAutoSyncEnabled(ctx) && canSync(ctx)) {
-            scheduleDebouncedSync(ctx, delayMs = 1_000L)
+            scheduleDebouncedSync(ctx, delayMs = SyncDiagnostics.RECONNECT_DEBOUNCE_MS)
         }
     }
 
@@ -547,7 +547,7 @@ object FirestoreSyncManager {
         )
     }
 
-    private fun scheduleDebouncedSync(context: Context, delayMs: Long = DEBOUNCE_MS) {
+    internal fun scheduleDebouncedSync(context: Context, delayMs: Long = DEBOUNCE_MS) {
         debounceJob?.cancel()
         debounceJob = scope.launch {
             delay(delayMs)

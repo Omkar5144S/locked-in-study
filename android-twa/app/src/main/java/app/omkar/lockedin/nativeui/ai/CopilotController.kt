@@ -74,7 +74,16 @@ class CopilotController(
         val currentContext = _state.value.context
         refreshAvailabilityAndCache(currentContext)
         val availability = _state.value.availability
-        if (!CopilotStateLogic.canSendLivePrompt(availability, prompt)) {
+        val config = ByokVault.getConfig(context)
+        val hasByokKey = config.isConfigured
+        val online = isNetworkOnline(context)
+        val authUser = runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser }.getOrNull()
+        val route = SenseiRouter.selectRoute(
+            hasByokKey = hasByokKey,
+            isSignedIn = authUser != null,
+            isOnline = online
+        )
+        if (route == SenseiRouter.Route.OFFLINE_FALLBACK && !CopilotStateLogic.canSendLivePrompt(availability, prompt)) {
             _state.update {
                 it.copy(
                     errorText = CopilotStateLogic.honestyBanner(availability)
@@ -83,9 +92,51 @@ class CopilotController(
             return
         }
 
-        val config = ByokVault.getConfig(context)
         _state.update { it.copy(isLoading = true, errorText = null) }
         scope.launch {
+            if (route == SenseiRouter.Route.FREE_PROXY && authUser != null) {
+                val projectId = runCatching {
+                    com.google.firebase.FirebaseApp.getInstance().options.projectId.orEmpty()
+                }.getOrDefault("")
+                val idToken = withContext(Dispatchers.IO) {
+                    runCatching {
+                        com.google.android.gms.tasks.Tasks.await(authUser.getIdToken(false)).token.orEmpty()
+                    }.getOrDefault("")
+                }
+                val proxyRes = SenseiRouter.callFreeProxy(
+                    projectId = projectId,
+                    idToken = idToken,
+                    prompt = "[Context: ${currentContext.contextBadge()}] $prompt",
+                    systemPrompt = "You are Sensei, a concise JEE/NEET study tutor."
+                )
+                if (proxyRes.ok && proxyRes.text.isNotBlank()) {
+                    withContext(Dispatchers.IO) {
+                        cache.put(
+                            contentId = "${currentContext.destinationRoute}:${prompt.take(80)}",
+                            feature = AiArtifactFeature.COPILOT,
+                            payload = proxyRes.text
+                        )
+                    }
+                    refreshAvailabilityAndCache(currentContext)
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            responseText = proxyRes.text,
+                            errorText = null
+                        )
+                    }
+                } else {
+                    refreshAvailabilityAndCache(currentContext)
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            errorText = proxyRes.errorMessage.ifBlank { "Free AI proxy unavailable." }
+                        )
+                    }
+                }
+                return@launch
+            }
+
             val response = withContext(Dispatchers.IO) {
                 AiRestClient.solveDoubt(
                     config = config,
