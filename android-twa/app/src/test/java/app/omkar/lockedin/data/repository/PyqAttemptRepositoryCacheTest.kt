@@ -49,6 +49,9 @@ class PyqAttemptRepositoryCacheTest {
 
         override suspend fun count(): Int = stats.size
 
+        override suspend fun countMastered(): Int =
+            stats.values.count { it.totalCount >= 5 && (it.correctCount * 100 / it.totalCount) >= 80 }
+
         override suspend fun clear() { stats.clear() }
     }
 

@@ -1,5 +1,17 @@
 [
   {
+    "versionCode": 304,
+    "versionName": "3.3.0.2.1",
+    "date": "2026-12-22",
+    "highlights": [
+      "Cloud Function accept/remove · live leaderboard · chaptersDone wired",
+      "Added acceptFriendRequest and removeFriend Admin SDK callables (asia-south1)",
+      "Locked down cross-user Firestore rules for friends and friend_requests",
+      "Weekly challenge leaderboard now reads live public_profiles (capped at 20)",
+      "Compare profile Chapters done now reflects real mastered chapter count from Room"
+    ]
+  },
+  {
     "versionCode": 303,
     "versionName": "3.3.0.2",
     "date": "2026-12-22",

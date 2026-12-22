@@ -230,7 +230,15 @@ fun FriendsSheet(
                                     }) { Text(stringResource(R.string.friends_decline)) }
                                     Button(onClick = {
                                         scope.launch {
-                                            FriendsRepository.acceptRequest(context, req)
+                                            val res = FriendsRepository.acceptRequest(context, req)
+                                            res.onFailure { err ->
+                                                val msg = if (FriendsRepository.isPermissionOrAuthError(err)) {
+                                                    context.getString(R.string.friends_permission_denied)
+                                                } else {
+                                                    context.getString(R.string.friends_accept_failed)
+                                                }
+                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                            }
                                             reloadLocal()
                                         }
                                     }) { Text(stringResource(R.string.friends_accept)) }
@@ -275,6 +283,7 @@ fun FriendsSheet(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            val isRemoveQueued = FriendsRepository.hasPendingOp(context, FriendsLogic.OP_REMOVE_FRIEND, friend.friendUid)
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(friend.displayName, color = palette.textPrimary, fontWeight = FontWeight.SemiBold)
                                 Text(
@@ -282,6 +291,7 @@ fun FriendsSheet(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = palette.textSecondary
                                 )
+                                if (isRemoveQueued) PendingChip(stringResource(R.string.friends_pending_single))
                             }
                             TextButton(onClick = {
                                 runCatching {
@@ -292,7 +302,15 @@ fun FriendsSheet(
                             }
                             TextButton(onClick = {
                                 scope.launch {
-                                    FriendsRepository.removeFriend(context, friend.friendUid)
+                                    val res = FriendsRepository.removeFriend(context, friend.friendUid)
+                                    res.onFailure { err ->
+                                        val msg = if (FriendsRepository.isPermissionOrAuthError(err)) {
+                                            context.getString(R.string.friends_permission_denied)
+                                        } else {
+                                            context.getString(R.string.friends_remove_failed)
+                                        }
+                                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                    }
                                     reloadLocal()
                                 }
                             }) {

@@ -917,4 +917,8 @@
   <string name="friends_challenge_start">साप्ताहिक चुनौती शुरू करें</string>
   <string name="friends_nudge">याद दिलाएँ</string>
   <string name="friends_close">बंद करें</string>
+  <string name="friends_accept_failed">अनुरोध स्वीकार नहीं हो सका। फिर से प्रयास के लिए सहेजा गया।</string>
+  <string name="friends_remove_failed">दोस्त हटाया नहीं जा सका। फिर से प्रयास के लिए सहेजा गया।</string>
+  <string name="friends_permission_denied">दोस्त प्रबंधित करने के लिए फिर से साइन इन करें।</string>
+  <string name="friends_queued_offline">ऑफ़लाइन कतार में — कनेक्ट होने पर सिंक होगा।</string>
 </resources>

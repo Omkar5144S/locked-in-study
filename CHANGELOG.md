@@ -1,3 +1,11 @@
+## [3.3.0.2.1] — 2026-12-22 (versionCode 304) — Hotfix (Cloud Function accept/remove, live leaderboard, chaptersDone)
+
+### Fixed
+- **H1**: Added `acceptFriendRequest` and `removeFriend` callable Cloud Functions (`asia-south1`, Admin SDK batch, idempotent). Wired `FriendsRepository.acceptRequest` and `removeFriend` through `firebase-functions-ktx` callable client, removed client-side cross-user batch writes, and locked down `firestore.rules` (`friends` `create: false`, `friend_requests` `delete: false`). Renamed `docs/FREE_AI_TIER.md` to `docs/CLOUD_FUNCTIONS.md`.
+- **H2**: Wired live `PublicProfileDao.getByUids` (capped at 20) into `FriendsScreen` weekly challenge leaderboard instead of `emptyMap()`.
+- **H3**: Added `ChapterStatsDao.countMastered()` and wired real mastered chapter counts into `FriendsRepository.buildMyPublicProfile` (replacing `chaptersDone = 0`).
+- **H4**: Added EN/HI callable failure strings and unit tests (`FriendsRepositoryCallableTest`, `FriendsOfflineQueueTest`, `PublicProfileLeaderboardTest`, `BuildMyPublicProfileTest`).
+
 ## [3.3.0.2] — 2026-12-22 (versionCode 303) — Friends, Compare, Weekly Challenge & Group 0 Polish
 
 ### Added

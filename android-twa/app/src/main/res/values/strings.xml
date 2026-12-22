@@ -958,4 +958,8 @@
   <string name="friends_challenge_start">Start weekly challenge</string>
   <string name="friends_nudge">Nudge</string>
   <string name="friends_close">Close</string>
+  <string name="friends_accept_failed">Could not accept request. Saved to retry.</string>
+  <string name="friends_remove_failed">Could not remove friend. Saved to retry.</string>
+  <string name="friends_permission_denied">Sign in again to manage friends.</string>
+  <string name="friends_queued_offline">Queued offline — will sync when connected.</string>
 </resources>
