@@ -2,17 +2,47 @@ package app.omkar.lockedin.nativeui.ui.theme
 
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.DialogProperties
+
+/**
+ * U4 rec 1: lets dialog buttons ask the wrapper to play its exit fade before the caller's
+ * [GlassAlertDialog.onDismissRequest] removes the dialog from composition.
+ */
+val LocalGlassDialogDismiss = staticCompositionLocalOf<() -> Unit> { {} }
+
+/**
+ * U4 rec 1: button that owns fade-out dismissal. [onClick] runs the action; closing is left to
+ * the enclosing [GlassAlertDialog] so the 150ms exit animation is not skipped.
+ */
+@Composable
+fun GlassDialogButton(
+    text: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit = {}
+) {
+    val dismiss = LocalGlassDialogDismiss.current
+    TextButton(
+        enabled = enabled,
+        onClick = {
+            onClick()
+            dismiss()
+        }
+    ) { Text(text) }
+}
 
 /**
  * S5: Uniform AlertDialog wrapper applying [DialogScaleEntry] (0.95 -> 1.0 scale + 200ms fade).
@@ -53,21 +83,23 @@ fun GlassAlertDialog(
         }
     }
     DialogScaleEntry(visible = entered) {
-        AlertDialog(
-            onDismissRequest = beginDismiss,
-            confirmButton = confirmButton,
-            modifier = modifier,
-            dismissButton = dismissButton,
-            icon = icon,
-            title = title,
-            text = text,
-            shape = shape,
-            containerColor = containerColor,
-            iconContentColor = iconContentColor,
-            titleContentColor = titleContentColor,
-            textContentColor = textContentColor,
-            tonalElevation = tonalElevation,
-            properties = properties
-        )
+        CompositionLocalProvider(LocalGlassDialogDismiss provides beginDismiss) {
+            AlertDialog(
+                onDismissRequest = beginDismiss,
+                confirmButton = confirmButton,
+                modifier = modifier,
+                dismissButton = dismissButton,
+                icon = icon,
+                title = title,
+                text = text,
+                shape = shape,
+                containerColor = containerColor,
+                iconContentColor = iconContentColor,
+                titleContentColor = titleContentColor,
+                textContentColor = textContentColor,
+                tonalElevation = tonalElevation,
+                properties = properties
+            )
+        }
     }
 }

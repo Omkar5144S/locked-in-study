@@ -1,6 +1,7 @@
 package app.omkar.lockedin.nativeui.data
 
 import android.content.Context
+import androidx.core.content.edit
 import android.content.SharedPreferences
 import app.omkar.lockedin.BuildConfig
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,7 +59,8 @@ enum class PetMood(val label: String) {
     IDLE("Chilling"),
     STUDYING("Locked In"),
     CELEBRATING("Hyped!"),
-    SLEEPING("Resting")
+    SLEEPING("Resting"),
+    SAD("Down")
 }
 
 enum class PetEvolutionTier(
@@ -577,23 +579,23 @@ object EconomyAndPetStore {
      */
     private fun persistSnapshot(next: EconomyState) {
         val ctx = appContext ?: return
-        prefs(ctx).edit()
-            .putInt(KEY_COINS, next.coins)
-            .putInt(KEY_TOTAL_XP, next.totalXp)
-            .putInt(KEY_STREAK_FREEZES, next.streakFreezes)
-            .putStringSet(KEY_UNLOCKED_THEMES, next.unlockedThemes.map { it.id }.toSet())
-            .putString(KEY_ACTIVE_THEME, next.activeTheme.id)
-            .putStringSet(KEY_UNLOCKED_PETS, next.unlockedPets.map { it.id }.toSet())
-            .putString(KEY_ACTIVE_PET, next.activePet.id)
-            .putStringSet(KEY_UNLOCKED_ACCESSORIES, next.unlockedAccessories.map { it.id }.toSet())
-            .putStringSet(KEY_EQUIPPED_ACCESSORIES, next.equippedAccessories.map { it.id }.toSet())
-            .putString(KEY_LAST_EVOLVED_TIER, next.lastEvolvedTier.id)
-            .putInt(KEY_PET_XP, next.petXp)
-            .putLong(KEY_LAST_FED_MS, next.lastFedMs)
-            .putString(KEY_PET_CUSTOM_NAME, next.petCustomName.trim().take(24))
-            .putBoolean(KEY_IS_ADMIN_UNLIMITED, next.isAdminUnlimited)
-            .putLong(KEY_UPDATED_AT_MS, next.updatedAtMs)
-            .commit()
+        prefs(ctx).edit(commit = true) {
+            putInt(KEY_COINS, next.coins)
+            putInt(KEY_TOTAL_XP, next.totalXp)
+            putInt(KEY_STREAK_FREEZES, next.streakFreezes)
+            putStringSet(KEY_UNLOCKED_THEMES, next.unlockedThemes.map { it.id }.toSet())
+            putString(KEY_ACTIVE_THEME, next.activeTheme.id)
+            putStringSet(KEY_UNLOCKED_PETS, next.unlockedPets.map { it.id }.toSet())
+            putString(KEY_ACTIVE_PET, next.activePet.id)
+            putStringSet(KEY_UNLOCKED_ACCESSORIES, next.unlockedAccessories.map { it.id }.toSet())
+            putStringSet(KEY_EQUIPPED_ACCESSORIES, next.equippedAccessories.map { it.id }.toSet())
+            putString(KEY_LAST_EVOLVED_TIER, next.lastEvolvedTier.id)
+            putInt(KEY_PET_XP, next.petXp)
+            putLong(KEY_LAST_FED_MS, next.lastFedMs)
+            putString(KEY_PET_CUSTOM_NAME, next.petCustomName.trim().take(24))
+            putBoolean(KEY_IS_ADMIN_UNLIMITED, next.isAdminUnlimited)
+            putLong(KEY_UPDATED_AT_MS, next.updatedAtMs)
+        }
     }
 
     fun awardFocusCoins(context: Context, focusMinutes: Int, streakDays: Int): Int {

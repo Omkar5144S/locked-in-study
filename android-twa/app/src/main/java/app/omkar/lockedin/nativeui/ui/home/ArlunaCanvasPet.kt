@@ -137,6 +137,15 @@ private data class DustParticle(
     var radius: Float
 )
 
+private data class SparkleParticle(
+    var x: Float,
+    var y: Float,
+    var vx: Float,
+    var vy: Float,
+    var alpha: Float,
+    var size: Float
+)
+
 /**
  * True only when a UI sound is welcome: the ringer is on and the user has not muted touch sounds.
  * The chirp is procedural (no audio asset) and must never fire on a silent phone.
@@ -415,9 +424,11 @@ fun ArlunaCanvasPet(
     isStandby: Boolean = false,
     isLocked: Boolean = false,
     equippedAccessories: Set<PetAccessory> = emptySet(),
+    modifier: Modifier = Modifier,
     /** Increment to play the once-per-tier evolution ceremony (0 = none). */
     ceremonyTrigger: Int = 0,
-    modifier: Modifier = Modifier,
+    /** Increment to emit a small XP-gain sparkle burst (0 = none). */
+    sparkleTrigger: Int = 0,
     onDoubleTap: () -> Unit = {}
 ) {
     val density = LocalDensity.current
@@ -432,11 +443,13 @@ fun ArlunaCanvasPet(
         petMood = petMood,
         isLocked = isLocked
     )
+    val reducedMotion = rememberReducedMotionFlag()
     val accentColor = CompanionAnimationPolicy.speciesAccentColor(petId)
 
     val flickerPhase: Float
     val glowPulse: Float
     val breathPhase: Float
+    val bobPhase: Float
     if (shouldAnimate) {
         val infiniteTransition = rememberInfiniteTransition(label = "arluna_flame")
         flickerPhase = infiniteTransition.animateFloat(
@@ -466,10 +479,27 @@ fun ArlunaCanvasPet(
             ),
             label = "breath"
         ).value
+        bobPhase = if (petMood == PetMood.IDLE) {
+            infiniteTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = (2f * PI).toFloat(),
+                animationSpec = infiniteRepeatable(
+                    animation = tween(
+                        durationMillis = MascotReactionLogic.IDLE_BOB_LOOP_MS,
+                        easing = LinearEasing
+                    ),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "idle_bob"
+            ).value
+        } else {
+            0f
+        }
     } else {
         flickerPhase = 0f
         glowPulse = 1f
         breathPhase = 0f
+        bobPhase = 0f
     }
 
     val context = LocalContext.current
@@ -539,6 +569,7 @@ fun ArlunaCanvasPet(
         val embers = remember { mutableStateListOf<EmberParticle>() }
         val hearts = remember { mutableStateListOf<HeartParticle>() }
         val dust = remember { mutableStateListOf<DustParticle>() }
+        val sparkles = remember { mutableStateListOf<SparkleParticle>() }
         val affectionScale = remember { Animatable(1f) }
         val ceremonyProgress = remember { Animatable(1f) }
         val tierReveal = remember { Animatable(1f) }
@@ -634,6 +665,26 @@ fun ArlunaCanvasPet(
             }
         }
 
+        LaunchedEffect(sparkleTrigger) {
+            if (sparkleTrigger <= 0 || reducedMotion || !shouldAnimate) return@LaunchedEffect
+            val count = if (reducedMotion) 0 else MascotReactionLogic.SPARKLE_PARTICLES
+            sparkles.clear()
+            repeat(count) { idx ->
+                val angle = (idx / count.toFloat()) * 2f * PI.toFloat() + Random.nextFloat() * 0.6f
+                val dist = petSizePx * (0.30f + Random.nextFloat() * 0.22f)
+                sparkles.add(
+                    SparkleParticle(
+                        x = posX + petSizePx * 0.5f + cos(angle) * dist,
+                        y = posY + petSizePx * 0.42f + sin(angle) * dist * 0.8f,
+                        vx = cos(angle) * 22f,
+                        vy = sin(angle) * 16f - 14f,
+                        alpha = 1f,
+                        size = 2.2f + Random.nextFloat() * 2.2f
+                    )
+                )
+            }
+        }
+
         // Keep mascot inside bounds on orientation/size changes
         LaunchedEffect(maxX, maxY) {
             if (!posX.isFinite()) posX = 0f else posX = posX.coerceIn(0f, maxX)
@@ -645,6 +696,7 @@ fun ArlunaCanvasPet(
             if (!shouldAnimate) {
                 embers.clear()
                 dust.clear()
+                sparkles.clear()
                 idleVisuals = PetIdleLogic.Visuals()
                 squash = 0f
                 squashVelocity = 0f
@@ -790,6 +842,19 @@ fun ArlunaCanvasPet(
                         heartIterator.remove()
                     }
                 }
+
+                // Sparkles live exactly SPARKLE_DURATION_MS then fade out.
+                val sparkleFadePerSec = 1000f / MascotReactionLogic.SPARKLE_DURATION_MS.toFloat()
+                val sparkleIterator = sparkles.listIterator()
+                while (sparkleIterator.hasNext()) {
+                    val s = sparkleIterator.next()
+                    s.x += s.vx * dt
+                    s.y += s.vy * dt
+                    s.alpha -= dt * sparkleFadePerSec
+                    if (s.alpha <= 0.03f || !s.x.isFinite() || !s.y.isFinite()) {
+                        sparkleIterator.remove()
+                    }
+                }
             }
         }
 
@@ -840,6 +905,32 @@ fun ArlunaCanvasPet(
                     )
                 }
             }
+            sparkles.forEach { s ->
+                if (s.x.isFinite() && s.y.isFinite() && s.alpha > 0f) {
+                    val a = s.alpha.coerceIn(0f, 1f)
+                    val sparkleColor = LockedInColors.Yellow200.copy(alpha = a)
+                    val len = s.size.coerceAtLeast(1f)
+                    drawLine(
+                        color = sparkleColor,
+                        start = Offset(s.x - len, s.y),
+                        end = Offset(s.x + len, s.y),
+                        strokeWidth = 1.2f,
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = sparkleColor,
+                        start = Offset(s.x, s.y - len),
+                        end = Offset(s.x, s.y + len),
+                        strokeWidth = 1.2f,
+                        cap = StrokeCap.Round
+                    )
+                    drawCircle(
+                        color = LockedInColors.Yellow300.copy(alpha = a),
+                        radius = (len * 0.32f).coerceAtLeast(0.6f),
+                        center = Offset(s.x, s.y)
+                    )
+                }
+            }
         }
 
         // Companion 3D Canvas Sprite
@@ -874,8 +965,10 @@ fun ArlunaCanvasPet(
                 .offset { IntOffset(safeOffsetX, safeOffsetY) }
                 .size(petSizeDp)
                 .graphicsLayer {
-                    scaleX = affectionScale.value * squashScaleX
-                    scaleY = affectionScale.value * squashScaleY
+                    val bobWave = if (petMood == PetMood.IDLE && shouldAnimate) sin(bobPhase) else 0f
+                    translationY = bobWave * 2.dp.toPx()
+                    scaleX = affectionScale.value * squashScaleX * (1f + bobWave * 0.01f)
+                    scaleY = affectionScale.value * squashScaleY * (1f + bobWave * 0.01f)
                     transformOrigin = TransformOrigin(0.5f, 0.92f)
                 }
                 .pointerInput(onDoubleTap) {
@@ -985,6 +1078,7 @@ private fun DrawScope.drawStudyCompanion3D(
         petMood == PetMood.CELEBRATING -> 0.50f
         isFocusing -> 0.42f
         petMood == PetMood.SLEEPING -> 0.16f
+        petMood == PetMood.SAD -> 0.16f
         else -> 0.28f
     }
 
@@ -1035,29 +1129,31 @@ private fun DrawScope.drawStudyCompanion3D(
     }
 
     // 3. Species-specific procedural 3D geometry & idle animation
+    // SAD reuses the resting/droopy pose (closed eyes, no happy arc, no idle drift).
+    val speciesMood = if (petMood == PetMood.SAD) PetMood.SLEEPING else petMood
     val crownTopY = when (petId) {
         StudyPetId.EMBER_FOX -> {
-            drawEmberFox3D(cx, cy, r, flickerPhase, breathPhase, blinkCycle, sweepX, lookOffsetX, lookOffsetY, petMood, isLocked, idle.earFlickDeg)
+            drawEmberFox3D(cx, cy, r, flickerPhase, breathPhase, blinkCycle, sweepX, lookOffsetX, lookOffsetY, speciesMood, isLocked, idle.earFlickDeg)
             cy - r * 1.52f
         }
         StudyPetId.ASTRO_AXOLOTL -> {
-            drawAxolotl3D(cx, cy, r, flickerPhase, breathPhase, blinkCycle, sweepX, lookOffsetX, lookOffsetY, petMood, isLocked)
+            drawAxolotl3D(cx, cy, r, flickerPhase, breathPhase, blinkCycle, sweepX, lookOffsetX, lookOffsetY, speciesMood, isLocked)
             cy - r * 1.24f
         }
         StudyPetId.ZEN_OWL -> {
-            drawAstroOwl3D(cx, cy, r, flickerPhase, breathPhase, blinkCycle, lookOffsetX, lookOffsetY, petMood, isLocked)
+            drawAstroOwl3D(cx, cy, r, flickerPhase, breathPhase, blinkCycle, lookOffsetX, lookOffsetY, speciesMood, isLocked)
             cy - r * 1.46f
         }
         StudyPetId.MECHA_CUBE -> {
-            drawMechaCube3D(cx, cy, r, flickerPhase, breathPhase, blinkCycle, glowPulse, petMood, isLocked)
+            drawMechaCube3D(cx, cy, r, flickerPhase, breathPhase, blinkCycle, glowPulse, speciesMood, isLocked)
             cy - r * 1.66f
         }
         StudyPetId.SPROUT_DRAGON -> {
-            drawSproutDragon3D(cx, cy, r, flickerPhase, breathPhase, blinkCycle, lookOffsetX, lookOffsetY, petMood, isLocked)
+            drawSproutDragon3D(cx, cy, r, flickerPhase, breathPhase, blinkCycle, lookOffsetX, lookOffsetY, speciesMood, isLocked)
             cy - r * 1.56f
         }
         StudyPetId.CYBER_CAT -> {
-            drawCyberCat3D(cx, cy, r, flickerPhase, breathPhase, blinkCycle, sweepX, lookOffsetX, lookOffsetY, petMood, isLocked)
+            drawCyberCat3D(cx, cy, r, flickerPhase, breathPhase, blinkCycle, sweepX, lookOffsetX, lookOffsetY, speciesMood, isLocked)
             cy - r * 1.50f
         }
     }

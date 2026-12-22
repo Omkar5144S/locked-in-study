@@ -1,14 +1,19 @@
 package app.omkar.lockedin.nativeui.ui.settings
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
+import app.omkar.lockedin.nativeui.ui.theme.GlassDialogButton
 
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
@@ -34,10 +40,13 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,12 +66,16 @@ import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.omkar.lockedin.BuildConfig
 import app.omkar.lockedin.CrashLogger
@@ -92,7 +105,11 @@ import app.omkar.lockedin.nativeui.ui.theme.LockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.tactileSheetEntrance
+import app.omkar.lockedin.nativeui.ui.theme.premiumPressScale
+import app.omkar.lockedin.nativeui.data.UpdateAvailabilityLogic
+import app.omkar.lockedin.nativeui.data.UpdateAvailabilityStore
 import androidx.core.content.edit
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -105,6 +122,8 @@ fun SettingsHub(
     onOpenData: () -> Unit,
     onOpenAbout: () -> Unit,
     onAiAssistantChanged: () -> Unit = {},
+    strictModeEnabled: Boolean = false,
+    onToggleStrictMode: (Boolean) -> Unit = {},
     onDismiss: () -> Unit = {},
 ) {
     val palette = LocalLockedInPalette.current
@@ -120,6 +139,24 @@ fun SettingsHub(
     var showSyllabusGapDialog by remember { mutableStateOf(false) }
     var showGoalDialog by remember { mutableStateOf(false) }
     var showStudyPlanDialog by remember { mutableStateOf(false) }
+    var showAppUpdatesDialog by remember { mutableStateOf(false) }
+    var showPrivacyPolicy by remember { mutableStateOf(false) }
+    var showTermsOfUse by remember { mutableStateOf(false) }
+    // U1: app-open silent update state (throttled 12h in store).
+    val installedVersion = BuildConfig.VERSION_NAME
+    var updateState by remember { mutableStateOf(UpdateAvailabilityStore.read(context)) }
+    LaunchedEffect(Unit) {
+        updateState = UpdateAvailabilityStore.checkAndAwait(context)
+    }
+    // U2: Focus feedback switches (same prefs the Focus settings screen reads).
+    var soundEffectsEnabled by remember { mutableStateOf(app.omkar.lockedin.nativeui.audio.UiSoundPlayer.isSoundSettingEnabled(context)) }
+    var hapticsEnabled by remember { mutableStateOf(app.omkar.lockedin.nativeui.audio.UiSoundPlayer.isHapticsSettingEnabled(context)) }
+    var keepScreenOn by remember {
+        mutableStateOf(
+            context.getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
+                .getBoolean(app.omkar.lockedin.nativeui.focus.KeepScreenOnLogic.PREF_KEY, app.omkar.lockedin.nativeui.focus.KeepScreenOnLogic.DEFAULT_ENABLED)
+        )
+    }
     var senseiLang by remember {
         mutableStateOf(
             context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
@@ -128,6 +165,11 @@ fun SettingsHub(
         )
     }
     var calendarSummary by remember { mutableStateOf("Tap to check upcoming classes/exams (read-only)") }
+    val senseiLangLabel = when (senseiLang) {
+        app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_EN -> "English"
+        app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_HI -> "हिंदी"
+        else -> "Auto (NEET→हिंदी, JEE→EN)"
+    }
     val calendarPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -179,86 +221,68 @@ fun SettingsHub(
                 modifier = Modifier.padding(bottom = Dimens.space4)
             )
 
-            SettingsCard(stringResource(R.string.card_account), AccountSummary(), Icons.Rounded.Person, onOpenAccount, palette)
-            SettingsCard(
-                "Cloud Sync",
-                driveSyncState.message,
-                Icons.Rounded.Notifications,
-                { showCloudSyncDialog = true },
-                palette
+            // U1: dismissible newer-version banner (no auto-download, no force update).
+            val dismissedBanner = UpdateAvailabilityStore.isDismissed(
+                context, updateState.latestVersion.orEmpty()
             )
-            SettingsCard(stringResource(R.string.card_study), StudySummary(), Icons.Rounded.Book, onOpenStudy, palette)
-            SettingsCard("Syllabus", if (syllabusImported) "JEE Main syllabus (48 chapters)" else "Import JEE Main syllabus", Icons.Rounded.Book, { showSyllabusDialog = true }, palette)
-            // Milestone H7: Syllabus Gap Finder (F7) entry.
-            SettingsCard(
-                "Find gaps in syllabus",
-                "Compare syllabus text/PDF against your tracked chapters",
-                Icons.Rounded.Book,
-                { showSyllabusGapDialog = true },
-                palette
+            val bannerVersion = UpdateAvailabilityLogic.bannerVersion(
+                updateState.latestVersion, installedVersion, dismissedBanner
             )
-            SettingsCard(stringResource(R.string.card_focus), FocusSummary(), Icons.Rounded.Timer, onOpenFocus, palette)
-            // Milestone D12: weekly goal target (5-40h, adaptive with exam proximity).
-            SettingsCard(
-                "Weekly focus goal",
-                "${FocusGoalLogic.formatHours(goalMinutes)} · adaptive with exam proximity",
-                Icons.Rounded.Timer,
-                {
-                    goalHoursText = (goalMinutes / 60).toString()
-                    showGoalDialog = true
-                },
-                palette
-            )
-            // Milestone L14: Sensei card (replaces "AI Assistant" title, keeps BYOK config inside).
-            SettingsCard(
-                "Sensei",
-                if (aiKeyConnected) "Proactive plans + AI key connected" else "Weekly plans, patterns & exam nudges",
-                Icons.Rounded.Info,
-                { showSenseiSettings = true },
-                palette
-            )
-            val senseiLangLabel = when (senseiLang) {
-                app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_EN -> "English"
-                app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_HI -> "हिंदी"
-                else -> "Auto (NEET→हिंदी, JEE→EN)"
-            }
-            SettingsCard(
-                "Sensei language",
-                senseiLangLabel,
-                Icons.Rounded.Info,
-                {
-                    val next = when (senseiLang) {
-                        app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_AUTO -> app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_EN
-                        app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_EN -> app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_HI
-                        else -> app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_AUTO
+            if (bannerVersion != null) {
+                UpdateAvailableBanner(
+                    version = bannerVersion,
+                    onDownload = {
+                        runCatching {
+                            val url = UpdateAvailabilityStore.releasePageUrl(updateState)
+                            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+                        }
+                    },
+                    onDismiss = {
+                        UpdateAvailabilityStore.dismissBanner(context, bannerVersion)
+                        updateState = UpdateAvailabilityStore.read(context)
                     }
-                    senseiLang = next
-                    context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
-                        .edit { putString(app.omkar.lockedin.nativeui.ai.SenseiPrompts.KEY_SENSEI_LANGUAGE, next) }
-                },
-                palette
-            )
-            SettingsCard(
-                "Study Plan",
-                "Full-syllabus monthly roadmap & weekly checkpoints",
-                Icons.Rounded.Book,
-                { showStudyPlanDialog = true },
-                palette
-            )
-            // Milestone H1: Study Pods (F1) entry.
-            SettingsCard(
-                "Study Pods",
-                "Small async check-in groups (3-5 members)",
-                Icons.Rounded.Person,
-                { showStudyPods = true },
-                palette
-            )
-            // Milestone K5: Calendar Sync (read-only study event detector).
-            SettingsCard(
-                "Calendar Sync",
-                calendarSummary,
-                Icons.Rounded.Notifications,
-                {
+                )
+            }
+
+            // U2: ACCOUNT
+            SettingsSectionHeader("Account", palette)
+            SettingsGroupCard(palette) {
+                SettingsRow("Sign-in status", AccountSummary(), Icons.Rounded.Person, onClick = onOpenAccount)
+                SettingsRowDivider(palette)
+                SettingsRow("Cloud Sync", driveSyncState.message, Icons.Rounded.Notifications, onClick = { showCloudSyncDialog = true })
+                SettingsRowDivider(palette)
+                SettingsRow(stringResource(R.string.card_appearance), AppearanceSummary(), Icons.Rounded.Palette, onClick = onOpenAppearance)
+                SettingsRowDivider(palette)
+                SettingsRow(stringResource(R.string.card_notifications), NotificationsSummary(), Icons.Rounded.Notifications, onClick = onOpenNotifications)
+                SettingsRowDivider(palette)
+                SettingsRow("Privacy & Legal", "Privacy policy, terms of use & permissions", Icons.Rounded.Shield, onClick = onOpenAbout)
+            }
+
+            // U2: STUDY
+            SettingsSectionHeader("Study", palette)
+            SettingsGroupCard(palette) {
+                SettingsRow("Stream & exam target", StudySummary(), Icons.Rounded.Book, onClick = onOpenStudy)
+                SettingsRowDivider(palette)
+                SettingsRow(
+                    "Daily goal",
+                    "${FocusGoalLogic.formatHours(goalMinutes)} · adaptive with exam proximity",
+                    Icons.Rounded.Timer,
+                    onClick = {
+                        goalHoursText = (goalMinutes / 60).toString()
+                        showGoalDialog = true
+                    }
+                )
+                SettingsRowDivider(palette)
+                SettingsRow("Study Plan", "Full-syllabus monthly roadmap & weekly checkpoints", Icons.Rounded.Book, onClick = { showStudyPlanDialog = true })
+                SettingsRowDivider(palette)
+                SettingsRow(
+                    "Sensei settings",
+                    if (aiKeyConnected) "Proactive plans + AI key connected" else "Weekly plans, patterns & exam nudges",
+                    Icons.Rounded.Info,
+                    onClick = { showSenseiSettings = true }
+                )
+                SettingsRowDivider(palette)
+                SettingsRow("Calendar Sync", calendarSummary, Icons.Rounded.Notifications, onClick = {
                     val granted = androidx.core.content.ContextCompat.checkSelfPermission(
                         context,
                         android.Manifest.permission.READ_CALENDAR
@@ -274,13 +298,143 @@ fun SettingsHub(
                     } else {
                         calendarPermissionLauncher.launch(android.Manifest.permission.READ_CALENDAR)
                     }
-                },
-                palette
-            )
-            SettingsCard(stringResource(R.string.card_appearance), AppearanceSummary(), Icons.Rounded.Palette, onOpenAppearance, palette)
-            SettingsCard(stringResource(R.string.card_notifications), NotificationsSummary(), Icons.Rounded.Notifications, onOpenNotifications, palette)
-            SettingsCard(stringResource(R.string.card_data), DataSummary(), Icons.Rounded.Info, onOpenData, palette)
-            SettingsCard(stringResource(R.string.card_about), AboutSummary(), Icons.Rounded.Info, onOpenAbout, palette)
+                })
+                SettingsRowDivider(palette)
+                SettingsRow(
+                    "Syllabus",
+                    if (syllabusImported) "JEE Main syllabus (48 chapters)" else "Import JEE Main syllabus",
+                    Icons.Rounded.Book,
+                    onClick = { showSyllabusDialog = true }
+                )
+                SettingsRowDivider(palette)
+                SettingsRow(
+                    "Find gaps in syllabus",
+                    "Compare syllabus text/PDF against your tracked chapters",
+                    Icons.Rounded.Book,
+                    onClick = { showSyllabusGapDialog = true }
+                )
+                SettingsRowDivider(palette)
+                SettingsRow("Study Pods", "Small async check-in groups (3-5 members)", Icons.Rounded.Person, onClick = { showStudyPods = true })
+            }
+
+            // U2: FOCUS
+            SettingsSectionHeader("Focus", palette)
+            SettingsGroupCard(palette) {
+                SettingsRow("Focus Guard permissions", "Usage access, accessibility & floating HUD", Icons.Rounded.Shield, onClick = onOpenFocus)
+                SettingsRowDivider(palette)
+                SettingsSwitchRow(
+                    title = "Strict focus",
+                    summary = "Block distracting apps while a session runs",
+                    checked = strictModeEnabled,
+                    onCheckedChange = onToggleStrictMode
+                )
+            }
+            // U2: grouped feedback card (Sound + Haptics + Keep screen on).
+            SettingsGroupCard(palette) {
+                SettingsSwitchRow(
+                    title = stringResource(R.string.settings_sound_effects_title),
+                    summary = stringResource(R.string.settings_sound_effects_desc),
+                    checked = soundEffectsEnabled,
+                    onCheckedChange = { enabled ->
+                        soundEffectsEnabled = enabled
+                        app.omkar.lockedin.nativeui.audio.UiSoundPlayer.setSoundEnabled(context, enabled)
+                        if (enabled) {
+                            app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playToggleOn(context)
+                        } else {
+                            app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playToggleOff(context)
+                        }
+                    }
+                )
+                SettingsRowDivider(palette)
+                SettingsSwitchRow(
+                    title = stringResource(R.string.settings_haptics_title),
+                    summary = stringResource(R.string.settings_haptics_desc),
+                    checked = hapticsEnabled,
+                    onCheckedChange = { enabled ->
+                        hapticsEnabled = enabled
+                        app.omkar.lockedin.nativeui.audio.UiSoundPlayer.setHapticsEnabled(context, enabled)
+                        if (enabled) app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playToggleOn(context) else app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playToggleOff(context)
+                    }
+                )
+                SettingsRowDivider(palette)
+                SettingsSwitchRow(
+                    title = "Keep screen on during focus",
+                    summary = "Prevents screen timeout while timer runs. Releases on pause or exit.",
+                    checked = keepScreenOn,
+                    onCheckedChange = { enabled ->
+                        keepScreenOn = enabled
+                        context.getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
+                            .edit { putBoolean(app.omkar.lockedin.nativeui.focus.KeepScreenOnLogic.PREF_KEY, enabled) }
+                    }
+                )
+                SettingsRowDivider(palette)
+                SettingsRow("Parking lot", "Save distracting thoughts during a session", Icons.Rounded.Timer, onClick = onOpenFocus)
+            }
+
+            // U2: AI
+            SettingsSectionHeader("AI", palette)
+            SettingsGroupCard(palette) {
+                SettingsRow(
+                    "AI Key / BYOK",
+                    if (aiKeyConnected) "Connected" else "Not connected — add your own key",
+                    Icons.Rounded.Info,
+                    onClick = { showAiAssistant = true }
+                )
+                SettingsRowDivider(palette)
+                SettingsRow(
+                    "Sensei language",
+                    senseiLangLabel,
+                    Icons.Rounded.Info,
+                    onClick = {
+                        val next = when (senseiLang) {
+                            app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_AUTO -> app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_EN
+                            app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_EN -> app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_HI
+                            else -> app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_AUTO
+                        }
+                        senseiLang = next
+                        context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
+                            .edit { putString(app.omkar.lockedin.nativeui.ai.SenseiPrompts.KEY_SENSEI_LANGUAGE, next) }
+                    }
+                )
+            }
+
+            // U2: DATA
+            SettingsSectionHeader("Data", palette)
+            SettingsGroupCard(palette) {
+                SettingsRow("Backup & Data", DataSummary(), Icons.Rounded.Info, onClick = onOpenData)
+                SettingsRowDivider(palette)
+                SettingsRow("Diagnostics", "Version, account, SHA-1, crash log share", Icons.Rounded.BugReport, onClick = { showDiagnosticsDialog = true })
+            }
+
+            // U2: ABOUT
+            val updateCheckedAt = if (updateState.lastResultMs > 0L) updateState.lastResultMs else updateState.lastCheckMs
+            val latestVersion = updateState.latestVersion
+            val updateSummary = when {
+                latestVersion == null ->
+                    "Not checked yet · ${UpdateAvailabilityLogic.relativeAge(updateCheckedAt, System.currentTimeMillis())}"
+                UpdateAvailabilityLogic.isNewer(latestVersion, installedVersion) ->
+                    "Latest: ${UpdateAvailabilityLogic.versionLabel(latestVersion)} · Checked ${UpdateAvailabilityLogic.relativeAge(updateCheckedAt, System.currentTimeMillis())}"
+                else ->
+                    "Up to date · Checked ${UpdateAvailabilityLogic.relativeAge(updateCheckedAt, System.currentTimeMillis())}"
+            }
+            SettingsSectionHeader("About", palette)
+            SettingsGroupCard(palette) {
+                SettingsRow("App Updates", updateSummary, Icons.Rounded.Info, onClick = { showAppUpdatesDialog = true })
+                SettingsRowDivider(palette)
+                SettingsRow("Privacy Policy", "How your data is stored and used", Icons.Rounded.Shield, onClick = { showPrivacyPolicy = true })
+                SettingsRowDivider(palette)
+                SettingsRow("Terms of Use", "Terms for using LOCKED-IN Study", Icons.Rounded.Book, onClick = { showTermsOfUse = true })
+                SettingsRowDivider(palette)
+                SettingsRow("Contact", "omkarpatel082010@gmail.com", Icons.Rounded.Person, onClick = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_SENDTO, "mailto:omkarpatel082010@gmail.com".toUri())
+                        )
+                    }
+                })
+                SettingsRowDivider(palette)
+                SettingsRow("Version", AboutSummary(), Icons.Rounded.Info, onClick = onOpenAbout)
+            }
         }
     }
     if (showCloudSyncDialog) {
@@ -334,16 +488,15 @@ fun SettingsHub(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                GlassDialogButton("Save") {
                     val hours = goalHoursText.toIntOrNull() ?: (FocusGoalLogic.DEFAULT_MINUTES / 60)
                     goalMinutes = FocusGoalLogic.sanitizeTarget(hours * 60)
                     context.getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
                         .edit { putInt(FocusGoalLogic.PREFS_KEY_MINUTES, goalMinutes); putString(FocusGoalLogic.PREFS_KEY_MODE, FocusGoalLogic.MODE_ADAPTIVE) }
-                    showGoalDialog = false
-                }) { Text("Save") }
+                }
             },
             dismissButton = {
-                TextButton(onClick = { showGoalDialog = false }) { Text("Cancel") }
+                GlassDialogButton("Cancel")
             }
         )
     }
@@ -353,7 +506,7 @@ fun SettingsHub(
             title = { Text("Syllabus") },
             text = { Text(if (syllabusImported) "Syllabus: JEE Main (48 chapters)" else "Import the bundled JEE Main syllabus.") },
             confirmButton = {
-                TextButton(onClick = {
+                GlassDialogButton(if (syllabusImported) "Re-import" else "Import JEE Main syllabus") {
                     scope.launch {
                         val result = runCatching {
                             withContext(Dispatchers.IO) {
@@ -392,15 +545,15 @@ fun SettingsHub(
                                 runCatching { app.getContainer().studentContextRepository.refresh(force = true) }
                             }
                         }
-                        if (result.isSuccess) { syllabusImported = true; syllabusMessage = "JEE Main syllabus imported (48 chapters)"; showSyllabusDialog = false }
+                        if (result.isSuccess) { syllabusImported = true; syllabusMessage = "JEE Main syllabus imported (48 chapters)" }
                         else syllabusMessage = "Could not import syllabus: ${result.exceptionOrNull()?.localizedMessage ?: "unknown error"}"
                     }
-                }) { Text(if (syllabusImported) "Re-import" else "Import JEE Main syllabus") }
+                }
             },
-            dismissButton = { TextButton(onClick = { showSyllabusDialog = false }) { Text("Cancel") } }
+            dismissButton = { GlassDialogButton("Cancel") }
         )
     }
-    syllabusMessage?.let { message -> GlassAlertDialog(onDismissRequest = { syllabusMessage = null }, text = { Text(message) }, confirmButton = { TextButton(onClick = { syllabusMessage = null }) { Text("OK") } }) }
+    syllabusMessage?.let { message -> GlassAlertDialog(onDismissRequest = { syllabusMessage = null }, text = { Text(message) }, confirmButton = { GlassDialogButton("OK") }) }
     if (showStudyPlanDialog) {
         val prefs = remember { context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE) }
         var dailyHours by remember { mutableStateOf("4") }
@@ -451,9 +604,354 @@ fun SettingsHub(
                     generated = plan
                 }) { Text("Generate Plan") }
             },
-            dismissButton = { TextButton(onClick = { showStudyPlanDialog = false }) { Text("Close") } }
+            dismissButton = { GlassDialogButton("Close") }
         )
     }
+    if (showAppUpdatesDialog) {
+        AppUpdatesDialog(
+            state = updateState,
+            installedVersion = installedVersion,
+            onStateChanged = { updateState = it },
+            onDismiss = { showAppUpdatesDialog = false }
+        )
+    }
+    if (showDiagnosticsDialog) {
+        DiagnosticsDialog(onDismiss = { showDiagnosticsDialog = false })
+    }
+    if (showPrivacyPolicy) {
+        PrivacyPolicyScreen(onBack = { showPrivacyPolicy = false })
+    }
+    if (showTermsOfUse) {
+        TermsScreen(onBack = { showTermsOfUse = false })
+    }
+}
+
+/** U1: Settings -> App Updates dialog with manual "Check now" and Download link. */
+@Composable
+private fun AppUpdatesDialog(
+    state: UpdateAvailabilityStore.State,
+    installedVersion: String,
+    onStateChanged: (UpdateAvailabilityStore.State) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    val checkedAt = if (state.lastResultMs > 0L) state.lastResultMs else state.lastCheckMs
+    val available = state.latestVersion?.let { UpdateAvailabilityLogic.isNewer(it, installedVersion) } == true
+    val latestLabel = state.latestVersion?.let { UpdateAvailabilityLogic.versionLabel(it) } ?: "—"
+    GlassAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("App Updates") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Latest: $latestLabel · Checked ${UpdateAvailabilityLogic.relativeAge(checkedAt, System.currentTimeMillis())}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Text(
+                    "Installed: v$installedVersion",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (checking) {
+                    Text("Checking for updates…", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !checking,
+                onClick = {
+                    checking = true
+                    scope.launch {
+                        val next = UpdateAvailabilityStore.checkAndAwait(context, force = true)
+                        onStateChanged(next)
+                        checking = false
+                    }
+                }
+            ) { Text("Check now") }
+        },
+        dismissButton = {
+            Row {
+                if (available) {
+                    TextButton(onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, UpdateAvailabilityStore.releasePageUrl(state).toUri())
+                            )
+                        }
+                    }) { Text("Download") }
+                }
+                GlassDialogButton("Close")
+            }
+        }
+    )
+}
+
+/** U2/U1: Settings section overline (11sp uppercase, 1.2sp tracking). */
+@Composable
+private fun SettingsSectionHeader(title: String, palette: LockedInPalette) {
+    Text(
+        text = title.uppercase(),
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontSize = 11.sp,
+            letterSpacing = 1.2.sp,
+            fontWeight = FontWeight.Medium
+        ),
+        color = palette.textSecondary,
+        modifier = Modifier.padding(start = Dimens.space1, top = Dimens.space2)
+    )
+}
+
+/** U1: Non-intrusive newer-version banner at the top of Settings. */
+@Composable
+private fun UpdateAvailableBanner(
+    version: String,
+    onDownload: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val palette = LocalLockedInPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Dimens.radiusMd))
+            .background(palette.primary.copy(alpha = 0.16f))
+            .border(1.dp, palette.primary.copy(alpha = 0.5f), RoundedCornerShape(Dimens.radiusMd))
+            .padding(start = Dimens.space4, end = Dimens.space1, top = Dimens.space1, bottom = Dimens.space1),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = "v$version available —",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.textPrimary,
+            modifier = Modifier.weight(1f)
+        )
+        TextButton(onClick = onDownload) { Text("Download") }
+        IconButton(onClick = onDismiss) {
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = "Dismiss update banner",
+                tint = palette.textSecondary,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+/** U2: H-D2 card container: #11161D on dark themes, 1dp 8% white border, 16dp radius, 20h/16v padding. */
+@Composable
+private fun SettingsGroupCard(
+    palette: LockedInPalette,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val darkHd2 = palette.textPrimary.luminance() > 0.5f
+    val container = if (darkHd2) Color(0xFF11161D) else palette.surface1
+    val borderColor = if (darkHd2) Color.White.copy(alpha = 0.08f) else palette.textPrimary.copy(alpha = 0.08f)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Dimens.radiusMd))
+            .background(container)
+            .border(1.dp, borderColor, RoundedCornerShape(Dimens.radiusMd))
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        content = content
+    )
+}
+
+@Composable
+private fun SettingsRowDivider(palette: LockedInPalette) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(palette.textPrimary.copy(alpha = 0.06f))
+    )
+}
+
+/** U2: interactive settings row with premiumPressScale and optional trailing slot. */
+@Composable
+private fun SettingsRow(
+    title: String,
+    summary: String,
+    icon: ImageVector?,
+    onClick: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null
+) {
+    val palette = LocalLockedInPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .premiumPressScale(onClick = onClick)
+            .padding(vertical = Dimens.space2),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalAlignment = Alignment.Start
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.textPrimary,
+                maxLines = 2
+            )
+            Text(
+                text = summary,
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.textSecondary,
+                maxLines = 2
+            )
+        }
+        trailing?.invoke()
+        if (trailing == null && icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null, // decorative
+                tint = palette.primaryBright,
+                modifier = Modifier.padding(start = Dimens.space3).size(22.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    title: String,
+    summary: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    SettingsRow(
+        title = title,
+        summary = summary,
+        icon = null,
+        onClick = { onCheckedChange(!checked) },
+        trailing = {
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = ObsidianBg,
+                    checkedTrackColor = EmeraldFocus
+                )
+            )
+        }
+    )
+}
+
+/** U2: extracted diagnostics dialog shared by Settings -> Data and Settings -> About. */
+@Composable
+private fun DiagnosticsDialog(onDismiss: () -> Unit) {
+    val palette = LocalLockedInPalette.current
+    val context = LocalContext.current
+    val appVersion = BuildConfig.VERSION_NAME
+    val signingSha1 = remember(context) { SigningSha1Helper.getAppSigningSha1(context) }
+    val lastCrashDate = remember(context) { CrashLogger.getLastCrashDateWithinDays(context, 30) }
+    val uid = remember(context) { PresenceAuth.getUid(context).ifBlank { "(none)" } }
+    val email = remember(context) { AccountMigrationManager.getSignedInEmail(context).ifBlank { "(guest)" } }
+    val summaryText = remember(appVersion, signingSha1, uid, email, lastCrashDate) {
+        buildString {
+            appendLine("App: v$appVersion (${BuildConfig.VERSION_CODE})")
+            appendLine("Signing SHA-1: $signingSha1")
+            appendLine("Firebase uid: $uid")
+            appendLine("Account: $email")
+            appendLine("Last crash: ${lastCrashDate ?: "None"}")
+        }.trim()
+    }
+    GlassAlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = palette.surface1,
+        title = {
+            Text(
+                text = stringResource(R.string.settings_diagnostics),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = palette.textPrimary
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Version: v$appVersion (${BuildConfig.VERSION_CODE})",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textPrimary
+                )
+                Text(
+                    text = "Account: $email",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textSecondary
+                )
+                Text(
+                    text = "SHA-1: $signingSha1",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.textSecondary
+                )
+                if (lastCrashDate != null) {
+                    Text(
+                        text = stringResource(R.string.profile_last_crash, lastCrashDate),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textSecondary
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.profile_no_crash_logs),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textSecondary
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                OutlinedButton(
+                    onClick = {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("LOCKED-IN Diagnostics", summaryText))
+                        Toast.makeText(context, "Diagnostics copied", Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.admin_copy_diagnostics), maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = {
+                        val latest = CrashLogger.getLatestCrashFile(context)
+                        if (latest == null) {
+                            Toast.makeText(context, context.getString(R.string.profile_no_crash_logs), Toast.LENGTH_SHORT).show()
+                        } else {
+                            runCatching {
+                                val uri = FileProvider.getUriForFile(
+                                    context,
+                                    "${context.packageName}.fileprovider",
+                                    latest
+                                )
+                                val share = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.profile_crash_subject))
+                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                context.startActivity(Intent.createChooser(share, context.getString(R.string.profile_share_crash_log)))
+                            }.onFailure {
+                                Toast.makeText(context, context.getString(R.string.profile_crash_share_failed), Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.profile_share_crash_log), maxLines = 1)
+                }
+            }
+        },
+        confirmButton = {
+            GlassDialogButton(stringResource(R.string.nb_close))
+        }
+    )
 }
 
 /** Milestone H7: Syllabus Gap Finder dialog (F7). */
@@ -539,7 +1037,7 @@ private fun SyllabusGapDialog(onDismiss: () -> Unit) {
         },
         confirmButton = {
             if (gaps.isNotEmpty()) {
-                TextButton(onClick = {
+                GlassDialogButton("Approve All") {
                     scope.launch {
                         withContext(Dispatchers.IO) {
                             val prefs = context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
@@ -551,13 +1049,12 @@ private fun SyllabusGapDialog(onDismiss: () -> Unit) {
                             prefs.edit { putString("approved_syllabus_gaps", combined) }
                         }
                         Toast.makeText(context, "Saved ${gaps.size} approved topics", Toast.LENGTH_SHORT).show()
-                        onDismiss()
                     }
-                }) { Text("Approve All") }
+                }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            GlassDialogButton("Close")
         }
     )
 }
@@ -570,20 +1067,24 @@ private fun SettingsCard(
     onClick: () -> Unit,
     palette: LockedInPalette
 ) {
+    val darkHd2 = palette.textPrimary.luminance() > 0.5f
+    val container = if (darkHd2) Color(0xFF11161D) else palette.surface1
+    val borderColor = if (darkHd2) Color.White.copy(alpha = 0.08f) else palette.textPrimary.copy(alpha = 0.08f)
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 44.dp)
-            .clickable(onClick = onClick),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+            .premiumPressScale(onClick = onClick),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         shape = RoundedCornerShape(Dimens.radiusMd),
+        border = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
         colors = CardDefaults.cardColors(
-            containerColor = palette.surface1,
+            containerColor = container,
             contentColor = palette.textPrimary
         )
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -830,106 +1331,6 @@ fun AboutSheet(
     }
 
     if (showDiagnosticsDialog) {
-        val signingSha1 = remember(context) { SigningSha1Helper.getAppSigningSha1(context) }
-        val lastCrashDate = remember(context) { CrashLogger.getLastCrashDateWithinDays(context, 30) }
-        val uid = remember(context) { PresenceAuth.getUid(context).ifBlank { "(none)" } }
-        val email = remember(context) { AccountMigrationManager.getSignedInEmail(context).ifBlank { "(guest)" } }
-        val summaryText = remember(appVersion, signingSha1, uid, email, lastCrashDate) {
-            buildString {
-                appendLine("App: v$appVersion (${BuildConfig.VERSION_CODE})")
-                appendLine("Signing SHA-1: $signingSha1")
-                appendLine("Firebase uid: $uid")
-                appendLine("Account: $email")
-                appendLine("Last crash: ${lastCrashDate ?: "None"}")
-            }.trim()
-        }
-        GlassAlertDialog(
-            onDismissRequest = { showDiagnosticsDialog = false },
-            containerColor = palette.surface1,
-            title = {
-                Text(
-                    text = stringResource(R.string.settings_diagnostics),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.textPrimary
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Version: v$appVersion (${BuildConfig.VERSION_CODE})",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.textPrimary
-                    )
-                    Text(
-                        text = "Account: $email",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.textSecondary
-                    )
-                    Text(
-                        text = "SHA-1: $signingSha1",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = palette.textSecondary
-                    )
-                    if (lastCrashDate != null) {
-                        Text(
-                            text = stringResource(R.string.profile_last_crash, lastCrashDate),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.textSecondary
-                        )
-                    } else {
-                        Text(
-                            text = stringResource(R.string.profile_no_crash_logs),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.textSecondary
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    OutlinedButton(
-                        onClick = {
-                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cm.setPrimaryClip(ClipData.newPlainText("LOCKED-IN Diagnostics", summaryText))
-                            Toast.makeText(context, "Diagnostics copied", Toast.LENGTH_SHORT).show()
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(R.string.admin_copy_diagnostics), maxLines = 1)
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            val latest = CrashLogger.getLatestCrashFile(context)
-                            if (latest == null) {
-                                Toast.makeText(context, context.getString(R.string.profile_no_crash_logs), Toast.LENGTH_SHORT).show()
-                            } else {
-                                runCatching {
-                                    val uri = FileProvider.getUriForFile(
-                                        context,
-                                        "${context.packageName}.fileprovider",
-                                        latest
-                                    )
-                                    val share = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.profile_crash_subject))
-                                        putExtra(Intent.EXTRA_STREAM, uri)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    }
-                                    context.startActivity(Intent.createChooser(share, context.getString(R.string.profile_share_crash_log)))
-                                }.onFailure {
-                                    Toast.makeText(context, context.getString(R.string.profile_crash_share_failed), Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(R.string.profile_share_crash_log), maxLines = 1)
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showDiagnosticsDialog = false }) {
-                    Text(stringResource(R.string.nb_close))
-                }
-            }
-        )
+        DiagnosticsDialog(onDismiss = { showDiagnosticsDialog = false })
     }
 }

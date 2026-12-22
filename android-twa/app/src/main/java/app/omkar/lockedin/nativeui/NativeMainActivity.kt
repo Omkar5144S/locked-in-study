@@ -112,6 +112,7 @@ import app.omkar.lockedin.nativeui.data.PetMood
 import app.omkar.lockedin.nativeui.data.RevisionDeck
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
+import app.omkar.lockedin.nativeui.data.UpdateAvailabilityStore
 import app.omkar.lockedin.nativeui.data.WeeklyReviewRepository
 import app.omkar.lockedin.nativeui.data.ExamModeLogic
 import app.omkar.lockedin.nativeui.data.StudyVideo
@@ -484,6 +485,15 @@ class NativeMainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) {
                     withContext(Dispatchers.IO) {
                         runCatching { DailyPyqScheduler.refreshAdaptiveScheduleIfNeeded(this@NativeMainActivity) }
+                    }
+                }
+
+                // U1: silent throttled GitHub Releases auto-update check on app open (12h, IO, never blocks UI).
+                LaunchedEffect(Unit) {
+                    runCatching {
+                        withContext(Dispatchers.IO) {
+                            UpdateAvailabilityStore.checkAndAwait(this@NativeMainActivity)
+                        }
                     }
                 }
 
@@ -1274,6 +1284,34 @@ class NativeMainActivity : ComponentActivity() {
                             EconomyAndPetStore.setPetMood(PetMood.IDLE)
                         }
                     }
+                    // U3: SAD reaction (broken streak) falls back to IDLE after 2s.
+                    var mascotSparkleTrigger by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+                    var mascotLastXp by remember { androidx.compose.runtime.mutableIntStateOf(economyState.totalXp) }
+                    LaunchedEffect(economyState.totalXp) {
+                        val gain = economyState.totalXp - mascotLastXp
+                        mascotLastXp = economyState.totalXp
+                        if (gain > 0) mascotSparkleTrigger++
+                    }
+                    LaunchedEffect(economyState.petMood) {
+                        if (economyState.petMood == PetMood.SAD) {
+                            kotlinx.coroutines.delay(app.omkar.lockedin.nativeui.ui.home.MascotReactionLogic.SAD_REACTION_MS)
+                            if (EconomyAndPetStore.state.value.petMood == PetMood.SAD) {
+                                EconomyAndPetStore.setPetMood(PetMood.IDLE)
+                            }
+                        }
+                    }
+                    // U3: streak broken -> SAD (2s -> IDLE). Remembers the last observed streak.
+                    LaunchedEffect(Unit) {
+                        val streakPrefs = getSharedPreferences(StudyHistoryStore.PREFS_NAME, MODE_PRIVATE)
+                        val prevStreak = streakPrefs.getInt("mascot_last_streak_days", 0)
+                        val curStreak = StudyHistoryStore.getStreakDays(this@NativeMainActivity)
+                        if (app.omkar.lockedin.nativeui.ui.home.MascotReactionLogic.shouldPlaySadReaction(prevStreak, curStreak)) {
+                            EconomyAndPetStore.setPetMood(PetMood.SAD)
+                        }
+                        if (curStreak != prevStreak) {
+                            streakPrefs.edit { putInt("mascot_last_streak_days", curStreak) }
+                        }
+                    }
                     if (!hideMascotOverlay && !uiState.isPhoneDownActive) {
                         ArlunaCanvasPet(
                             isFocusing = uiState.isRunning,
@@ -1284,6 +1322,7 @@ class NativeMainActivity : ComponentActivity() {
                             isStandby = uiState.isPhoneDownActive,
                             equippedAccessories = economyState.equippedAccessories,
                             ceremonyTrigger = evolutionCeremonyTrigger,
+                            sparkleTrigger = mascotSparkleTrigger,
                             modifier = Modifier
                                 .align(androidx.compose.ui.Alignment.BottomEnd)
                                 .padding(
@@ -1775,6 +1814,14 @@ class NativeMainActivity : ComponentActivity() {
                                 showSettingsHub = false
                                 showAboutSheet = true
                             },
+                            strictModeEnabled = uiState.strictModeEnabled,
+                            onToggleStrictMode = { enabled ->
+                                val ok = focusViewModel.setStrictMode(enabled)
+                                if (!ok && enabled) {
+                                    showSettingsHub = false
+                                    showAccessibilityRationale = true
+                                }
+                            },
                             onDismiss = { showSettingsHub = false }
                         )
                     } else if (showSettings) {
@@ -1876,7 +1923,7 @@ class NativeMainActivity : ComponentActivity() {
                                 onProgress = { seconds ->
                                     activeStudyVideoSeconds = seconds
                                     YouTubeStudyLogic.saveLastWatched(ytPrefs, playingVideo)
-                                    ytPrefs.edit().putFloat(YouTubeStudyLogic.progressKey(playingVideo.id), seconds).apply()
+                                    ytPrefs.edit { putFloat(YouTubeStudyLogic.progressKey(playingVideo.id), seconds) }
                                 },
                                 onSelectVideo = { next ->
                                     YouTubeStudyLogic.saveLastWatched(ytPrefs, next)
@@ -2010,7 +2057,16 @@ class NativeMainActivity : ComponentActivity() {
             app.omkar.lockedin.nativeui.data.ShareInTarget.PHOTO_QUESTION -> {
                 // T4: Route shared image URI directly into PhotoQuestionFlow (OCR → draft dialog).
                 pendingRouteFromIntent = LockedInDestination.Study.route
-                val firstUri = extractSharedUris(intent).firstOrNull()
+                val sharedUris = extractSharedUris(intent)
+                val firstUri = sharedUris.firstOrNull()
+                // U4 rec 3: SEND_MULTIPLE only routes the first attachment — tell the user.
+                if (action == Intent.ACTION_SEND_MULTIPLE && sharedUris.size > 1) {
+                    Toast.makeText(
+                        this,
+                        "${sharedUris.size} files received — import one at a time",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
                 if (!firstUri.isNullOrBlank()) {
                     pendingShareImageUri = firstUri
                     pendingPyqSubTabTrigger++
@@ -2021,7 +2077,16 @@ class NativeMainActivity : ComponentActivity() {
             app.omkar.lockedin.nativeui.data.ShareInTarget.DOCUMENT_IMPORT_PDF -> {
                 // T4: Route shared PDF URI directly into DocumentImportSheet (skips SOURCE stage).
                 pendingRouteFromIntent = LockedInDestination.Study.route
-                val firstUri = extractSharedUris(intent).firstOrNull()
+                val sharedUris = extractSharedUris(intent)
+                val firstUri = sharedUris.firstOrNull()
+                // U4 rec 3: SEND_MULTIPLE only routes the first attachment — tell the user.
+                if (action == Intent.ACTION_SEND_MULTIPLE && sharedUris.size > 1) {
+                    Toast.makeText(
+                        this,
+                        "${sharedUris.size} files received — import one at a time",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
                 if (!firstUri.isNullOrBlank()) {
                     pendingSharePdfUri = firstUri
                     pendingPyqSubTabTrigger++

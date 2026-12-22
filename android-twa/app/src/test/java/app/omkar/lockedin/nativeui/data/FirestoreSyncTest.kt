@@ -238,4 +238,36 @@ class FirestoreSyncTest {
         assertEquals(200L, restored[0].updatedAtMs)
         assertTrue(restored[0].payloadJson.contains("[]"))
     }
+
+    @Test
+    fun stalePartDocIdsReturnsRemovedPartsOnShrink() {
+        assertEquals(
+            listOf("deck_x__p3", "deck_x__p4"),
+            FirestoreDocCodec.stalePartDocIds("deck_x", 5, 3)
+        )
+    }
+
+    @Test
+    fun stalePartDocIdsReturnsEmptyWhenPartCountUnchanged() {
+        assertEquals(
+            emptyList<String>(),
+            FirestoreDocCodec.stalePartDocIds("deck_x", 3, 3)
+        )
+    }
+
+    @Test
+    fun stalePartDocIdsReturnsEmptyOnGrowth() {
+        assertEquals(
+            emptyList<String>(),
+            FirestoreDocCodec.stalePartDocIds("deck_x", 2, 4)
+        )
+    }
+
+    @Test
+    fun stalePartDocIdsReturnsP0WhenShrinkingToOneToZero() {
+        assertEquals(
+            listOf("deck_x__p0"),
+            FirestoreDocCodec.stalePartDocIds("deck_x", 1, 0)
+        )
+    }
 }

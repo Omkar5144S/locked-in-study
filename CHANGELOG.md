@@ -1,3 +1,15 @@
+## [3.2.11] — 2026-12-22 (versionCode 298) — Milestone U (Auto-Update Check, Settings Sections, Mascot Polish, T Recommendations)
+
+### Added
+- **U1 — Silent auto-update check on app open**: `UpdateAvailabilityStore` + `UpdateAvailabilityLogic` query GitHub Releases latest tag throttled to once per 12h (`update_check_prefs` / `last_update_check_ms`) on `Dispatchers.IO`; failures stay silent. Newer releases show a dismissible per-version banner in Settings (`update_banner_dismissed_<version>`) with a Download link, and a Settings → App Updates dialog ("Latest: vX · Checked N min ago", Check now). No auto-download, no forced update.
+- **U2 — Settings structural remodel**: Settings hub restructured into six overline sections (Account, Study, Focus, AI, Data, About) using grouped H-D2 cards (#11161D, 1dp 8% white border, 16dp radius, 20h/16v padding), grouped Focus feedback card (Sound, Haptics, Keep screen on), Switch rows for Strict focus, and `premiumPressScale` on interactive rows. Every previous entry remains reachable.
+- **U3 — Mascot polish**: `ArlunaCanvasPet` gains gentle 3s idle bob and up-to-5 sparkle particles (400ms) on XP gain; `PetMood.SAD` reaction for broken streaks resets to IDLE after 2s; `MascotReactionLogic` holds pure tunables; all motion respects reduced-motion.
+- **U4 rec 1 — Dialog fade-out owns buttons**: `GlassAlertDialog` now provides `LocalGlassDialogDismiss` + `GlassDialogButton` so dialog-owned buttons play the 150ms exit fade before closing; Settings dialogs migrated (remaining call sites deferred, priority medium).
+
+### Fixed
+- **U4 rec 2 — Stale deck part cleanup**: `FirestoreSyncManager.pushPayloadBatched` reads the existing deck base doc's `partCount` and batch-deletes leftover `{id}__p{i}` docs when a split deck shrinks or collapses to a single doc (`FirestoreDocCodec.stalePartDocIds`).
+- **U4 rec 3 — Multi-file share**: `ACTION_SEND_MULTIPLE` with more than one attachment now shows "N files received — import one at a time" while routing the first URI.
+
 ## [3.2.10] — 2026-12-22 (versionCode 297) — Milestone T (Weekly Review, Privacy & Sign-in Polish, Deck Size Guard, Share Routing, Dialog Exit)
 
 ### Added

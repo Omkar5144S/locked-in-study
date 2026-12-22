@@ -157,6 +157,14 @@ object FirestoreDocCodec {
         return writes
     }
 
+    /** Returns stale `{safeId}__p{i}` part doc ids when a split deck shrinks. */
+    fun stalePartDocIds(safeId: String, previousPartCount: Int, newPartCount: Int): List<String> =
+        if (previousPartCount > newPartCount) {
+            (newPartCount until previousPartCount).map { "$safeId$SPLIT_DOC_SUFFIX$it" }
+        } else {
+            emptyList()
+        }
+
     /** T3: Reassembles split chunk docs back into a single record; ignores stale/incomplete parts. */
     fun assembleRecords(docs: List<Pair<String, Map<String, Any?>>>): List<SyncEntityRecord> {
         val splitBases = linkedMapOf<String, Map<String, Any?>>()
@@ -750,16 +758,38 @@ object FirestoreSyncManager {
             val collection: String,
             val docId: String,
             val data: Map<String, Any?>,
-            val overwrite: Boolean = false
+            val overwrite: Boolean = false,
+            val delete: Boolean = false
         )
         val ops = mutableListOf<WriteOp>()
+        val userRef = db.collection("users").document(uid)
 
         for ((bucket, records) in payload.data) {
             val collection = FirestoreDocCodec.bucketToCollection(bucket)
             for (record in records) {
                 if (collection == FirestoreDocCodec.COLLECTION_DECKS) {
                     // T3: Split oversized decks into chunk docs under the Firestore document limit.
-                    for (write in FirestoreDocCodec.recordToWrites(record)) {
+                    val safeId = record.id.replace("/", "_").ifBlank { "doc" }
+                    val writes = FirestoreDocCodec.recordToWrites(record)
+                    val newPartCount = writes.firstOrNull()?.data?.let { data ->
+                        if (data[FirestoreDocCodec.FIELD_SPLIT] == true) {
+                            (data[FirestoreDocCodec.FIELD_PART_COUNT] as? Number)?.toInt() ?: 0
+                        } else {
+                            0
+                        }
+                    } ?: 0
+                    val previousPartCount = runCatching {
+                        val snap = awaitTask { userRef.collection(collection).document(safeId).get() }
+                        if (snap.exists()) {
+                            (snap.data?.get(FirestoreDocCodec.FIELD_PART_COUNT) as? Number)?.toInt() ?: 0
+                        } else {
+                            0
+                        }
+                    }.getOrDefault(0)
+                    for (staleId in FirestoreDocCodec.stalePartDocIds(safeId, previousPartCount, newPartCount)) {
+                        ops.add(WriteOp(collection, staleId, emptyMap(), delete = true))
+                    }
+                    for (write in writes) {
                         ops.add(WriteOp(collection, write.docId, write.data, write.overwrite))
                     }
                 } else {
@@ -776,7 +806,6 @@ object FirestoreSyncManager {
         }
         ops.add(WriteOp(FirestoreDocCodec.COLLECTION_PREFS, META_DOC_ID, mapOf("updatedAtMs" to nowMs)))
 
-        val userRef = db.collection("users").document(uid)
         // T3: Also cap each batch at 8 MiB total so split deck parts fit the Firestore batch limit.
         val batchChunks = mutableListOf<MutableList<WriteOp>>()
         var currentChunk = mutableListOf<WriteOp>()
@@ -799,10 +828,10 @@ object FirestoreSyncManager {
             val batch = db.batch()
             for (op in chunk) {
                 val ref = userRef.collection(op.collection).document(op.docId)
-                if (op.overwrite) {
-                    batch.set(ref, op.data)
-                } else {
-                    batch.set(ref, op.data, SetOptions.merge())
+                when {
+                    op.delete -> batch.delete(ref)
+                    op.overwrite -> batch.set(ref, op.data)
+                    else -> batch.set(ref, op.data, SetOptions.merge())
                 }
             }
             awaitTask { batch.commit() }
