@@ -963,4 +963,10 @@
   <string name="friends_remove_failed">Could not remove friend. Saved to retry.</string>
   <string name="friends_permission_denied">Sign in again to manage friends.</string>
   <string name="friends_queued_offline">Queued offline — will sync when connected.</string>
+  <string name="common_save">Save</string>
+  <string name="common_cancel">Cancel</string>
+  <string name="pod_ticker_quiet">Quiet in here — be the first to study today.</string>
+  <string name="pod_nudge">Nudge</string>
+  <string name="pod_set_weekly_goal">Set weekly goal</string>
+  <string name="pod_weekly_goal_hours_label">Weekly goal (hours, 0 to hide)</string>
 </resources>

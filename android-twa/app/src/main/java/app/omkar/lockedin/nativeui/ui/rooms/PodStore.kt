@@ -19,6 +19,7 @@ object PodStore {
     private const val KEY_BLOCKED_UIDS = "blocked_uids"
     private const val KEY_LOW_BANDWIDTH = "low_bandwidth_mode"
     private const val KEY_REPORTED_IDS = "reported_ids"
+    private const val KEY_POD_GOALS_JSON = "pod_weekly_goals_json"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -28,6 +29,22 @@ object PodStore {
 
     fun setLowBandwidthMode(context: Context, enabled: Boolean) {
         prefs(context).edit { putBoolean(KEY_LOW_BANDWIDTH, enabled) }
+    }
+
+    /** P3a: Optional owner-set weekly goal (minutes) per podId; 0 = no goal shown. */
+    fun getWeeklyGoalMinutes(context: Context, podId: String): Int {
+        val raw = prefs(context).getString(KEY_POD_GOALS_JSON, null) ?: return 0
+        return runCatching { JSONObject(raw).optInt(podId, 0).coerceAtLeast(0) }.getOrDefault(0)
+    }
+
+    fun setWeeklyGoalMinutes(context: Context, podId: String, minutes: Int) {
+        val cleanId = podId.trim()
+        if (cleanId.isEmpty()) return
+        val root = runCatching {
+            JSONObject(prefs(context).getString(KEY_POD_GOALS_JSON, "{}") ?: "{}")
+        }.getOrDefault(JSONObject())
+        root.put(cleanId, minutes.coerceAtLeast(0))
+        prefs(context).edit { putString(KEY_POD_GOALS_JSON, root.toString()) }
     }
 
     fun getBlockedUids(context: Context): Set<String> =

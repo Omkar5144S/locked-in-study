@@ -922,4 +922,10 @@
   <string name="friends_remove_failed">दोस्त हटाया नहीं जा सका। फिर से प्रयास के लिए सहेजा गया।</string>
   <string name="friends_permission_denied">दोस्त प्रबंधित करने के लिए फिर से साइन इन करें।</string>
   <string name="friends_queued_offline">ऑफ़लाइन कतार में — कनेक्ट होने पर सिंक होगा।</string>
+  <string name="common_save">सहेजें</string>
+  <string name="common_cancel">रद्द करें</string>
+  <string name="pod_ticker_quiet">यहाँ शांत है — आज पढ़ाई शुरू करने वाले पहले बनें।</string>
+  <string name="pod_nudge">याद दिलाएँ</string>
+  <string name="pod_set_weekly_goal">साप्ताहिक लक्ष्य सेट करें</string>
+  <string name="pod_weekly_goal_hours_label">साप्ताहिक लक्ष्य (घंटे, छुपाने के लिए 0)</string>
 </resources>
