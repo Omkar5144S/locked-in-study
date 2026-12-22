@@ -894,6 +894,7 @@ fun ProfileSheet(
             // Invite Friends (one-level referral, capped at 10)
             val inviteCode = remember(signedInEmail) { ReferralRepository.getMyInviteCode(context) }
             var showFriendsSheet by remember { mutableStateOf(false) }
+            var showGuildSheet by remember { mutableStateOf(false) }
             var referralCount by remember { mutableIntStateOf(ReferralRepository.getKnownReferralCount(context)) }
             LaunchedEffect(Unit) {
                 val coinsAwarded = ReferralRepository.syncReferrerRewards(context)
@@ -978,16 +979,31 @@ fun ProfileSheet(
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = { showFriendsSheet = true },
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(Dimens.radiusXs)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(stringResource(R.string.friends_add_cta), maxLines = 1)
+                    OutlinedButton(
+                        onClick = { showFriendsSheet = true },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(Dimens.radiusXs)
+                    ) {
+                        Text(stringResource(R.string.friends_add_cta), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    OutlinedButton(
+                        onClick = { showGuildSheet = true },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(Dimens.radiusXs)
+                    ) {
+                        Text(stringResource(R.string.guild_entry_cta), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
             if (showFriendsSheet) {
                 FriendsSheet(onDismiss = { showFriendsSheet = false })
+            }
+            if (showGuildSheet) {
+                GuildSheet(onDismiss = { showGuildSheet = false })
             }
 
             // Action Buttons
