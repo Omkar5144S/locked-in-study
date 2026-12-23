@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -708,6 +710,81 @@ fun TodayCommandCenter(
                 style = MaterialTheme.typography.labelSmall,
                 color = EmeraldFocus,
                 fontWeight = FontWeight.Medium
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        // v3.3.0.4 Group 3: Compact Body tile (wellness streak separate from study streak).
+        var bodyRefreshTick by remember { mutableIntStateOf(0) }
+        var wellnessStreak by remember { mutableIntStateOf(0) }
+        var todayBodyXp by remember { mutableStateOf<Int?>(null) }
+        var showBodyCheckInSheet by remember { mutableStateOf(false) }
+        var showBodyDetailSheet by remember { mutableStateOf(false) }
+        LaunchedEffect(bodyRefreshTick) {
+            wellnessStreak = app.omkar.lockedin.nativeui.data.BodyRepository.computeWellnessStreak(ctx)
+            todayBodyXp = app.omkar.lockedin.nativeui.data.BodyRepository.getByDate(
+                ctx,
+                app.omkar.lockedin.nativeui.data.BodyLogic.todayDateKey()
+            )?.xpAwarded
+        }
+        val wellnessColor = if (wellnessStreak >= 3) EmeraldFocus else TextSecondary
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(Dimens.radiusSm))
+                .background(SlateElevated)
+                .clickable { showBodyDetailSheet = true }
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.LocalFireDepartment,
+                    contentDescription = null,
+                    tint = wellnessColor,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = stringResource(R.string.body_wellness_streak, wellnessStreak),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = wellnessColor
+                )
+                todayBodyXp?.let { xp ->
+                    Text(
+                        text = "· " + stringResource(R.string.body_today_xp, xp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = EmeraldFocus,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+            if (todayBodyXp == null) {
+                Text(
+                    text = stringResource(R.string.body_checkin_cta),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable { showBodyCheckInSheet = true }
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+        }
+        if (showBodyCheckInSheet) {
+            app.omkar.lockedin.nativeui.ui.body.BodyCheckInSheet(
+                onDismiss = { showBodyCheckInSheet = false },
+                onSaved = { _, _ -> bodyRefreshTick++ }
+            )
+        }
+        if (showBodyDetailSheet) {
+            app.omkar.lockedin.nativeui.ui.body.BodyDetailSheet(
+                onDismiss = { showBodyDetailSheet = false },
+                onDataChanged = { bodyRefreshTick++ }
             )
         }
         // Milestone D1: Exam Mode auto-degrade countdown + daily mock reminder.

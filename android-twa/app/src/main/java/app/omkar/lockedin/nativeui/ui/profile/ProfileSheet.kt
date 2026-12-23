@@ -895,6 +895,7 @@ fun ProfileSheet(
             val inviteCode = remember(signedInEmail) { ReferralRepository.getMyInviteCode(context) }
             var showFriendsSheet by remember { mutableStateOf(false) }
             var showGuildSheet by remember { mutableStateOf(false) }
+            var showBodyDetailSheet by remember { mutableStateOf(false) }
             var referralCount by remember { mutableIntStateOf(ReferralRepository.getKnownReferralCount(context)) }
             LaunchedEffect(Unit) {
                 val coinsAwarded = ReferralRepository.syncReferrerRewards(context)
@@ -998,12 +999,24 @@ fun ProfileSheet(
                         Text(stringResource(R.string.guild_entry_cta), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
+                OutlinedButton(
+                    onClick = { showBodyDetailSheet = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(Dimens.radiusXs)
+                ) {
+                    Text(stringResource(R.string.body_tile_title), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
             if (showFriendsSheet) {
                 FriendsSheet(onDismiss = { showFriendsSheet = false })
             }
             if (showGuildSheet) {
                 GuildSheet(onDismiss = { showGuildSheet = false })
+            }
+            if (showBodyDetailSheet) {
+                app.omkar.lockedin.nativeui.ui.body.BodyDetailSheet(
+                    onDismiss = { showBodyDetailSheet = false }
+                )
             }
 
             // Action Buttons
