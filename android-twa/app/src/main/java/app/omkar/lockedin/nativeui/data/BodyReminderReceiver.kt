@@ -154,7 +154,7 @@ object BodyReminderScheduler {
             nm.createNotificationChannel(
                 NotificationChannel(
                     channelId,
-                    context.getString(R.string.daily_pyq_channel_name),
+                    "Daily Study Reminder",
                     NotificationManager.IMPORTANCE_DEFAULT
                 )
             )

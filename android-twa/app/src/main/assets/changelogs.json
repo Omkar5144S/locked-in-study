@@ -1,5 +1,14 @@
 [
   {
+    "versionCode": 308,
+    "versionName": "3.3.0.4",
+    "date": "2026-12-23",
+    "highlights": [
+      "Body stats: daily check-in, wellness streak, 7-day chart, reminder",
+      "Guild polish: ID-based reconcile matching and QueuedOffline toast/chip feedback"
+    ]
+  },
+  {
     "versionCode": 307,
     "versionName": "3.3.0.3.1",
     "date": "2026-12-22",

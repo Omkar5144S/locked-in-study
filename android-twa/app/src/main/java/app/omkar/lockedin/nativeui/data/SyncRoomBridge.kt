@@ -5,6 +5,7 @@ import android.util.Base64
 import androidx.core.content.edit
 import androidx.room.withTransaction
 import app.omkar.lockedin.data.db.AppDatabase
+import app.omkar.lockedin.data.db.BodyCheckInEntity
 import app.omkar.lockedin.data.db.BookmarkEntity
 import app.omkar.lockedin.data.db.CardEntity
 import app.omkar.lockedin.data.db.ChapterAliasEntity

@@ -1,3 +1,14 @@
+## [3.3.0.4] — 2026-12-23 (versionCode 308) — Body stats & guild polish
+
+### Added
+- **Body stats**: Daily check-in sheet (sleep, water, exercise sliders + quick-pick chips + live XP preview), Room 16→17 (`body_checkins`), `BodyRepository` with daily XP cap (20) & signed edit delta, wellness streak (separate from study streak), 7-day animated mini bar charts with past-day edit, Today & Profile entry tiles, and opt-in daily reminder (`21:00` default, skips if already logged).
+- **Sync & rules**: Added `body_checkins` to `firestore.rules` allowlist, `FirestoreDocCodec.COLLECTIONS`, `SyncRepository.BUCKET_ORDER`, and `SyncRoomBridge` export/merge.
+- **EN + HI strings**: Added full English and Hindi strings for Body stats.
+- **Tests**: Added `BodyMigrationTest`, `BodyXpForTest`, `BodyDeltaXpTest`, `WellnessStreakTest`, `BodyRecentRangeTest`, `BodyReminderSkipTest`, `GuildReconcileIdTest`, and `GuildDetailErrorToastTest`.
+
+### Fixed
+- **Guilds**: Added ID-based reconcile matching (`kickedGuildIds` / `dissolvedGuildIds`) and `GuildActionResult.QueuedOffline` toast + Pending chip handling in `GuildDetailContent`.
+
 ## [3.3.0.3.1] — 2026-12-22 (versionCode 307) — Hotfix (guild queue drain + remote reconcile)
 
 ### Fixed
