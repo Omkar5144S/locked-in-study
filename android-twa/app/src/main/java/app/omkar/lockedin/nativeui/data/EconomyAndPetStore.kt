@@ -733,6 +733,24 @@ object EconomyAndPetStore {
         ledger.update { it.copy(petMoodRaw = mood, petCelebratingSinceMs = if (mood == PetMood.CELEBRATING) System.currentTimeMillis() else 0L) }
     }
 
+    /**
+     * v3.3.0.4: Applies a signed XP delta (may be negative on same-day edit to prevent farming).
+     * Clamps totalXp and petXp at >= 0 and nudges PetMood when positive.
+     */
+    fun addXp(delta: Int, context: Context? = null) {
+        if (context != null) init(context)
+        if (delta == 0) return
+        ledger.update { cur ->
+            val nextMood = if (delta > 0) PetMood.EXCITED else cur.petMoodRaw
+            cur.copy(
+                totalXp = (cur.totalXp + delta).coerceAtLeast(0),
+                petXp = (cur.petXp + delta).coerceAtLeast(0),
+                petMoodRaw = nextMood,
+                updatedAtMs = System.currentTimeMillis()
+            )
+        }
+    }
+
     fun feedOrCheerPet(context: Context): Pair<Boolean, String> {
         init(context)
         return ledger.updateWithResult { cur ->

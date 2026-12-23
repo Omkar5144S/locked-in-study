@@ -112,6 +112,7 @@ object SyncSerializer {
         "peer_pods",
         "pod_memberships",
         "pod_checkins",
+        "body_checkins",
         "revision_decks"
     )
 

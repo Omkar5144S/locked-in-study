@@ -662,3 +662,31 @@ interface GuildDao {
     @Query("DELETE FROM guild_invites WHERE guildId = :guildId")
     suspend fun deleteInvitesForGuild(guildId: String)
 }
+
+/** v3.3.0.4 Group 1: Daily body check-in DAO. */
+@Dao
+interface BodyCheckInDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entry: BodyCheckInEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entries: List<BodyCheckInEntity>)
+
+    @Query("SELECT * FROM body_checkins WHERE date = :date LIMIT 1")
+    suspend fun getByDate(date: String): BodyCheckInEntity?
+
+    @Query("SELECT * FROM body_checkins WHERE date BETWEEN :startDate AND :endDate ORDER BY date ASC")
+    suspend fun getRange(startDate: String, endDate: String): List<BodyCheckInEntity>
+
+    @Query("SELECT * FROM body_checkins ORDER BY date DESC LIMIT :limit")
+    suspend fun getRecent(limit: Int): List<BodyCheckInEntity>
+
+    @Query("SELECT * FROM body_checkins ORDER BY date DESC LIMIT :limit")
+    fun observeRecent(limit: Int): Flow<List<BodyCheckInEntity>>
+
+    @Query("SELECT * FROM body_checkins ORDER BY date DESC")
+    suspend fun listAll(): List<BodyCheckInEntity>
+
+    @Query("DELETE FROM body_checkins WHERE date = :date")
+    suspend fun deleteByDate(date: String)
+}

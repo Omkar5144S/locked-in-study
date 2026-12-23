@@ -350,6 +350,17 @@ object SyncRoomBridge {
             }
         }
 
+        data["body_checkins"] = db.bodyCheckInDao().listAll().map { e ->
+            rec(e.date, e.checkedInAt) {
+                put("date", e.date)
+                put("sleepHrs", e.sleepHrs.toDouble())
+                put("waterGlasses", e.waterGlasses)
+                put("exerciseMin", e.exerciseMin)
+                put("xpAwarded", e.xpAwarded)
+                put("checkedInAt", e.checkedInAt)
+            }
+        }
+
         val deckDir = File(filesDir, DECKS_DIR_NAME)
         val deckRecords = deckDir.listFiles()
             ?.filter { it.isFile && it.name.endsWith(".json.gz") }
@@ -739,6 +750,21 @@ object SyncRoomBridge {
                     )
                 }}
                 if (entities.isNotEmpty()) db.peerPodDao().upsertCheckIns(entities)
+            }
+
+            buckets["body_checkins"]?.let { list ->
+                val entities = list.mapNotNull { r -> parseObj(r)?.let { o ->
+                    val date = o.optString("date", r.id)
+                    if (date.isBlank()) null else BodyCheckInEntity(
+                        date = date,
+                        sleepHrs = o.optDouble("sleepHrs", 0.0).toFloat(),
+                        waterGlasses = o.optInt("waterGlasses", 0),
+                        exerciseMin = o.optInt("exerciseMin", 0),
+                        xpAwarded = o.optInt("xpAwarded", 0),
+                        checkedInAt = o.optLong("checkedInAt", r.updatedAtMs)
+                    )
+                }}
+                if (entities.isNotEmpty()) db.bodyCheckInDao().upsertAll(entities)
             }
         }
 

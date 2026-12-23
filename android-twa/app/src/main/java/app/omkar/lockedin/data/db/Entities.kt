@@ -349,3 +349,14 @@ data class GuildInviteEntity(
     val ownerUid: String,
     val createdAt: Long = 0L
 )
+
+/** v3.3.0.4 Group 1: Daily body check-in row (date = "YYYY-MM-DD" PK). */
+@Entity(tableName = "body_checkins")
+data class BodyCheckInEntity(
+    @PrimaryKey val date: String,
+    val sleepHrs: Float,
+    val waterGlasses: Int,
+    val exerciseMin: Int,
+    val xpAwarded: Int,
+    val checkedInAt: Long
+)

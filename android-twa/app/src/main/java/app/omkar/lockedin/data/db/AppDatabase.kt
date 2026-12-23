@@ -39,9 +39,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PublicProfileEntity::class,
         GuildEntity::class,
         GuildMemberEntity::class,
-        GuildInviteEntity::class
+        GuildInviteEntity::class,
+        BodyCheckInEntity::class
     ],
-    version = 16,
+    version = 17,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -71,6 +72,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun friendRequestDao(): FriendRequestDao
     abstract fun publicProfileDao(): PublicProfileDao
     abstract fun guildDao(): GuildDao
+    abstract fun bodyCheckInDao(): BodyCheckInDao
 
     companion object {
         const val DB_NAME = "lockedin.db"
@@ -404,6 +406,22 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v16 -> v17: v3.3.0.4 Body stats check-ins table (additive only). */
+        val MIGRATION_16_17: Migration = object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `body_checkins` (" +
+                        "`date` TEXT NOT NULL, " +
+                        "`sleepHrs` REAL NOT NULL, " +
+                        "`waterGlasses` INTEGER NOT NULL, " +
+                        "`exerciseMin` INTEGER NOT NULL, " +
+                        "`xpAwarded` INTEGER NOT NULL, " +
+                        "`checkedInAt` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`date`))"
+                )
+            }
+        }
+
         fun build(context: Context, name: String = DB_NAME): AppDatabase {
             // Milestone D10: Room deletes corrupt files itself, so detect a bad
             // header first and record the recovery notice before reopening.
@@ -440,7 +458,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_12_13,
                     MIGRATION_13_14,
                     MIGRATION_14_15,
-                    MIGRATION_15_16
+                    MIGRATION_15_16,
+                    MIGRATION_16_17
                 )
                 .build()
             // Room opens lazily; force it so corruption is caught by the wrapper, not a later query.
