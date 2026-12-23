@@ -147,12 +147,15 @@ object GuildLogic {
 
 sealed class GuildActionResult<out T> {
     data class Success<T>(val data: T) : GuildActionResult<T>()
+    data class QueuedOffline<T>(val data: T) : GuildActionResult<T>()
     data class Error(val code: String, val message: String) : GuildActionResult<Nothing>()
 }
 
 data class GuildReconcileResult(
     val kickedGuildNames: List<String> = emptyList(),
     val dissolvedGuildNames: List<String> = emptyList(),
+    val kickedGuildIds: Set<String> = emptySet(),
+    val dissolvedGuildIds: Set<String> = emptySet(),
     val updatedCount: Int = 0
 )
 
@@ -489,7 +492,7 @@ object GuildRepository {
                 context,
                 QueuedGuildOp(GuildLogic.OP_LEAVE, "guilds/$guildId/members", "$guildId:$myUid", "", nowMs)
             )
-            return@withContext GuildActionResult.Success(Unit)
+            return@withContext GuildActionResult.QueuedOffline(Unit)
         }
         val res = remote.deleteMember(guildId, myUid)
         if (res.isFailure) {
@@ -504,6 +507,7 @@ object GuildRepository {
                 context,
                 QueuedGuildOp(GuildLogic.OP_LEAVE, "guilds/$guildId/members", "$guildId:$myUid", "", nowMs)
             )
+            return@withContext GuildActionResult.QueuedOffline(Unit)
         }
         GuildActionResult.Success(Unit)
     }
@@ -534,7 +538,7 @@ object GuildRepository {
                 context,
                 QueuedGuildOp(GuildLogic.OP_KICK, "guilds/$guildId/members", "$guildId:$targetUid", "", nowMs)
             )
-            return@withContext GuildActionResult.Success(Unit)
+            return@withContext GuildActionResult.QueuedOffline(Unit)
         }
         val res = remote.deleteMember(guildId, targetUid)
         if (res.isFailure) {
@@ -549,6 +553,7 @@ object GuildRepository {
                 context,
                 QueuedGuildOp(GuildLogic.OP_KICK, "guilds/$guildId/members", "$guildId:$targetUid", "", nowMs)
             )
+            return@withContext GuildActionResult.QueuedOffline(Unit)
         }
         GuildActionResult.Success(Unit)
     }
@@ -584,7 +589,7 @@ object GuildRepository {
                     nowMs
                 )
             )
-            return@withContext GuildActionResult.Success(Unit)
+            return@withContext GuildActionResult.QueuedOffline(Unit)
         }
         val res = remote.deleteGuildBatch(guildId, memberUids, guild.inviteCode)
         if (res.isFailure) {
@@ -605,6 +610,7 @@ object GuildRepository {
                     nowMs
                 )
             )
+            return@withContext GuildActionResult.QueuedOffline(Unit)
         }
         GuildActionResult.Success(Unit)
     }
@@ -643,7 +649,7 @@ object GuildRepository {
                 context,
                 QueuedGuildOp(GuildLogic.OP_UPDATE, GuildLogic.COLLECTION_GUILDS, guildId, encodeGuild(updated), nowMs)
             )
-            return@withContext GuildActionResult.Success(updated)
+            return@withContext GuildActionResult.QueuedOffline(updated)
         }
         val res = remote.updateGuild(guildId, updates)
         if (res.isFailure) {
@@ -658,6 +664,7 @@ object GuildRepository {
                 context,
                 QueuedGuildOp(GuildLogic.OP_UPDATE, GuildLogic.COLLECTION_GUILDS, guildId, encodeGuild(updated), nowMs)
             )
+            return@withContext GuildActionResult.QueuedOffline(updated)
         }
         GuildActionResult.Success(updated)
     }
@@ -830,6 +837,8 @@ object GuildRepository {
         val localGuilds = dao.listGuilds().take(maxGuilds)
         val kicked = mutableListOf<String>()
         val dissolved = mutableListOf<String>()
+        val kickedIds = mutableSetOf<String>()
+        val dissolvedIds = mutableSetOf<String>()
         var updated = 0
 
         for (localGuild in localGuilds) {
@@ -842,6 +851,7 @@ object GuildRepository {
                 dao.deleteInvitesForGuild(localGuild.guildId)
                 dao.deleteGuild(localGuild.guildId)
                 dissolved.add(localGuild.name)
+                dissolvedIds.add(localGuild.guildId)
                 continue
             }
             dao.upsertGuild(remoteGuild)
@@ -856,6 +866,7 @@ object GuildRepository {
                 dao.deleteInvitesForGuild(localGuild.guildId)
                 dao.deleteGuild(localGuild.guildId)
                 kicked.add(remoteGuild.name)
+                kickedIds.add(localGuild.guildId)
                 continue
             }
 
@@ -874,6 +885,8 @@ object GuildRepository {
         GuildReconcileResult(
             kickedGuildNames = kicked,
             dissolvedGuildNames = dissolved,
+            kickedGuildIds = kickedIds,
+            dissolvedGuildIds = dissolvedIds,
             updatedCount = updated
         )
     }

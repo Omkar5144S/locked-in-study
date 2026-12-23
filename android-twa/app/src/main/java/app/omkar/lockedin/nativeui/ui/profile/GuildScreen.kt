@@ -10,9 +10,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -212,6 +214,13 @@ fun GuildSheet(onDismiss: () -> Unit) {
                                             }
                                             selectedGuild = res.data
                                         }
+                                        is GuildActionResult.QueuedOffline -> {
+                                            joinCode = ""
+                                            statusText = null
+                                            pendingGuildIds = GuildRepository.getPendingGuildIds(context)
+                                            Toast.makeText(context, context.getString(R.string.guild_queued_offline), Toast.LENGTH_SHORT).show()
+                                            selectedGuild = res.data
+                                        }
                                         is GuildActionResult.Error -> {
                                             statusText = when (res.code) {
                                                 "GUILD_FULL" -> context.getString(R.string.guild_full_error)
@@ -325,6 +334,11 @@ fun GuildSheet(onDismiss: () -> Unit) {
                             if (res.data.guildId in pendingGuildIds) {
                                 Toast.makeText(context, context.getString(R.string.guild_queued_offline), Toast.LENGTH_SHORT).show()
                             }
+                        }
+                        is GuildActionResult.QueuedOffline -> {
+                            createdCodeGuild = res.data
+                            pendingGuildIds = GuildRepository.getPendingGuildIds(context)
+                            Toast.makeText(context, context.getString(R.string.guild_queued_offline), Toast.LENGTH_SHORT).show()
                         }
                         is GuildActionResult.Error -> {
                             Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
@@ -449,6 +463,8 @@ private fun GuildDetailContent(
     var profilesByUid by remember(guild.guildId) { mutableStateOf<Map<String, PublicProfileEntity>>(emptyMap()) }
     var baselines by remember(guild.guildId) { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var kickTargetUid by remember { mutableStateOf<String?>(null) }
+    var pendingKickUids by remember(guild.guildId) { mutableStateOf<Set<String>>(emptySet()) }
+    var pendingUpdate by remember(guild.guildId) { mutableStateOf(false) }
     var showDissolveDialog by remember { mutableStateOf(false) }
     var showLeaveDialog by remember { mutableStateOf(false) }
     var showGoalDialog by remember { mutableStateOf(false) }
@@ -463,7 +479,7 @@ private fun GuildDetailContent(
             rec.dissolvedGuildNames.forEach { gName ->
                 Toast.makeText(context, context.getString(R.string.guild_dissolved_toast, gName), Toast.LENGTH_SHORT).show()
             }
-            if (guild.name in rec.kickedGuildNames || guild.name in rec.dissolvedGuildNames) {
+            if (guild.guildId in rec.kickedGuildIds || guild.guildId in rec.dissolvedGuildIds) {
                 onGuildRemoved()
                 return
             }
@@ -642,6 +658,19 @@ private fun GuildDetailContent(
                                     color = chipColor
                                 )
                             }
+                            if (row.uid in pendingKickUids) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    shape = RoundedCornerShape(6.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.guild_pending_chip),
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                }
+                            }
                         }
                     }
                     Row {
@@ -676,7 +705,23 @@ private fun GuildDetailContent(
                         showGoalDialog = true
                     },
                     modifier = Modifier.weight(1f)
-                ) { Text(stringResource(R.string.guild_edit_goal)) }
+                ) {
+                    Text(stringResource(R.string.guild_edit_goal))
+                    if (pendingUpdate) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = RoundedCornerShape(6.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.guild_pending_chip),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
+                }
                 OutlinedButton(
                     onClick = { showDissolveDialog = true },
                     modifier = Modifier.weight(1f)
@@ -698,8 +743,20 @@ private fun GuildDetailContent(
                 Button(onClick = {
                     kickTargetUid = null
                     scope.launch {
-                        GuildRepository.kickMember(context, guild.guildId, target)
-                        loadDetail()
+                        when (val res = GuildRepository.kickMember(context, guild.guildId, target)) {
+                            is GuildActionResult.Success -> {
+                                pendingKickUids = pendingKickUids - target
+                                loadDetail()
+                            }
+                            is GuildActionResult.QueuedOffline -> {
+                                pendingKickUids = pendingKickUids + target
+                                Toast.makeText(context, context.getString(R.string.guild_queued_offline), Toast.LENGTH_SHORT).show()
+                                loadDetail()
+                            }
+                            is GuildActionResult.Error -> {
+                                Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     }
                 }) { Text(stringResource(R.string.guild_kick)) }
             },
@@ -717,8 +774,16 @@ private fun GuildDetailContent(
                 Button(onClick = {
                     showDissolveDialog = false
                     scope.launch {
-                        GuildRepository.dissolveGuild(context, guild.guildId)
-                        onGuildRemoved()
+                        when (val res = GuildRepository.dissolveGuild(context, guild.guildId)) {
+                            is GuildActionResult.Success -> onGuildRemoved()
+                            is GuildActionResult.QueuedOffline -> {
+                                Toast.makeText(context, context.getString(R.string.guild_queued_offline), Toast.LENGTH_SHORT).show()
+                                onGuildRemoved()
+                            }
+                            is GuildActionResult.Error -> {
+                                Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     }
                 }) { Text(stringResource(R.string.guild_dissolve)) }
             },
@@ -736,11 +801,15 @@ private fun GuildDetailContent(
                 Button(onClick = {
                     showLeaveDialog = false
                     scope.launch {
-                        val res = GuildRepository.leaveGuild(context, guild.guildId)
-                        if (res is GuildActionResult.Error) {
-                            Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
-                        } else {
-                            onGuildRemoved()
+                        when (val res = GuildRepository.leaveGuild(context, guild.guildId)) {
+                            is GuildActionResult.Success -> onGuildRemoved()
+                            is GuildActionResult.QueuedOffline -> {
+                                Toast.makeText(context, context.getString(R.string.guild_queued_offline), Toast.LENGTH_SHORT).show()
+                                onGuildRemoved()
+                            }
+                            is GuildActionResult.Error -> {
+                                Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
+                            }
                         }
                     }
                 }) { Text(stringResource(R.string.guild_leave)) }
@@ -769,8 +838,20 @@ private fun GuildDetailContent(
                     val mins = ((goalInput.toDoubleOrNull() ?: 0.0) * 60.0).toInt().coerceAtLeast(0)
                     showGoalDialog = false
                     scope.launch {
-                        val res = GuildRepository.updateGuild(context, guild.guildId, weeklyGoalMinutes = mins)
-                        if (res is GuildActionResult.Success) onGuildUpdated(res.data)
+                        when (val res = GuildRepository.updateGuild(context, guild.guildId, weeklyGoalMinutes = mins)) {
+                            is GuildActionResult.Success -> {
+                                pendingUpdate = false
+                                onGuildUpdated(res.data)
+                            }
+                            is GuildActionResult.QueuedOffline -> {
+                                pendingUpdate = true
+                                Toast.makeText(context, context.getString(R.string.guild_queued_offline), Toast.LENGTH_SHORT).show()
+                                onGuildUpdated(res.data)
+                            }
+                            is GuildActionResult.Error -> {
+                                Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     }
                 }) { Text(stringResource(R.string.common_save)) }
             },
