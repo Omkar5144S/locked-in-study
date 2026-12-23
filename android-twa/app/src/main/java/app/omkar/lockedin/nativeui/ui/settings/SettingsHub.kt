@@ -164,6 +164,15 @@ fun SettingsHub(
                 .getBoolean(app.omkar.lockedin.nativeui.focus.KeepScreenOnLogic.PREF_KEY, app.omkar.lockedin.nativeui.focus.KeepScreenOnLogic.DEFAULT_ENABLED)
         )
     }
+    var bodyReminderEnabled by remember {
+        mutableStateOf(app.omkar.lockedin.nativeui.data.BodyReminderScheduler.isEnabled(context))
+    }
+    var bodyReminderHour by remember {
+        mutableStateOf(app.omkar.lockedin.nativeui.data.BodyReminderScheduler.getHour(context))
+    }
+    var bodyReminderMinute by remember {
+        mutableStateOf(app.omkar.lockedin.nativeui.data.BodyReminderScheduler.getMinute(context))
+    }
     var senseiLang by remember {
         mutableStateOf(
             context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
@@ -340,6 +349,40 @@ fun SettingsHub(
                 )
                 SettingsRowDivider(palette)
                 SettingsRow("Study Pods", "Small async check-in groups (3-5 members)", Icons.Rounded.Person, onClick = { showStudyPods = true })
+                SettingsRowDivider(palette)
+                SettingsSwitchRow(
+                    title = stringResource(R.string.body_reminder_title),
+                    summary = stringResource(
+                        R.string.body_reminder_summary,
+                        app.omkar.lockedin.nativeui.data.BodyReminderScheduler.formatTime(bodyReminderHour, bodyReminderMinute)
+                    ),
+                    checked = bodyReminderEnabled,
+                    onCheckedChange = { enabled ->
+                        bodyReminderEnabled = enabled
+                        app.omkar.lockedin.nativeui.data.BodyReminderScheduler.setEnabled(context, enabled)
+                    }
+                )
+                if (bodyReminderEnabled) {
+                    SettingsRowDivider(palette)
+                    SettingsRow(
+                        title = stringResource(R.string.body_reminder_time_title),
+                        summary = app.omkar.lockedin.nativeui.data.BodyReminderScheduler.formatTime(bodyReminderHour, bodyReminderMinute),
+                        icon = Icons.Rounded.Timer,
+                        onClick = {
+                            android.app.TimePickerDialog(
+                                context,
+                                { _, h, m ->
+                                    bodyReminderHour = h
+                                    bodyReminderMinute = m
+                                    app.omkar.lockedin.nativeui.data.BodyReminderScheduler.setTime(context, h, m)
+                                },
+                                bodyReminderHour,
+                                bodyReminderMinute,
+                                true
+                            ).show()
+                        }
+                    )
+                }
             }
 
             // U2: FOCUS
