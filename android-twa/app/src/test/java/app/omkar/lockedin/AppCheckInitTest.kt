@@ -9,13 +9,13 @@ class AppCheckInitTest {
 
     @Test
     fun debugBuildSelectsDebugAppCheckProviderFactory() {
-        val factory = AppCheckInitializer.selectFactory(isDebug = true)
+        val factory = AppCheckInitializer.selectFactory(true)
         assertTrue(factory is DebugAppCheckProviderFactory)
     }
 
     @Test
     fun releaseBuildSelectsPlayIntegrityAppCheckProviderFactory() {
-        val factory = AppCheckInitializer.selectFactory(isDebug = false)
+        val factory = AppCheckInitializer.selectFactory(false)
         assertTrue(factory is PlayIntegrityAppCheckProviderFactory)
     }
 }

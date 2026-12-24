@@ -1,5 +1,14 @@
 [
   {
+    "versionCode": 315,
+    "versionName": "3.3.0.7.2",
+    "date": "2026-12-25",
+    "highlights": [
+      "Removed plaintext BYOK fallback and encrypted PresenceAuth tokens with automatic legacy migration",
+      "Added Firebase App Check SDK (unenforced), room memberUids fast-path population, and updateLeaderboardEntry CF prep"
+    ]
+  },
+  {
     "versionCode": 313,
     "versionName": "3.3.0.7",
     "date": "2026-12-24",

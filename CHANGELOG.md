@@ -1,3 +1,13 @@
+## [3.3.0.7.2] — 2026-12-25 (versionCode 315) — Client security + App Check SDK
+
+### Security & Prep
+- **BYOK encryption (`ByokVault.kt`)**: Removed silent plaintext fallback to `lockedin_byok_fallback_vault`; encryption failure now throws `ByokEncryptionUnavailableException` without writing keys and shows EN+HI error message. Legacy plaintext keys migrate to encrypted storage on read (deleting plaintext on success or flagging unencrypted on failure).
+- **Presence token encryption (`PresenceAuth.java`)**: Migrated `id_token` and `refresh_token` from `MODE_PRIVATE` SharedPreferences to `EncryptedSharedPreferences` with automatic migration and plaintext cleanup on read.
+- **App Check SDK (`build.gradle`, `AppCheckInitializer.java`, `Application.java`)**: Added `firebase-appcheck-playintegrity` and `firebase-appcheck-debug` (using existing BOM `33.7.0`). Installed `DebugAppCheckProviderFactory` on debug builds and `PlayIntegrityAppCheckProviderFactory` on release builds. No `enforceAppCheck: true` enabled yet.
+- **Rooms `memberUids` fast path (`FirebaseRoomsRepository.kt`)**: Seeded `memberUids = [hostUid]` on room/pod creation and applied REST `:commit` `appendMissingElements` / `removeAllFromArray` on join/leave so `isRoomMemberFast` hits the 1-read rule path.
+- **Leaderboard CF prep (`functions/index.js`, `LeaderboardRepository.kt`)**: Added `updateLeaderboardEntry` callable (computes from `users/{uid}/sessions` via Admin SDK); client prefers callable with logged fallback to direct REST write. Leaderboard rule remains unlocked until CF deploys.
+- **Tests**: Added `ByokVaultEncryptionTest`, `PresenceAuthEncryptionTest`, `AppCheckInitTest`, `RoomMemberUidsTest`, and `LeaderboardEntryRoutingTest`.
+
 ## [3.3.0.7.1] — 2026-12-25 (versionCode 314) — Security & cost hotfix
 
 ### Security & Cost

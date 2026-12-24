@@ -126,6 +126,12 @@ object ByokVault {
         return fallback.all.keys.any { it.startsWith(KEY_API_PREFIX) }
     }
 
+    private fun logWarn(msg: String, t: Throwable? = null) {
+        runCatching {
+            if (t != null) Log.w(TAG, msg, t) else Log.w(TAG, msg)
+        }
+    }
+
     private fun migrateLegacyFallbackIfPresent(appCtx: Context, encrypted: SharedPreferences) {
         val fallback = try {
             fallbackPrefsFactory(appCtx)
@@ -152,7 +158,7 @@ object ByokVault {
             if (!committed) {
                 legacyPlaintextDetected = true
                 encryptedBacking = false
-                Log.w(TAG, "Legacy BYOK migration commit returned false; keeping plaintext fallback")
+                logWarn("Legacy BYOK migration commit returned false; keeping plaintext fallback")
                 return
             }
             fallback.edit().clear().commit()
@@ -161,7 +167,7 @@ object ByokVault {
         } catch (e: Exception) {
             legacyPlaintextDetected = true
             encryptedBacking = false
-            Log.w(TAG, "Legacy BYOK migration failed; keeping plaintext fallback", e)
+            logWarn("Legacy BYOK migration failed; keeping plaintext fallback", e)
         }
     }
 
@@ -178,7 +184,7 @@ object ByokVault {
                 if (hasLegacy) {
                     legacyPlaintextDetected = true
                 }
-                Log.w(TAG, "EncryptedSharedPreferences unavailable", e)
+                logWarn("EncryptedSharedPreferences unavailable", e)
                 throw ByokEncryptionUnavailableException(cause = e)
             }
             encryptedBacking = true

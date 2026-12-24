@@ -104,6 +104,14 @@ public final class PresenceAuth {
         }
     }
 
+    private static void logWarn(String msg, Throwable t) {
+        try {
+            Log.w(TAG, msg, t);
+        } catch (RuntimeException ignored) {
+            // Unit tests without Robolectric do not mock android.util.Log.
+        }
+    }
+
     private static SharedPreferences tokenPrefs(Context ctx) {
         SharedPreferences current = cachedTokenPrefs;
         if (current != null) {
@@ -122,7 +130,7 @@ public final class PresenceAuth {
                 cachedTokenPrefs = enc;
                 return enc;
             } catch (Exception e) {
-                Log.w(TAG, "Encrypted token storage unavailable; tokens will not be written in plaintext", e);
+                logWarn("Encrypted token storage unavailable; tokens will not be written in plaintext", e);
                 return null;
             }
         }
@@ -151,7 +159,7 @@ public final class PresenceAuth {
                 legacy.edit().remove(KEY_ID_TOKEN).remove(KEY_REFRESH_TOKEN).commit();
             }
         } catch (Exception e) {
-            Log.w(TAG, "Legacy presence token migration failed", e);
+            logWarn("Legacy presence token migration failed", e);
         }
     }
 
