@@ -37,4 +37,15 @@ object WcagContrast {
         val threshold = if (isLargeText) 3.0 else 4.5
         return contrastRatio(foreground, background) >= threshold
     }
+
+    /** Returns whichever foreground ink (dark or light) achieves higher WCAG contrast on [background]. */
+    fun bestOnColor(
+        background: Color,
+        darkInk: Color = Color(0xFF0D1117),
+        lightInk: Color = Color(0xFFFFFFFF)
+    ): Color = if (contrastRatio(darkInk, background) >= contrastRatio(lightInk, background)) {
+        darkInk
+    } else {
+        lightInk
+    }
 }

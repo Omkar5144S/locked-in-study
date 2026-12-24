@@ -1171,8 +1171,16 @@ fun NativeSettingsSheet(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val hasUpdate = !availableApkUrl.isNullOrBlank()
-                    val isUpToDate = !hasUpdate && updateStatus.contains("up to date", ignoreCase = true)
+                    val updaterAction = app.omkar.lockedin.nativeui.data.AutoUpdaterStateHelper.resolveDownloadAction(
+                        remoteVersion = availableVersionLabel,
+                        installedVersion = appVersion,
+                        apkUrl = availableApkUrl
+                    )
+                    val hasUpdate = updaterAction != app.omkar.lockedin.nativeui.data.AutoUpdaterStateHelper.DownloadAction.UP_TO_DATE
+                    val isUpToDate = !hasUpdate && (
+                        updateStatus.contains("up to date", ignoreCase = true) ||
+                            updateStatus.contains("latest version", ignoreCase = true)
+                        )
                     if (hasUpdate) {
                         Button(
                             onClick = onCheckUpdates,
@@ -1195,15 +1203,43 @@ fun NativeSettingsSheet(
                             )
                         }
                     }
-                    if (hasUpdate) {
-                        Button(
-                            onClick = onInstallAvailableUpdate,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(Dimens.radiusSm),
-                            colors = ButtonDefaults.buttonColors(containerColor = EmeraldFocus)
-                        ) {
-                            Text(stringResource(R.string.settings_install_apk, availableVersionLabel ?: "APK"), color = ObsidianBg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    when (updaterAction) {
+                        app.omkar.lockedin.nativeui.data.AutoUpdaterStateHelper.DownloadAction.DOWNLOAD_APK -> {
+                            Button(
+                                onClick = onInstallAvailableUpdate,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(Dimens.radiusSm),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = palette.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                )
+                            ) {
+                                Text(
+                                    stringResource(R.string.settings_install_apk, availableVersionLabel ?: "APK"),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
+                        app.omkar.lockedin.nativeui.data.AutoUpdaterStateHelper.DownloadAction.OPEN_RELEASE_PAGE -> {
+                            OutlinedButton(
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(
+                                                Intent.ACTION_VIEW,
+                                                android.net.Uri.parse(app.omkar.lockedin.StreamingApkUpdater.RELEASES_WEB_LATEST_URL)
+                                            )
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(Dimens.radiusSm)
+                            ) {
+                                Text("GitHub release", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        app.omkar.lockedin.nativeui.data.AutoUpdaterStateHelper.DownloadAction.UP_TO_DATE -> Unit
                     }
                 }
 

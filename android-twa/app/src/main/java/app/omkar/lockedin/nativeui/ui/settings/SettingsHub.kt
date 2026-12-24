@@ -1635,21 +1635,54 @@ fun AboutSheet(
                             maxLines = 2
                         )
                     }
-                    if (!availableApkUrl.isNullOrBlank()) {
-                        Button(
-                            onClick = onInstallAvailableUpdate,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 44.dp),
-                            shape = RoundedCornerShape(Dimens.radiusSm),
-                            colors = ButtonDefaults.buttonColors(containerColor = EmeraldFocus)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.settings_install_apk, availableVersionLabel ?: "APK"),
-                                color = ObsidianBg,
-                                maxLines = 2
-                            )
+                    val updaterAction = app.omkar.lockedin.nativeui.data.AutoUpdaterStateHelper.resolveDownloadAction(
+                        remoteVersion = availableVersionLabel,
+                        installedVersion = appVersion,
+                        apkUrl = availableApkUrl
+                    )
+                    when (updaterAction) {
+                        app.omkar.lockedin.nativeui.data.AutoUpdaterStateHelper.DownloadAction.DOWNLOAD_APK -> {
+                            Button(
+                                onClick = onInstallAvailableUpdate,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 44.dp),
+                                shape = RoundedCornerShape(Dimens.radiusSm),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = palette.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                )
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.settings_install_apk, availableVersionLabel ?: "APK"),
+                                    maxLines = 2
+                                )
+                            }
                         }
+                        app.omkar.lockedin.nativeui.data.AutoUpdaterStateHelper.DownloadAction.OPEN_RELEASE_PAGE -> {
+                            OutlinedButton(
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(
+                                                Intent.ACTION_VIEW,
+                                                app.omkar.lockedin.StreamingApkUpdater.RELEASES_WEB_LATEST_URL.toUri()
+                                            )
+                                        )
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 44.dp),
+                                shape = RoundedCornerShape(Dimens.radiusSm)
+                            ) {
+                                Text(
+                                    text = "Open GitHub release",
+                                    maxLines = 2
+                                )
+                            }
+                        }
+                        app.omkar.lockedin.nativeui.data.AutoUpdaterStateHelper.DownloadAction.UP_TO_DATE -> Unit
                     }
                 }
             }

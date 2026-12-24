@@ -170,7 +170,10 @@ object VividTokens {
         glowAccent = Color(0x284F46E5)
     )
 
-    /** 6. Light minimal: Crisp white base, royal blue primary, burnt orange secondary (complementary). */
+    /**
+     * 6. Light minimal: Crisp white base, royal blue primary, burnt orange secondary (complementary).
+     * Tuned in v3.3.0.8.1.2 for >= 6.0:1 headroom on elevation (#EEF0F3).
+     */
     val CleanSlate = VividPaletteSpec(
         name = "Clean Slate",
         isLight = true,
@@ -181,11 +184,11 @@ object VividTokens {
         borderWidthDp = 1f,
         deepFocus = Color(0xFF1D4ED8),       // Blue 700 (AA on white & elevation)
         warmingStreak = Color(0xFF9A3412),   // Orange 800
-        recovery = Color(0xFF047857),        // Emerald 700
+        recovery = Color(0xFF065F46),        // Emerald 800 (was 047857 @ 4.80:1 -> 6.5+:1)
         error = Color(0xFFB91C1C),           // Red 700
         textPrimary = Color(0xFF0F172A),
         textSecondary = Color(0xFF334155),
-        accentSecondary = Color(0xFFC2410C), // Burnt Orange 700
+        accentSecondary = Color(0xFF9A3412), // Burnt Orange 800 (was C2410C @ 4.54:1 -> 6.4+:1)
         glowAccent = Color(0x282563EB)
     )
 
@@ -205,7 +208,7 @@ object VividTokens {
 
     fun forLight(isLight: Boolean): VividPaletteSpec = if (isLight) Light else Dark
 
-    /** Returns true when every accent and text role passes WCAG AA (4.5:1) on background, surface, and elevation. */
+    /** Returns true when every accent, text, and button-ink role passes WCAG AA (4.5:1). */
     fun passesWcagAA(spec: VividPaletteSpec): Boolean {
         val surfaces = listOf(spec.background, spec.surface, spec.elevation)
         val foregrounds = accentPairs(spec) + listOf(
@@ -213,9 +216,14 @@ object VividTokens {
             "textSecondary" to spec.textSecondary,
             "accentSecondary" to spec.accentSecondary
         )
-        return foregrounds.all { (_, fg) ->
+        val onSurfaceOk = foregrounds.all { (_, fg) ->
             surfaces.all { bg -> WcagContrast.meetsWcagAA(fg, bg) }
         }
+        val onPrimaryInk = WcagContrast.bestOnColor(spec.deepFocus, darkInk = spec.background, lightInk = Color.White)
+        val onErrorInk = WcagContrast.bestOnColor(spec.error, darkInk = spec.background, lightInk = Color.White)
+        val buttonInkOk = WcagContrast.meetsWcagAA(onPrimaryInk, spec.deepFocus) &&
+            WcagContrast.meetsWcagAA(onErrorInk, spec.error)
+        return onSurfaceOk && buttonInkOk
     }
 
     /** Accent-on-base pairs for audit / tests. */

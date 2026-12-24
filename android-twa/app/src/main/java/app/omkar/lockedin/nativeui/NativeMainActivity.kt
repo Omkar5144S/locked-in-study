@@ -581,11 +581,38 @@ class NativeMainActivity : ComponentActivity() {
                     }
                 }
 
-                // U1: silent throttled GitHub Releases auto-update check on app open (12h, IO, never blocks UI).
+                // U1 + v3.3.0.8.1.2 G2: silent throttled GitHub Releases auto-update check on cold start
+                // (12h, IO, never blocks UI) and hydrate Download button state immediately when newer release exists.
                 LaunchedEffect(Unit) {
                     runCatching {
-                        withContext(Dispatchers.IO) {
+                        val st = withContext(Dispatchers.IO) {
                             UpdateAvailabilityStore.checkAndAwait(this@NativeMainActivity)
+                        }
+                        val installed = StreamingApkUpdater.getInstalledVersionName(this@NativeMainActivity)
+                        val action = app.omkar.lockedin.nativeui.data.AutoUpdaterStateHelper.resolveDownloadAction(
+                            remoteVersion = st.latestVersion,
+                            installedVersion = installed,
+                            apkUrl = st.apkUrl
+                        )
+                        android.util.Log.d(
+                            "AutoUpdater",
+                            "cold-start check installed=$installed latest=${st.latestVersion} apkUrlPresent=${!st.apkUrl.isNullOrBlank()} action=$action"
+                        )
+                        when (action) {
+                            app.omkar.lockedin.nativeui.data.AutoUpdaterStateHelper.DownloadAction.DOWNLOAD_APK -> {
+                                availableApkUrl = st.apkUrl
+                                availableVersionLabel = "v${st.latestVersion}"
+                                updateStatus = "Update available: v${st.latestVersion}"
+                            }
+                            app.omkar.lockedin.nativeui.data.AutoUpdaterStateHelper.DownloadAction.OPEN_RELEASE_PAGE -> {
+                                availableApkUrl = null
+                                availableVersionLabel = "v${st.latestVersion}"
+                                updateStatus = "Update available: v${st.latestVersion} (open GitHub release)"
+                            }
+                            app.omkar.lockedin.nativeui.data.AutoUpdaterStateHelper.DownloadAction.UP_TO_DATE -> {
+                                availableApkUrl = null
+                                availableVersionLabel = null
+                            }
                         }
                     }
                 }
@@ -1798,18 +1825,34 @@ class NativeMainActivity : ComponentActivity() {
                             object : StreamingApkUpdater.ReleaseCheckCallback {
                                 override fun onResult(info: StreamingApkUpdater.ReleaseInfo) {
                                     runOnUiThread {
-                                        if (StreamingApkUpdater.isNewerVersion(info.version, info.installedVersion)
-                                            && info.apkUrl.isNotBlank()
-                                        ) {
-                                            availableApkUrl = info.apkUrl
-                                            availableVersionLabel = "v${info.version}"
-                                            updateStatus = "Update available: v${info.version}"
-                                            Toast.makeText(this@NativeMainActivity, "Update available: v${info.version}", Toast.LENGTH_SHORT).show()
-                                        } else {
-                                            availableApkUrl = null
-                                            availableVersionLabel = null
-                                            updateStatus = "You're on the latest version (v${info.installedVersion})."
-                                            Toast.makeText(this@NativeMainActivity, "You're on the latest version (v${info.installedVersion})", Toast.LENGTH_SHORT).show()
+                                        val action = app.omkar.lockedin.nativeui.data.AutoUpdaterStateHelper.resolveDownloadAction(
+                                            remoteVersion = info.version,
+                                            installedVersion = info.installedVersion,
+                                            apkUrl = info.apkUrl
+                                        )
+                                        android.util.Log.d(
+                                            "AutoUpdater",
+                                            "manual check installed=${info.installedVersion} latest=${info.version} apkUrlPresent=${info.apkUrl.isNotBlank()} action=$action"
+                                        )
+                                        when (action) {
+                                            app.omkar.lockedin.nativeui.data.AutoUpdaterStateHelper.DownloadAction.DOWNLOAD_APK -> {
+                                                availableApkUrl = info.apkUrl
+                                                availableVersionLabel = "v${info.version}"
+                                                updateStatus = "Update available: v${info.version}"
+                                                Toast.makeText(this@NativeMainActivity, "Update available: v${info.version}", Toast.LENGTH_SHORT).show()
+                                            }
+                                            app.omkar.lockedin.nativeui.data.AutoUpdaterStateHelper.DownloadAction.OPEN_RELEASE_PAGE -> {
+                                                availableApkUrl = null
+                                                availableVersionLabel = "v${info.version}"
+                                                updateStatus = "Update available: v${info.version} (open GitHub release)"
+                                                Toast.makeText(this@NativeMainActivity, "Update available: v${info.version}", Toast.LENGTH_SHORT).show()
+                                            }
+                                            app.omkar.lockedin.nativeui.data.AutoUpdaterStateHelper.DownloadAction.UP_TO_DATE -> {
+                                                availableApkUrl = null
+                                                availableVersionLabel = null
+                                                updateStatus = "You're on the latest version (v${info.installedVersion})."
+                                                Toast.makeText(this@NativeMainActivity, "You're on the latest version (v${info.installedVersion})", Toast.LENGTH_SHORT).show()
+                                            }
                                         }
                                     }
                                 }

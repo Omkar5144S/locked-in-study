@@ -60,4 +60,10 @@ object ZenLandscapePolicy {
      * on mid-range GPUs (e.g. Vivo Y33s) without changing portrait visuals.
      */
     fun shouldReduceEffectsInLandscape(isLandscape: Boolean): Boolean = isLandscape
+
+    /**
+     * Force PerformanceMode.REDUCED-equivalent draw budget in landscape when GPU-bound.
+     * Matches v3.3.0.8.1.2 G1b: disables infinite radial glow pulse and continuous transitions.
+     */
+    fun shouldForceReducedPerformance(isLandscape: Boolean): Boolean = isLandscape
 }

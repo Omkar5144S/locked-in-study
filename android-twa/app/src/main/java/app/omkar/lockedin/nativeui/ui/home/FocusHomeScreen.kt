@@ -1011,13 +1011,13 @@ fun FocusHomeScreen(
                 ZenLandscapePolicy.GlowPhase.DEEP_FOCUS -> VividTokens.Dark.deepFocus
                 ZenLandscapePolicy.GlowPhase.RECOVERY -> VividTokens.Dark.recovery
             },
-            animationSpec = if (reducedMotion) snap() else tween(durationMillis = 800),
+            animationSpec = if (effectiveReducedMotion) snap() else tween(durationMillis = 800),
             label = "ambient_glow_phase_color"
         )
-        val glowPulseAlpha = if (reducedMotion || !uiState.isRunning) {
+        val glowPulseAlpha = if (effectiveReducedMotion || !uiState.isRunning) {
             animateFloatAsState(
                 targetValue = if (uiState.isRunning) 0.28f else 0.12f,
-                animationSpec = if (reducedMotion) snap() else tween(durationMillis = 500),
+                animationSpec = if (effectiveReducedMotion) snap() else tween(durationMillis = 500),
                 label = "ambient_glow_static_alpha"
             )
         } else {
@@ -1034,7 +1034,7 @@ fun FocusHomeScreen(
         }
         val glowScale = animateFloatAsState(
             targetValue = if (uiState.isRunning) 1.04f else 0.98f,
-            animationSpec = if (reducedMotion) snap() else tween(durationMillis = 700, easing = FastOutSlowInEasing),
+            animationSpec = if (effectiveReducedMotion) snap() else tween(durationMillis = 700, easing = FastOutSlowInEasing),
             label = "ambient_glow_scale"
         )
 

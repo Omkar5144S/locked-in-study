@@ -1,5 +1,13 @@
 [
   {
+    "versionCode": 321,
+    "versionName": "3.3.0.8.1.2",
+    "date": "2026-12-25",
+    "highlights": [
+      "Landscape fluidity fix · auto-updater diagnosis + fix · color theory audit + theme polish"
+    ]
+  },
+  {
     "versionCode": 317,
     "versionName": "3.3.0.7.3",
     "date": "2026-12-25",

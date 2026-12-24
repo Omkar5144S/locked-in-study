@@ -432,15 +432,15 @@ fun paletteForTheme(themeId: AppThemeId): LockedInPalette = when (themeId) {
 private fun LockedInPalette.toColorScheme(): ColorScheme = if (isLight) {
     lightColorScheme(
         primary = primary,
-        onPrimary = Color.White,
+        onPrimary = app.omkar.lockedin.core.design.WcagContrast.bestOnColor(primary, darkInk = textPrimary, lightInk = Color.White),
         primaryContainer = primaryDim,
         onPrimaryContainer = primary,
         secondary = secondary,
-        onSecondary = Color.White,
+        onSecondary = app.omkar.lockedin.core.design.WcagContrast.bestOnColor(secondary, darkInk = textPrimary, lightInk = Color.White),
         secondaryContainer = secondaryDim,
         onSecondaryContainer = secondary,
         tertiary = accent,
-        onTertiary = Color.White,
+        onTertiary = app.omkar.lockedin.core.design.WcagContrast.bestOnColor(accent, darkInk = textPrimary, lightInk = Color.White),
         background = surface0,
         onBackground = textPrimary,
         surface = surface1,
@@ -450,20 +450,20 @@ private fun LockedInPalette.toColorScheme(): ColorScheme = if (isLight) {
         onSurfaceVariant = textSecondary,
         outline = border,
         error = error,
-        onError = Color.White
+        onError = app.omkar.lockedin.core.design.WcagContrast.bestOnColor(error, darkInk = textPrimary, lightInk = Color.White)
     )
 } else {
     darkColorScheme(
         primary = primary,
-        onPrimary = textPrimary,
+        onPrimary = app.omkar.lockedin.core.design.WcagContrast.bestOnColor(primary, darkInk = surface0, lightInk = textPrimary),
         primaryContainer = primaryDim,
         onPrimaryContainer = primaryBright,
         secondary = secondary,
-        onSecondary = surface0,
+        onSecondary = app.omkar.lockedin.core.design.WcagContrast.bestOnColor(secondary, darkInk = surface0, lightInk = textPrimary),
         secondaryContainer = secondaryDim,
         onSecondaryContainer = secondary,
         tertiary = accent,
-        onTertiary = surface0,
+        onTertiary = app.omkar.lockedin.core.design.WcagContrast.bestOnColor(accent, darkInk = surface0, lightInk = textPrimary),
         background = surface0,
         onBackground = textPrimary,
         surface = surface1,
@@ -473,7 +473,7 @@ private fun LockedInPalette.toColorScheme(): ColorScheme = if (isLight) {
         onSurfaceVariant = textSecondary,
         outline = border,
         error = error,
-        onError = textPrimary
+        onError = app.omkar.lockedin.core.design.WcagContrast.bestOnColor(error, darkInk = surface0, lightInk = textPrimary)
     )
 }
 

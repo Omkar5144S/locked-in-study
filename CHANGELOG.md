@@ -1,3 +1,9 @@
+## [3.3.0.8.1.2] — 2026-12-25 (versionCode 321) — Landscape fluidity fix · auto-updater diagnosis + fix · color theory audit + theme polish
+
+- **G1 Landscape**: Propagated `effectiveReducedMotion` into the `FocusHomeScreen` ambient glow ring (eliminates infinite radial gradient transitions on narrow/draw-bound landscape) and added `ZenLandscapePolicy.shouldForceReducedPerformance(isLandscape)`. Added `LandscapeFixTest`.
+- **G2 Auto-updater**: Diagnosed CI root cause (`v3.3.0.8` and `v3.3.0.8.1` had no published GitHub Release; latest published was `v3.3.0.7.3`). Added `AutoUpdaterStateHelper` (3 states: `DOWNLOAD_APK`, `OPEN_RELEASE_PAGE`, `UP_TO_DATE`), wired cold-start check to hydrate Download button state immediately with `Log.d("AutoUpdater", ...)` trace logging, and added visible "Open GitHub release" fallback in `AboutSheet` and `PlaceholderScreens`. Added `AutoUpdaterDownloadButtonTest` and `AutoUpdaterCheckOnColdStartTest`.
+- **G3 Color theory audit**: Fixed critical WCAG AA failure in `Theme.kt` `darkColorScheme` where `onPrimary` and `onError` used near-white `textPrimary` on bright primaries (`1.86:1` on Obsidian Teal, `2.14:1` on Nordic Slate, `2.64:1` on Violet Focus, `2.80:1` on Warm Ember) via luminance-aware `WcagContrast.bestOnColor`. Tuned `Clean Slate` `recovery` (`#065F46`) and `accentSecondary` (`#9A3412`) for >= 6.0:1 headroom. Updated `StudyHeatmap` to use `palette.primary` single-hue intensity ramp and `palette.accent` streak border. Added `ThemeHarmonyTest` and `ColorTokensTest`.
+
 ## [3.3.0.8.1.1] — 2026-12-25 (versionCode 320) — Close .8.1 visual polish gap
 
 Close .8.1 compile & visual polish gap: NativeMainActivity compile fix · Profile class dedupe · theme naming clarification

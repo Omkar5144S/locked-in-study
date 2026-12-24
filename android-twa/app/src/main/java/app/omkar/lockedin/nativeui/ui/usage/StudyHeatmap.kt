@@ -90,14 +90,14 @@ fun StudyHeatmap(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(Dimens.radiusPill))
-                            .background(AmberStreak.copy(alpha = 0.14f))
-                            .border(1.dp, AmberStreak.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusPill))
+                            .background(palette.accent.copy(alpha = 0.14f))
+                            .border(1.dp, palette.accent.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusPill))
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = "${heatmap.currentStreak}d streak",
                             style = MaterialTheme.typography.labelSmall.tabular(),
-                            color = AmberStreak,
+                            color = palette.accent,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -172,12 +172,12 @@ fun StudyHeatmap(
                                         intensity = cell.intensity,
                                         isInRange = cell.isInRange,
                                         emptyColor = palette.surface2,
-                                        accent = EmeraldFocus
+                                        accent = palette.primary
                                     )
                                     val isSelected = selectedCell?.dateKey == cell.dateKey
                                     val borderColor = when {
                                         isSelected -> palette.textPrimary
-                                        cell.inCurrentStreak -> AmberStreak
+                                        cell.inCurrentStreak -> palette.accent
                                         else -> Color.Transparent
                                     }
                                     val borderWidth = when {
@@ -234,7 +234,7 @@ fun StudyHeatmap(
                             .padding(horizontal = 2.dp)
                             .size(10.dp)
                             .clip(RoundedCornerShape(4.dp))
-                            .background(heatmapCellColor(level, true, palette.surface2, EmeraldFocus))
+                            .background(heatmapCellColor(level, true, palette.surface2, palette.primary))
                     )
                 }
                 Spacer(Modifier.width(6.dp))
@@ -275,7 +275,7 @@ fun StudyHeatmap(
                         Text(
                             text = "${cell.minutes}m studied",
                             style = MaterialTheme.typography.labelMedium.tabular(),
-                            color = if (cell.minutes > 0) EmeraldFocus else palette.textSecondary,
+                            color = if (cell.minutes > 0) palette.primary else palette.textSecondary,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
