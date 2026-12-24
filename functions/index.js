@@ -61,11 +61,10 @@ exports.senseiProxy = onCall(
     const db = admin.firestore();
     const usageRef = db.collection("sensei_usage").doc(uid);
 
-    // Atomic rate-limit + daily quota transaction (server-only via Admin SDK).
-    const quotaState = await db.runTransaction(async (tx) => {
-      const snap = await tx.get(usageRef);
+    // Pre-check daily quota and rate limit without incrementing so upstream
+    // failures (404, 5xx, timeout, empty output) never burn user quota.
+    const preCheck = await usageRef.get().then((snap) => {
       const data = snap.exists ? snap.data() || {} : {};
-
       const prevDay = data.dayKey === dayKey;
       const dailyCount = prevDay ? Number(data.dailyCount || 0) : 0;
       const windowStartMs = Number(data.windowStartMs || 0);
@@ -78,24 +77,11 @@ exports.senseiProxy = onCall(
       if (windowCount >= RATE_LIMIT_MAX_PER_WINDOW) {
         return { allowed: false, reason: "rate_limit", dailyCount };
       }
-
-      tx.set(
-        usageRef,
-        {
-          dayKey,
-          dailyCount: dailyCount + 1,
-          windowStartMs: inSameWindow ? windowStartMs : nowMs,
-          windowCount: windowCount + 1,
-          updatedAtMs: nowMs
-        },
-        { merge: true }
-      );
-
-      return { allowed: true, dailyCount: dailyCount + 1 };
+      return { allowed: true, dailyCount };
     });
 
-    if (!quotaState.allowed) {
-      if (quotaState.reason === "quota") {
+    if (!preCheck.allowed) {
+      if (preCheck.reason === "quota") {
         throw new HttpsError(
           "resource-exhausted",
           `Daily free Sensei limit reached (${FREE_DAILY_QUOTA}/day). Add a BYOK key for unlimited streaming.`
@@ -112,7 +98,7 @@ exports.senseiProxy = onCall(
       throw new HttpsError("failed-precondition", "Free AI proxy is not configured on the server.");
     }
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
     const body = {
       contents: [
         {
@@ -133,7 +119,10 @@ exports.senseiProxy = onCall(
     try {
       resp = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
         body: JSON.stringify(body)
       });
     } catch (err) {
@@ -154,6 +143,32 @@ exports.senseiProxy = onCall(
     if (!text) {
       throw new HttpsError("internal", "Empty response from AI provider.");
     }
+
+    // Deduct quota atomically only after Gemini succeeds with a non-empty response.
+    const commitMs = Date.now();
+    const quotaState = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(usageRef);
+      const data = snap.exists ? snap.data() || {} : {};
+      const prevDay = data.dayKey === dayKey;
+      const dailyCount = prevDay ? Number(data.dailyCount || 0) : 0;
+      const windowStartMs = Number(data.windowStartMs || 0);
+      const inSameWindow = commitMs - windowStartMs < RATE_LIMIT_WINDOW_MS;
+      const windowCount = inSameWindow ? Number(data.windowCount || 0) : 0;
+
+      tx.set(
+        usageRef,
+        {
+          dayKey,
+          dailyCount: dailyCount + 1,
+          windowStartMs: inSameWindow ? windowStartMs : commitMs,
+          windowCount: windowCount + 1,
+          updatedAtMs: commitMs
+        },
+        { merge: true }
+      );
+
+      return { dailyCount: dailyCount + 1 };
+    });
 
     return {
       ok: true,
