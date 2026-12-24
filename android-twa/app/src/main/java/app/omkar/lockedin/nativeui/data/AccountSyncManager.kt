@@ -82,6 +82,7 @@ object AccountSyncManager {
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 15_000
     private const val POLL_INTERVAL_MS = 45_000L
+    internal const val FIRESTORE_FAILURE_THRESHOLD = 3
     private const val REQUEST_DEBOUNCE_MS = 1_500L
     private const val MAX_PAYLOAD_CHARS = 800_000
 
@@ -115,6 +116,12 @@ object AccountSyncManager {
     val status: StateFlow<AccountSyncStatus> = _status.asStateFlow()
 
     // ---------- public entry points ----------
+
+    /** True only when AccountSyncManager should act as fallback (Firestore inactive or failed 3x). */
+    internal fun shouldRunFallback(
+        firestoreActive: Boolean,
+        consecutiveFirestoreFailures: Int
+    ): Boolean = !firestoreActive || consecutiveFirestoreFailures >= FIRESTORE_FAILURE_THRESHOLD
 
     /** True only for a signed-in (non-guest) Firebase user. */
     fun isSyncEnabled(context: Context): Boolean {
@@ -161,6 +168,11 @@ object AccountSyncManager {
         val ctx = context.applicationContext
         appContext = ctx
         if (!isSyncEnabled(ctx)) return
+        if (!shouldRunFallback(
+                FirestoreSyncManager.isFirestoreActiveForDedupe(ctx),
+                FirestoreSyncManager.consecutiveFailureCount()
+            )
+        ) return
         requestJob?.cancel()
         requestJob = scope.launch {
             delay(REQUEST_DEBOUNCE_MS)
@@ -172,6 +184,11 @@ object AccountSyncManager {
     fun onSignedIn(context: Context) {
         val ctx = context.applicationContext
         appContext = ctx
+        if (!shouldRunFallback(
+                FirestoreSyncManager.isFirestoreActiveForDedupe(ctx),
+                FirestoreSyncManager.consecutiveFailureCount()
+            )
+        ) return
         requestJob?.cancel()
         requestJob = scope.launch {
             delay(500L)
@@ -204,6 +221,13 @@ object AccountSyncManager {
     private suspend fun syncOnce(context: Context) {
         if (!isSyncEnabled(context)) {
             publish(context, AccountSyncState.GUEST, "Guest mode · local only")
+            return
+        }
+        if (!shouldRunFallback(
+                FirestoreSyncManager.isFirestoreActiveForDedupe(context),
+                FirestoreSyncManager.consecutiveFailureCount()
+            )
+        ) {
             return
         }
         val result = syncNow(context)

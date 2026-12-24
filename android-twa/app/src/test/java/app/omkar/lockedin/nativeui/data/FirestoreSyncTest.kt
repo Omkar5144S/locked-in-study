@@ -102,14 +102,8 @@ class FirestoreSyncTest {
                 .put("streak_freezes_available", 3)
                 .toString()
         )
-        val (action, merged) = FirestoreConflictEngine.resolveRecord(
-            FirestoreDocCodec.COLLECTION_STREAK_STATE,
-            local,
-            cloud
-        )
-        assertEquals(FirestoreSyncAction.MERGE_STREAK, action)
-        assertNotNull(merged)
-        val json = JSONObject(merged!!.payloadJson)
+        val merged = FirestoreConflictEngine.mergeStreakRecord(local, cloud)
+        val json = JSONObject(merged.payloadJson)
         assertEquals(12, json.getInt("streakDays"))
         assertEquals(25, json.getInt("longestStreak"))
         assertEquals(3, json.getInt("streak_freezes_available"))

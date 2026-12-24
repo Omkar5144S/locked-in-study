@@ -306,8 +306,46 @@ object FirestoreDocCodec {
 enum class FirestoreSyncAction {
     PUSH_LOCAL,
     PULL_CLOUD,
-    KEEP_LOCAL,
-    MERGE_STREAK
+    KEEP_LOCAL
+}
+
+/**
+ * Pure delta-filter and deck-read helpers for Firestore sync (JVM-testable).
+ */
+object FirestoreDeltaFilter {
+    const val PREF_COL_SYNC_PREFIX = "col_last_sync_"
+
+    fun collectionLastSyncKey(collection: String): String = "$PREF_COL_SYNC_PREFIX$collection"
+
+    /** First sync (lastSyncedAtMs <= 0) pulls all docs; steady-state pulls only updatedAtMs > lastSyncedAtMs. */
+    fun shouldDownload(docUpdatedAtMs: Long, lastSyncedAtMs: Long): Boolean =
+        lastSyncedAtMs <= 0L || docUpdatedAtMs > lastSyncedAtMs
+
+    /** Max updatedAtMs observed in a downloaded cloud payload (0 if empty). */
+    fun maxCloudUpdatedAtMs(
+        recordsByBucket: Map<String, List<SyncEntityRecord>>,
+        prefsUpdatedAtMs: Long = 0L
+    ): Long {
+        var maxTs = prefsUpdatedAtMs.coerceAtLeast(0L)
+        for (list in recordsByBucket.values) {
+            for (rec in list) {
+                if (rec.updatedAtMs > maxTs) maxTs = rec.updatedAtMs
+            }
+        }
+        return maxTs
+    }
+
+    /** Single-pass map from deck docId -> previous split partCount (replaces N+1 per-deck .get()). */
+    fun buildDeckPartCountMap(docs: List<Pair<String, Map<String, Any?>>>): Map<String, Int> {
+        val out = hashMapOf<String, Int>()
+        for ((docId, data) in docs) {
+            val count = (data[FirestoreDocCodec.FIELD_PART_COUNT] as? Number)?.toInt() ?: 0
+            if (count > 0 && data[FirestoreDocCodec.FIELD_PART_INDEX] == null) {
+                out[docId] = count
+            }
+        }
+        return out
+    }
 }
 
 /**
@@ -327,9 +365,6 @@ object FirestoreConflictEngine {
         if (local == null && cloud != null) return FirestoreSyncAction.PULL_CLOUD to cloud
         val l = local!!
         val c = cloud!!
-        if (collection == FirestoreDocCodec.COLLECTION_STREAK_STATE) {
-            return FirestoreSyncAction.MERGE_STREAK to mergeStreakRecord(l, c)
-        }
         return when {
             l.updatedAtMs > c.updatedAtMs -> FirestoreSyncAction.PUSH_LOCAL to l
             c.updatedAtMs > l.updatedAtMs -> FirestoreSyncAction.PULL_CLOUD to c
@@ -403,6 +438,16 @@ object FirestoreSyncManager {
     private var metaListener: ListenerRegistration? = null
     @Volatile
     private var persistenceConfigured = false
+    @Volatile
+    private var consecutiveFailures: Int = 0
+
+    internal fun consecutiveFailureCount(): Int = consecutiveFailures
+
+    internal fun isFirestoreActiveForDedupe(context: Context): Boolean =
+        isAutoSyncEnabled(context) && canSync(context)
+
+    internal fun getCollectionLastSyncMs(context: Context, collection: String): Long =
+        prefs(context).getLong(FirestoreDeltaFilter.collectionLastSyncKey(collection), 0L)
 
     private val _uiState = MutableStateFlow(DriveSyncUiState())
     val uiState: StateFlow<DriveSyncUiState> = _uiState.asStateFlow()
@@ -580,7 +625,11 @@ object FirestoreSyncManager {
             remove(KEY_LAST_SYNC_MS)
             remove(KEY_LOCAL_MODIFIED_MS)
             remove(KEY_MIGRATION_V1_DONE)
+            for (collection in FirestoreDocCodec.COLLECTIONS) {
+                remove(FirestoreDeltaFilter.collectionLastSyncKey(collection))
+            }
         }
+        consecutiveFailures = 0
         SyncDiagnostics.record(context, SyncRunResult())
         _uiState.value = DriveSyncUiState(
             kind = DriveSyncStatusKind.NOT_SIGNED_IN,
@@ -622,7 +671,7 @@ object FirestoreSyncManager {
                 val now = System.currentTimeMillis()
                 val localModifiedMs = prefs(ctx).getLong(KEY_LOCAL_MODIFIED_MS, now).takeIf { it > 0L } ?: now
                 val localPayload = buildLocalPayload(ctx, localModifiedMs)
-                val cloudPayload = downloadAllCollections(db, uid)
+                val (cloudPayload, colCursors) = downloadAllCollections(ctx, db, uid, forceFull = !isMigrationDone(ctx))
 
                 val localHasData = localPayload.data.values.any { it.isNotEmpty() } || localPayload.prefs.isNotEmpty()
                 val cloudHasData = cloudPayload.data.values.any { it.isNotEmpty() } || cloudPayload.prefs.isNotEmpty()
@@ -632,7 +681,7 @@ object FirestoreSyncManager {
                         FirestoreConflictEngine.InitialMigrationDecision.SEED_LOCAL_TO_CLOUD -> {
                             val written = pushPayloadBatched(db, uid, localPayload, now)
                             val runResult = SyncRunResult(attempted = written, succeeded = written, failed = 0, finishedAtMs = now)
-                            markSyncComplete(ctx, now, runResult)
+                            markSyncComplete(ctx, now, runResult, colCursors)
                             SyncDiagnostics.formatStatus(runResult)
                         }
                         FirestoreConflictEngine.InitialMigrationDecision.PULL_AND_MERGE_FROM_CLOUD -> {
@@ -640,12 +689,12 @@ object FirestoreSyncManager {
                             applyMergedPayload(ctx, merged)
                             val written = pushPayloadBatched(db, uid, merged, now)
                             val runResult = SyncRunResult(attempted = written, succeeded = written, failed = 0, finishedAtMs = now)
-                            markSyncComplete(ctx, now, runResult)
+                            markSyncComplete(ctx, now, runResult, colCursors)
                             SyncDiagnostics.formatStatus(runResult)
                         }
                         FirestoreConflictEngine.InitialMigrationDecision.NO_OP_BOTH_EMPTY -> {
                             val runResult = SyncRunResult(attempted = 0, succeeded = 0, failed = 0, finishedAtMs = now)
-                            markSyncComplete(ctx, now, runResult)
+                            markSyncComplete(ctx, now, runResult, colCursors)
                             SyncDiagnostics.formatStatus(runResult)
                         }
                     }
@@ -670,10 +719,6 @@ object FirestoreSyncManager {
                             when (action) {
                                 FirestoreSyncAction.PUSH_LOCAL -> chosen?.let { pushList.add(it) }
                                 FirestoreSyncAction.PULL_CLOUD -> chosen?.let { pullList.add(it) }
-                                FirestoreSyncAction.MERGE_STREAK -> chosen?.let {
-                                    pushList.add(it)
-                                    pullList.add(it)
-                                }
                                 FirestoreSyncAction.KEEP_LOCAL -> Unit
                             }
                         }
@@ -709,14 +754,16 @@ object FirestoreSyncManager {
                         pushPayloadBatched(db, uid, pushPayload, now)
                     } else 0
                     val runResult = SyncRunResult(attempted = written, succeeded = written, failed = 0, finishedAtMs = now)
-                    markSyncComplete(ctx, now, runResult)
+                    markSyncComplete(ctx, now, runResult, colCursors)
                     SyncDiagnostics.formatStatus(runResult)
                 }
+                consecutiveFailures = 0
                 startMetaListener(ctx)
                 runCatching { FriendsRepository.flushOfflineQueue(ctx) }
                 runCatching { GuildRepository.flushOfflineQueue(ctx) }
                 message
             }.onFailure { err ->
+                consecutiveFailures++
                 val now = System.currentTimeMillis()
                 val errCode = SyncDiagnostics.extractErrorCode(err)
                 val failedCol = SyncDiagnostics.extractFailedCollection(err)
@@ -758,16 +805,18 @@ object FirestoreSyncManager {
         syncMutex.withLock {
             _uiState.value = _uiState.value.copy(kind = DriveSyncStatusKind.SYNCING, message = "Downloading...")
             runCatching {
-                val cloudPayload = downloadAllCollections(db, uid)
+                val (cloudPayload, colCursors) = downloadAllCollections(ctx, db, uid, forceFull = true)
                 val cloudHasData = cloudPayload.data.values.any { it.isNotEmpty() } || cloudPayload.prefs.isNotEmpty()
                 if (!cloudHasData) {
                     throw IllegalStateException("No Firestore backup found for this account")
                 }
                 applyMergedPayload(ctx, cloudPayload, replace = true)
                 val now = System.currentTimeMillis()
-                markSyncComplete(ctx, now)
+                consecutiveFailures = 0
+                markSyncComplete(ctx, now, colCursors = colCursors)
                 "Restored from Firestore"
             }.onFailure { err ->
+                consecutiveFailures++
                 _uiState.value = _uiState.value.copy(
                     kind = DriveSyncStatusKind.ERROR,
                     message = err.message ?: "Download failed"
@@ -776,11 +825,19 @@ object FirestoreSyncManager {
         }
     }
 
-    private fun markSyncComplete(context: Context, nowMs: Long, result: SyncRunResult = SyncRunResult(finishedAtMs = nowMs)) {
+    private fun markSyncComplete(
+        context: Context,
+        nowMs: Long,
+        result: SyncRunResult = SyncRunResult(finishedAtMs = nowMs),
+        colCursors: Map<String, Long> = emptyMap()
+    ) {
         SyncDiagnostics.record(context, result)
         prefs(context).edit {
             putLong(KEY_LAST_SYNC_MS, nowMs)
             putBoolean(KEY_MIGRATION_V1_DONE, true)
+            for ((col, ts) in colCursors) {
+                if (ts > 0L) putLong(FirestoreDeltaFilter.collectionLastSyncKey(col), ts)
+            }
         }
         _uiState.value = _uiState.value.copy(
             kind = if (result.failed > 0) DriveSyncStatusKind.ERROR else DriveSyncStatusKind.SYNCED,
@@ -820,45 +877,71 @@ object FirestoreSyncManager {
         }
     }
 
-    private suspend fun downloadAllCollections(db: FirebaseFirestore, uid: String): SyncPayload {
+    private suspend fun downloadAllCollections(
+        context: Context,
+        db: FirebaseFirestore,
+        uid: String,
+        forceFull: Boolean = false
+    ): Pair<SyncPayload, Map<String, Long>> {
         val userRef = db.collection("users").document(uid)
         val dataMap = linkedMapOf<String, List<SyncEntityRecord>>()
         val prefsMap = linkedMapOf<String, Any?>()
+        val updatedCursors = linkedMapOf<String, Long>()
+        var prefsUpdatedAtMs = 0L
 
         for (collection in FirestoreDocCodec.COLLECTIONS) {
             try {
+                val lastColSyncMs = if (forceFull) 0L else getCollectionLastSyncMs(context, collection)
                 if (collection == FirestoreDocCodec.COLLECTION_PREFS) {
                     val snap = awaitTask {
                         userRef.collection(collection).document(FirestoreDocCodec.DOC_PREFS_SINGLETON).get()
                     }
-                    snap.data?.forEach { (k, v) ->
-                        if (k != "updatedAtMs" && SyncSerializer.isPrefKeySyncable(k) && v != null) {
-                            prefsMap[k] = v
+                    val docTs = (snap.data?.get("updatedAtMs") as? Number)?.toLong() ?: 0L
+                    if (docTs > prefsUpdatedAtMs) prefsUpdatedAtMs = docTs
+                    if (FirestoreDeltaFilter.shouldDownload(docTs, lastColSyncMs) || lastColSyncMs == 0L) {
+                        snap.data?.forEach { (k, v) ->
+                            if (k != "updatedAtMs" && SyncSerializer.isPrefKeySyncable(k) && v != null) {
+                                prefsMap[k] = v
+                            }
                         }
                     }
+                    if (docTs > 0L) updatedCursors[collection] = maxOf(lastColSyncMs, docTs)
                     continue
                 }
-                val querySnap = awaitTask { userRef.collection(collection).get() }
+                val querySnap = awaitTask {
+                    val colRef = userRef.collection(collection)
+                    if (lastColSyncMs > 0L) {
+                        colRef.whereGreaterThan("updatedAtMs", lastColSyncMs).get()
+                    } else {
+                        colRef.get()
+                    }
+                }
                 if (!querySnap.isEmpty) {
                     val bucket = FirestoreDocCodec.collectionToBucket(collection)
                     val docs = querySnap.documents.mapNotNull { doc -> doc.data?.let { doc.id to it } }
-                    dataMap[bucket] = if (collection == FirestoreDocCodec.COLLECTION_DECKS) {
+                    val records = if (collection == FirestoreDocCodec.COLLECTION_DECKS) {
                         FirestoreDocCodec.assembleRecords(docs)
                     } else {
                         docs.map { (docId, data) -> FirestoreDocCodec.mapToRecord(docId, data) }
+                    }.filter { rec -> FirestoreDeltaFilter.shouldDownload(rec.updatedAtMs, lastColSyncMs) }
+                    if (records.isNotEmpty()) {
+                        dataMap[bucket] = records
+                        val maxTs = records.maxOf { it.updatedAtMs }
+                        if (maxTs > 0L) updatedCursors[collection] = maxOf(lastColSyncMs, maxTs)
                     }
                 }
             } catch (err: Throwable) {
                 throw CollectionSyncException(collection, err)
             }
         }
+        val cloudUpdatedAtMs = FirestoreDeltaFilter.maxCloudUpdatedAtMs(dataMap, prefsUpdatedAtMs)
         return SyncPayload(
             version = SyncSerializer.SCHEMA_VERSION,
-            exportedAtMs = System.currentTimeMillis(),
-            updatedAtMs = System.currentTimeMillis(),
+            exportedAtMs = cloudUpdatedAtMs,
+            updatedAtMs = cloudUpdatedAtMs,
             data = dataMap,
             prefs = prefsMap
-        )
+        ) to updatedCursors
     }
 
     private suspend fun pushPayloadBatched(
@@ -877,6 +960,20 @@ object FirestoreSyncManager {
         )
         val ops = mutableListOf<WriteOp>()
         val userRef = db.collection("users").document(uid)
+        // Batch-read existing deck part counts once (eliminates N+1 per-deck .get()).
+        val hasDeckRecords = payload.data.any { (bucket, recs) ->
+            FirestoreDocCodec.bucketToCollection(bucket) == FirestoreDocCodec.COLLECTION_DECKS && recs.isNotEmpty()
+        }
+        val deckPrevPartCounts: Map<String, Int> = if (hasDeckRecords) {
+            runCatching {
+                val snap = awaitTask { userRef.collection(FirestoreDocCodec.COLLECTION_DECKS).get() }
+                FirestoreDeltaFilter.buildDeckPartCountMap(
+                    snap.documents.mapNotNull { doc -> doc.data?.let { doc.id to it } }
+                )
+            }.getOrDefault(emptyMap())
+        } else {
+            emptyMap()
+        }
 
         for ((bucket, records) in payload.data) {
             val collection = FirestoreDocCodec.bucketToCollection(bucket)
@@ -892,14 +989,7 @@ object FirestoreSyncManager {
                             0
                         }
                     } ?: 0
-                    val previousPartCount = runCatching {
-                        val snap = awaitTask { userRef.collection(collection).document(safeId).get() }
-                        if (snap.exists()) {
-                            (snap.data?.get(FirestoreDocCodec.FIELD_PART_COUNT) as? Number)?.toInt() ?: 0
-                        } else {
-                            0
-                        }
-                    }.getOrDefault(0)
+                    val previousPartCount = deckPrevPartCounts[safeId] ?: 0
                     for (staleId in FirestoreDocCodec.stalePartDocIds(safeId, previousPartCount, newPartCount)) {
                         ops.add(WriteOp(collection, staleId, emptyMap(), delete = true))
                     }
