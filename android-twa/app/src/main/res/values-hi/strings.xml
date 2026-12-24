@@ -1012,4 +1012,6 @@
   <string name="diag_app_check_guidance">सिंक अनुमति अस्वीकृत। सबसे आम कारण: Firebase App Check चालू है पर यह ऐप पंजीकृत नहीं है। सुधार: Console → App Check → इस ऐप को पंजीकृत करें, फिर enforcement बंद करें या App Check init जोड़ें (बाद के पैच में)।</string>
   <string name="diag_run_per_collection">हर कलेक्शन सिंक जाँचें</string>
   <string name="diag_checking_collections">कलेक्शन जाँच रहे हैं…</string>
+  <!-- Security & cost hotfix (v3.3.0.7.1) -->
+  <string name="guild_join_requires_invite">गिल्ड में शामिल होने के लिए आमंत्रण कोड आवश्यक है।</string>
 </resources>

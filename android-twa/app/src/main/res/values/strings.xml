@@ -1053,4 +1053,6 @@
   <string name="diag_app_check_guidance">Sync permission denied. Most common cause: Firebase App Check is enforced but the app is not registered for App Check. Fix: Console → App Check → register this app, then either turn enforcement OFF or set up App Check init (deferred to a later patch).</string>
   <string name="diag_run_per_collection">Run per-collection sync</string>
   <string name="diag_checking_collections">Checking collections…</string>
+  <!-- Security & cost hotfix (v3.3.0.7.1) -->
+  <string name="guild_join_requires_invite">Guild join requires an invite.</string>
 </resources>

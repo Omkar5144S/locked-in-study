@@ -1,3 +1,8 @@
+## [3.3.0.7.1] — 2026-12-25 (versionCode 314) — Security & cost hotfix
+
+### Security & Cost
+- Security hardening: room access, economy writes, guild self-join, schema validation · Cost fixes: functions deploy block, senseiProxy quota, presence dedup, duplicate clock/battery loops · Client cleanup: rooms lookup, query-param keys, debug model button
+
 ## [3.3.0.7] — 2026-12-24 (versionCode 313) — Automatic cross-device Firestore pull & CI test fix
 
 ### Fixed
