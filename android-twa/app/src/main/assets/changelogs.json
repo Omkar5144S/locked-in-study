@@ -1,5 +1,13 @@
 [
   {
+    "versionCode": 309,
+    "versionName": "3.3.0.4.1",
+    "date": "2026-12-24",
+    "highlights": [
+      "Body stats migration fix · no user-visible change"
+    ]
+  },
+  {
     "versionCode": 308,
     "versionName": "3.3.0.4",
     "date": "2026-12-23",

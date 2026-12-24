@@ -1,3 +1,8 @@
+## [3.3.0.4.1] — 2026-12-24 (versionCode 309) — Hotfix (BodyMigrationTest v16 fixture)
+
+### Fixed
+- **Body stats migration fix · no user-visible change**: Updated `BodyMigrationTest.migration16To17CreatesBodyCheckInsTableAndPreservesGuilds` to build the full v16 database from `schemas/.../16.json` (all 30 tables, indices, and `room_master_table`) instead of only `guilds`, so Room's full post-migration schema validation passes end-to-end. `AppDatabase.MIGRATION_16_17` already byte-matched `17.json` and remained untouched.
+
 ## [3.3.0.4] — 2026-12-23 (versionCode 308) — Body stats & guild polish
 
 ### Added

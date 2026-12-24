@@ -5,7 +5,9 @@ import androidx.room.Room
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
+import java.io.File
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -51,16 +53,33 @@ class BodyMigrationTest {
                 .name(dbName)
                 .callback(object : SupportSQLiteOpenHelper.Callback(16) {
                     override fun onCreate(db: SupportSQLiteDatabase) {
-                        db.execSQL(
-                            "CREATE TABLE IF NOT EXISTS `guilds` (" +
-                                "`guildId` TEXT NOT NULL, `name` TEXT NOT NULL, `ownerUid` TEXT NOT NULL, " +
-                                "`examTarget` TEXT NOT NULL, `classLevel` TEXT NOT NULL, " +
-                                "`weeklyGoalMinutes` INTEGER NOT NULL DEFAULT 0, " +
-                                "`createdAt` INTEGER NOT NULL DEFAULT 0, " +
-                                "`inviteCode` TEXT NOT NULL DEFAULT '', " +
-                                "`lastSyncedAt` INTEGER NOT NULL DEFAULT 0, " +
-                                "PRIMARY KEY(`guildId`))"
-                        )
+                        val schemaFile = listOf(
+                            File("schemas/app.omkar.lockedin.data.db.AppDatabase/16.json"),
+                            File("android-twa/app/schemas/app.omkar.lockedin.data.db.AppDatabase/16.json")
+                        ).first { it.exists() }
+                        val database = JSONObject(schemaFile.readText()).getJSONObject("database")
+                        val entities = database.getJSONArray("entities")
+                        for (i in 0 until entities.length()) {
+                            val entity = entities.getJSONObject(i)
+                            val tableName = entity.getString("tableName")
+                            val createSql = entity.getString("createSql").replace("\${TABLE_NAME}", tableName)
+                            db.execSQL(createSql)
+                            val indices = entity.optJSONArray("indices")
+                            if (indices != null) {
+                                for (j in 0 until indices.length()) {
+                                    val idxSql = indices.getJSONObject(j)
+                                        .getString("createSql")
+                                        .replace("\${TABLE_NAME}", tableName)
+                                    db.execSQL(idxSql)
+                                }
+                            }
+                        }
+                        val setupQueries = database.optJSONArray("setupQueries")
+                        if (setupQueries != null) {
+                            for (i in 0 until setupQueries.length()) {
+                                db.execSQL(setupQueries.getString(i))
+                            }
+                        }
                         db.execSQL(
                             "INSERT INTO `guilds` VALUES ('g1', 'Alpha', 'u1', 'JEE', '12', 600, 100, 'ABC123', 100)"
                         )
