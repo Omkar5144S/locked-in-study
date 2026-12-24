@@ -86,3 +86,7 @@ If registering after page load, call `window.LOCKEDIN_PLUGIN_API.register(plugin
 1. Fork the repository and create a branch from `main`.
 2. Run `npm run build` and verify zero errors in browser dev/preview.
 3. Keep PRs focused and fill out `.github/PULL_REQUEST_TEMPLATE.md`.
+
+## Feature Freeze
+
+v3.3.0.5 onwards: no new feature shipping until P0/P1 stabilization cleared. New features resume at v3.4.0 (Sensei agentic core).
