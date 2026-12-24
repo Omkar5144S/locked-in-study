@@ -463,11 +463,13 @@ fun ArlunaCanvasPet(
     sparkleTrigger: Int = 0,
     /** False for inline slots (e.g. Study Pods card pet): hides the collapse pill/button. */
     collapsible: Boolean = true,
+    /** Optional slot-aware size override so callers never wrap the mascot in Modifier.size/clip/border. */
+    slotSizeDp: Dp? = null,
     onDoubleTap: () -> Unit = {}
 ) {
     val density = LocalDensity.current
     val configuration = LocalConfiguration.current
-    val preferredPetSizeDp = CompanionAnimationPolicy.petSizeDp(
+    val preferredPetSizeDp = slotSizeDp ?: CompanionAnimationPolicy.petSizeDp(
         screenWidthDp = configuration.screenWidthDp,
         isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     )

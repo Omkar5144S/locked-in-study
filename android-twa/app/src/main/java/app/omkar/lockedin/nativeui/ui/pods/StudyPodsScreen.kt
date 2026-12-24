@@ -221,7 +221,7 @@ fun StudyPodsDialogContent(onDismiss: () -> Unit) {
                                 isFocusing = false,
                                 petMood = petMood,
                                 collapsible = false,
-                                modifier = Modifier.size(44.dp)
+                                slotSizeDp = 44.dp
                             )
                         }
 
