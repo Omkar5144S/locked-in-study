@@ -26,8 +26,118 @@ service cloud.firestore {
     }
 
     function isRoomHost(roomData) {
-      return ('hostUid' in roomData && roomData.hostUid == request.auth.uid) ||
-        ('hostId' in roomData && roomData.hostId == request.auth.uid);
+      return isAuthenticated() && (
+        ('hostUid' in roomData && roomData.hostUid == request.auth.uid) ||
+        ('hostId' in roomData && roomData.hostId == request.auth.uid)
+      );
+    }
+
+    function isRoomHostById(roomId) {
+      let roomPath = /databases/$(database)/documents/rooms/$(roomId);
+      return isAuthenticated() && exists(roomPath) && isRoomHost(get(roomPath).data);
+    }
+
+    function isValidEconomyOnCreate(data) {
+      return (!('isVerified' in data) || data.isVerified == false) &&
+        (!('coins' in data) || data.coins == 0) &&
+        (!('xp' in data) || data.xp == 0) &&
+        (!('dailyStreak' in data) || data.dailyStreak == 0) &&
+        (!('unlockedThemes' in data) || data.unlockedThemes.size() == 0) &&
+        (!('unlockedPets' in data) || data.unlockedPets.size() == 0);
+    }
+
+    function isValidNativePresence(data) {
+      let allowedFields = [
+        'roomId', 'peerId', 'displayName', 'appLabel',
+        'status', 'updatedAt', 'expiresAt', 'v'
+      ];
+      return data.keys().hasOnly(allowedFields) &&
+        (!('roomId' in data) || (data.roomId is string && data.roomId.size() <= 128)) &&
+        (!('peerId' in data) || (data.peerId is string && data.peerId.size() <= 128)) &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 60)) &&
+        (!('appLabel' in data) || (data.appLabel is string && data.appLabel.size() <= 100)) &&
+        (!('status' in data) || (data.status is string && data.status.size() <= 30)) &&
+        (!('updatedAt' in data) || (data.updatedAt is number || data.updatedAt is timestamp)) &&
+        (!('expiresAt' in data) || (data.expiresAt is number || data.expiresAt is timestamp)) &&
+        (!('v' in data) || data.v is number);
+    }
+
+    function isValidPublicProfile(data) {
+      let allowedFields = [
+        'uid', 'displayName', 'inviteCode', 'streak', 'xp',
+        'focusMinutes', 'chaptersDone', 'examTarget', 'classLevel',
+        'updatedAt', 'lastSyncedAt'
+      ];
+      return data.keys().hasOnly(allowedFields) &&
+        (!('uid' in data) || (data.uid is string && data.uid == request.auth.uid)) &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60)) &&
+        (!('inviteCode' in data) || (data.inviteCode is string && data.inviteCode.size() <= 16)) &&
+        (!('streak' in data) || (data.streak is number && data.streak >= 0 && data.streak <= 10000)) &&
+        (!('xp' in data) || (data.xp is number && data.xp >= 0 && data.xp <= 100000000)) &&
+        (!('focusMinutes' in data) || (data.focusMinutes is number && data.focusMinutes >= 0 && data.focusMinutes <= 10000000)) &&
+        (!('chaptersDone' in data) || (data.chaptersDone is number && data.chaptersDone >= 0 && data.chaptersDone <= 10000)) &&
+        (!('examTarget' in data) || (data.examTarget is string && data.examTarget.size() <= 60)) &&
+        (!('classLevel' in data) || (data.classLevel is string && data.classLevel.size() <= 20)) &&
+        (!('updatedAt' in data) || (data.updatedAt is number || data.updatedAt is timestamp)) &&
+        (!('lastSyncedAt' in data) || (data.lastSyncedAt is number || data.lastSyncedAt is timestamp));
+    }
+
+    function isValidFriendRequest(data, fromUid) {
+      let allowedFields = ['fromUid', 'displayName', 'inviteCode', 'sentAt', 'status'];
+      return data.keys().hasOnly(allowedFields) &&
+        data.fromUid is string && data.fromUid == fromUid &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60)) &&
+        (!('inviteCode' in data) || (data.inviteCode is string && data.inviteCode.size() <= 16)) &&
+        (!('sentAt' in data) || (data.sentAt is number || data.sentAt is timestamp)) &&
+        (!('status' in data) || (data.status is string && data.status in ['PENDING', 'ACCEPTED', 'DECLINED']));
+    }
+
+    function isValidGuild(data) {
+      let allowedFields = [
+        'guildId', 'name', 'ownerUid', 'examTarget', 'classLevel',
+        'weeklyGoalMinutes', 'createdAt', 'inviteCode', 'lastSyncedAt'
+      ];
+      return data.keys().hasOnly(allowedFields) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        (!('guildId' in data) || (data.guildId is string && data.guildId.size() >= 1 && data.guildId.size() <= 128)) &&
+        (!('examTarget' in data) || (data.examTarget is string && data.examTarget.size() <= 60)) &&
+        (!('classLevel' in data) || (data.classLevel is string && data.classLevel.size() <= 20)) &&
+        (!('weeklyGoalMinutes' in data) || (data.weeklyGoalMinutes is number && data.weeklyGoalMinutes >= 0 && data.weeklyGoalMinutes <= 10080)) &&
+        (!('createdAt' in data) || (data.createdAt is number || data.createdAt is timestamp)) &&
+        (!('inviteCode' in data) || (data.inviteCode is string && data.inviteCode.size() == 6)) &&
+        (!('lastSyncedAt' in data) || (data.lastSyncedAt is number || data.lastSyncedAt is timestamp));
+    }
+
+    function isValidGuildInvite(data, code) {
+      let allowedFields = ['code', 'guildId', 'ownerUid', 'createdAt'];
+      return data.keys().hasOnly(allowedFields) &&
+        data.code is string && data.code.size() == 6 && data.code == code &&
+        data.guildId is string && data.guildId.size() >= 1 && data.guildId.size() <= 128 &&
+        data.ownerUid is string && data.ownerUid == request.auth.uid &&
+        (!('createdAt' in data) || (data.createdAt is number || data.createdAt is timestamp));
+    }
+
+    function isValidGuildMemberCreate(guildId, uid, data) {
+      let allowedFields = ['guildId', 'uid', 'displayName', 'joinedAt', 'joinedViaCode'];
+      return data.keys().hasOnly(allowedFields) &&
+        data.uid is string && data.uid == uid &&
+        (!('guildId' in data) || data.guildId == guildId) &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60)) &&
+        (!('joinedAt' in data) || (data.joinedAt is number || data.joinedAt is timestamp)) &&
+        (
+          (
+            'joinedViaCode' in data &&
+            data.joinedViaCode is string &&
+            data.joinedViaCode.size() == 6 &&
+            exists(/databases/$(database)/documents/guild_invites/$(data.joinedViaCode)) &&
+            get(/databases/$(database)/documents/guild_invites/$(data.joinedViaCode)).data.guildId == guildId
+          ) ||
+          (
+            existsAfter(/databases/$(database)/documents/guilds/$(guildId)) &&
+            getAfter(/databases/$(database)/documents/guilds/$(guildId)).data.ownerUid == request.auth.uid
+          )
+        );
     }
 
     function isValidUser(data) {
@@ -118,12 +228,13 @@ service cloud.firestore {
         'participantCount', 'maxCapacity', 'maxParticipants', 'timerState', 'isPrivate', 'isPublic', 'isActive', 'passcode', 'passcodeHash',
         'visibility', 'trackTag',
         'isPod', 'podGoal', 'podWeeklyTargetMinutes', 'podScheduleText', 'podLowBandwidth',
-        'isRunning', 'timerEndAt', 'timerMode', 'secondsLeft'
+        'isRunning', 'timerEndAt', 'timerMode', 'secondsLeft', 'memberUids'
       ];
 
       return data.keys().hasOnly(allowedFields) &&
         (('name' in data) || ('title' in data)) &&
         (('hostUid' in data) || ('hostId' in data)) &&
+        (!('memberUids' in data) || (data.memberUids is list && data.memberUids.size() <= 100)) &&
         (!('roomId' in data) || (data.roomId is string && data.roomId.size() >= 1 && data.roomId.size() <= 128)) &&
         (!('roomCode' in data) || (data.roomCode is string && data.roomCode.size() >= 1 && data.roomCode.size() <= 128)) &&
         (!('maxCapacity' in data) || (data.maxCapacity is number && data.maxCapacity >= 1 && data.maxCapacity <= 100)) &&
@@ -243,6 +354,14 @@ service cloud.firestore {
 
     function isRoomMember(roomId) {
       return isAuthenticated() && isRoomMemberRecordCurrent(roomId, request.auth.uid);
+    }
+
+    function isRoomMemberFast(roomId) {
+      let roomPath = /databases/$(database)/documents/rooms/$(roomId);
+      return isAuthenticated() && (
+        (exists(roomPath) && 'memberUids' in get(roomPath).data && request.auth.uid in get(roomPath).data.memberUids) ||
+        isRoomMemberRecordCurrent(roomId, request.auth.uid)
+      );
     }
 
     function isValidRoomMember(roomId, memberId, data) {
@@ -456,11 +575,15 @@ service cloud.firestore {
       allow read: if isAuthenticated();
 
       allow create: if isOwner(userId) &&
-        isValidUser(request.resource.data);
+        isValidUser(request.resource.data) &&
+        isValidEconomyOnCreate(request.resource.data);
 
       allow update: if isOwner(userId) &&
         isValidUser(request.resource.data) &&
-        areImmutableFieldsUnchanged(['createdAt']);
+        areImmutableFieldsUnchanged([
+          'createdAt', 'isVerified', 'coins', 'xp',
+          'dailyStreak', 'unlockedThemes', 'unlockedPets'
+        ]);
 
       allow delete: if isOwner(userId) || isAdmin();
 
@@ -517,40 +640,40 @@ service cloud.firestore {
     }
 
     match /rooms/{roomId} {
-      allow read: if true;
+      // Requires auth to prevent unauthenticated scraping of room metadata/passcodes.
+      // Public room directory + joinRoomByCode read room docs prior to joining,
+      // so member/host restriction is enforced on messages/connections/whiteboard.
+      allow read: if isAuthenticated();
 
-      allow create: if isValidRoom(request.resource.data) &&
+      allow create: if isAuthenticated() &&
+        isValidRoom(request.resource.data) &&
         (
-          !isAuthenticated() ||
-          (
-            ('hostUid' in request.resource.data && request.resource.data.hostUid == request.auth.uid) ||
-            ('hostId' in request.resource.data && request.resource.data.hostId == request.auth.uid)
-          )
+          ('hostUid' in request.resource.data && request.resource.data.hostUid == request.auth.uid) ||
+          ('hostId' in request.resource.data && request.resource.data.hostId == request.auth.uid)
         );
 
-      allow update: if isValidRoom(request.resource.data) &&
-        areImmutableFieldsUnchanged(['createdAt']) &&
-        (
-          !isAuthenticated() ||
-          isRoomHost(resource.data) ||
-          areImmutableFieldsUnchanged(['hostUid', 'hostId'])
-        );
+      allow update: if isAuthenticated() &&
+        isValidRoom(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt', 'hostUid', 'hostId']) &&
+        (isRoomHost(resource.data) || isAdmin());
 
       allow delete: if isAuthenticated() &&
         (isRoomHost(resource.data) || isAdmin());
 
       match /participants/{participantId} {
-        allow read: if true;
+        allow read: if isAuthenticated();
 
-        allow create: if isValidParticipant(request.resource.data) &&
-          (!isAuthenticated() || request.auth.uid == participantId || request.resource.data.userId == request.auth.uid);
+        allow create: if isAuthenticated() &&
+          isValidParticipant(request.resource.data) &&
+          (request.auth.uid == participantId || request.resource.data.userId == request.auth.uid);
 
-        allow update: if isValidParticipant(request.resource.data) &&
+        allow update: if isAuthenticated() &&
+          isValidParticipant(request.resource.data) &&
           areImmutableFieldsUnchanged(['userId', 'joinedAt']) &&
-          (!isAuthenticated() || request.auth.uid == participantId || resource.data.userId == request.auth.uid);
+          (request.auth.uid == participantId || resource.data.userId == request.auth.uid || isRoomHostById(roomId));
 
-        allow delete: if !isAuthenticated() ||
-          (isAuthenticated() && (request.auth.uid == participantId || request.auth.uid == resource.data.userId || isAdmin()));
+        allow delete: if isAuthenticated() &&
+          (request.auth.uid == participantId || request.auth.uid == resource.data.userId || isRoomHostById(roomId) || isAdmin());
       }
 
       match /members/{memberId} {
@@ -609,27 +732,38 @@ service cloud.firestore {
       }
 
       match /messages/{messageId} {
-        allow read: if true;
+        allow read: if isAuthenticated() && isRoomMember(roomId);
 
-        allow create: if isValidRoomMessage(request.resource.data);
+        allow create: if isAuthenticated() &&
+          isRoomMember(roomId) &&
+          isValidRoomMessage(request.resource.data) &&
+          request.resource.data.uid == request.auth.uid;
 
-        allow update: if false;
+        allow update: if isAuthenticated() &&
+          isValidRoomMessage(request.resource.data) &&
+          areImmutableFieldsUnchanged(['uid', 'clientTs']) &&
+          (resource.data.uid == request.auth.uid || isRoomHostById(roomId) || isAdmin());
 
         allow delete: if isAuthenticated() &&
-          (resource.data.uid == request.auth.uid || isAdmin());
+          (resource.data.uid == request.auth.uid || isRoomHostById(roomId) || isAdmin());
       }
 
       match /whiteboard/{docId} {
-        allow read: if isRoomMember(roomId);
+        allow read: if isRoomMemberFast(roomId);
 
-        allow create: if isRoomMember(roomId) &&
+        allow create: if isRoomMemberFast(roomId) &&
           isValidWhiteboardDoc(request.resource.data);
 
-        allow update: if isRoomMember(roomId) &&
+        allow update: if isRoomMemberFast(roomId) &&
           isValidWhiteboardDoc(request.resource.data) &&
           areImmutableFieldsUnchanged(['type', 'authorUid', 'createdAt']);
 
-        allow delete: if isRoomMember(roomId);
+        allow delete: if isAuthenticated() &&
+          (
+            ('authorUid' in resource.data && resource.data.authorUid == request.auth.uid) ||
+            isRoomHostById(roomId) ||
+            isAdmin()
+          );
       }
     }
 
@@ -638,11 +772,15 @@ service cloud.firestore {
 
       allow create: if isAuthenticated() &&
         request.resource.data.authorUid == request.auth.uid &&
+        (!('solverUid' in request.resource.data) || request.resource.data.solverUid == request.auth.uid) &&
         isValidDoubt(request.resource.data);
 
       allow update: if isAuthenticated() &&
         isValidDoubt(request.resource.data) &&
         areImmutableFieldsUnchanged(['createdAt', 'authorUid']) &&
+        (!('solverUid' in request.resource.data) ||
+          request.resource.data.solverUid == request.auth.uid ||
+          ('solverUid' in resource.data && request.resource.data.solverUid == resource.data.solverUid)) &&
         (
           resource.data.authorUid == request.auth.uid ||
           resource.data.solverUid == request.auth.uid ||
@@ -676,6 +814,11 @@ service cloud.firestore {
       allow create: if isAuthenticated() &&
         isValidShameLog(request.resource.data) &&
         (
+          !('verifiedBy' in request.resource.data) ||
+          (request.resource.data.verifiedBy is string && request.resource.data.verifiedBy == request.auth.uid) ||
+          (request.resource.data.verifiedBy is list && request.resource.data.verifiedBy.hasOnly([request.auth.uid]))
+        ) &&
+        (
           request.resource.data.userId == request.auth.uid ||
           ('verifiedBy' in request.resource.data && (
             (request.resource.data.verifiedBy is string && request.resource.data.verifiedBy == request.auth.uid) ||
@@ -706,16 +849,18 @@ service cloud.firestore {
 
     match /native_presence/{uid} {
       allow read: if isAuthenticated();
-      allow create, update, delete: if isAuthenticated() && request.auth.uid == uid;
+      allow create, update: if isAuthenticated() && request.auth.uid == uid && isValidNativePresence(request.resource.data);
+      allow delete: if isAuthenticated() && request.auth.uid == uid;
     }
 
     match /public_profiles/{uid} {
       allow read: if isAuthenticated();
-      allow write: if isAuthenticated() && request.auth.uid == uid;
+      allow create, update: if isAuthenticated() && request.auth.uid == uid && isValidPublicProfile(request.resource.data);
+      allow delete: if isAuthenticated() && request.auth.uid == uid;
     }
 
     match /friend_requests/{toUid}/incoming/{fromUid} {
-      allow create: if isAuthenticated() && request.auth.uid == fromUid;
+      allow create: if isAuthenticated() && request.auth.uid == fromUid && isValidFriendRequest(request.resource.data, fromUid);
       allow read: if isAuthenticated() && request.auth.uid == toUid;
       allow update, delete: if false;
     }
@@ -728,13 +873,16 @@ service cloud.firestore {
 
     match /guilds/{guildId} {
       allow read: if isAuthenticated();
-      allow create: if isAuthenticated() && request.resource.data.ownerUid == request.auth.uid;
-      allow update: if isAuthenticated() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isAuthenticated() && request.resource.data.ownerUid == request.auth.uid && isValidGuild(request.resource.data);
+      allow update: if isAuthenticated() && resource.data.ownerUid == request.auth.uid && isValidGuild(request.resource.data) && areImmutableFieldsUnchanged(['ownerUid', 'createdAt']);
       allow delete: if isAuthenticated() && resource.data.ownerUid == request.auth.uid;
 
       match /members/{uid} {
         allow read: if isAuthenticated();
-        allow create: if isAuthenticated() && request.auth.uid == uid && request.resource.data.uid == uid;
+        allow create: if isAuthenticated() && request.auth.uid == uid && isValidGuildMemberCreate(guildId, uid, request.resource.data);
+        allow update: if isAuthenticated() && request.auth.uid == uid &&
+          areImmutableFieldsUnchanged(['uid', 'guildId', 'joinedAt']) &&
+          request.resource.data.keys().hasOnly(['guildId', 'uid', 'displayName', 'joinedAt', 'joinedViaCode']);
         allow delete: if isAuthenticated() && (
           request.auth.uid == uid ||
           get(/databases/$(database)/documents/guilds/$(guildId)).data.ownerUid == request.auth.uid
@@ -744,7 +892,7 @@ service cloud.firestore {
 
     match /guild_invites/{code} {
       allow read: if isAuthenticated();
-      allow create: if isAuthenticated() && request.resource.data.ownerUid == request.auth.uid;
+      allow create: if isAuthenticated() && request.resource.data.ownerUid == request.auth.uid && isValidGuildInvite(request.resource.data, code);
       allow delete: if isAuthenticated() && resource.data.ownerUid == request.auth.uid;
     }
 
@@ -770,10 +918,12 @@ service cloud.firestore {
     match /exam_demand/{examId} {
       allow read: if true;
 
-      allow create: if isValidExamDemand(request.resource.data) &&
+      allow create: if isAuthenticated() &&
+        isValidExamDemand(request.resource.data) &&
         request.resource.data.count == 1;
 
-      allow update: if isValidExamDemand(request.resource.data) &&
+      allow update: if isAuthenticated() &&
+        isValidExamDemand(request.resource.data) &&
         resource.data.count is number &&
         request.resource.data.count == resource.data.count + 1;
 
