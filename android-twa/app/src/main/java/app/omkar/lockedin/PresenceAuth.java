@@ -2,6 +2,10 @@ package app.omkar.lockedin;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.util.Log;
+
+import androidx.security.crypto.EncryptedSharedPreferences;
+import androidx.security.crypto.MasterKey;
 
 import org.json.JSONObject;
 
@@ -18,13 +22,37 @@ import java.nio.charset.StandardCharsets;
  * The public Firebase Web API key is supplied by the web app at runtime.
  */
 public final class PresenceAuth {
+    private static final String TAG = "PresenceAuth";
     private static final String PREFS = "lockedin_presence_prefs";
+    private static final String ENCRYPTED_TOKEN_PREFS = "lockedin_presence_encrypted_prefs";
     private static final String KEY_API = "api_key";
     private static final String KEY_UID = "uid";
     private static final String KEY_ID_TOKEN = "id_token";
     private static final String KEY_REFRESH_TOKEN = "refresh_token";
     private static final String KEY_EXPIRES_AT = "expires_at_ms";
     private static final String KEY_GUEST_UID = "guest_uid";
+    private static volatile SharedPreferences cachedTokenPrefs = null;
+    interface PrefsFactory {
+        SharedPreferences create(Context ctx) throws Exception;
+    }
+    static volatile PrefsFactory plaintextPrefsFactory =
+            ctx -> ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    static volatile PrefsFactory encryptedTokenPrefsFactory = appCtx -> {
+        MasterKey masterKey = new MasterKey.Builder(appCtx)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .build();
+        return EncryptedSharedPreferences.create(
+                appCtx,
+                ENCRYPTED_TOKEN_PREFS,
+                masterKey,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        );
+    };
+
+    static void resetForTest() {
+        cachedTokenPrefs = null;
+    }
     private static volatile String lastError = "";
     private static volatile int lastHttpCode = 0;
     private static volatile long authBackoffUntilMs = 0L;
@@ -68,7 +96,73 @@ public final class PresenceAuth {
     private PresenceAuth() {}
 
     private static SharedPreferences prefs(Context ctx) {
-        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        Context appCtx = ctx.getApplicationContext() != null ? ctx.getApplicationContext() : ctx;
+        try {
+            return plaintextPrefsFactory.create(appCtx);
+        } catch (Exception e) {
+            return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        }
+    }
+
+    private static SharedPreferences tokenPrefs(Context ctx) {
+        SharedPreferences current = cachedTokenPrefs;
+        if (current != null) {
+            migrateLegacyTokens(ctx, current);
+            return current;
+        }
+        synchronized (PresenceAuth.class) {
+            if (cachedTokenPrefs != null) {
+                migrateLegacyTokens(ctx, cachedTokenPrefs);
+                return cachedTokenPrefs;
+            }
+            Context appCtx = ctx.getApplicationContext() != null ? ctx.getApplicationContext() : ctx;
+            try {
+                SharedPreferences enc = encryptedTokenPrefsFactory.create(appCtx);
+                migrateLegacyTokens(appCtx, enc);
+                cachedTokenPrefs = enc;
+                return enc;
+            } catch (Exception e) {
+                Log.w(TAG, "Encrypted token storage unavailable; tokens will not be written in plaintext", e);
+                return null;
+            }
+        }
+    }
+
+    private static void migrateLegacyTokens(Context ctx, SharedPreferences encrypted) {
+        SharedPreferences legacy = prefs(ctx);
+        boolean hasId = legacy.contains(KEY_ID_TOKEN);
+        boolean hasRefresh = legacy.contains(KEY_REFRESH_TOKEN);
+        if (!hasId && !hasRefresh) return;
+        try {
+            SharedPreferences.Editor encEd = encrypted.edit();
+            if (hasId) {
+                String legacyId = legacy.getString(KEY_ID_TOKEN, "");
+                if (legacyId != null && !legacyId.isEmpty() && encrypted.getString(KEY_ID_TOKEN, "").isEmpty()) {
+                    encEd.putString(KEY_ID_TOKEN, legacyId);
+                }
+            }
+            if (hasRefresh) {
+                String legacyRefresh = legacy.getString(KEY_REFRESH_TOKEN, "");
+                if (legacyRefresh != null && !legacyRefresh.isEmpty() && encrypted.getString(KEY_REFRESH_TOKEN, "").isEmpty()) {
+                    encEd.putString(KEY_REFRESH_TOKEN, legacyRefresh);
+                }
+            }
+            if (encEd.commit()) {
+                legacy.edit().remove(KEY_ID_TOKEN).remove(KEY_REFRESH_TOKEN).commit();
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Legacy presence token migration failed", e);
+        }
+    }
+
+    static String getStoredIdTokenForTest(Context ctx) {
+        SharedPreferences tp = tokenPrefs(ctx);
+        return tp == null ? "" : tp.getString(KEY_ID_TOKEN, "");
+    }
+
+    static String getStoredRefreshTokenForTest(Context ctx) {
+        SharedPreferences tp = tokenPrefs(ctx);
+        return tp == null ? "" : tp.getString(KEY_REFRESH_TOKEN, "");
     }
 
     public static void configure(Context ctx, String apiKey) {
@@ -77,6 +171,13 @@ public final class PresenceAuth {
     }
 
     public static synchronized void invalidateToken(Context ctx) {
+        SharedPreferences tp = tokenPrefs(ctx);
+        if (tp != null) {
+            tp.edit()
+                    .remove(KEY_ID_TOKEN)
+                    .remove(KEY_REFRESH_TOKEN)
+                    .apply();
+        }
         prefs(ctx).edit()
                 .remove(KEY_ID_TOKEN)
                 .remove(KEY_REFRESH_TOKEN)
@@ -88,17 +189,27 @@ public final class PresenceAuth {
     public static synchronized void storeSession(Context ctx, JSONObject result) {
         AuthSession session = parseSession(result, System.currentTimeMillis());
         if (session == null) return;
-        prefs(ctx).edit().putString(KEY_UID, session.localId).putString(KEY_ID_TOKEN, session.idToken)
-                .putString(KEY_REFRESH_TOKEN, session.refreshToken).putLong(KEY_EXPIRES_AT, session.expiresAtMs).apply();
+        SharedPreferences tp = tokenPrefs(ctx);
+        if (tp != null) {
+            tp.edit()
+                    .putString(KEY_ID_TOKEN, session.idToken)
+                    .putString(KEY_REFRESH_TOKEN, session.refreshToken)
+                    .apply();
+        }
+        prefs(ctx).edit()
+                .putString(KEY_UID, session.localId)
+                .putLong(KEY_EXPIRES_AT, session.expiresAtMs)
+                .apply();
     }
 
     public static synchronized String getIdToken(Context ctx) {
         SharedPreferences p = prefs(ctx);
+        SharedPreferences tp = tokenPrefs(ctx);
         String apiKey = p.getString(KEY_API, "");
         if (apiKey == null || apiKey.isEmpty()) return null;
 
         long now = System.currentTimeMillis();
-        String token = p.getString(KEY_ID_TOKEN, "");
+        String token = tp == null ? "" : tp.getString(KEY_ID_TOKEN, "");
         long expiresAt = p.getLong(KEY_EXPIRES_AT, 0L);
         if (token != null && !token.isEmpty() && expiresAt > now + 60_000L) {
             return token;
@@ -110,7 +221,7 @@ public final class PresenceAuth {
             return null;
         }
 
-        String refresh = p.getString(KEY_REFRESH_TOKEN, "");
+        String refresh = tp == null ? "" : tp.getString(KEY_REFRESH_TOKEN, "");
         JSONObject result = null;
         if (refresh != null && !refresh.isEmpty()) {
             result = postForm(
@@ -123,7 +234,7 @@ public final class PresenceAuth {
                 // failure or timeout must NOT orphan the user's identity: keep the token and return
                 // null so the caller can retry later instead of minting a brand-new anonymous uid.
                 if (lastHttpCode != 0 && isTokenInvalidError(getLastError())) {
-                    p.edit().remove(KEY_REFRESH_TOKEN).apply();
+                    if (tp != null) tp.edit().remove(KEY_REFRESH_TOKEN).apply();
                     refresh = "";
                 } else {
                     scheduleBackoff();
@@ -147,10 +258,14 @@ public final class PresenceAuth {
         AuthSession session = parseSession(result, now);
         if (session == null) return null;
 
+        if (tp != null) {
+            tp.edit()
+                    .putString(KEY_ID_TOKEN, session.idToken)
+                    .putString(KEY_REFRESH_TOKEN, session.refreshToken.isEmpty() ? refresh : session.refreshToken)
+                    .apply();
+        }
         p.edit()
                 .putString(KEY_UID, session.localId)
-                .putString(KEY_ID_TOKEN, session.idToken)
-                .putString(KEY_REFRESH_TOKEN, session.refreshToken.isEmpty() ? refresh : session.refreshToken)
                 .putLong(KEY_EXPIRES_AT, session.expiresAtMs)
                 .apply();
         authBackoffUntilMs = 0L;
