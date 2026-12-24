@@ -1,3 +1,11 @@
+## [3.3.0.8.1.1] — 2026-12-25 (versionCode 320) — Close .8.1 visual polish gap
+
+Close .8.1 compile & visual polish gap: NativeMainActivity compile fix · Profile class dedupe · theme naming clarification
+
+- **G-1 (`NativeMainActivity.kt`)**: Fixed 3 compile errors from `.8.1` (`SharedPrefsOnboardingBackend`, named `writer =` on `MicroRetroController`, `androidx.compose.material3.MaterialTheme`). Verified `:app:compileDebugKotlin` and `:app:assembleDebug` exit 0 locally.
+- **G1a (`ProfileSheet.kt`)**: Added `formatProfileSubtitle(classLevel, examTarget)` to eliminate duplicate `"Class 11 · Class 11 • JEE 2028"` subtitle.
+- **G1f (`EconomyAndPetStore.kt`)**: Confirmed single `AppTheme` enum contains both `OBSIDIAN_TEAL` (`"Obsidian Teal"`) and OLED entries (`OBSIDIAN_TACTICAL`, `AMBER_TERMINAL`). Not a duplicate theme system.
+
 ## [3.3.0.8.1] — 2026-12-25 (versionCode 319) — Wire .8 components + screenshot fixes
 
 Wire .8 components (onboarding, Micro-Retro, LockedInIcon adoption, deep links) · Profile + Calendar screenshot fixes · systemic color audit · feeling polish

@@ -295,7 +295,10 @@ fun ProfileSheet(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Class $selectedClassLevel · ${examTarget.ifBlank { stringResource(R.string.profile_default_target) }}",
+                            text = formatProfileSubtitle(
+                                classLevel = selectedClassLevel,
+                                examTarget = examTarget.ifBlank { stringResource(R.string.profile_default_target) }
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.textSecondary,
                             maxLines = 1,
@@ -1146,6 +1149,20 @@ private fun profileTextFieldColors(): androidx.compose.material3.TextFieldColors
         focusedContainerColor = palette.surface0.copy(alpha = 0.5f),
         unfocusedContainerColor = palette.surface0.copy(alpha = 0.35f)
     )
+}
+
+/** v3.3.0.8.1.1 G1a: Avoid duplicate "Class 11 · Class 11 • JEE 2028" subtitle. */
+internal fun formatProfileSubtitle(classLevel: String, examTarget: String): String {
+    val cleanClass = classLevel.trim()
+    val cleanTarget = examTarget.trim()
+    if (cleanClass.isEmpty()) return cleanTarget
+    if (cleanTarget.isEmpty()) return "Class $cleanClass"
+    val prefix = "Class $cleanClass"
+    return if (cleanTarget.startsWith(prefix, ignoreCase = true)) {
+        cleanTarget
+    } else {
+        "$prefix · $cleanTarget"
+    }
 }
 
 private fun deriveInitials(name: String): String {
