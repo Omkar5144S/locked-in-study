@@ -1,3 +1,8 @@
+## [3.3.0.4.2] — 2026-12-24 (versionCode 310) — Hotfix (mascot boundary fix)
+
+### Fixed
+- **Mascot bounds**: `ArlunaCanvasPet` now measures its actual container instead of assuming the 120dp floating dock (`CompanionAnimationPolicy.petBounds`), so compact slots like the 44dp Study Pods card pet clamp the sprite to the slot with zero roam overflow. Inline pets hide the collapse control/pill (`collapsible = false`), and the floating dock keeps a 16dp end cushion (`CompanionMascotLogic.safeEndMarginDp`) so the mascot aura never clips at the screen edge.
+
 ## [3.3.0.4.1] — 2026-12-24 (versionCode 309) — Hotfix (BodyMigrationTest v16 fixture)
 
 ### Fixed

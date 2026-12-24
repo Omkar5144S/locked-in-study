@@ -220,6 +220,7 @@ fun StudyPodsDialogContent(onDismiss: () -> Unit) {
                             ArlunaCanvasPet(
                                 isFocusing = false,
                                 petMood = petMood,
+                                collapsible = false,
                                 modifier = Modifier.size(44.dp)
                             )
                         }

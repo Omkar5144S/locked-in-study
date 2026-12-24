@@ -1,5 +1,13 @@
 [
   {
+    "versionCode": 310,
+    "versionName": "3.3.0.4.2",
+    "date": "2026-12-24",
+    "highlights": [
+      "Mascot boundary fix: Study Pods pet stays inside its card slot and the floating mascot keeps a screen-edge cushion"
+    ]
+  },
+  {
     "versionCode": 309,
     "versionName": "3.3.0.4.1",
     "date": "2026-12-24",

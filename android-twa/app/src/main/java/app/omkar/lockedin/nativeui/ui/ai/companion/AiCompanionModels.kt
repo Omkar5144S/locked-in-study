@@ -96,6 +96,14 @@ object CompanionMascotLogic {
     ): Float = (navBarHeightDp.coerceAtLeast(0f) + senseiPillHeightDp.coerceAtLeast(0f) + extraMarginDp.coerceAtLeast(0f))
 
     /**
+     * S3 follow-up: keeps the floating mascot (and its aura overdraw) off the physical side edge.
+     */
+    fun safeEndMarginDp(
+        sideInsetDp: Float,
+        extraMarginDp: Float = 16f
+    ): Float = sideInsetDp.coerceAtLeast(0f) + extraMarginDp.coerceAtLeast(0f)
+
+    /**
      * S3: Clamps horizontal mascot offset so it never clips outside container width (e.g., 320dp compact phones).
      */
     fun clampOffsetX(

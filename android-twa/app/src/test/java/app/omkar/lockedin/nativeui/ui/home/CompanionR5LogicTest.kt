@@ -167,6 +167,47 @@ class CompanionR5LogicTest {
         assertEquals(0f, PetIdleLogic.visuals(PetIdleLogic.State(), 0L).mouthOpen, 0.0001f)
     }
 
+    // --- Slot-aware mascot bounds ---
+
+    @Test
+    fun petBoundsFitFloatingDock() {
+        val bounds = CompanionAnimationPolicy.petBounds(
+            containerWidthPx = 120f,
+            containerHeightPx = 120f,
+            preferredPetSizePx = 76f
+        )
+        assertEquals(76f, bounds.petSizePx, 0.01f)
+        assertEquals(44f, bounds.maxOffsetX, 0.01f)
+        assertEquals(44f, bounds.maxOffsetY, 0.01f)
+    }
+
+    @Test
+    fun petBoundsClampCompactPodsSlot() {
+        // Study Pods renders the mascot in a 44dp slot while the preferred sprite is 76dp.
+        val bounds = CompanionAnimationPolicy.petBounds(
+            containerWidthPx = 44f,
+            containerHeightPx = 44f,
+            preferredPetSizePx = 76f
+        )
+        assertEquals(44f, bounds.petSizePx, 0.01f)
+        assertEquals(0f, bounds.maxOffsetX, 0.01f)
+        assertEquals(0f, bounds.maxOffsetY, 0.01f)
+        assertTrue(bounds.petSizePx + bounds.maxOffsetX <= 44f)
+    }
+
+    @Test
+    fun petBoundsHandleDegenerateOrNonFiniteContainers() {
+        val zero = CompanionAnimationPolicy.petBounds(0f, 0f, 76f)
+        assertEquals(0f, zero.petSizePx, 0.01f)
+        assertEquals(0f, zero.maxOffsetX, 0.01f)
+        assertEquals(0f, zero.maxOffsetY, 0.01f)
+
+        val nan = CompanionAnimationPolicy.petBounds(Float.NaN, 120f, Float.NaN)
+        assertEquals(0f, nan.petSizePx, 0.01f)
+        assertEquals(0f, nan.maxOffsetX, 0.01f)
+        assertEquals(0f, nan.maxOffsetY, 0.01f)
+    }
+
     // --- Peer pets travel as enum names only ---
 
     @Test

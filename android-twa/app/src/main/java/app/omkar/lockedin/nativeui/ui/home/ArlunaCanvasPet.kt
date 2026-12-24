@@ -31,6 +31,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -247,6 +248,36 @@ internal object CompanionAnimationPolicy {
             (1f - clamped * 0.45f).coerceIn(0.7f, 1.35f)
     }
 
+    data class PetBounds(
+        val petSizePx: Float,
+        val maxOffsetX: Float,
+        val maxOffsetY: Float
+    )
+
+    /**
+     * Fits the mascot sprite inside whatever slot the caller actually gives it.
+     * Compact slots (e.g. the 44dp Study Pods card pet) clamp the sprite to the slot and
+     * collapse the roam range to zero instead of assuming the 120dp floating dock.
+     */
+    fun petBounds(
+        containerWidthPx: Float,
+        containerHeightPx: Float,
+        preferredPetSizePx: Float
+    ): PetBounds {
+        if (!containerWidthPx.isFinite() || !containerHeightPx.isFinite() || !preferredPetSizePx.isFinite()) {
+            return PetBounds(0f, 0f, 0f)
+        }
+        val w = containerWidthPx.coerceAtLeast(0f)
+        val h = containerHeightPx.coerceAtLeast(0f)
+        val preferred = preferredPetSizePx.coerceAtLeast(0f)
+        val pet = minOf(preferred, w, h).coerceAtLeast(0f)
+        return PetBounds(
+            petSizePx = pet,
+            maxOffsetX = (w - pet).coerceAtLeast(0f),
+            maxOffsetY = (h - pet).coerceAtLeast(0f)
+        )
+    }
+
     fun speciesAccentColor(petId: StudyPetId): Color = when (petId) {
         StudyPetId.EMBER_FOX -> LockedInColors.TranslucentAmber5002
         StudyPetId.ASTRO_AXOLOTL -> LockedInColors.Pink400
@@ -430,15 +461,17 @@ fun ArlunaCanvasPet(
     ceremonyTrigger: Int = 0,
     /** Increment to emit a small XP-gain sparkle burst (0 = none). */
     sparkleTrigger: Int = 0,
+    /** False for inline slots (e.g. Study Pods card pet): hides the collapse pill/button. */
+    collapsible: Boolean = true,
     onDoubleTap: () -> Unit = {}
 ) {
     val density = LocalDensity.current
     val configuration = LocalConfiguration.current
-    val petSizeDp = CompanionAnimationPolicy.petSizeDp(
+    val preferredPetSizeDp = CompanionAnimationPolicy.petSizeDp(
         screenWidthDp = configuration.screenWidthDp,
         isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     )
-    val petSizePx = with(density) { petSizeDp.toPx() }
+    val preferredPetSizePx = with(density) { preferredPetSizeDp.toPx() }
     val shouldAnimate = rememberCompanionAnimationActive(
         isStandby = isStandby,
         petMood = petMood,
@@ -520,14 +553,14 @@ fun ArlunaCanvasPet(
         context.getSharedPreferences("lockedin_companion_prefs", Context.MODE_PRIVATE)
     }
     var isCollapsed by remember {
-        mutableStateOf(companionPrefs.getBoolean("mascot_collapsed", false))
+        mutableStateOf(collapsible && companionPrefs.getBoolean("mascot_collapsed", false))
     }
     fun setCollapsed(collapsed: Boolean) {
         isCollapsed = collapsed
         companionPrefs.edit { putBoolean("mascot_collapsed", collapsed) }
     }
 
-    if (isCollapsed) {
+    if (collapsible && isCollapsed) {
         Row(
             modifier = modifier
                 .height(40.dp)
@@ -562,11 +595,16 @@ fun ArlunaCanvasPet(
         return
     }
 
-    Box(modifier = modifier.size(120.dp).zIndex(1f)) {
-        val maxWidthPx = with(density) { 120.dp.toPx() }.coerceAtLeast(petSizePx)
-        val maxHeightPx = with(density) { 120.dp.toPx() }.coerceAtLeast(petSizePx)
-        val maxX = (maxWidthPx - petSizePx).coerceAtLeast(0f)
-        val maxY = (maxHeightPx - petSizePx).coerceAtLeast(0f)
+    BoxWithConstraints(modifier = modifier.size(120.dp).zIndex(1f)) {
+        val bounds = CompanionAnimationPolicy.petBounds(
+            containerWidthPx = with(density) { maxWidth.toPx() },
+            containerHeightPx = with(density) { maxHeight.toPx() },
+            preferredPetSizePx = preferredPetSizePx
+        )
+        val petSizePx = bounds.petSizePx
+        val mascotSizeDp = with(density) { petSizePx.toDp() }
+        val maxX = bounds.maxOffsetX
+        val maxY = bounds.maxOffsetY
 
         var posX by remember { mutableFloatStateOf((maxX - with(density) { 8.dp.toPx() }).coerceAtLeast(0f)) }
         var posY by remember { mutableFloatStateOf(maxY) }
@@ -953,30 +991,32 @@ fun ArlunaCanvasPet(
         val happy = happyUntilMs > 0L && happyNowMs < happyUntilMs
 
         // Dedicated collapse control: tap = affection, double-tap = store, so the pill needs its
-        // own affordance instead of stealing the pet's tap.
-        val controlSize = 18.dp
-        Box(
-            modifier = Modifier
-                .offset {
-                    IntOffset(
-                        (safeOffsetX + petSizePx - with(density) { controlSize.toPx() }).roundToInt().coerceAtLeast(0),
-                        (safeOffsetY - with(density) { 6.dp.toPx() }).roundToInt().coerceAtLeast(0)
-                    )
-                }
-                .size(controlSize)
-                .clip(CircleShape)
-                .background(LockedInColors.TranslucentBlue9007)
-                .border(1.dp, accentColor.copy(alpha = 0.65f), CircleShape)
-                .clickable { setCollapsed(true) },
-            contentAlignment = Alignment.Center
-        ) {
-            Text(text = "–", color = LockedInColors.TextPrimary, style = LockedInTypography.labelSmall, fontWeight = FontWeight.Bold)
+        // own affordance instead of stealing the pet's tap. Inline slot pets (Pods) have no pill.
+        if (collapsible) {
+            val controlSize = 18.dp
+            Box(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            (safeOffsetX + petSizePx - with(density) { controlSize.toPx() }).roundToInt().coerceAtLeast(0),
+                            (safeOffsetY - with(density) { 6.dp.toPx() }).roundToInt().coerceAtLeast(0)
+                        )
+                    }
+                    .size(controlSize)
+                    .clip(CircleShape)
+                    .background(LockedInColors.TranslucentBlue9007)
+                    .border(1.dp, accentColor.copy(alpha = 0.65f), CircleShape)
+                    .clickable { setCollapsed(true) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = "–", color = LockedInColors.TextPrimary, style = LockedInTypography.labelSmall, fontWeight = FontWeight.Bold)
+            }
         }
 
         Canvas(
             modifier = Modifier
                 .offset { IntOffset(safeOffsetX, safeOffsetY) }
-                .size(petSizeDp)
+                .size(mascotSizeDp)
                 .graphicsLayer {
                     val bobWave = if (petMood == PetMood.IDLE && shouldAnimate) sin(bobPhase) else 0f
                     translationY = bobWave * 2.dp.toPx()

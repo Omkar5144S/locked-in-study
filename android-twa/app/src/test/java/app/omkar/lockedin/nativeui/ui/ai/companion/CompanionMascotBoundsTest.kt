@@ -17,6 +17,13 @@ class CompanionMascotBoundsTest {
     }
 
     @Test
+    fun safeEndMarginIncludesSideInsetAndCushion() {
+        assertEquals(16f, CompanionMascotLogic.safeEndMarginDp(0f), 0.01f)
+        assertEquals(40f, CompanionMascotLogic.safeEndMarginDp(24f), 0.01f)
+        assertEquals(16f, CompanionMascotLogic.safeEndMarginDp(-5f), 0.01f)
+    }
+
+    @Test
     fun clampOffsetXStaysInside320dpContainer() {
         val width = 320f
         val mascotWidth = 72f

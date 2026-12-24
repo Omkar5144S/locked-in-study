@@ -1269,7 +1269,12 @@ class NativeMainActivity : ComponentActivity() {
                         }
                         safeDp.coerceAtLeast(0f).dp
                     }
-                    val companionDockEnd = with(companionDensity) { sideSystemInsetPx.toDp() }
+                    val companionDockEnd = with(companionDensity) {
+                        val sideInsetDp = sideSystemInsetPx.toDp().value
+                        app.omkar.lockedin.nativeui.ui.ai.companion.CompanionMascotLogic
+                            .safeEndMarginDp(sideInsetDp)
+                            .dp
+                    }
 
                     // 120Hz Physics-Enabled Swept-Flame Arluna Mascot (hidden on workspace-intensive screens)
                     // R5: a tier-up is a moment — one ceremony per tier, persisted so it never repeats.
