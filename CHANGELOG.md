@@ -1,3 +1,17 @@
+## [3.3.0.8] — 2026-12-25 (versionCode 318) — Main-phone ready + polish batch
+
+Main-phone ready: lock-screen timer · widget · lock-screen resume · quick capture · Post-Session Micro-Retro · model tier swap (Gemini 3.5 flash-lite / helium) · mascot polish · landscape fix · onboarding · LockedInIcon abstraction · delta-filter legacy-doc safety
+
+- **G0b (`FirestoreSyncManager.kt`, `RoomsScreen.kt`, `strings.xml`)**: Schema-version delta cursor safety for legacy docs, debug-gated `diag_` setup guide copy, and `BuildConfig.DEBUG` gate on both Copy Rules buttons (`CopyRulesButtonReleaseTest`).
+- **G1 (`ModelTierRouting.kt`, `functions/index.js`)**: Swapped `CHEAP`/`FAST`/`EFFICIENT` to `gemini-3.5-flash-lite` (OpenRouter `google/gemini-3.5-flash-lite`, OpenAI/Custom `gpt-5.4-mini`, DeepSeek `deepseek-chat`) and `CAPABLE` to `gemini-helium` (OpenRouter `google/gemini-helium`, OpenAI/Custom `gpt-5.4`, DeepSeek `deepseek-reasoner`). Updated `senseiProxy` `GEMINI_MODEL`.
+- **G2 (`FocusTimerPersistence.kt`, `FocusTimerService.kt`, `FocusViewModel.kt`)**: Monotonic `SystemClock.elapsedRealtime()` persistence (zero drift across lock screen/pause/resume/process death), `End` notification action, high-priority background completion notification + `notifyLocalWrite("session")`, and standard battery optimization settings opt-in helper.
+- **G3 (`FocusWidgetState.kt`, `FocusTimerWidgetProvider.java`, `QuickCaptureLogic.kt`, `shortcuts.xml`)**: 4×2 Focus widget reacting to `FOCUS_STATE_CHANGED` with deep links to Today/active session/quick capture, `ACTION_SEND` text/plain Quick Capture parser, and static launcher shortcuts (`Quick capture`, `Start focus`).
+- **G4 (`MicroRetro.kt`, `FirestoreSyncManager.kt`, `firestore.rules`)**: Post-Session Micro-Retro (`✓ Solid` / `~ Partial` / `✗ Stuck` + optional 200-char note) writing directly to `users/{uid}/session_retros/{sessionId}`; skip never writes and never blocks session end. Added `session_retros` to `FirestoreDocCodec.COLLECTIONS` and `firestore.rules` allowlist.
+- **G5 (`ArlunaCanvasPet.kt`, `StudyPodsScreen.kt`)**: Added `slotSizeDp` parameter and removed `Modifier.size(44.dp)` wrapper from `StudyPodsScreen`. Verified `THINKING`, `PROUD`, and `SAD` moods wired.
+- **G6 (`ZenLandscapePolicy.kt`)**: Added adaptive `>= 720dp` split-view helper and landscape reduced-effects policy. Live Perfetto capture deferred to device verification (iQOO 15 / Vivo Y33s).
+- **G7 (`OnboardingFlow.kt`)**: 5-slide `HorizontalPager` onboarding flow (Welcome → Exam/Class → Language → First Session → Meet Sensei), skip every slide, `onboarding_completed` flag (SharedPreferences, no Room migration), and post-onboarding empty-sessions hint card.
+- **G8 (`LockedInIcon.kt`)**: Semantic `IconKey` enum (23 keys) mapped to Material Rounded icons for 1-file 2.5D swap in v3.3.0.8.1.
+
 ## [3.3.0.7.3] — 2026-12-25 (versionCode 317) — Sync architecture + quick UX wins
 
 ### Sync Architecture (Audit #2 + Case B)
