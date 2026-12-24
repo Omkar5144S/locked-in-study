@@ -1,6 +1,7 @@
 package app.omkar.lockedin.nativeui.data
 
 import android.content.Context
+import android.util.Log
 import app.omkar.lockedin.PresenceAuth
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
 import app.omkar.lockedin.nativeui.ui.home.PhoneDownDetectorLogic
@@ -97,7 +98,29 @@ class LeaderboardRepository(context: Context) {
         internal const val WEB_API_KEY = "AIzaSyDFPaC9mEWz5rdjFR6WC7ANx8lwuxk41z0"
         private const val BASE_URL =
             "https://firestore.googleapis.com/v1/projects/$PROJECT_ID/databases/(default)/documents"
+        internal const val CF_UPDATE_LEADERBOARD_URL =
+            "https://asia-south1-$PROJECT_ID.cloudfunctions.net/updateLeaderboardEntry"
+        private const val TAG = "LeaderboardRepository"
         private const val PREFS_LB = "lockedin_leaderboard_prefs"
+
+        internal fun pushEntryWithRouting(
+            period: LeaderboardPeriod,
+            entry: LeaderboardEntry,
+            periodKey: String,
+            pushViaCallable: () -> Boolean,
+            pushDirectFallback: () -> Boolean,
+            onFallback: (String) -> Unit = { msg -> Log.i(TAG, msg) }
+        ): String {
+            val cfOk = try {
+                pushViaCallable()
+            } catch (_: Exception) {
+                false
+            }
+            if (cfOk) return "cf"
+            onFallback("updateLeaderboardEntry CF unavailable for ${period.firestoreId}/${entry.uid} ($periodKey); falling back to direct write")
+            pushDirectFallback()
+            return "direct_fallback"
+        }
     }
 
     private val appContext = context.applicationContext
@@ -234,6 +257,47 @@ class LeaderboardRepository(context: Context) {
     }
 
     private fun pushEntry(period: LeaderboardPeriod, entry: LeaderboardEntry, periodKey: String, token: String) {
+        pushEntryWithRouting(
+            period = period,
+            entry = entry,
+            periodKey = periodKey,
+            pushViaCallable = { pushEntryViaCallable(period, entry, periodKey, token) },
+            pushDirectFallback = { pushEntryDirect(period, entry, periodKey, token) }
+        )
+    }
+
+    private fun pushEntryViaCallable(period: LeaderboardPeriod, entry: LeaderboardEntry, periodKey: String, token: String): Boolean {
+        val data = JSONObject().apply {
+            put("entryType", period.firestoreId)
+            put("periodKey", periodKey)
+            put("displayName", entry.displayName.take(50).ifBlank { "Scholar" })
+            put("initials", entry.initials.take(4).ifBlank { "ST" })
+            put("subjectGoal", entry.subjectGoal.take(100))
+            put("streak", entry.streak)
+        }
+        val payload = JSONObject().put("data", data).toString()
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(CF_UPDATE_LEADERBOARD_URL).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 5000
+                readTimeout = 5000
+                doOutput = true
+                setRequestProperty("Authorization", "Bearer $token")
+                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                val bytes = payload.toByteArray(StandardCharsets.UTF_8)
+                setFixedLengthStreamingMode(bytes.size)
+                outputStream.use { it.write(bytes) }
+            }
+            conn.responseCode in 200..299
+        } catch (_: Exception) {
+            false
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    private fun pushEntryDirect(period: LeaderboardPeriod, entry: LeaderboardEntry, periodKey: String, token: String): Boolean {
         val nowIso = isoNow()
         val fields = JSONObject().apply {
             put("uid", str(entry.uid))
@@ -248,7 +312,7 @@ class LeaderboardRepository(context: Context) {
             put("updatedAt", JSONObject().put("timestampValue", nowIso))
         }
         val url = "$BASE_URL/leaderboard/${period.firestoreId}/entries/${urlEncode(entry.uid)}"
-        request("PATCH", url, JSONObject().put("fields", fields).toString(), token)
+        return request("PATCH", url, JSONObject().put("fields", fields).toString(), token) != null
     }
 
     private fun fetchEntries(period: LeaderboardPeriod, expectedPeriodKey: String, token: String): List<LeaderboardEntry>? {

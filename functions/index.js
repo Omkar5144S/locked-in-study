@@ -335,3 +335,103 @@ exports.declineFriendRequest = onCall(
     return { ok: true, fromUid, alreadyRemoved: false };
   }
 );
+
+function periodStartMs(entryType, nowMs) {
+  const d = new Date(nowMs);
+  if (entryType === "weekly") {
+    const day = d.getUTCDay(); // 0 = Sun, 1 = Mon ...
+    const diffToMonday = day === 0 ? 6 : day - 1;
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - diffToMonday);
+  }
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+}
+
+/**
+ * Computes a user's daily or weekly leaderboard entry server-side from their
+ * focus sessions and writes leaderboard/{entryType}/entries/{uid} via Admin SDK.
+ */
+exports.updateLeaderboardEntry = onCall(
+  {
+    region: "asia-south1",
+    timeoutSeconds: 15,
+    memory: "256MiB",
+    maxInstances: 10
+  },
+  async (request) => {
+    const uid = request.auth && request.auth.uid;
+    if (!uid) {
+      throw new HttpsError("unauthenticated", "Sign in required to update leaderboard.");
+    }
+
+    const entryType = typeof request.data?.entryType === "string"
+      ? request.data.entryType.trim().toLowerCase()
+      : "";
+    if (entryType !== "daily" && entryType !== "weekly") {
+      throw new HttpsError("invalid-argument", "entryType must be 'daily' or 'weekly'.");
+    }
+
+    const nowMs = Date.now();
+    const startMs = periodStartMs(entryType, nowMs);
+    const periodKey = typeof request.data?.periodKey === "string" && request.data.periodKey.trim()
+      ? request.data.periodKey.trim().slice(0, 20)
+      : utcDayKey(nowMs);
+    const displayName = typeof request.data?.displayName === "string" && request.data.displayName.trim()
+      ? request.data.displayName.trim().slice(0, 50)
+      : "Scholar";
+    const initials = typeof request.data?.initials === "string" && request.data.initials.trim()
+      ? request.data.initials.trim().slice(0, 4)
+      : "ST";
+    const subjectGoal = typeof request.data?.subjectGoal === "string"
+      ? request.data.subjectGoal.trim().slice(0, 100)
+      : "Deep Focus";
+    const streak = Number.isFinite(Number(request.data?.streak))
+      ? Math.max(0, Math.min(10000, Math.floor(Number(request.data.streak))))
+      : 0;
+
+    const db = admin.firestore();
+    const sessionsSnap = await db.collection(`users/${uid}/sessions`).limit(200).get();
+
+    let totalMinutes = 0;
+    let phoneDownMinutes = 0;
+    sessionsSnap.forEach((doc) => {
+      const data = doc.data() || {};
+      const ts = Number(data.endedAtMs || data.completedAtMs || data.updatedAtMs || data.timestampMs || 0);
+      if (ts > 0 && ts < startMs) return;
+      const mins = Math.max(0, Math.min(720, Math.floor(Number(data.durationMinutes || data.minutes || 0))));
+      const pdMins = Math.max(0, Math.min(mins, Math.floor(Number(data.phoneDownMinutes || 0))));
+      totalMinutes += mins;
+      phoneDownMinutes += pdMins;
+    });
+
+    const normalMinutes = Math.max(0, totalMinutes - phoneDownMinutes);
+    const points = normalMinutes + Math.round(phoneDownMinutes * 1.5);
+
+    const entryRef = db.doc(`leaderboard/${entryType}/entries/${uid}`);
+    await entryRef.set(
+      {
+        uid,
+        displayName,
+        initials,
+        subjectGoal,
+        minutes: totalMinutes,
+        points,
+        phoneDownMinutes,
+        streak,
+        periodKey,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        source: "cf"
+      },
+      { merge: true }
+    );
+
+    return {
+      ok: true,
+      entryType,
+      uid,
+      periodKey,
+      minutes: totalMinutes,
+      points,
+      phoneDownMinutes
+    };
+  }
+);
