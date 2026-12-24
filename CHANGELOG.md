@@ -1,3 +1,9 @@
+## [3.3.0.7] — 2026-12-24 (versionCode 313) — Automatic cross-device Firestore pull & CI test fix
+
+### Fixed
+- **Firestore cross-device sync**: `startMetaListener` now triggers a debounced pull+merge when cloud `sync_meta.updatedAtMs` is newer instead of advancing `KEY_LAST_SYNC_MS` without downloading. Added `FirestoreSyncManager.onSignedIn` wired into Google and email sign-in, started `metaListener` on cold start in `AutoSyncTrigger`, cleared `KEY_MIGRATION_V1_DONE` on sign-out, and prevented idle devices from overwriting newer cloud prefs.
+- **Unit tests**: Updated `MilestoneOFeaturesTest.senseiPromptInjectsDynamicExamLabelAndBilingualAutoMode` to match the G2 decoupled `appLanguage` parameter.
+
 ## [3.3.0.6] — 2026-12-24 (versionCode 312) — Firestore sync collection permissions
 
 ### Fixed

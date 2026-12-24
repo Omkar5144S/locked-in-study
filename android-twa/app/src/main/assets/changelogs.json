@@ -1,5 +1,13 @@
 [
   {
+    "versionCode": 313,
+    "versionName": "3.3.0.7",
+    "date": "2026-12-24",
+    "highlights": [
+      "Automatic cross-device Firestore sync now pulls and merges remote updates on sign-in, startup, and live cloud changes"
+    ]
+  },
+  {
     "versionCode": 312,
     "versionName": "3.3.0.6",
     "date": "2026-12-24",

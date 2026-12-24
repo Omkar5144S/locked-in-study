@@ -436,6 +436,19 @@ object FirestoreSyncManager {
     fun latestRunFailed(lastRun: SyncRunResult, lastSuccessfulSyncMs: Long): Boolean =
         lastRun.failed > 0 && lastRun.finishedAtMs > 0L && lastRun.finishedAtMs >= lastSuccessfulSyncMs
 
+    internal fun shouldTriggerPullFromMeta(
+        cloudUpdatedAtMs: Long,
+        localLastSyncAtMs: Long,
+        autoSyncEnabled: Boolean
+    ): Boolean = autoSyncEnabled && cloudUpdatedAtMs > localLastSyncAtMs
+
+    internal fun shouldPushPrefs(
+        localModifiedAtMs: Long,
+        lastSyncAtMs: Long,
+        localHasPrefs: Boolean,
+        cloudHasPrefs: Boolean
+    ): Boolean = localHasPrefs && (localModifiedAtMs > lastSyncAtMs || !cloudHasPrefs)
+
     internal const val FIREBASE_AUTH_REQUIRED_MESSAGE =
         "Firebase Auth not signed in — sign in again"
 
@@ -473,8 +486,11 @@ object FirestoreSyncManager {
                     if (snap != null && snap.exists()) {
                         val cloudMs = snap.getLong("updatedAtMs") ?: 0L
                         val localMs = prefs(ctx).getLong(KEY_LAST_SYNC_MS, 0L)
-                        if (cloudMs > localMs) {
-                            prefs(ctx).edit { putLong(KEY_LAST_SYNC_MS, cloudMs) }
+                        if (shouldTriggerPullFromMeta(cloudMs, localMs, isAutoSyncEnabled(ctx)) &&
+                            _uiState.value.kind != DriveSyncStatusKind.SYNCING
+                        ) {
+                            // Do not advance KEY_LAST_SYNC_MS here; only mark synced after a real pull+merge.
+                            scheduleDebouncedSync(ctx, delayMs = SyncDiagnostics.RECONNECT_DEBOUNCE_MS)
                         }
                         refreshUiState(ctx)
                     }
@@ -540,7 +556,19 @@ object FirestoreSyncManager {
         val ctx = context.applicationContext
         refreshUiState(ctx)
         if (isAutoSyncEnabled(ctx) && canSync(ctx)) {
+            startMetaListener(ctx)
             scheduleDebouncedSync(ctx, delayMs = SyncDiagnostics.RECONNECT_DEBOUNCE_MS)
+        }
+    }
+
+    fun onSignedIn(context: Context) {
+        val ctx = context.applicationContext
+        refreshUiState(ctx)
+        if (canSync(ctx)) {
+            startMetaListener(ctx)
+            if (isAutoSyncEnabled(ctx)) {
+                scheduleDebouncedSync(ctx, delayMs = 1_500L)
+            }
         }
     }
 
@@ -551,6 +579,7 @@ object FirestoreSyncManager {
         prefs(context).edit {
             remove(KEY_LAST_SYNC_MS)
             remove(KEY_LOCAL_MODIFIED_MS)
+            remove(KEY_MIGRATION_V1_DONE)
         }
         SyncDiagnostics.record(context, SyncRunResult())
         _uiState.value = DriveSyncUiState(
@@ -656,12 +685,25 @@ object FirestoreSyncManager {
                         val merged = SyncConflictResolver.merge(localPayload, cloudPayload, now)
                         applyMergedPayload(ctx, merged)
                     }
+                    val syncableLocalPrefs = SyncSerializer.filterSyncablePrefs(localPayload.prefs)
+                    val lastSyncMs = prefs(ctx).getLong(KEY_LAST_SYNC_MS, 0L)
+                    val pushPrefs = if (shouldPushPrefs(
+                            localModifiedAtMs = localModifiedMs,
+                            lastSyncAtMs = lastSyncMs,
+                            localHasPrefs = syncableLocalPrefs.isNotEmpty(),
+                            cloudHasPrefs = cloudPayload.prefs.isNotEmpty()
+                        )
+                    ) {
+                        syncableLocalPrefs
+                    } else {
+                        emptyMap()
+                    }
                     val pushPayload = SyncPayload(
                         version = SyncSerializer.SCHEMA_VERSION,
                         exportedAtMs = now,
                         updatedAtMs = now,
                         data = toPush,
-                        prefs = SyncSerializer.filterSyncablePrefs(localPayload.prefs)
+                        prefs = pushPrefs
                     )
                     val written = if (toPush.isNotEmpty() || pushPayload.prefs.isNotEmpty()) {
                         pushPayloadBatched(db, uid, pushPayload, now)

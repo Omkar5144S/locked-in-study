@@ -292,4 +292,48 @@ class FirestoreSyncTest {
             FirestoreDocCodec.stalePartDocIds("deck_x", 1, 0)
         )
     }
+
+    @Test
+    fun metaListenerTriggersPullOnlyWhenCloudIsNewerAndAutoSyncOn() {
+        assertTrue(FirestoreSyncManager.shouldTriggerPullFromMeta(cloudUpdatedAtMs = 2000L, localLastSyncAtMs = 1000L, autoSyncEnabled = true))
+        assertFalse(FirestoreSyncManager.shouldTriggerPullFromMeta(cloudUpdatedAtMs = 1000L, localLastSyncAtMs = 1000L, autoSyncEnabled = true))
+        assertFalse(FirestoreSyncManager.shouldTriggerPullFromMeta(cloudUpdatedAtMs = 900L, localLastSyncAtMs = 1000L, autoSyncEnabled = true))
+        assertFalse(FirestoreSyncManager.shouldTriggerPullFromMeta(cloudUpdatedAtMs = 2000L, localLastSyncAtMs = 1000L, autoSyncEnabled = false))
+    }
+
+    @Test
+    fun shouldPushPrefsAvoidsOverwritingNewerCloudPrefsFromIdleDevice() {
+        assertFalse(
+            FirestoreSyncManager.shouldPushPrefs(
+                localModifiedAtMs = 1000L,
+                lastSyncAtMs = 2000L,
+                localHasPrefs = true,
+                cloudHasPrefs = true
+            )
+        )
+        assertTrue(
+            FirestoreSyncManager.shouldPushPrefs(
+                localModifiedAtMs = 3000L,
+                lastSyncAtMs = 2000L,
+                localHasPrefs = true,
+                cloudHasPrefs = true
+            )
+        )
+        assertTrue(
+            FirestoreSyncManager.shouldPushPrefs(
+                localModifiedAtMs = 1000L,
+                lastSyncAtMs = 2000L,
+                localHasPrefs = true,
+                cloudHasPrefs = false
+            )
+        )
+        assertFalse(
+            FirestoreSyncManager.shouldPushPrefs(
+                localModifiedAtMs = 3000L,
+                lastSyncAtMs = 2000L,
+                localHasPrefs = false,
+                cloudHasPrefs = false
+            )
+        )
+    }
 }

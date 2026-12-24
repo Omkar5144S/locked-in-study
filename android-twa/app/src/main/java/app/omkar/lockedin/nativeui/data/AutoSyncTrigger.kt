@@ -159,6 +159,7 @@ object AutoSyncTrigger {
             coldStartFiredUid.compareAndSet(cleanUid, null)
             return false
         }
+        FirestoreSyncManager.startMetaListener(appCtx)
         FirestoreSyncManager.scheduleDebouncedSync(appCtx, SyncDiagnostics.LOCAL_WRITE_DEBOUNCE_MS)
         return true
     }

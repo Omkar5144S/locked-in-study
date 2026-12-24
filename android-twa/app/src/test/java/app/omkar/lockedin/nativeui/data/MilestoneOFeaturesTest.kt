@@ -124,7 +124,8 @@ class MilestoneOFeaturesTest {
             subject = "Biology",
             task = SenseiTask.EXPLANATION,
             examLabel = "NEET",
-            languagePref = SenseiPrompts.LANG_AUTO
+            languagePref = SenseiPrompts.LANG_AUTO,
+            appLanguage = SenseiPrompts.LANG_HI
         )
         assertTrue(neetPrompt.contains("Target exam: NEET."))
         assertTrue(neetPrompt.contains("Hindi"))
@@ -134,7 +135,8 @@ class MilestoneOFeaturesTest {
             subject = "Physics",
             task = SenseiTask.EXPLANATION,
             examLabel = "JEE Main",
-            languagePref = SenseiPrompts.LANG_AUTO
+            languagePref = SenseiPrompts.LANG_AUTO,
+            appLanguage = SenseiPrompts.LANG_EN
         )
         assertTrue(jeePrompt.contains("Target exam: JEE Main."))
         assertTrue(jeePrompt.contains("English"))
