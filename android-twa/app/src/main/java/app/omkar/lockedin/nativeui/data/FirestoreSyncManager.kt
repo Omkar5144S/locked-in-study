@@ -42,6 +42,7 @@ object FirestoreDocCodec {
 
     val COLLECTIONS: List<String> = listOf(
         "sessions",
+        "session_retros",
         "cards",
         "student_context",
         "lecture_checkpoints",

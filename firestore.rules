@@ -627,7 +627,7 @@ service cloud.firestore {
         allow read, write: if request.auth != null
           && request.auth.uid == userId
           && collection in [
-            'sessions', 'pyq_attempts', 'chapter_stats', 'chapter_aliases',
+            'sessions', 'session_retros', 'pyq_attempts', 'chapter_stats', 'chapter_aliases',
             'syllabus_subjects', 'syllabus_chapters', 'syllabus_topics',
             'formula_bank', 'mistakes', 'doubt_threads', 'doubt_messages',
             'mock_tests', 'mock_results', 'definition_bank', 'focus_goal',
