@@ -282,6 +282,10 @@ exports.removeFriend = onCall(
   }
 );
 
+// Deployment name used by the pending v3.3.0.2 function rollout. Keep the
+// existing removeFriend endpoint because released Android clients call it.
+exports.removeFriendRequest = exports.removeFriend;
+
 /**
  * Declines an incoming friend request using Admin SDK so client delete rules
  * on friend_requests can remain locked down.

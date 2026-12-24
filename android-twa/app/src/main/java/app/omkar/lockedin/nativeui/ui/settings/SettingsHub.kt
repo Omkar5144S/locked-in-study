@@ -1040,7 +1040,12 @@ private fun DiagnosticsDialog(onDismiss: () -> Unit) {
     val appVersion = BuildConfig.VERSION_NAME
     val signingSha1 = remember(context) { SigningSha1Helper.getAppSigningSha1(context) }
     val lastCrashDate = remember(context) { CrashLogger.getLastCrashDateWithinDays(context, 30) }
-    val uid = remember(context) { PresenceAuth.getUid(context).ifBlank { "(none)" } }
+    // Diagnostics must identify the same Firebase SDK session used by FirestoreSyncManager.
+    // PresenceAuth owns a separate REST-token cache which can lag behind account changes.
+    val uid = remember {
+        runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid }
+            .getOrNull().orEmpty().ifBlank { "(none)" }
+    }
     val email = remember(context) { AccountMigrationManager.getSignedInEmail(context).ifBlank { "(guest)" } }
     val projectId = remember {
         app.omkar.lockedin.nativeui.data.FirebaseRoomsRepositoryProjectId.PROJECT_ID

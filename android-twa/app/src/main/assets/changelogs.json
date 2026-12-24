@@ -1,5 +1,13 @@
 [
   {
+    "versionCode": 312,
+    "versionName": "3.3.0.6",
+    "date": "2026-12-24",
+    "highlights": [
+      "Firestore Cloud Sync now supports cards, student context, and lecture checkpoints across devices"
+    ]
+  },
+  {
     "versionCode": 311,
     "versionName": "3.3.0.5",
     "date": "2026-12-24",

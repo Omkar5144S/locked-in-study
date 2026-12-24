@@ -168,6 +168,28 @@ class FirestoreSyncTest {
     }
 
     @Test
+    fun latestFailedRunOverridesOlderSuccessfulTimestamp() {
+        assertTrue(
+            FirestoreSyncManager.latestRunFailed(
+                SyncRunResult(attempted = 1, succeeded = 0, failed = 1, lastErrorCode = "PERMISSION_DENIED", finishedAtMs = 2_000L),
+                lastSuccessfulSyncMs = 1_000L
+            )
+        )
+        assertFalse(
+            FirestoreSyncManager.latestRunFailed(
+                SyncRunResult(attempted = 1, succeeded = 1, failed = 0, finishedAtMs = 2_000L),
+                lastSuccessfulSyncMs = 1_000L
+            )
+        )
+        assertFalse(
+            FirestoreSyncManager.latestRunFailed(
+                SyncRunResult(attempted = 1, succeeded = 0, failed = 1, finishedAtMs = 900L),
+                lastSuccessfulSyncMs = 1_000L
+            )
+        )
+    }
+
+    @Test
     fun bucketMappingAndNeetPrefsAllowlistWork() {
         assertEquals("focus_goal", FirestoreDocCodec.bucketToCollection("focus_goals"))
         assertEquals("decks", FirestoreDocCodec.bucketToCollection("revision_decks"))

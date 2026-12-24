@@ -42,6 +42,9 @@ object FirestoreDocCodec {
 
     val COLLECTIONS: List<String> = listOf(
         "sessions",
+        "cards",
+        "student_context",
+        "lecture_checkpoints",
         "pyq_attempts",
         "chapter_stats",
         "chapter_aliases",
@@ -430,6 +433,9 @@ object FirestoreSyncManager {
     internal fun resolveSyncUid(firebaseAuthUid: String?, isGuest: Boolean): String? =
         firebaseAuthUid?.trim()?.takeIf { it.isNotEmpty() && !isGuest }
 
+    fun latestRunFailed(lastRun: SyncRunResult, lastSuccessfulSyncMs: Long): Boolean =
+        lastRun.failed > 0 && lastRun.finishedAtMs > 0L && lastRun.finishedAtMs >= lastSuccessfulSyncMs
+
     internal const val FIREBASE_AUTH_REQUIRED_MESSAGE =
         "Firebase Auth not signed in — sign in again"
 
@@ -490,12 +496,16 @@ object FirestoreSyncManager {
         val autoSync = p.getBoolean(KEY_AUTO_SYNC, true)
         val isOnline = !OfflineStateManager.isOffline.value
         val current = _uiState.value
+        val lastRun = SyncDiagnostics.read(ctx)
+        val latestRunFailed = latestRunFailed(lastRun, lastSync)
 
         val (kind, msg) = when {
             uid.isBlank() || AccountMigrationManager.isGuestMode(ctx) ->
                 DriveSyncStatusKind.ERROR to FIREBASE_AUTH_REQUIRED_MESSAGE
             current.kind == DriveSyncStatusKind.SYNCING ->
                 DriveSyncStatusKind.SYNCING to "Syncing..."
+            latestRunFailed ->
+                DriveSyncStatusKind.ERROR to SyncDiagnostics.formatStatus(lastRun)
             !isOnline ->
                 DriveSyncStatusKind.OFFLINE to "Offline · queued by Firestore"
             lastSync > 0L ->
@@ -542,6 +552,7 @@ object FirestoreSyncManager {
             remove(KEY_LAST_SYNC_MS)
             remove(KEY_LOCAL_MODIFIED_MS)
         }
+        SyncDiagnostics.record(context, SyncRunResult())
         _uiState.value = DriveSyncUiState(
             kind = DriveSyncStatusKind.NOT_SIGNED_IN,
             autoSyncEnabled = isAutoSyncEnabled(context),

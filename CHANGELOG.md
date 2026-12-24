@@ -1,3 +1,8 @@
+## [3.3.0.6] — 2026-12-24 (versionCode 312) — Firestore sync collection permissions
+
+### Fixed
+- **Firestore Cloud Sync**: Added `cards`, `student_context`, and `lecture_checkpoints` to the owner-only Firestore rules and cloud download collection list. Aligned the diagnostic UID with the Firebase Auth session used for sync.
+
 ## [3.3.0.5] — 2026-12-24 (versionCode 311) — P0 stabilization
 
 ### Fixed

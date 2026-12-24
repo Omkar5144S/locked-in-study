@@ -510,7 +510,8 @@ service cloud.firestore {
             'mock_tests', 'mock_results', 'definition_bank', 'focus_goal',
             'session_templates', 'notebook_pages', 'bookmarks',
             'lecture_recordings', 'peer_pods', 'pod_memberships',
-            'pod_checkins', 'body_checkins', 'decks', 'prefs'
+            'pod_checkins', 'body_checkins', 'decks', 'prefs',
+            'cards', 'student_context', 'lecture_checkpoints'
           ];
       }
     }
