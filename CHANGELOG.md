@@ -1,3 +1,8 @@
+## [3.3.0.5] — 2026-12-24 (versionCode 311) — P0 stabilization
+
+### Fixed
+- AI 404 fix + tier routing · Language decoupled from exam · Sync diagnostics · Release APK gated on unit tests · Stabilization patch — no new features
+
 ## [3.3.0.4.2] — 2026-12-24 (versionCode 310) — Hotfix (mascot boundary fix)
 
 ### Fixed

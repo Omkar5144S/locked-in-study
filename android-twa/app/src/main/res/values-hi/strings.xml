@@ -998,4 +998,18 @@
   <string name="body_edit_day_cta">दिन संपादित करें</string>
   <string name="body_log_day_cta">दिन दर्ज करें</string>
   <string name="body_close">बंद करें</string>
+  <!-- P0 Stabilization (v3.3.0.5) -->
+  <string name="settings_app_language_label">ऐप भाषा</string>
+  <string name="lang_migration_title">अपनी ऐप भाषा चुनें</string>
+  <string name="lang_migration_body">आपकी परीक्षा सामग्री दोनों भाषाओं में उपलब्ध है। ऐप और AI उत्तर की भाषा चुनें:</string>
+  <string name="ai_tier_cheap">हल्का</string>
+  <string name="ai_tier_fast">तेज़</string>
+  <string name="ai_tier_efficient">संतुलित</string>
+  <string name="ai_tier_capable">सर्वोत्तम गुणवत्ता</string>
+  <string name="ai_connection_error_plain">AI मॉडल तक नहीं पहुँच सका — अपनी प्रोवाइडर कुंजी जाँचें या एक मिनट में फिर कोशिश करें।</string>
+  <string name="diag_show_more">और दिखाएँ</string>
+  <string name="diag_show_less">कम दिखाएँ</string>
+  <string name="diag_app_check_guidance">सिंक अनुमति अस्वीकृत। सबसे आम कारण: Firebase App Check चालू है पर यह ऐप पंजीकृत नहीं है। सुधार: Console → App Check → इस ऐप को पंजीकृत करें, फिर enforcement बंद करें या App Check init जोड़ें (बाद के पैच में)।</string>
+  <string name="diag_run_per_collection">हर कलेक्शन सिंक जाँचें</string>
+  <string name="diag_checking_collections">कलेक्शन जाँच रहे हैं…</string>
 </resources>

@@ -136,7 +136,7 @@ object AiDiagnostics {
     }
 
     fun statusesFor(provider: AiProvider): List<TierStatusEntry> =
-        ModelTier.entries.mapNotNull { tierStatuses[key(provider, tier)] }
+        ModelTier.entries.mapNotNull { tier -> tierStatuses[key(provider, tier)] }
 
     fun allStatuses(): List<TierStatusEntry> =
         tierStatuses.values.sortedWith(compareBy({ it.provider.name }, { it.tier.ordinal }))

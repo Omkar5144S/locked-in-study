@@ -1039,4 +1039,18 @@
   <string name="body_edit_day_cta">Edit day</string>
   <string name="body_log_day_cta">Log day</string>
   <string name="body_close">Close</string>
+  <!-- P0 Stabilization (v3.3.0.5) -->
+  <string name="settings_app_language_label">App language</string>
+  <string name="lang_migration_title">Choose your app language</string>
+  <string name="lang_migration_body">Your exam content is available in both languages. Choose your app and AI response language:</string>
+  <string name="ai_tier_cheap">Light</string>
+  <string name="ai_tier_fast">Fast</string>
+  <string name="ai_tier_efficient">Balanced</string>
+  <string name="ai_tier_capable">Best quality</string>
+  <string name="ai_connection_error_plain">AI couldn\'t reach the model — check your provider key or try again in a minute.</string>
+  <string name="diag_show_more">Show more</string>
+  <string name="diag_show_less">Show less</string>
+  <string name="diag_app_check_guidance">Sync permission denied. Most common cause: Firebase App Check is enforced but the app is not registered for App Check. Fix: Console → App Check → register this app, then either turn enforcement OFF or set up App Check init (deferred to a later patch).</string>
+  <string name="diag_run_per_collection">Run per-collection sync</string>
+  <string name="diag_checking_collections">Checking collections…</string>
 </resources>
