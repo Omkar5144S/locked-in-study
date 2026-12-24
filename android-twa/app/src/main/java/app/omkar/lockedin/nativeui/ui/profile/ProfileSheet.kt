@@ -1019,6 +1019,7 @@ fun ProfileSheet(
                 )
             }
 
+            Spacer(modifier = Modifier.height(12.dp))
             // Action Buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),

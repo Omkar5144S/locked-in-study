@@ -199,7 +199,7 @@
   <string name="settings_haptics_desc">बटन, टाइमर और साइन-इन पर हल्का वाइब्रेशन</string>
   <string name="profile_sign_out">Sign out</string>
   <string name="profile_signed_out_toast">Sign out हो गया — Guest मोड चालू है</string>
-  <string name="profile_sign_out_desc">Sign-in पहचान और Drive टोकन हटाता है; ऑफ़लाइन Guest मोड में लौटता है।</string>
+  <string name="profile_sign_out_desc">आपको साइन आउट करता है और आपका क्लाउड लॉगिन हटाता है। आपका लोकल डेटा सुरक्षित रहता है।</string>
   <string name="profile_theme_title">OLED और आई-कम्फर्ट थीम</string>
   <string name="profile_no_crash_logs">कोई क्रैश लॉग नहीं मिला।</string>
   <string name="profile_crash_subject">LOCKED-IN Study क्रैश लॉग</string>
@@ -895,7 +895,7 @@
   <string name="updater_sig_mismatch_body">डाउनलोड किया गया APK इंस्टॉल किए गए हस्ताक्षर से मेल नहीं खाता — इसे GitHub से मैन्युअल रूप से डाउनलोड करें।</string>
   <string name="updater_open_github">GitHub Releases खोलें</string>
   <string name="friends_title">दोस्त</string>
-  <string name="friends_add_cta">दोस्त जोड़ें · तुलना · चुनौती</string>
+  <string name="friends_add_cta">दोस्त</string>
   <string name="friends_add_title">दोस्त जोड़ें</string>
   <string name="friends_invite_input_label">इनवाइट कोड या अकाउंट ID</string>
   <string name="friends_paste">पेस्ट करें</string>

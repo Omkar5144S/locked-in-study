@@ -246,8 +246,8 @@ fun PremiumGradientButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    topColor: Color = Color(0xFF4F46E5),
-    bottomColor: Color = Color(0xFF3E36B8),
+    topColor: Color = LocalLockedInPalette.current.primary,
+    bottomColor: Color = LocalLockedInPalette.current.primary.copy(alpha = 0.82f),
     contentColor: Color = Color.White,
     enabled: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 14.dp)

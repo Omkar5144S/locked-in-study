@@ -240,7 +240,7 @@
   <string name="settings_haptics_desc">Tactile feedback on buttons, timer, and auth</string>
   <string name="profile_sign_out">Sign out</string>
   <string name="profile_signed_out_toast">Signed out — guest mode active</string>
-  <string name="profile_sign_out_desc">Clears sign-in identity and Drive link; returns to offline guest mode.</string>
+  <string name="profile_sign_out_desc">Signs you out and clears your cloud login. Your local data stays.</string>
   <string name="profile_theme_title">OLED &amp; Eye-Comfort Theme</string>
   <string name="profile_no_crash_logs">No crash logs recorded.</string>
   <string name="profile_crash_subject">LOCKED-IN Study Crash Log</string>
@@ -940,7 +940,7 @@
   <string name="updater_sig_mismatch_body">Downloaded APK doesn\'t match installed signature — grab it from GitHub manually.</string>
   <string name="updater_open_github">Open GitHub Releases</string>
   <string name="friends_title">Friends</string>
-  <string name="friends_add_cta">Add friend · Compare · Compete</string>
+  <string name="friends_add_cta">Friends</string>
   <string name="friends_add_title">Add a friend</string>
   <string name="friends_invite_input_label">Invite code or account ID</string>
   <string name="friends_paste">Paste</string>
