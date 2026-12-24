@@ -48,4 +48,16 @@ object ZenLandscapePolicy {
             else -> GlowPhase.RECOVERY
         }
     }
+
+    /**
+     * Adaptive Study landscape layout breakpoint (matches complete-and-verify.md 720dp rule).
+     * >= 720dp renders two-pane split view (timer | notes); narrower windows stay single column.
+     */
+    fun shouldUseSplitView(widthDp: Int): Boolean = widthDp >= 720
+
+    /**
+     * Prefer reduced ambient/blur effects in landscape to keep 60/120Hz frame pacing stable
+     * on mid-range GPUs (e.g. Vivo Y33s) without changing portrait visuals.
+     */
+    fun shouldReduceEffectsInLandscape(isLandscape: Boolean): Boolean = isLandscape
 }
