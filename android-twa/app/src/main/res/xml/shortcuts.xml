@@ -1,1 +1,27 @@
-<shortcuts xmlns:android='http://schemas.android.com/apk/res/android' />
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="quick_capture"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_edit"
+        android:shortcutShortLabel="@string/shortcut_quick_capture_short"
+        android:shortcutLongLabel="@string/shortcut_quick_capture_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="lockedin://capture"
+            android:targetPackage="app.omkar.lockedin"
+            android:targetClass="app.omkar.lockedin.nativeui.NativeMainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="start_focus"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_media_play"
+        android:shortcutShortLabel="@string/shortcut_start_focus_short"
+        android:shortcutLongLabel="@string/shortcut_start_focus_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="lockedin://focus?action=start"
+            android:targetPackage="app.omkar.lockedin"
+            android:targetClass="app.omkar.lockedin.nativeui.NativeMainActivity" />
+    </shortcut>
+</shortcuts>
