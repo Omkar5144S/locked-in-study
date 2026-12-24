@@ -321,9 +321,9 @@
   <string name="rooms_perm_denied">कोई अनुमति स्थायी रूप से बंद है। सिस्टम सेटिंग्स में चालू करें, या बिना इसके जुड़ें।</string>
   <string name="rooms_open_app_settings">ऐप सेटिंग्स खोलें</string>
   <string name="rooms_join_without">बिना इसके जुड़ें</string>
-  <string name="rooms_setup_guide_title">Firebase रूम सेटअप गाइड</string>
-  <string name="rooms_setup_step1">1. Firebase Console -&gt; Authentication -&gt; Sign-in method खोलें और Anonymous Sign-In चालू करें।</string>
-  <string name="rooms_setup_step2">2. या Firestore Database -&gt; Rules खोलें, बैनर पर \'Rules कॉपी करें\' दबाएं, पेस्ट करें और Publish दबाएं।</string>
+  <string name="rooms_setup_guide_title">रूम सेटअप गाइड</string>
+  <string name="rooms_setup_step1">सिंक आपके क्लाउड तक नहीं पहुँच सका — Settings → Diagnostics देखें।</string>
+  <string name="rooms_setup_step2">अगर आपका कनेक्शन ठीक है, तो दोबारा कोशिश के लिए स्टडी रूम में रिफ्रेश दबाएं।</string>
   <string name="rooms_setup_step3">3. स्टडी रूम में रिफ्रेश दबाएं। तब तक लोकल/ऑफ़लाइन रूम, टाइमर और चैट काम करते रहेंगे।</string>
   <string name="rooms_close">बंद करें</string>
   <string name="rooms_studying_count">%1$d/%2$d पढ़ रहे हैं</string>
@@ -1012,6 +1012,9 @@
   <string name="diag_app_check_guidance">सिंक अनुमति अस्वीकृत। सबसे आम कारण: Firebase App Check चालू है पर यह ऐप पंजीकृत नहीं है। सुधार: Console → App Check → इस ऐप को पंजीकृत करें, फिर enforcement बंद करें या App Check init जोड़ें (बाद के पैच में)।</string>
   <string name="diag_run_per_collection">हर कलेक्शन सिंक जाँचें</string>
   <string name="diag_checking_collections">कलेक्शन जाँच रहे हैं…</string>
+  <string name="diag_rooms_setup_guide_title">Firebase रूम सेटअप गाइड</string>
+  <string name="diag_rooms_setup_step1">1. Firebase Console -&gt; Authentication -&gt; Sign-in method खोलें और Anonymous Sign-In चालू करें।</string>
+  <string name="diag_rooms_setup_step2">2. या Firestore Database -&gt; Rules खोलें, बैनर पर \'Rules कॉपी करें\' दबाएं, पेस्ट करें और Publish दबाएं।</string>
   <!-- Security & cost hotfix (v3.3.0.7.1) -->
   <string name="guild_join_requires_invite">गिल्ड में शामिल होने के लिए आमंत्रण कोड आवश्यक है।</string>
   <!-- Client security + App Check SDK (v3.3.0.7.2) -->

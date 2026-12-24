@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.rooms
+import app.omkar.lockedin.BuildConfig
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
 import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
@@ -1423,6 +1424,8 @@ private fun SkeletonRoomRow() {
     )
 }
 
+internal fun shouldShowCopyRulesButton(isDebug: Boolean = BuildConfig.DEBUG): Boolean = isDebug
+
 @Composable
 private fun RoomsLobbyContent(
     uiState: RoomsUiState,
@@ -1702,23 +1705,25 @@ private fun RoomsLobbyContent(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                     ) {
-                        OutlinedButton(
-                            onClick = {
-                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cm.setPrimaryClip(
-                                    ClipData.newPlainText(
-                                        "Firestore Rules",
-                                        FirebaseRoomsRepository.PUBLIC_ROOMS_FIRESTORE_RULES
+                        if (shouldShowCopyRulesButton()) {
+                            OutlinedButton(
+                                onClick = {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    cm.setPrimaryClip(
+                                        ClipData.newPlainText(
+                                            "Firestore Rules",
+                                            FirebaseRoomsRepository.PUBLIC_ROOMS_FIRESTORE_RULES
+                                        )
                                     )
-                                )
-                                Toast.makeText(context, context.getString(R.string.rooms_rules_copied), Toast.LENGTH_SHORT).show()
-                            },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(Dimens.radiusSm)
-                        ) {
-                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp)) // decorative
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.rooms_copy_rules), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+                                    Toast.makeText(context, context.getString(R.string.rooms_rules_copied), Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(Dimens.radiusSm)
+                            ) {
+                                Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp)) // decorative
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(stringResource(R.string.rooms_copy_rules), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+                            }
                         }
                         Button(
                             onClick = { showRulesSetupDialog = true },
@@ -2059,30 +2064,50 @@ private fun RoomsLobbyContent(
             containerColor = SlateSurface,
             titleContentColor = TextPrimary,
             textContentColor = TextSecondary,
-            title = { Text(stringResource(R.string.rooms_setup_guide_title), fontWeight = FontWeight.Bold) },
+            title = {
+                Text(
+                    stringResource(
+                        if (BuildConfig.DEBUG) R.string.diag_rooms_setup_guide_title
+                        else R.string.rooms_setup_guide_title
+                    ),
+                    fontWeight = FontWeight.Bold
+                )
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
-                    Text(stringResource(R.string.rooms_setup_step1))
-                    Text(stringResource(R.string.rooms_setup_step2))
+                    Text(
+                        stringResource(
+                            if (BuildConfig.DEBUG) R.string.diag_rooms_setup_step1
+                            else R.string.rooms_setup_step1
+                        )
+                    )
+                    Text(
+                        stringResource(
+                            if (BuildConfig.DEBUG) R.string.diag_rooms_setup_step2
+                            else R.string.rooms_setup_step2
+                        )
+                    )
                     Text(stringResource(R.string.rooms_setup_step3))
                 }
             },
             confirmButton = {
-                Button(
-                    onClick = {
-                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(
-                            ClipData.newPlainText(
-                                "Firestore Rules",
-                                FirebaseRoomsRepository.PUBLIC_ROOMS_FIRESTORE_RULES
+                if (shouldShowCopyRulesButton()) {
+                    Button(
+                        onClick = {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(
+                                ClipData.newPlainText(
+                                    "Firestore Rules",
+                                    FirebaseRoomsRepository.PUBLIC_ROOMS_FIRESTORE_RULES
+                                )
                             )
-                        )
-                        Toast.makeText(context, context.getString(R.string.rooms_rules_copied), Toast.LENGTH_SHORT).show()
-                        showRulesSetupDialog = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
-                ) {
-                    Text(stringResource(R.string.rooms_copy_rules))
+                            Toast.makeText(context, context.getString(R.string.rooms_rules_copied), Toast.LENGTH_SHORT).show()
+                            showRulesSetupDialog = false
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
+                    ) {
+                        Text(stringResource(R.string.rooms_copy_rules))
+                    }
                 }
             },
             dismissButton = {

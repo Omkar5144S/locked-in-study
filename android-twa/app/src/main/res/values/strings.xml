@@ -362,9 +362,9 @@
   <string name="rooms_perm_denied">A permission was permanently denied. Enable it in system settings, or just join without it.</string>
   <string name="rooms_open_app_settings">Open app settings</string>
   <string name="rooms_join_without">Join without</string>
-  <string name="rooms_setup_guide_title">Firebase Rooms Setup Guide</string>
-  <string name="rooms_setup_step1">1. Open Firebase Console -&gt; Authentication -&gt; Sign-in method and enable Anonymous Sign-In.</string>
-  <string name="rooms_setup_step2">2. Or open Firestore Database -&gt; Rules, tap \'Copy Rules\' on the banner, paste the rules, and click Publish.</string>
+  <string name="rooms_setup_guide_title">Rooms Setup Guide</string>
+  <string name="rooms_setup_step1">Sync can\'t reach your cloud — check Settings → Diagnostics.</string>
+  <string name="rooms_setup_step2">If your connection is working, tap Refresh in Study Rooms to retry.</string>
   <string name="rooms_setup_step3">3. Tap Refresh in Study Rooms. Meanwhile, local/offline room creation, timer, and chat continue working.</string>
   <string name="rooms_close">Close</string>
   <string name="rooms_studying_count">%1$d/%2$d Studying</string>
@@ -1053,6 +1053,9 @@
   <string name="diag_app_check_guidance">Sync permission denied. Most common cause: Firebase App Check is enforced but the app is not registered for App Check. Fix: Console → App Check → register this app, then either turn enforcement OFF or set up App Check init (deferred to a later patch).</string>
   <string name="diag_run_per_collection">Run per-collection sync</string>
   <string name="diag_checking_collections">Checking collections…</string>
+  <string name="diag_rooms_setup_guide_title">Firebase Rooms Setup Guide</string>
+  <string name="diag_rooms_setup_step1">1. Open Firebase Console -&gt; Authentication -&gt; Sign-in method and enable Anonymous Sign-In.</string>
+  <string name="diag_rooms_setup_step2">2. Or open Firestore Database -&gt; Rules, tap \'Copy Rules\' on the banner, paste the rules, and click Publish.</string>
   <!-- Security & cost hotfix (v3.3.0.7.1) -->
   <string name="guild_join_requires_invite">Guild join requires an invite.</string>
   <!-- Client security + App Check SDK (v3.3.0.7.2) -->
