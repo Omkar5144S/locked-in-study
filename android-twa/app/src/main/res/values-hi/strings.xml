@@ -122,12 +122,12 @@
   <string name="settings_byok_encrypted">AES-256 एन्क्रिप्टेड वॉल्ट (डिवाइस पर)</string>
   <string name="settings_byok_local">लोकल प्राइवेट वॉल्ट</string>
   <string name="settings_byok_base_url">Base URL (जैसे https://api.groq.com/openai/v1)</string>
-  <string name="settings_byok_api_key">%1$s API Key</string>
-  <string name="settings_byok_hide_key">API Key छिपाएं</string>
-  <string name="settings_byok_show_key">API Key दिखाएं</string>
-  <string name="settings_byok_hide_advanced">▾ एडवांस्ड / कस्टम Model IDs छिपाएं</string>
-  <string name="settings_byok_show_advanced">▸ एडवांस्ड / कस्टम Model IDs</string>
-  <string name="settings_byok_custom_model">कस्टम Model ID</string>
+  <string name="settings_byok_api_key">%1$s AI Key</string>
+  <string name="settings_byok_hide_key">AI Key छिपाएं</string>
+  <string name="settings_byok_show_key">AI Key दिखाएं</string>
+  <string name="settings_byok_hide_advanced">▾ एडवांस्ड / कस्टम AI इंजन IDs छिपाएं</string>
+  <string name="settings_byok_show_advanced">▸ एडवांस्ड / कस्टम AI इंजन IDs</string>
+  <string name="settings_byok_custom_model">कस्टम AI इंजन ID</string>
   <string name="settings_byok_saved">एन्क्रिप्टेड वॉल्ट में सेव हो गया</string>
   <string name="settings_byok_save_key">Key सेव करें</string>
   <string name="settings_byok_testing">कनेक्शन जांच रहे हैं…</string>
@@ -138,7 +138,7 @@
   <string name="byok_change">बदलें</string>
   <string name="byok_remove">हटाएँ</string>
   <string name="byok_key_removed">कुंजी हटाई गई</string>
-  <string name="byok_privacy">आपकी API कुंजी आपके डिवाइस पर एन्क्रिप्टेड रहती है। हम इसे कभी नहीं देखते।</string>
+  <string name="byok_privacy">आपकी AI कुंजी आपके डिवाइस पर एन्क्रिप्टेड रहती है। हम इसे कभी नहीं देखते।</string>
   <string name="byok_checking">कुंजी जाँच रहे हैं…</string>
   <string name="byok_store_failed">इस डिवाइस पर कुंजी सुरक्षित रूप से संग्रह नहीं हो सकी</string>
   <string name="byok_invalid_key">कुंजी अमान्य है</string>
@@ -151,17 +151,17 @@
   <string name="byok_dialog_title">AI सहायक</string>
   <string name="byok_done">पूर्ण</string>
   <string name="settings_backup_title">बैकअप और डेटा</string>
-  <string name="settings_backup_subtitle">कॉइन, साथी, थीम और प्रोफ़ाइल JSON के रूप में एक्सपोर्ट या रीस्टोर करें</string>
-  <string name="settings_backup_copied">बैकअप JSON क्लिपबोर्ड पर कॉपी हो गया</string>
-  <string name="settings_export_json">JSON एक्सपोर्ट</string>
-  <string name="settings_import_json">JSON इम्पोर्ट</string>
+  <string name="settings_backup_subtitle">कॉइन, साथी, थीम और प्रोफ़ाइल बैकअप के रूप में एक्सपोर्ट या रीस्टोर करें</string>
+  <string name="settings_backup_copied">बैकअप क्लिपबोर्ड पर कॉपी हो गया</string>
+  <string name="settings_export_json">बैकअप एक्सपोर्ट</string>
+  <string name="settings_import_json">बैकअप इम्पोर्ट</string>
   <string name="settings_updates_title">ऐप अपडेट</string>
   <string name="settings_updates_subtitle">सीधा इन-ऐप GitHub रिलीज़ अपडेटर</string>
   <string name="settings_check_updates">अपडेट जांचें</string>
   <string name="settings_install_apk">%1$s इंस्टॉल करें</string>
   <string name="settings_version_plain">v%1$s</string>
-  <string name="settings_import_dialog_title">बैकअप JSON इम्पोर्ट करें</string>
-  <string name="settings_import_dialog_label">यहाँ एक्सपोर्ट किया गया JSON पेस्ट करें</string>
+  <string name="settings_import_dialog_title">बैकअप इम्पोर्ट करें</string>
+  <string name="settings_import_dialog_label">यहाँ एक्सपोर्ट किया गया बैकअप पेस्ट करें</string>
   <string name="settings_restore">रीस्टोर करें</string>
   <string name="settings_cancel">रद्द करें</string>
 
@@ -302,7 +302,7 @@
   <string name="rooms_create">बनाएं</string>
   <string name="rooms_retry_sync">सिंक दोबारा करें</string>
   <string name="rooms_cloud_blocked_title">क्लाउड सिंक ब्लॉक है (HTTP 403: PERMISSION_DENIED)</string>
-  <string name="rooms_cloud_blocked_body">ऑफ़लाइन/लोकल रूम मोड चालू है ताकि आपका टाइमर और चैट चलता रहे। लाइव क्लाउड सिंक के लिए firestore.rules डिप्लॉय करें या Firebase Console में Anonymous Sign-In चालू करें।</string>
+  <string name="rooms_cloud_blocked_body">ऑफ़लाइन/लोकल रूम मोड चालू है ताकि आपका टाइमर और चैट चलता रहे। सिंक आपके क्लाउड तक नहीं पहुँच सका — Settings → Diagnostics देखें।</string>
   <string name="rooms_copy_rules">Rules कॉपी करें</string>
   <string name="rooms_setup_guide">सेटअप गाइड</string>
   <string name="rooms_join_error_title">रूम से नहीं जुड़ सके</string>
@@ -351,7 +351,7 @@
   <string name="room_switch_cam">कैमरा बदलें</string>
   <string name="room_focus_sound">फोकस साउंड</string>
   <string name="room_share_activity">लाइव स्टडी गतिविधि शेयर करें</string>
-  <string name="room_share_activity_sub">केवल P2P DataChannel • 0 Firestore कोटा</string>
+  <string name="room_share_activity_sub">केवल P2P DataChannel • 0 क्लाउड कोटा</string>
   <string name="room_noise_label">Brown / Pink नॉइज़</string>
   <string name="room_noise_brown">Brown</string>
   <string name="room_noise_pink">Pink</string>
@@ -380,7 +380,7 @@
   <string name="room_live_badge">LIVE</string>
   <string name="rooms_try_again">दोबारा कोशिश करें</string>
   <string name="rooms_allow_and_join">अनुमति दें और जुड़ें</string>
-  <string name="rooms_rules_copied">Firestore rules कॉपी हो गए!</string>
+  <string name="rooms_rules_copied">क्लाउड नियम कॉपी हो गए!</string>
   <string name="rooms_private_room">प्राइवेट रूम</string>
   <string name="rooms_public_room">पब्लिक रूम</string>
   <string name="rooms_private_room_desc">रूम सूची में छिपा रहेगा; केवल 6-अक्षर कोड से जुड़ें</string>
@@ -748,7 +748,7 @@
   <string name="account_confirm_label">पुष्टिकरण</string>
   <string name="account_delete_button">अकाउंट हटाएं</string>
   <string name="account_delete_confirm_title">अकाउंट स्थायी रूप से हटाएं</string>
-  <string name="account_delete_confirm_body">Firebase प्रोफ़ाइल, रूम इतिहास, लीडरबोर्ड प्रविष्टियाँ और जुड़ा हुआ डेटा हटाया जाएगा। स्थानीय नोट्स और अध्ययन इतिहास तब तक संरक्षित रहेंगे जब तक "स्थानीय नोट्स भी हटाएं" टिक न किया जाए। स्थानीय अर्थव्यवस्था डिफ़ॉल्ट पर रीसेट हो जाएगी।</string>
+  <string name="account_delete_confirm_body">आपका क्लाउड प्रोफ़ाइल, रूम इतिहास, लीडरबोर्ड प्रविष्टियाँ और जुड़ा हुआ डेटा हटाया जाएगा। स्थानीय नोट्स और अध्ययन इतिहास तब तक संरक्षित रहेंगे जब तक "स्थानीय नोट्स भी हटाएं" टिक न किया जाए। स्थानीय अर्थव्यवस्था डिफ़ॉल्ट पर रीसेट हो जाएगी।</string>
   <string name="account_delete_cancel">रद्द करें</string>
   <string name="account_delete_confirm">हटाएं</string>
   <string name="account_deleted_toast">अकाउंट सफलतापूर्वक हटाया गया</string>
@@ -897,7 +897,7 @@
   <string name="friends_title">दोस्त</string>
   <string name="friends_add_cta">दोस्त जोड़ें · तुलना · चुनौती</string>
   <string name="friends_add_title">दोस्त जोड़ें</string>
-  <string name="friends_invite_input_label">इनवाइट कोड या UID</string>
+  <string name="friends_invite_input_label">इनवाइट कोड या अकाउंट ID</string>
   <string name="friends_paste">पेस्ट करें</string>
   <string name="friends_send_request">अनुरोध भेजें</string>
   <string name="friends_pending_chip">लंबित सिंक: %1$d</string>
@@ -1001,12 +1001,12 @@
   <!-- P0 Stabilization (v3.3.0.5) -->
   <string name="settings_app_language_label">ऐप भाषा</string>
   <string name="lang_migration_title">अपनी ऐप भाषा चुनें</string>
-  <string name="lang_migration_body">आपकी परीक्षा सामग्री दोनों भाषाओं में उपलब्ध है। ऐप और AI उत्तर की भाषा चुनें:</string>
+  <string name="lang_migration_body">भाषा वह है जिसमें आप पढ़ते हैं। परीक्षा वह है जिसकी आप तैयारी कर रहे हैं। दोनों का एक होना ज़रूरी नहीं।</string>
   <string name="ai_tier_cheap">हल्का</string>
   <string name="ai_tier_fast">तेज़</string>
   <string name="ai_tier_efficient">संतुलित</string>
   <string name="ai_tier_capable">सर्वोत्तम गुणवत्ता</string>
-  <string name="ai_connection_error_plain">AI मॉडल तक नहीं पहुँच सका — अपनी प्रोवाइडर कुंजी जाँचें या एक मिनट में फिर कोशिश करें।</string>
+  <string name="ai_connection_error_plain">AI इंजन तक नहीं पहुँच सका — अपनी प्रोवाइडर कुंजी जाँचें या एक मिनट में फिर कोशिश करें।</string>
   <string name="diag_show_more">और दिखाएँ</string>
   <string name="diag_show_less">कम दिखाएँ</string>
   <string name="diag_app_check_guidance">सिंक अनुमति अस्वीकृत। सबसे आम कारण: Firebase App Check चालू है पर यह ऐप पंजीकृत नहीं है। सुधार: Console → App Check → इस ऐप को पंजीकृत करें, फिर enforcement बंद करें या App Check init जोड़ें (बाद के पैच में)।</string>
@@ -1017,4 +1017,12 @@
   <!-- Client security + App Check SDK (v3.3.0.7.2) -->
   <string name="byok_encrypted_storage_unavailable">एन्क्रिप्टेड स्टोरेज उपलब्ध नहीं — कुंजी सेव नहीं हुई</string>
   <string name="byok_legacy_plaintext_warning">पुरानी अनएन्क्रिप्टेड BYOK कुंजी मिली — अगली बार खुलने पर माइग्रेशन फिर से होगा</string>
+  <!-- Sync architecture + quick UX wins (v3.3.0.7.3) -->
+  <string name="settings_exam_label_short">परीक्षा</string>
+  <string name="settings_exam_language_independent_note">भाषा वह है जिसमें आप पढ़ते हैं। परीक्षा वह है जिसकी आप तैयारी कर रहे हैं। दोनों का एक होना ज़रूरी नहीं।</string>
+  <string name="update_later">बाद में</string>
+  <string name="update_download_install">डाउनलोड करें</string>
+  <string name="byok_retry_migration">माइग्रेशन फिर कोशिश करें</string>
+  <string name="byok_migration_succeeded">पुरानी कुंजी एन्क्रिप्टेड स्टोरेज में माइग्रेट हो गई</string>
+  <string name="byok_migration_failed">माइग्रेशन विफल — एन्क्रिप्टेड स्टोरेज उपलब्ध नहीं</string>
 </resources>

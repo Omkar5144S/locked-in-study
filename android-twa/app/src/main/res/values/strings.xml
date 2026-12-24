@@ -96,7 +96,7 @@
   <string name="auth_err_google_open_failed">Google Sign-In could not be opened. Offline guest mode remains active.</string>
   <string name="auth_err_google_failed">Google Sign-In failed</string>
   <string name="auth_err_google_failed_code">Google Sign-In failed (code %1$d: %2$s).</string>
-  <string name="auth_err_google_no_token">Google Sign-In returned no access token. Offline guest mode remains active.</string>
+  <string name="auth_err_google_no_token">Google Sign-In didn\'t finish. Offline guest mode remains active.</string>
   <!-- Filled from Google Cloud Console -> Credentials -> OAuth 2.0 Client IDs -> Web client -->
   <string name="default_web_client_id" translatable="false"></string>
   <string name="auth_err_google_cancelled">Google Sign-In did not complete. If you did not cancel, the app\'s signing key is not registered in Google Cloud. Open Settings -> Diagnostics to copy your SHA-1, then add it to your Android OAuth client.</string>
@@ -163,12 +163,12 @@
   <string name="settings_byok_encrypted">AES-256 Encrypted Vault (On-Device)</string>
   <string name="settings_byok_local">Local Private Vault</string>
   <string name="settings_byok_base_url">Base URL (e.g. https://api.groq.com/openai/v1)</string>
-  <string name="settings_byok_api_key">%1$s API Key</string>
-  <string name="settings_byok_hide_key">Hide API Key</string>
-  <string name="settings_byok_show_key">Show API Key</string>
-  <string name="settings_byok_hide_advanced">▾ Hide Advanced / Custom Model IDs</string>
-  <string name="settings_byok_show_advanced">▸ Advanced / Custom Model IDs</string>
-  <string name="settings_byok_custom_model">Custom Model ID</string>
+  <string name="settings_byok_api_key">%1$s AI Key</string>
+  <string name="settings_byok_hide_key">Hide AI Key</string>
+  <string name="settings_byok_show_key">Show AI Key</string>
+  <string name="settings_byok_hide_advanced">▾ Hide Advanced / Custom AI Engine IDs</string>
+  <string name="settings_byok_show_advanced">▸ Advanced / Custom AI Engine IDs</string>
+  <string name="settings_byok_custom_model">Custom AI Engine ID</string>
   <string name="settings_byok_saved">Saved to encrypted vault</string>
   <string name="settings_byok_save_key">Save Key</string>
   <string name="settings_byok_testing">Testing connection…</string>
@@ -179,7 +179,7 @@
   <string name="byok_change">Change</string>
   <string name="byok_remove">Remove</string>
   <string name="byok_key_removed">Key removed</string>
-  <string name="byok_privacy">Your API key stays on your device, encrypted. We never see it.</string>
+  <string name="byok_privacy">Your AI key stays on your device, encrypted. We never see it.</string>
   <string name="byok_checking">Checking key…</string>
   <string name="byok_store_failed">Couldn\'t store key securely on this device</string>
   <string name="byok_invalid_key">Key invalid</string>
@@ -193,16 +193,16 @@
   <string name="byok_done">Done</string>
   <string name="settings_backup_title">Backup &amp; Data</string>
   <string name="settings_backup_subtitle">Backup full data: study, decks, profile, appearance</string>
-  <string name="settings_backup_copied">Backup JSON copied to clipboard</string>
-  <string name="settings_export_json">Export JSON</string>
-  <string name="settings_import_json">Import JSON</string>
+  <string name="settings_backup_copied">Backup copied to clipboard</string>
+  <string name="settings_export_json">Export Backup</string>
+  <string name="settings_import_json">Import Backup</string>
   <string name="settings_updates_title">App Updates</string>
   <string name="settings_updates_subtitle">Direct in-app GitHub release updater</string>
   <string name="settings_check_updates">Check Updates</string>
   <string name="settings_install_apk">Install %1$s</string>
   <string name="settings_version_plain">v%1$s</string>
-  <string name="settings_import_dialog_title">Import Backup JSON</string>
-  <string name="settings_import_dialog_label">Paste exported JSON here</string>
+  <string name="settings_import_dialog_title">Import Backup</string>
+  <string name="settings_import_dialog_label">Paste exported backup here</string>
   <string name="settings_restore">Restore</string>
   <string name="settings_cancel">Cancel</string>
 
@@ -240,7 +240,7 @@
   <string name="settings_haptics_desc">Tactile feedback on buttons, timer, and auth</string>
   <string name="profile_sign_out">Sign out</string>
   <string name="profile_signed_out_toast">Signed out — guest mode active</string>
-  <string name="profile_sign_out_desc">Clears sign-in identity and Drive token; returns to offline guest mode.</string>
+  <string name="profile_sign_out_desc">Clears sign-in identity and Drive link; returns to offline guest mode.</string>
   <string name="profile_theme_title">OLED &amp; Eye-Comfort Theme</string>
   <string name="profile_no_crash_logs">No crash logs recorded.</string>
   <string name="profile_crash_subject">LOCKED-IN Study Crash Log</string>
@@ -343,7 +343,7 @@
   <string name="rooms_create">Create</string>
   <string name="rooms_retry_sync">Retry Sync</string>
   <string name="rooms_cloud_blocked_title">Cloud Sync Blocked (HTTP 403: PERMISSION_DENIED)</string>
-  <string name="rooms_cloud_blocked_body">Offline/local room mode is active so your timer and chat still work. To enable live cloud sync, deploy firestore.rules or enable Anonymous Sign-In in Firebase Console.</string>
+  <string name="rooms_cloud_blocked_body">Offline/local room mode is active so your timer and chat still work. Sync can\'t reach your cloud — check Settings → Diagnostics.</string>
   <string name="rooms_copy_rules">Copy Rules</string>
   <string name="rooms_setup_guide">Setup Guide</string>
   <string name="rooms_join_error_title">Couldn\'t join room</string>
@@ -392,7 +392,7 @@
   <string name="room_switch_cam">Switch cam</string>
   <string name="room_focus_sound">Focus sound</string>
   <string name="room_share_activity">Share Live Study Activity</string>
-  <string name="room_share_activity_sub">P2P DataChannel only • 0 Firestore quota</string>
+  <string name="room_share_activity_sub">P2P DataChannel only • 0 cloud quota</string>
   <string name="room_noise_label">Brown / Pink noise</string>
   <string name="room_noise_brown">Brown</string>
   <string name="room_noise_pink">Pink</string>
@@ -421,7 +421,7 @@
   <string name="room_live_badge">LIVE</string>
   <string name="rooms_try_again">Try again</string>
   <string name="rooms_allow_and_join">Allow &amp; join</string>
-  <string name="rooms_rules_copied">Firestore rules copied!</string>
+  <string name="rooms_rules_copied">Cloud rules copied!</string>
   <string name="rooms_private_room">Private Room</string>
   <string name="rooms_public_room">Public Room</string>
   <string name="rooms_private_room_desc">Hidden from Rooms; join with its exact 6-character code</string>
@@ -465,7 +465,7 @@
   <string name="settings_weekly_report_toggle">Sunday weekly report</string>
   <string name="weekly_report_share_cta">Share my week</string>
   <string name="weekly_report_share_dialog_title">Share Weekly Report</string>
-  <string name="weekly_report_share_dialog_body">Export a dark-theme study card PNG to your device cache. Nothing is uploaded.</string>
+  <string name="weekly_report_share_dialog_body">Export a dark-theme study card PNG to your offline copy on this device. Nothing is uploaded.</string>
   <string name="weekly_report_share_include_name">Include my name (%1$s)</string>
   <string name="weekly_report_share_story">Story (1080×1920)</string>
   <string name="weekly_report_share_square">Post (1080×1080)</string>
@@ -789,7 +789,7 @@
   <string name="account_confirm_label">Confirmation</string>
   <string name="account_delete_button">Delete Account</string>
   <string name="account_delete_confirm_title">Permanently Delete Account</string>
-  <string name="account_delete_confirm_body">Are you sure you want to delete your account? This will remove: Firebase profile, room history, leaderboard entries, and linked data. Local notes and study history will be preserved unless \"Also delete local notes\" is ticked. Your local economy will be reset to defaults.</string>
+  <string name="account_delete_confirm_body">Are you sure you want to delete your account? This will remove: your cloud profile, room history, leaderboard entries, and linked data. Local notes and study history will be preserved unless \"Also delete local notes\" is ticked. Your local economy will be reset to defaults.</string>
   <string name="account_delete_cancel">Cancel</string>
   <string name="account_delete_confirm">Delete</string>
   <string name="account_deleted_toast">Account deleted successfully</string>
@@ -916,8 +916,8 @@
   <string name="focus_away_end">End session</string>
   <string name="ink_convert_to_text">Convert to text</string>
   <string name="ink_convert_selection_to_text">Convert selection to text</string>
-  <string name="ink_model_downloading">Downloading offline handwriting model…</string>
-  <string name="ink_model_unavailable">Handwriting model unavailable — keeping ink as-is</string>
+  <string name="ink_model_downloading">Downloading offline handwriting AI engine…</string>
+  <string name="ink_model_unavailable">Handwriting AI engine unavailable — keeping ink as-is</string>
   <string name="ink_export_png">Export PNG</string>
   <string name="ink_export_png_done">Page saved to Pictures</string>
   <string name="ink_export_png_failed">Could not export page</string>
@@ -938,7 +938,7 @@
   <string name="friends_title">Friends</string>
   <string name="friends_add_cta">Add friend · Compare · Compete</string>
   <string name="friends_add_title">Add a friend</string>
-  <string name="friends_invite_input_label">Invite code or UID</string>
+  <string name="friends_invite_input_label">Invite code or account ID</string>
   <string name="friends_paste">Paste</string>
   <string name="friends_send_request">Send request</string>
   <string name="friends_pending_chip">Pending sync: %1$d</string>
@@ -1042,12 +1042,12 @@
   <!-- P0 Stabilization (v3.3.0.5) -->
   <string name="settings_app_language_label">App language</string>
   <string name="lang_migration_title">Choose your app language</string>
-  <string name="lang_migration_body">Your exam content is available in both languages. Choose your app and AI response language:</string>
+  <string name="lang_migration_body">Language is what you read in. Exam is what you\'re studying for. They don\'t have to match.</string>
   <string name="ai_tier_cheap">Light</string>
   <string name="ai_tier_fast">Fast</string>
   <string name="ai_tier_efficient">Balanced</string>
   <string name="ai_tier_capable">Best quality</string>
-  <string name="ai_connection_error_plain">AI couldn\'t reach the model — check your provider key or try again in a minute.</string>
+  <string name="ai_connection_error_plain">AI couldn\'t reach the AI engine — check your provider key or try again in a minute.</string>
   <string name="diag_show_more">Show more</string>
   <string name="diag_show_less">Show less</string>
   <string name="diag_app_check_guidance">Sync permission denied. Most common cause: Firebase App Check is enforced but the app is not registered for App Check. Fix: Console → App Check → register this app, then either turn enforcement OFF or set up App Check init (deferred to a later patch).</string>
@@ -1058,4 +1058,12 @@
   <!-- Client security + App Check SDK (v3.3.0.7.2) -->
   <string name="byok_encrypted_storage_unavailable">Encrypted storage unavailable — key not saved</string>
   <string name="byok_legacy_plaintext_warning">Legacy unencrypted BYOK key detected — will retry migration on next open</string>
+  <!-- Sync architecture + quick UX wins (v3.3.0.7.3) -->
+  <string name="settings_exam_label_short">Exam</string>
+  <string name="settings_exam_language_independent_note">Language is what you read in. Exam is what you\'re studying for. They don\'t have to match.</string>
+  <string name="update_later">Later</string>
+  <string name="update_download_install">Download</string>
+  <string name="byok_retry_migration">Retry migration</string>
+  <string name="byok_migration_succeeded">Legacy key migrated to encrypted storage</string>
+  <string name="byok_migration_failed">Migration failed — encrypted storage unavailable</string>
 </resources>
