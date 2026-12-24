@@ -584,6 +584,8 @@ fun FocusHomeScreen(
         config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE ||
             app.omkar.lockedin.nativeui.ui.shell.WorkspaceLayoutPolicy
                 .shouldUseLandscapeCommandCenter(screenWidthDp, screenHeightDp)
+    val useSplitView = ZenLandscapePolicy.shouldUseSplitView(screenWidthDp)
+    val effectiveReducedMotion = reducedMotion || ZenLandscapePolicy.shouldReduceEffectsInLandscape(isLandscape)
     val activity = remember(context) { context as? android.app.Activity }
     var zenLandscapeEnabled by remember {
         mutableStateOf(ZenLandscapePolicy.isEnabled(context))
@@ -592,11 +594,11 @@ fun FocusHomeScreen(
         activity?.requestedOrientation = ZenLandscapePolicy.requestedOrientationFor(zenLandscapeEnabled)
     }
 
-    if (isLandscape) {
+    if (isLandscape && useSplitView) {
         Box(modifier = modifier.fillMaxSize()) {
             LandscapeDashboard(
                 uiState = uiState,
-                reducedMotion = reducedMotion,
+                reducedMotion = effectiveReducedMotion,
                 microGoal = microGoal,
                 today = today,
                 onOpenMission = onOpenMission,

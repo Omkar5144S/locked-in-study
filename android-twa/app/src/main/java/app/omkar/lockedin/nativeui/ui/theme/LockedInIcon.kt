@@ -2,6 +2,7 @@ package app.omkar.lockedin.nativeui.ui.theme
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Book
@@ -11,6 +12,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MenuBook
@@ -60,7 +62,9 @@ enum class IconKey {
     FORMULA_BOOK,
     BODY,
     GUILDS,
-    FRIENDS
+    FRIENDS,
+    ADD,
+    HEADPHONES
 }
 
 fun IconKey.toImageVector(): ImageVector = when (this) {
@@ -87,6 +91,8 @@ fun IconKey.toImageVector(): ImageVector = when (this) {
     IconKey.BODY -> Icons.Rounded.Favorite
     IconKey.GUILDS -> Icons.Rounded.Groups
     IconKey.FRIENDS -> Icons.Rounded.Person
+    IconKey.ADD -> Icons.Rounded.Add
+    IconKey.HEADPHONES -> Icons.Rounded.Headphones
 }
 
 @Composable

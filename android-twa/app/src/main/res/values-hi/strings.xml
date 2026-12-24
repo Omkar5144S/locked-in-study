@@ -1028,4 +1028,9 @@
   <string name="byok_retry_migration">माइग्रेशन फिर कोशिश करें</string>
   <string name="byok_migration_succeeded">पुरानी कुंजी एन्क्रिप्टेड स्टोरेज में माइग्रेट हो गई</string>
   <string name="byok_migration_failed">माइग्रेशन विफल — एन्क्रिप्टेड स्टोरेज उपलब्ध नहीं</string>
+  <!-- App shortcuts (v3.3.0.8.1 G0b-6) -->
+  <string name="shortcut_quick_capture_short">त्वरित कैप्चर</string>
+  <string name="shortcut_quick_capture_long">संदेह या कार्य त्वरित कैप्चर करें</string>
+  <string name="shortcut_start_focus_short">फ़ोकस शुरू करें</string>
+  <string name="shortcut_start_focus_long">फ़ोकस सत्र शुरू करें</string>
 </resources>

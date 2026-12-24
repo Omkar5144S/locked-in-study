@@ -309,6 +309,14 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(loadInitialState())
     val uiState: StateFlow<FocusUiState> = _uiState.asStateFlow()
 
+    /** v3.3.0.8.1 G0b-2: non-null when a session just ended and awaits Micro-Retro rating or skip. */
+    private val _pendingMicroRetroSessionId = MutableStateFlow<String?>(null)
+    val pendingMicroRetroSessionId: StateFlow<String?> = _pendingMicroRetroSessionId.asStateFlow()
+
+    fun dismissMicroRetro() {
+        _pendingMicroRetroSessionId.value = null
+    }
+
     // Milestone E H2: cached BYOK key availability so FocusHomeScreen has no 1-frame LaunchedEffect lag.
     private val _hasByokKey = MutableStateFlow(false)
     val hasByokKey: StateFlow<Boolean> = _hasByokKey.asStateFlow()
@@ -1578,6 +1586,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         if (minutes <= 0) return
         val state = _uiState.value
         val appCtx = getApplication<Application>()
+        _pendingMicroRetroSessionId.value = "sess_${System.currentTimeMillis()}"
         viewModelScope.launch(Dispatchers.IO) {
             val (newTodayMins, streak) = StudyHistoryStore.recordSession(
                 ctx = appCtx,

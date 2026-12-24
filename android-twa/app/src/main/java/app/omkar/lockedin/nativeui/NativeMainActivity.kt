@@ -194,6 +194,7 @@ class NativeMainActivity : ComponentActivity() {
     private var pendingShareImageUri by mutableStateOf<String?>(null)
     private var pendingSharePdfUri by mutableStateOf<String?>(null)
     private var pendingPyqSubTabTrigger by mutableIntStateOf(0)
+    private var pendingQuickCaptureTrigger by mutableIntStateOf(0)
 
     private var pendingMediaAction: (() -> Unit)? = null
     private val mediaPermissionLauncher = registerForActivityResult(
@@ -254,6 +255,7 @@ class NativeMainActivity : ComponentActivity() {
             )
             pendingRouteFromIntent = LockedInDestination.Study.route
         }
+        handleDeepLink(intent)
         handleIncomingShare(intent)
 
         val prefs = getSharedPreferences(FocusViewModel.PREFS_NAME, Context.MODE_PRIVATE)
@@ -301,6 +303,79 @@ class NativeMainActivity : ComponentActivity() {
                 var focusAiInputTrigger by remember { mutableIntStateOf(0) }
                 var showCommandPalette by rememberSaveable { mutableStateOf(false) }
                 var showCaptureSheet by rememberSaveable { mutableStateOf(false) }
+                LaunchedEffect(pendingQuickCaptureTrigger) {
+                    if (pendingQuickCaptureTrigger > 0) showCaptureSheet = true
+                }
+                // v3.3.0.8.1 G0b-1: First-launch 5-slide onboarding gate before Today.
+                val onboardingFlagStore = remember {
+                    app.omkar.lockedin.nativeui.ui.onboarding.OnboardingFlagStore(
+                        app.omkar.lockedin.nativeui.ui.onboarding.SharedPreferencesOnboardingFlagBackend(
+                            this@NativeMainActivity.getSharedPreferences(
+                                app.omkar.lockedin.nativeui.ui.onboarding.OnboardingFlagStore.PREFS_NAME,
+                                Context.MODE_PRIVATE
+                            )
+                        )
+                    )
+                }
+                val onboardingController = remember {
+                    app.omkar.lockedin.nativeui.ui.onboarding.OnboardingController(onboardingFlagStore)
+                }
+                var showOnboardingPager by rememberSaveable {
+                    mutableStateOf(!onboardingFlagStore.isCompleted())
+                }
+                // v3.3.0.8.1 G0b-2: Post-session Micro-Retro overlay controller.
+                val pendingMicroRetroSessionId by focusViewModel.pendingMicroRetroSessionId.collectAsStateWithLifecycle()
+                val microRetroController = remember {
+                    app.omkar.lockedin.nativeui.focus.MicroRetroController { path, fields ->
+                        runCatching {
+                            val parts = path.split("/")
+                            if (parts.size >= 4) {
+                                com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                                    .document(path)
+                                    .set(fields)
+                            }
+                        }
+                    }
+                }
+                if (showOnboardingPager) {
+                    app.omkar.lockedin.nativeui.ui.onboarding.OnboardingPagerScreen(
+                        controller = onboardingController,
+                        onDone = { showOnboardingPager = false },
+                        onStartFirstSession = {
+                            showOnboardingPager = false
+                            currentDestination = LockedInDestination.Focus
+                        }
+                    )
+                    return@LockedInTheme
+                }
+                if (pendingMicroRetroSessionId != null) {
+                    val retroSessionId = pendingMicroRetroSessionId.orEmpty()
+                    if (microRetroController.shouldShowFor(retroSessionId)) {
+                        androidx.compose.material3.Surface(
+                            modifier = Modifier.fillMaxSize(),
+                            color = MaterialTheme.colorScheme.background.copy(alpha = 0.96f)
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxSize().padding(24.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                app.omkar.lockedin.nativeui.focus.PostSessionMicroRetroCard(
+                                    onSubmit = { rating, note ->
+                                        val uid = runCatching {
+                                            com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+                                        }.getOrNull().orEmpty().ifBlank { "local" }
+                                        microRetroController.submit(uid, retroSessionId, rating, note)
+                                        focusViewModel.dismissMicroRetro()
+                                    },
+                                    onSkip = {
+                                        microRetroController.skip(retroSessionId)
+                                        focusViewModel.dismissMicroRetro()
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
                 // R2: Mastery Loop full-screen overlays (capture + review hub).
                 var showMasteryCapture by rememberSaveable { mutableStateOf(false) }
                 var showMasteryReview by rememberSaveable { mutableStateOf(false) }
@@ -2151,7 +2226,26 @@ class NativeMainActivity : ComponentActivity() {
                 intent.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DOUBT_APP).orEmpty()
             )
         }
+        handleDeepLink(intent)
         handleIncomingShare(intent)
+    }
+
+    /** v3.3.0.8.1 G0b-4: Handle widget/notification/shortcut deep links on cold start and onNewIntent. */
+    private fun handleDeepLink(intent: Intent?) {
+        val uri = intent?.dataString?.trim().orEmpty()
+        if (uri.isEmpty()) return
+        when {
+            uri.startsWith(app.omkar.lockedin.nativeui.focus.FocusWidgetStateResolver.DEEP_LINK_ACTIVE_SESSION, ignoreCase = true) ||
+                (uri.startsWith("lockedin://focus", ignoreCase = true) && uri.contains("action=resume", ignoreCase = true)) -> {
+                pendingRouteFromIntent = LockedInDestination.Focus.route
+            }
+            uri.startsWith(app.omkar.lockedin.nativeui.focus.FocusWidgetStateResolver.DEEP_LINK_QUICK_CAPTURE, ignoreCase = true) -> {
+                pendingQuickCaptureTrigger++
+            }
+            uri.startsWith(app.omkar.lockedin.nativeui.focus.FocusWidgetStateResolver.DEEP_LINK_TODAY, ignoreCase = true) -> {
+                pendingRouteFromIntent = LockedInDestination.Focus.route
+            }
+        }
     }
 
     /** S2: Route incoming ACTION_SEND / ACTION_SEND_MULTIPLE intents from WhatsApp or any app. */

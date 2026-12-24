@@ -333,8 +333,8 @@ fun LockedInNavBar(
                 },
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Add,
+            app.omkar.lockedin.nativeui.ui.theme.LockedInIcon(
+                icon = app.omkar.lockedin.nativeui.ui.theme.IconKey.ADD,
                 contentDescription = stringResource(R.string.today_capture),
                 tint = palette.textPrimary
             )
@@ -489,11 +489,11 @@ fun LockedInLandscapeRail(
                     .padding(horizontal = 5.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.LocalFireDepartment,
+                app.omkar.lockedin.nativeui.ui.theme.LockedInIcon(
+                    icon = app.omkar.lockedin.nativeui.ui.theme.IconKey.STREAK,
                     contentDescription = stringResource(R.string.cd_streak_coins, streakDays, coins),
                     tint = AmberStreak,
-                    modifier = Modifier.size(11.dp)
+                    size = 11.dp
                 )
                 app.omkar.lockedin.nativeui.ui.theme.AnimatedCounter(
                     value = streakDays,
@@ -628,11 +628,11 @@ fun LockedInLandscapeRail(
                     positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
                     state = rememberTooltipState()
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Headphones,
+                    app.omkar.lockedin.nativeui.ui.theme.LockedInIcon(
+                        icon = app.omkar.lockedin.nativeui.ui.theme.IconKey.HEADPHONES,
                         contentDescription = stringResource(R.string.cd_soundscapes),
                         tint = if (isSoundscapePlaying) EmeraldFocus else TextMuted,
-                        modifier = Modifier.size(17.dp)
+                        size = 17.dp
                     )
                 }
             }
@@ -648,11 +648,11 @@ fun LockedInLandscapeRail(
                     positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
                     state = rememberTooltipState()
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Settings,
+                    app.omkar.lockedin.nativeui.ui.theme.LockedInIcon(
+                        icon = app.omkar.lockedin.nativeui.ui.theme.IconKey.SETTINGS,
                         contentDescription = stringResource(R.string.cd_settings),
                         tint = TextMuted,
-                        modifier = Modifier.size(17.dp)
+                        size = 17.dp
                     )
                 }
             }
