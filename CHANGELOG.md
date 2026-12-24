@@ -1,3 +1,20 @@
+## [3.3.0.7.3] — 2026-12-25 (versionCode 317) — Sync architecture + quick UX wins
+
+### Sync Architecture (Audit #2 + Case B)
+- **Deduplicated sync engines (`AccountSyncManager.kt`, `FirestoreSyncManager.kt`)**: Disabled `AccountSyncManager` 45s REST polling when `FirestoreSyncManager` is active and healthy. Retained `AccountSyncManager` strictly as a fallback after 3 consecutive `FirestoreSyncManager` failures.
+- **Per-collection delta filter (`FirestoreSyncManager.kt`)**: Added `FirestoreDeltaFilter` and per-collection `col_last_sync_*` SharedPreferences cursors. First sync pulls all docs (`0`); steady-state queries `updatedAtMs > lastSyncedAtMs`. Cursors clear on sign-out and bypass on `forceRedownloadFromCloud`.
+- **Batch deck read (`FirestoreSyncManager.kt`)**: Replaced N+1 per-deck `.document(safeId).get()` in `pushPayloadBatched` with a single collection query when deck records are present (0 reads when no decks change; 1 query for 1..N decks).
+- **Case B fixes**: `downloadAllCollections` now derives `updatedAtMs` from the downloaded cloud payload (not `System.currentTimeMillis()`). Removed the dead `MERGE_STREAK` branch from `FirestoreConflictEngine.resolveRecord` / `FirestoreSyncManager.syncNow` (`streak_state` is not in `firestore.rules` `/users` allowlist and streak lives in `focusPrefs`); kept pure `mergeStreakRecord` helper.
+
+### Quick UX Wins & Diagnostics (#10, #13, #17)
+- **Language copy (`values/strings.xml`, `values-hi/strings.xml`)**: Updated `lang_migration_body` and added `settings_exam_label_short` + `settings_exam_language_independent_note` ("Language is what you read in. Exam is what you're studying for. They don't have to match." in EN + HI).
+- **Dev-terms cleanup (`values/strings.xml`, `values-hi/strings.xml`)**: Replaced user-facing `Firestore`, `Firebase profile`, `API Key`, `model`, `JSON`, `UID`, `cache`, and `token` references with plain student-facing copy while leaving `DiagnosticsDialog` technical guidance, `Sensei`, and `Arluna` intact.
+- **App Updates dialog (`UpdateAvailabilityLogic.kt`, `UpdateAvailabilityStore.kt`, `SettingsHub.kt`)**: Fixed `isNewer` to support 4- and 5-segment patch versions (`3.3.0.7.3 > 3.3.0.7.2`), added `resolveDownloadAction` covering all 3 Download cases (direct download, permission-gated, `apkUrl` null fallback), and added 24h `Later` snooze suppression.
+- **Diagnostics & auth cleanup (`PresenceAuth.java`, `ByokVault.kt`, `SettingsHub.kt`)**: Removed duplicate `e.contains("token_expired")` and unreachable `e.contains("USER_DISABLED")` branches. Added `ByokVault.retryLegacyMigration(context)` and surfaced `hasUnencryptedLegacyKey(context)` + `Retry migration` button in `DiagnosticsDialog`.
+
+### Tests
+- Added `DeltaFilterTest`, `DedupeSyncTest`, `BatchDeckReadTest`, `LanguageCopyTest`, `DevTermsSweepTest`, `UpdateDialogVerifyTest`, `PresenceAuthDeadBranchTest`, and `ByokVaultLegacyRetryTest`.
+
 ## [3.3.0.7.2] — 2026-12-25 (versionCode 315) — Client security + App Check SDK
 
 ### Security & Prep

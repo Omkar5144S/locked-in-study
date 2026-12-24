@@ -1,5 +1,15 @@
 [
   {
+    "versionCode": 317,
+    "versionName": "3.3.0.7.3",
+    "date": "2026-12-25",
+    "highlights": [
+      "Deduplicated sync engines (AccountSyncManager is now 3-failure fallback only), added per-collection delta filtering, and eliminated N+1 deck reads",
+      "Fixed Case B cloud updatedAtMs conflict skew and removed dead MERGE_STREAK branch",
+      "Decoupled exam/language copy, cleaned dev terms in user-facing strings, added 3-case Download + 24h Later snooze in App Updates, and surfaced ByokVault legacy migration retry in Diagnostics"
+    ]
+  },
+  {
     "versionCode": 315,
     "versionName": "3.3.0.7.2",
     "date": "2026-12-25",
