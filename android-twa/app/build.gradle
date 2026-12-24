@@ -212,6 +212,8 @@ dependencies {
     implementation 'com.google.firebase:firebase-auth-ktx'
     implementation 'com.google.firebase:firebase-firestore-ktx'
     implementation 'com.google.firebase:firebase-functions-ktx'
+    implementation 'com.google.firebase:firebase-appcheck-playintegrity'
+    implementation 'com.google.firebase:firebase-appcheck-debug'
 
     debugImplementation 'androidx.compose.ui:ui-tooling'
     debugImplementation 'com.squareup.leakcanary:leakcanary-android:2.14'

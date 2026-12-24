@@ -25,6 +25,8 @@ public class Application extends android.app.Application {
   @Override
   public void onCreate() {
       super.onCreate();
+      // Install App Check provider immediately at app startup before Firebase Auth/Firestore/Functions calls.
+      AppCheckInitializer.install(this, BuildConfig.DEBUG);
       // CrashLogger, Crashlytics, StorageMigrator, and ColdStartCache are now initialized
       // via androidx.startup Initializers with explicit ordering (Milestone L5).
       app.omkar.lockedin.nativeui.data.OfflineStateManager.INSTANCE.start(this);
