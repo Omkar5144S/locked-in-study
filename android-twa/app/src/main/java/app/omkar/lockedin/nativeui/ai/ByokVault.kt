@@ -2,9 +2,15 @@ package app.omkar.lockedin.nativeui.ai
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import androidx.core.content.edit
+
+class ByokEncryptionUnavailableException(
+    message: String = "Encrypted storage unavailable — key not saved",
+    cause: Throwable? = null
+) : IllegalStateException(message, cause)
 
 enum class AiProvider(
     val id: String,
@@ -69,8 +75,9 @@ data class ByokConfig(
 }
 
 object ByokVault {
+    private const val TAG = "ByokVault"
     private const val ENCRYPTED_PREFS_NAME = "lockedin_byok_encrypted_vault"
-    private const val FALLBACK_PREFS_NAME = "lockedin_byok_fallback_vault"
+    internal const val FALLBACK_PREFS_NAME = "lockedin_byok_fallback_vault"
     private const val KEY_ACTIVE_PROVIDER = "active_provider"
     private const val KEY_API_PREFIX = "api_key_"
     private const val KEY_MODEL_PREFIX = "model_"
@@ -82,40 +89,129 @@ object ByokVault {
     @Volatile
     private var encryptedBacking: Boolean = true
 
-    private fun prefs(context: Context): SharedPreferences {
+    @Volatile
+    private var legacyPlaintextDetected: Boolean = false
+
+    @Volatile
+    internal var encryptedPrefsFactory: (Context) -> SharedPreferences = { appCtx ->
+        val masterKey = MasterKey.Builder(appCtx)
+            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+            .build()
+        EncryptedSharedPreferences.create(
+            appCtx,
+            ENCRYPTED_PREFS_NAME,
+            masterKey,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+    }
+
+    @Volatile
+    internal var fallbackPrefsFactory: (Context) -> SharedPreferences = { appCtx ->
+        appCtx.getSharedPreferences(FALLBACK_PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
+    internal fun resetForTest() {
+        cachedPrefs = null
+        encryptedBacking = true
+        legacyPlaintextDetected = false
+    }
+
+    fun isLegacyPlaintextPresent(): Boolean = legacyPlaintextDetected
+
+    fun hasUnencryptedLegacyKey(context: Context): Boolean {
+        if (legacyPlaintextDetected) return true
+        val fallback = runCatching { fallbackPrefsFactory(context.applicationContext) }.getOrNull()
+            ?: return false
+        return fallback.all.keys.any { it.startsWith(KEY_API_PREFIX) }
+    }
+
+    private fun migrateLegacyFallbackIfPresent(appCtx: Context, encrypted: SharedPreferences) {
+        val fallback = try {
+            fallbackPrefsFactory(appCtx)
+        } catch (_: Exception) {
+            return
+        }
+        val legacyEntries = try {
+            fallback.all
+        } catch (_: Exception) {
+            return
+        }
+        if (legacyEntries.isEmpty()) {
+            legacyPlaintextDetected = false
+            return
+        }
+        try {
+            val editor = encrypted.edit()
+            for ((k, v) in legacyEntries) {
+                if (v is String) {
+                    editor.putString(k, v)
+                }
+            }
+            val committed = editor.commit()
+            if (!committed) {
+                legacyPlaintextDetected = true
+                encryptedBacking = false
+                Log.w(TAG, "Legacy BYOK migration commit returned false; keeping plaintext fallback")
+                return
+            }
+            fallback.edit().clear().commit()
+            legacyPlaintextDetected = false
+            encryptedBacking = true
+        } catch (e: Exception) {
+            legacyPlaintextDetected = true
+            encryptedBacking = false
+            Log.w(TAG, "Legacy BYOK migration failed; keeping plaintext fallback", e)
+        }
+    }
+
+    private fun encryptedPrefs(context: Context): SharedPreferences {
         cachedPrefs?.let { return it }
         synchronized(this) {
             cachedPrefs?.let { return it }
             val appCtx = context.applicationContext
             val created = try {
-                val masterKey = MasterKey.Builder(appCtx)
-                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                    .build()
-                encryptedBacking = true
-                EncryptedSharedPreferences.create(
-                    appCtx,
-                    ENCRYPTED_PREFS_NAME,
-                    masterKey,
-                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-                )
-            } catch (_: Exception) {
+                encryptedPrefsFactory(appCtx)
+            } catch (e: Exception) {
                 encryptedBacking = false
-                appCtx.getSharedPreferences(FALLBACK_PREFS_NAME, Context.MODE_PRIVATE)
+                val hasLegacy = runCatching { fallbackPrefsFactory(appCtx).all.isNotEmpty() }.getOrDefault(false)
+                if (hasLegacy) {
+                    legacyPlaintextDetected = true
+                }
+                Log.w(TAG, "EncryptedSharedPreferences unavailable", e)
+                throw ByokEncryptionUnavailableException(cause = e)
             }
+            encryptedBacking = true
+            migrateLegacyFallbackIfPresent(appCtx, created)
             cachedPrefs = created
             return created
         }
     }
 
+    private fun readablePrefs(context: Context): SharedPreferences? {
+        return try {
+            encryptedPrefs(context)
+        } catch (_: ByokEncryptionUnavailableException) {
+            val appCtx = context.applicationContext
+            val fallback = runCatching { fallbackPrefsFactory(appCtx) }.getOrNull()
+            if (fallback != null && fallback.all.isNotEmpty()) {
+                legacyPlaintextDetected = true
+                encryptedBacking = false
+                fallback
+            } else {
+                null
+            }
+        }
+    }
+
     fun getConfig(context: Context): ByokConfig {
-        val p = prefs(context)
+        val p = readablePrefs(context) ?: return ByokConfig(isEncrypted = false)
         val provider = AiProvider.fromId(p.getString(KEY_ACTIVE_PROVIDER, AiProvider.GEMINI.id))
         return getConfigForProvider(context, provider)
     }
 
     fun getConfigForProvider(context: Context, provider: AiProvider): ByokConfig {
-        val p = prefs(context)
+        val p = readablePrefs(context) ?: return ByokConfig(provider = provider, isEncrypted = false)
         val key = p.getString("$KEY_API_PREFIX${provider.id}", "")?.trim() ?: ""
         val model = p.getString("$KEY_MODEL_PREFIX${provider.id}", provider.defaultModel)
             ?.trim()
@@ -127,10 +223,11 @@ object ByokVault {
             apiKey = key,
             model = model,
             baseUrl = baseUrl,
-            isEncrypted = encryptedBacking
+            isEncrypted = encryptedBacking && !legacyPlaintextDetected
         )
     }
 
+    @Throws(ByokEncryptionUnavailableException::class)
     fun saveConfig(
         context: Context,
         provider: AiProvider,
@@ -141,10 +238,20 @@ object ByokVault {
         val cleanKey = apiKey.trim()
         val cleanModel = model.trim().ifBlank { provider.defaultModel }
         val cleanBaseUrl = baseUrl.trim().trimEnd('/')
-        prefs(context).edit { putString(KEY_ACTIVE_PROVIDER, provider.id); putString("$KEY_API_PREFIX${provider.id}", cleanKey); putString("$KEY_MODEL_PREFIX${provider.id}", cleanModel); putString("$KEY_BASE_URL_PREFIX${provider.id}", cleanBaseUrl) }
+        encryptedPrefs(context).edit {
+            putString(KEY_ACTIVE_PROVIDER, provider.id)
+            putString("$KEY_API_PREFIX${provider.id}", cleanKey)
+            putString("$KEY_MODEL_PREFIX${provider.id}", cleanModel)
+            putString("$KEY_BASE_URL_PREFIX${provider.id}", cleanBaseUrl)
+        }
     }
 
     fun clearKey(context: Context, provider: AiProvider) {
-        prefs(context).edit { remove("$KEY_API_PREFIX${provider.id}") }
+        val enc = runCatching { encryptedPrefs(context) }.getOrNull()
+        enc?.edit { remove("$KEY_API_PREFIX${provider.id}") }
+        val fallback = runCatching { fallbackPrefsFactory(context.applicationContext) }.getOrNull()
+        if (fallback != null && fallback.contains("$KEY_API_PREFIX${provider.id}")) {
+            fallback.edit { remove("$KEY_API_PREFIX${provider.id}") }
+        }
     }
 }

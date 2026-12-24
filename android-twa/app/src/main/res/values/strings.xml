@@ -1055,4 +1055,7 @@
   <string name="diag_checking_collections">Checking collections…</string>
   <!-- Security & cost hotfix (v3.3.0.7.1) -->
   <string name="guild_join_requires_invite">Guild join requires an invite.</string>
+  <!-- Client security + App Check SDK (v3.3.0.7.2) -->
+  <string name="byok_encrypted_storage_unavailable">Encrypted storage unavailable — key not saved</string>
+  <string name="byok_legacy_plaintext_warning">Legacy unencrypted BYOK key detected — will retry migration on next open</string>
 </resources>

@@ -1046,10 +1046,15 @@ fun NativeSettingsSheet(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
                         onClick = {
-                            ByokVault.saveConfig(context, selectedProvider, apiKeyInput, modelInput, baseUrlInput)
-                            keyTestOk = true
-                            keyTestStatus = context.getString(R.string.settings_byok_saved)
-                            onByokSaved()
+                            try {
+                                ByokVault.saveConfig(context, selectedProvider, apiKeyInput, modelInput, baseUrlInput)
+                                keyTestOk = true
+                                keyTestStatus = context.getString(R.string.settings_byok_saved)
+                                onByokSaved()
+                            } catch (_: app.omkar.lockedin.nativeui.ai.ByokEncryptionUnavailableException) {
+                                keyTestOk = false
+                                keyTestStatus = context.getString(R.string.byok_encrypted_storage_unavailable)
+                            }
                         },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(Dimens.radiusSm),
@@ -1064,8 +1069,15 @@ fun NativeSettingsSheet(
                             isTestingKey = true
                             keyTestStatus = context.getString(R.string.settings_byok_testing)
                             keyTestOk = null
-                            ByokVault.saveConfig(context, selectedProvider, apiKeyInput, modelInput, baseUrlInput)
-                            onByokSaved()
+                            try {
+                                ByokVault.saveConfig(context, selectedProvider, apiKeyInput, modelInput, baseUrlInput)
+                                onByokSaved()
+                            } catch (_: app.omkar.lockedin.nativeui.ai.ByokEncryptionUnavailableException) {
+                                isTestingKey = false
+                                keyTestOk = false
+                                keyTestStatus = context.getString(R.string.byok_encrypted_storage_unavailable)
+                                return@OutlinedButton
+                            }
                             scope.launch {
                                 val res = AiRestClient.testKey(selectedProvider, apiKeyInput, modelInput, baseUrlInput)
                                 isTestingKey = false
@@ -1270,16 +1282,20 @@ fun NativeSettingsSheet(
                     if (app.omkar.lockedin.BuildConfig.DEBUG) {
                         OutlinedButton(
                             onClick = {
-                                val current = ByokVault.getConfig(context)
-                                ByokVault.saveConfig(
-                                    context = context,
-                                    provider = AiProvider.GEMINI,
-                                    apiKey = current.apiKey,
-                                    model = "gemini-4-hydrogen",
-                                    baseUrl = current.baseUrl
-                                )
-                                onByokSaved()
-                                Toast.makeText(context, "Diagnostic model set: gemini-4-hydrogen", Toast.LENGTH_SHORT).show()
+                                try {
+                                    val current = ByokVault.getConfig(context)
+                                    ByokVault.saveConfig(
+                                        context = context,
+                                        provider = AiProvider.GEMINI,
+                                        apiKey = current.apiKey,
+                                        model = "gemini-4-hydrogen",
+                                        baseUrl = current.baseUrl
+                                    )
+                                    onByokSaved()
+                                    Toast.makeText(context, "Diagnostic model set: gemini-4-hydrogen", Toast.LENGTH_SHORT).show()
+                                } catch (_: app.omkar.lockedin.nativeui.ai.ByokEncryptionUnavailableException) {
+                                    Toast.makeText(context, context.getString(R.string.byok_encrypted_storage_unavailable), Toast.LENGTH_SHORT).show()
+                                }
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
