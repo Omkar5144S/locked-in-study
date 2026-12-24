@@ -1,3 +1,11 @@
+## [3.3.0.8.1] — 2026-12-25 (versionCode 319) — Wire .8 components + screenshot fixes
+
+Wire .8 components (onboarding, Micro-Retro, LockedInIcon adoption, deep links) · Profile + Calendar screenshot fixes · systemic color audit · feeling polish
+
+- **G0b (`values-hi/strings.xml`, `NativeMainActivity.kt`, `FocusViewModel.kt`, `FocusHomeScreen.kt`, `LockedInIcon.kt`, `LockedInNavBar.kt`)**: Added 4 missing HI shortcut strings (`HindiLocalizationTest` green). Wired `OnboardingPagerScreen` first-launch gate before Today, `PostSessionMicroRetroCard` overlay on both timer completion and manual End paths, `lockedin://focus?action=resume` / `lockedin://capture` / `lockedin://today` deep links on both `onCreate` and `onNewIntent`, `ZenLandscapePolicy.shouldUseSplitView` + `shouldReduceEffectsInLandscape` in `FocusHomeScreen`, and `LockedInIcon` adoption in `LockedInNavBar` (`ADD`, `HEADPHONES` keys added, total 25).
+- **G1 (`values/strings.xml`, `values-hi/strings.xml`, `PremiumUiComponents.kt`, `ProfileSheet.kt`)**: Shortened `friends_add_cta` to `"Friends"` / `"दोस्त"`, replaced `"Drive token"`/`"Drive link"` sign-out copy with plain-language EN+HI copy, added 12dp breathing room above Profile action buttons, and updated `PremiumGradientButton` default colors from hardcoded indigo (`#4F46E5`/`#3E36B8`) to `LocalLockedInPalette.current.primary`.
+- **G2 (`CalendarSyncLogic.kt`)**: Added `dedupeEvents` by `(title.trim().lowercase(), startMs)` in `readUpcomingEvents` to eliminate duplicate device calendar entries across multiple synced accounts.
+
 ## [3.3.0.8] — 2026-12-25 (versionCode 318) — Main-phone ready + polish batch
 
 Main-phone ready: lock-screen timer · widget · lock-screen resume · quick capture · Post-Session Micro-Retro · model tier swap (Gemini 3.5 flash-lite / helium) · mascot polish · landscape fix · onboarding · LockedInIcon abstraction · delta-filter legacy-doc safety
