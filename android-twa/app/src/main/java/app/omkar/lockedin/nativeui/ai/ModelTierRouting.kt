@@ -37,16 +37,16 @@ object ModelTierConfig {
 
     private val matrix: Map<AiProvider, Map<ModelTier, TierModelSpec>> = mapOf(
         AiProvider.GEMINI to mapOf(
-            ModelTier.CHEAP to TierModelSpec("gemini-2.0-flash-lite", "v1beta", 256),
-            ModelTier.FAST to TierModelSpec("gemini-2.0-flash", "v1beta", 512),
-            ModelTier.EFFICIENT to TierModelSpec("gemini-2.5-flash", "v1beta", 1024),
-            ModelTier.CAPABLE to TierModelSpec("gemini-2.5-pro", "v1beta", 2048)
+            ModelTier.CHEAP to TierModelSpec("gemini-3.5-flash-lite", "v1beta", 256),
+            ModelTier.FAST to TierModelSpec("gemini-3.5-flash-lite", "v1beta", 512),
+            ModelTier.EFFICIENT to TierModelSpec("gemini-3.5-flash-lite", "v1beta", 1024),
+            ModelTier.CAPABLE to TierModelSpec("gemini-helium", "v1beta", 2048)
         ),
         AiProvider.OPENROUTER to mapOf(
-            ModelTier.CHEAP to TierModelSpec("google/gemini-2.0-flash-001", "v1", 256),
-            ModelTier.FAST to TierModelSpec("google/gemini-2.0-flash-001", "v1", 512),
-            ModelTier.EFFICIENT to TierModelSpec("anthropic/claude-sonnet-4.6", "v1", 1024),
-            ModelTier.CAPABLE to TierModelSpec("google/gemini-3.1-pro-preview", "v1", 2048)
+            ModelTier.CHEAP to TierModelSpec("google/gemini-3.5-flash-lite", "v1", 256),
+            ModelTier.FAST to TierModelSpec("google/gemini-3.5-flash-lite", "v1", 512),
+            ModelTier.EFFICIENT to TierModelSpec("google/gemini-3.5-flash-lite", "v1", 1024),
+            ModelTier.CAPABLE to TierModelSpec("google/gemini-helium", "v1", 2048)
         ),
         AiProvider.DEEPSEEK to mapOf(
             ModelTier.CHEAP to TierModelSpec("deepseek-chat", "v1", 256),
@@ -55,7 +55,7 @@ object ModelTierConfig {
             ModelTier.CAPABLE to TierModelSpec("deepseek-reasoner", "v1", 2048)
         ),
         AiProvider.OPENAI to mapOf(
-            ModelTier.CHEAP to TierModelSpec("gpt-4.1-mini", "v1", 256),
+            ModelTier.CHEAP to TierModelSpec("gpt-5.4-mini", "v1", 256),
             ModelTier.FAST to TierModelSpec("gpt-5.4-mini", "v1", 512),
             ModelTier.EFFICIENT to TierModelSpec("gpt-5.4-mini", "v1", 1024),
             ModelTier.CAPABLE to TierModelSpec("gpt-5.4", "v1", 2048)

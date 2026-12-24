@@ -12,7 +12,7 @@ const FREE_DAILY_QUOTA = 15;
 const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 1 minute
 const RATE_LIMIT_MAX_PER_WINDOW = 5;
 const MAX_PROMPT_CHARS = 4000;
-const GEMINI_MODEL = "gemini-2.0-flash-lite";
+const GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 function utcDayKey(nowMs) {
   const d = new Date(nowMs);
