@@ -666,13 +666,19 @@ object FirestoreSyncManager {
             }.onFailure { err ->
                 val now = System.currentTimeMillis()
                 val errCode = SyncDiagnostics.extractErrorCode(err)
-                val errMsg = err.message.orEmpty()
+                val failedCol = SyncDiagnostics.extractFailedCollection(err)
+                val errMsg = if (failedCol.isNotBlank() && !err.message.orEmpty().contains(failedCol)) {
+                    "[$failedCol] ${err.message.orEmpty()}"
+                } else {
+                    err.message.orEmpty()
+                }
                 val runResult = SyncRunResult(
                     attempted = 1,
                     succeeded = 0,
                     failed = 1,
                     lastErrorCode = errCode,
                     lastErrorMessage = errMsg,
+                    lastFailedCollection = failedCol,
                     finishedAtMs = now
                 )
                 SyncDiagnostics.record(ctx, runResult)
@@ -732,32 +738,65 @@ object FirestoreSyncManager {
         )
     }
 
+    suspend fun runPerCollectionDiagnostic(context: Context): List<CollectionDiagnosticResult> = withContext(Dispatchers.IO) {
+        val ctx = context.applicationContext
+        val uid = resolveSyncUid(FirebaseAuth.getInstance().currentUser?.uid, AccountMigrationManager.isGuestMode(ctx))
+            ?: return@withContext listOf(
+                CollectionDiagnosticResult("auth", "UNAUTHENTICATED", "Sign in required")
+            )
+        val db = firestoreOrNull()
+            ?: return@withContext listOf(
+                CollectionDiagnosticResult("firestore", "UNAVAILABLE", "Firestore instance unavailable")
+            )
+        val userRef = db.collection("users").document(uid)
+        FirestoreDocCodec.COLLECTIONS.map { collection ->
+            runCatching {
+                if (collection == FirestoreDocCodec.COLLECTION_PREFS) {
+                    val snap = awaitTask {
+                        userRef.collection(collection).document(FirestoreDocCodec.DOC_PREFS_SINGLETON).get()
+                    }
+                    CollectionDiagnosticResult(collection, "OK", if (snap.exists()) "1 doc" else "0 docs")
+                } else {
+                    val snap = awaitTask { userRef.collection(collection).limit(1).get() }
+                    CollectionDiagnosticResult(collection, "OK", "${snap.size()} sampled")
+                }
+            }.getOrElse { err ->
+                val code = SyncDiagnostics.extractErrorCode(err)
+                CollectionDiagnosticResult(collection, code, err.message.orEmpty().take(80))
+            }
+        }
+    }
+
     private suspend fun downloadAllCollections(db: FirebaseFirestore, uid: String): SyncPayload {
         val userRef = db.collection("users").document(uid)
         val dataMap = linkedMapOf<String, List<SyncEntityRecord>>()
         val prefsMap = linkedMapOf<String, Any?>()
 
         for (collection in FirestoreDocCodec.COLLECTIONS) {
-            if (collection == FirestoreDocCodec.COLLECTION_PREFS) {
-                val snap = awaitTask {
-                    userRef.collection(collection).document(FirestoreDocCodec.DOC_PREFS_SINGLETON).get()
+            try {
+                if (collection == FirestoreDocCodec.COLLECTION_PREFS) {
+                    val snap = awaitTask {
+                        userRef.collection(collection).document(FirestoreDocCodec.DOC_PREFS_SINGLETON).get()
+                    }
+                    snap.data?.forEach { (k, v) ->
+                        if (k != "updatedAtMs" && SyncSerializer.isPrefKeySyncable(k) && v != null) {
+                            prefsMap[k] = v
+                        }
+                    }
+                    continue
                 }
-                snap.data?.forEach { (k, v) ->
-                    if (k != "updatedAtMs" && SyncSerializer.isPrefKeySyncable(k) && v != null) {
-                        prefsMap[k] = v
+                val querySnap = awaitTask { userRef.collection(collection).get() }
+                if (!querySnap.isEmpty) {
+                    val bucket = FirestoreDocCodec.collectionToBucket(collection)
+                    val docs = querySnap.documents.mapNotNull { doc -> doc.data?.let { doc.id to it } }
+                    dataMap[bucket] = if (collection == FirestoreDocCodec.COLLECTION_DECKS) {
+                        FirestoreDocCodec.assembleRecords(docs)
+                    } else {
+                        docs.map { (docId, data) -> FirestoreDocCodec.mapToRecord(docId, data) }
                     }
                 }
-                continue
-            }
-            val querySnap = awaitTask { userRef.collection(collection).get() }
-            if (!querySnap.isEmpty) {
-                val bucket = FirestoreDocCodec.collectionToBucket(collection)
-                val docs = querySnap.documents.mapNotNull { doc -> doc.data?.let { doc.id to it } }
-                dataMap[bucket] = if (collection == FirestoreDocCodec.COLLECTION_DECKS) {
-                    FirestoreDocCodec.assembleRecords(docs)
-                } else {
-                    docs.map { (docId, data) -> FirestoreDocCodec.mapToRecord(docId, data) }
-                }
+            } catch (err: Throwable) {
+                throw CollectionSyncException(collection, err)
             }
         }
         return SyncPayload(
@@ -775,6 +814,7 @@ object FirestoreSyncManager {
         payload: SyncPayload,
         nowMs: Long
     ): Int {
+        require(uid.isNotBlank()) { "Auth uid must be non-null/non-blank before writing to Firestore." }
         data class WriteOp(
             val collection: String,
             val docId: String,

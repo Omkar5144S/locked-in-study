@@ -16,8 +16,20 @@ data class SyncRunResult(
     val failed: Int = 0,
     val lastErrorCode: String = "",
     val lastErrorMessage: String = "",
+    val lastFailedCollection: String = "",
     val finishedAtMs: Long = 0L
 )
+
+data class CollectionDiagnosticResult(
+    val collection: String,
+    val status: String,
+    val detail: String = ""
+)
+
+class CollectionSyncException(
+    val collection: String,
+    cause: Throwable
+) : RuntimeException("[$collection] ${cause.message.orEmpty()}", cause)
 
 object SyncDiagnostics {
 
@@ -27,10 +39,14 @@ object SyncDiagnostics {
     private const val KEY_FAILED = "last_failed"
     private const val KEY_ERROR_CODE = "last_error_code"
     private const val KEY_ERROR_MSG = "last_error_msg"
+    private const val KEY_FAILED_COLLECTION = "last_failed_collection"
     private const val KEY_FINISHED_AT = "last_finished_at"
 
     const val HINT_PERMISSION_DENIED =
-        "Likely App Check enforcement ON — check Firebase Console → App Check → Firestore"
+        "Sync permission denied — check Console → App Check"
+
+    const val HINT_PERMISSION_DENIED_DETAIL =
+        "Sync permission denied. Most common cause: Firebase App Check is enforced but the app is not registered for App Check. Fix: Console → App Check → register this app, then either turn enforcement OFF or set up App Check init (deferred to a later patch)."
 
     const val LOCAL_WRITE_DEBOUNCE_MS = 5_000L
     const val RECONNECT_DEBOUNCE_MS = 2_000L
@@ -71,6 +87,23 @@ object SyncDiagnostics {
         }
     }
 
+    fun extractFailedCollection(throwable: Throwable): String {
+        var cur: Throwable? = throwable
+        while (cur != null) {
+            if (cur is CollectionSyncException) return cur.collection
+            cur = cur.cause
+        }
+        val msg = throwable.message.orEmpty()
+        val match = Regex("""^\[([a-zA-Z0-9_]+)]""").find(msg)
+        return match?.groupValues?.getOrNull(1).orEmpty()
+    }
+
+    fun formatCollectionReport(results: List<CollectionDiagnosticResult>): String =
+        results.joinToString("\n") { r ->
+            if (r.detail.isBlank()) "${r.collection}: ${r.status}"
+            else "${r.collection}: ${r.status} (${r.detail.take(80)})"
+        }
+
     fun record(context: Context, result: SyncRunResult) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
             putInt(KEY_ATTEMPTED, result.attempted)
@@ -78,6 +111,7 @@ object SyncDiagnostics {
             putInt(KEY_FAILED, result.failed)
             putString(KEY_ERROR_CODE, result.lastErrorCode)
             putString(KEY_ERROR_MSG, result.lastErrorMessage.take(240))
+            putString(KEY_FAILED_COLLECTION, result.lastFailedCollection)
             putLong(KEY_FINISHED_AT, result.finishedAtMs)
         }
     }
@@ -90,6 +124,7 @@ object SyncDiagnostics {
             failed = p.getInt(KEY_FAILED, 0),
             lastErrorCode = p.getString(KEY_ERROR_CODE, "").orEmpty(),
             lastErrorMessage = p.getString(KEY_ERROR_MSG, "").orEmpty(),
+            lastFailedCollection = p.getString(KEY_FAILED_COLLECTION, "").orEmpty(),
             finishedAtMs = p.getLong(KEY_FINISHED_AT, 0L)
         )
     }

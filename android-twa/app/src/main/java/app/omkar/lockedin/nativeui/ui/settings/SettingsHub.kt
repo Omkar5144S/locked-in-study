@@ -1050,7 +1050,11 @@ private fun DiagnosticsDialog(onDismiss: () -> Unit) {
     val lastSyncTs = remember(syncDiag) { app.omkar.lockedin.nativeui.data.SyncDiagnostics.formatTimestamp(syncDiag.finishedAtMs) }
     val aiTierStatuses = remember { app.omkar.lockedin.nativeui.ai.AiDiagnostics.allStatuses() }
     val lastAiError = remember { app.omkar.lockedin.nativeui.ai.AiDiagnostics.lastTierError }
-    val summaryText = remember(appVersion, signingSha1, uid, email, projectId, syncDiag, pendingQueue, lastCrashDate, aiTierStatuses) {
+    var showPermissionHelp by remember { mutableStateOf(false) }
+    var isRunningCollectionCheck by remember { mutableStateOf(false) }
+    var collectionResults by remember { mutableStateOf<List<app.omkar.lockedin.nativeui.data.CollectionDiagnosticResult>>(emptyList()) }
+    val scope = rememberCoroutineScope()
+    val summaryText = remember(appVersion, signingSha1, uid, email, projectId, syncDiag, pendingQueue, lastCrashDate, aiTierStatuses, collectionResults) {
         buildString {
             appendLine("App: v$appVersion (${BuildConfig.VERSION_CODE})")
             appendLine("Signing SHA-1: $signingSha1")
@@ -1060,7 +1064,12 @@ private fun DiagnosticsDialog(onDismiss: () -> Unit) {
             appendLine("Last sync: $lastSyncTs")
             appendLine("Sync attempted/succeeded/failed: ${syncDiag.attempted}/${syncDiag.succeeded}/${syncDiag.failed}")
             if (syncDiag.lastErrorCode.isNotBlank()) {
-                appendLine("Last sync error: ${syncDiag.lastErrorCode} — ${syncDiag.lastErrorMessage}")
+                val colSuffix = if (syncDiag.lastFailedCollection.isNotBlank()) " [collection=${syncDiag.lastFailedCollection}]" else ""
+                appendLine("Last sync error: ${syncDiag.lastErrorCode}$colSuffix — ${syncDiag.lastErrorMessage}")
+            }
+            if (collectionResults.isNotEmpty()) {
+                appendLine("Per-collection sync diagnostic:")
+                appendLine(app.omkar.lockedin.nativeui.data.SyncDiagnostics.formatCollectionReport(collectionResults))
             }
             appendLine("Pending offline queue: $pendingQueue")
             if (aiTierStatuses.isNotEmpty()) {
@@ -1115,11 +1124,43 @@ private fun DiagnosticsDialog(onDismiss: () -> Unit) {
                     color = palette.textSecondary
                 )
                 if (syncDiag.lastErrorCode.isNotBlank()) {
+                    val colText = if (syncDiag.lastFailedCollection.isNotBlank()) " (${syncDiag.lastFailedCollection})" else ""
                     Text(
-                        text = "Last error: ${syncDiag.lastErrorCode} — ${app.omkar.lockedin.nativeui.data.SyncDiagnostics.hintForError(syncDiag.lastErrorCode, syncDiag.lastErrorMessage)}",
+                        text = "Last error: ${syncDiag.lastErrorCode}$colText — ${app.omkar.lockedin.nativeui.data.SyncDiagnostics.hintForError(syncDiag.lastErrorCode, syncDiag.lastErrorMessage)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.error
                     )
+                    if (syncDiag.lastErrorCode.contains("PERMISSION_DENIED", ignoreCase = true)) {
+                        Text(
+                            text = if (showPermissionHelp) stringResource(R.string.diag_show_less) else stringResource(R.string.diag_show_more),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.primaryBright,
+                            modifier = Modifier.clickable { showPermissionHelp = !showPermissionHelp }
+                        )
+                        if (showPermissionHelp) {
+                            Text(
+                                text = stringResource(R.string.diag_app_check_guidance),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textSecondary
+                            )
+                        }
+                    }
+                }
+                if (collectionResults.isNotEmpty()) {
+                    Text(
+                        text = "Per-collection sync:",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.textPrimary
+                    )
+                    collectionResults.forEach { r ->
+                        Text(
+                            text = "${r.collection}: ${r.status}" + if (r.detail.isNotBlank()) " (${r.detail})" else "",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (r.status == "OK") palette.success else palette.error
+                        )
+                    }
                 }
                 if (aiTierStatuses.isNotEmpty()) {
                     Text(
@@ -1153,6 +1194,22 @@ private fun DiagnosticsDialog(onDismiss: () -> Unit) {
                     )
                 }
                 Spacer(Modifier.height(4.dp))
+                OutlinedButton(
+                    onClick = {
+                        if (isRunningCollectionCheck) return@OutlinedButton
+                        isRunningCollectionCheck = true
+                        scope.launch {
+                            collectionResults = app.omkar.lockedin.nativeui.data.FirestoreSyncManager.runPerCollectionDiagnostic(context)
+                            isRunningCollectionCheck = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = if (isRunningCollectionCheck) stringResource(R.string.diag_checking_collections) else stringResource(R.string.diag_run_per_collection),
+                        maxLines = 1
+                    )
+                }
                 OutlinedButton(
                     onClick = {
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
