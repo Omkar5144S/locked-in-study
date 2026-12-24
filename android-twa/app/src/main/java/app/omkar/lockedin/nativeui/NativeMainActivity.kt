@@ -309,11 +309,8 @@ class NativeMainActivity : ComponentActivity() {
                 // v3.3.0.8.1 G0b-1: First-launch 5-slide onboarding gate before Today.
                 val onboardingFlagStore = remember {
                     app.omkar.lockedin.nativeui.ui.onboarding.OnboardingFlagStore(
-                        app.omkar.lockedin.nativeui.ui.onboarding.SharedPreferencesOnboardingFlagBackend(
-                            this@NativeMainActivity.getSharedPreferences(
-                                app.omkar.lockedin.nativeui.ui.onboarding.OnboardingFlagStore.PREFS_NAME,
-                                Context.MODE_PRIVATE
-                            )
+                        app.omkar.lockedin.nativeui.ui.onboarding.SharedPrefsOnboardingBackend(
+                            this@NativeMainActivity
                         )
                     )
                 }
@@ -326,16 +323,18 @@ class NativeMainActivity : ComponentActivity() {
                 // v3.3.0.8.1 G0b-2: Post-session Micro-Retro overlay controller.
                 val pendingMicroRetroSessionId by focusViewModel.pendingMicroRetroSessionId.collectAsStateWithLifecycle()
                 val microRetroController = remember {
-                    app.omkar.lockedin.nativeui.focus.MicroRetroController { path, fields ->
-                        runCatching {
-                            val parts = path.split("/")
-                            if (parts.size >= 4) {
-                                com.google.firebase.firestore.FirebaseFirestore.getInstance()
-                                    .document(path)
-                                    .set(fields)
+                    app.omkar.lockedin.nativeui.focus.MicroRetroController(
+                        writer = { path, fields ->
+                            runCatching {
+                                val parts = path.split("/")
+                                if (parts.size >= 4) {
+                                    com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                                        .document(path)
+                                        .set(fields)
+                                }
                             }
                         }
-                    }
+                    )
                 }
                 if (showOnboardingPager) {
                     app.omkar.lockedin.nativeui.ui.onboarding.OnboardingPagerScreen(
@@ -353,7 +352,7 @@ class NativeMainActivity : ComponentActivity() {
                     if (microRetroController.shouldShowFor(retroSessionId)) {
                         androidx.compose.material3.Surface(
                             modifier = Modifier.fillMaxSize(),
-                            color = MaterialTheme.colorScheme.background.copy(alpha = 0.96f)
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.background.copy(alpha = 0.96f)
                         ) {
                             Box(
                                 modifier = Modifier.fillMaxSize().padding(24.dp),
