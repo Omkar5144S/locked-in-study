@@ -259,6 +259,26 @@ class FirebaseRoomsRepository(context: Context) {
         fun parseHeartbeatValue(epochMillis: String, isoTimestamp: String): Long? =
             epochMillis.toLongOrNull() ?: parseIsoTimestampMs(isoTimestamp)
 
+        internal fun buildMemberUidsCommitBody(roomId: String, uid: String, add: Boolean): String {
+            val opKey = if (add) "appendMissingElements" else "removeAllFromArray"
+            val docPath = "projects/$PROJECT_ID/databases/(default)/documents/rooms/$roomId"
+            val valueObj = JSONObject().put("stringValue", uid)
+            val transform = JSONObject()
+                .put("document", docPath)
+                .put(
+                    "fieldTransforms",
+                    JSONArray().put(
+                        JSONObject()
+                            .put("fieldPath", "memberUids")
+                            .put(opKey, JSONObject().put("values", JSONArray().put(valueObj)))
+                    )
+                )
+            return JSONObject().put("writes", JSONArray().put(JSONObject().put("transform", transform))).toString()
+        }
+
+        internal fun canHitMemberUidsFastPath(memberUids: List<String>, uid: String): Boolean =
+            uid.isNotBlank() && memberUids.contains(uid)
+
         private fun parseIsoTimestampMs(iso: String): Long? {
             if (iso.isBlank()) return null
             return try { java.time.Instant.parse(iso).toEpochMilli() } catch (_: Exception) { null }
@@ -497,6 +517,7 @@ class FirebaseRoomsRepository(context: Context) {
             put("sector", str(cleanSubject))
             put("hostUid", str(uid))
             put("hostId", str(uid))
+            put("memberUids", strArrayVal(listOf(uid)))
             put("activeCount", intVal(1))
             put("participantCount", intVal(1))
             put("visibility", str(if (isPrivate) "private" else "public"))
@@ -569,6 +590,7 @@ class FirebaseRoomsRepository(context: Context) {
             put("sector", str(cleanGoal.take(40)))
             put("hostUid", str(uid))
             put("hostId", str(uid))
+            put("memberUids", strArrayVal(listOf(uid)))
             put("activeCount", intVal(1))
             put("participantCount", intVal(1))
             put("visibility", str(if (isPrivate) "private" else "public"))
@@ -1324,7 +1346,17 @@ class FirebaseRoomsRepository(context: Context) {
             put("updatedAt", tsVal(isoTimestampNow()))
         }
         val url = "$BASE_URL/rooms/${urlEncode(roomId)}/members/${urlEncode(uid)}"
-        return request("PATCH", url, JSONObject().put("fields", fields).toString(), token) != null
+        val memberOk = request("PATCH", url, JSONObject().put("fields", fields).toString(), token) != null
+        if (memberOk) {
+            updateRoomMemberUids(roomId, uid, add = true, token = token)
+        }
+        return memberOk
+    }
+
+    private fun updateRoomMemberUids(roomId: String, uid: String, add: Boolean, token: String?): Boolean {
+        if (roomId.isBlank() || uid.isBlank()) return false
+        val body = buildMemberUidsCommitBody(roomId, uid, add)
+        return requestRaw("POST", "$BASE_URL:commit", body, token) != null
     }
 
     private fun removeRoomMembershipIfUnused(roomId: String, uid: String, token: String?) {
@@ -1339,6 +1371,7 @@ class FirebaseRoomsRepository(context: Context) {
         }
         if (remainingPeerId.isNullOrBlank()) {
             request("DELETE", "$BASE_URL/rooms/${urlEncode(roomId)}/members/${urlEncode(uid)}", null, token)
+            updateRoomMemberUids(roomId, uid, add = false, token = token)
         } else {
             writeRoomMembership(roomId, uid, remainingPeerId, token)
         }
@@ -1354,6 +1387,7 @@ class FirebaseRoomsRepository(context: Context) {
             put("roomId", str(canonicalId)); put("roomCode", str(canonicalId))
             put("title", str(name.take(60))); put("name", str(name.take(60)))
             put("sector", str(subject.take(32))); put("hostUid", str(uid)); put("hostId", str(uid))
+            put("memberUids", strArrayVal(listOf(uid)))
             put("visibility", str("public")); put("isPrivate", boolVal(false))
             put("isPublic", boolVal(true)); put("trackTag", str(subject.take(50))); put("maxParticipants", intVal(8))
             put("activeCount", intVal(0))
@@ -1575,6 +1609,10 @@ class FirebaseRoomsRepository(context: Context) {
     private fun intVal(v: Long) = JSONObject().put("integerValue", v.toString())
     private fun boolVal(v: Boolean) = JSONObject().put("booleanValue", v)
     private fun tsVal(iso: String) = JSONObject().put("timestampValue", iso)
+    private fun strArrayVal(items: List<String>) = JSONObject().put(
+        "arrayValue",
+        JSONObject().put("values", JSONArray().apply { items.forEach { put(str(it)) } })
+    )
 
     private fun urlEncode(v: String): String = URLEncoder.encode(v, "UTF-8")
 
