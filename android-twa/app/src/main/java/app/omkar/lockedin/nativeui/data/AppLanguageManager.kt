@@ -8,6 +8,7 @@ import java.util.Locale
 object AppLanguageManager {
     const val PREFS_NAME = "lockedin_prefs"
     const val KEY_APP_LANGUAGE = "app_language"
+    const val KEY_LANGUAGE_DECOUPLED_MIGRATED = "language_decoupled_migrated_v1"
 
     const val LANG_SYSTEM = "system"
     const val LANG_ENGLISH = "en"
@@ -28,6 +29,51 @@ object AppLanguageManager {
             else -> if (systemLocale.language.equals(LANG_HINDI, ignoreCase = true)) LANG_HINDI else LANG_ENGLISH
         }
     }
+
+    /**
+     * Returns true only for users who were in the old coupled state
+     * (exam implied language via Sensei "auto" mode) and have not yet chosen explicitly.
+     */
+    fun shouldPromptLanguageMigration(
+        prefs: SharedPreferences,
+        senseiLangPref: String?,
+        hasSelectedExam: Boolean
+    ): Boolean {
+        if (prefs.getBoolean(KEY_LANGUAGE_DECOUPLED_MIGRATED, false)) return false
+        if (!hasSelectedExam) return false
+        val normalizedSensei = senseiLangPref?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        return normalizedSensei.isBlank() || normalizedSensei == "auto"
+    }
+
+    fun completeLanguageMigration(prefs: SharedPreferences, chosenLanguage: String) {
+        val normalized = if (chosenLanguage.trim().equals(LANG_HINDI, ignoreCase = true)) {
+            LANG_HINDI
+        } else {
+            LANG_ENGLISH
+        }
+        prefs.edit()
+            .putString(KEY_APP_LANGUAGE, normalized)
+            .putBoolean(KEY_LANGUAGE_DECOUPLED_MIGRATED, true)
+            .commit()
+    }
+
+    fun markMigrationChecked(prefs: SharedPreferences) {
+        prefs.edit()
+            .putBoolean(KEY_LANGUAGE_DECOUPLED_MIGRATED, true)
+            .commit()
+    }
+
+    fun resolveEffectiveLanguage(appLang: String, senseiLang: String?): String {
+        val s = senseiLang?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        return when {
+            s == LANG_HINDI -> LANG_HINDI
+            s == LANG_EN_SHORT -> LANG_ENGLISH
+            appLang.trim().equals(LANG_HINDI, ignoreCase = true) -> LANG_HINDI
+            else -> LANG_ENGLISH
+        }
+    }
+
+    private const val LANG_EN_SHORT = "en"
 
     fun getLanguage(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

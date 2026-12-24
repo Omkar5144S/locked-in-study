@@ -47,12 +47,16 @@ object SenseiPrompts {
             "If out of syllabus for $label, say so + suggest related topics."
     }
 
-    fun resolveLanguageInstruction(examLabel: String, languagePref: String = LANG_AUTO): String {
+    fun resolveLanguageInstruction(
+        examLabel: String,
+        languagePref: String = LANG_EN,
+        appLanguage: String = LANG_EN
+    ): String {
         val mode = languagePref.trim().lowercase()
         val effective = when (mode) {
             LANG_HI -> LANG_HI
             LANG_EN -> LANG_EN
-            else -> if (examLabel.contains("NEET", ignoreCase = true)) LANG_HI else LANG_EN
+            else -> if (appLanguage.trim().equals(LANG_HI, ignoreCase = true)) LANG_HI else LANG_EN
         }
         return if (effective == LANG_HI) {
             "Respond in clear bilingual Hindi (Devanagari script for explanation, keep scientific terms, formulas, and English exam keywords intact)."
@@ -96,7 +100,8 @@ object SenseiPrompts {
         task: SenseiTask,
         studentContextSummary: String? = null,
         examLabel: String = streamName.ifBlank { "JEE Main" },
-        languagePref: String = LANG_AUTO
+        languagePref: String = LANG_EN,
+        appLanguage: String = LANG_EN
     ): String {
         val formatRules = when (task) {
             SenseiTask.STEP_BY_STEP -> """
@@ -162,7 +167,7 @@ object SenseiPrompts {
         }
 
         val persona = buildPersona(examLabel)
-        val langRule = resolveLanguageInstruction(examLabel, languagePref)
+        val langRule = resolveLanguageInstruction(examLabel, languagePref, appLanguage)
         return "$persona\nStream: $streamName | Subject: $subject | Language: $langRule\n\n$formatRules$ctxBlock"
     }
 }

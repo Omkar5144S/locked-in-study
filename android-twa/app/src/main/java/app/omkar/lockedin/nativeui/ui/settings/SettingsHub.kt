@@ -176,15 +176,32 @@ fun SettingsHub(
     var senseiLang by remember {
         mutableStateOf(
             context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
-                .getString(app.omkar.lockedin.nativeui.ai.SenseiPrompts.KEY_SENSEI_LANGUAGE, app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_AUTO)
-                ?: app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_AUTO
+                .getString(app.omkar.lockedin.nativeui.ai.SenseiPrompts.KEY_SENSEI_LANGUAGE, app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_EN)
+                ?: app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_EN
+        )
+    }
+    var appLanguage by remember {
+        mutableStateOf(
+            app.omkar.lockedin.nativeui.data.AppLanguageManager.getLanguage(context).let {
+                if (it == app.omkar.lockedin.nativeui.data.AppLanguageManager.LANG_HINDI) "hi" else "en"
+            }
+        )
+    }
+    var showLanguageMigrationDialog by remember {
+        mutableStateOf(
+            app.omkar.lockedin.nativeui.data.AppLanguageManager.shouldPromptLanguageMigration(
+                prefs = context.getSharedPreferences(app.omkar.lockedin.nativeui.data.AppLanguageManager.PREFS_NAME, Context.MODE_PRIVATE),
+                senseiLangPref = context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
+                    .getString(app.omkar.lockedin.nativeui.ai.SenseiPrompts.KEY_SENSEI_LANGUAGE, null),
+                hasSelectedExam = true
+            )
         )
     }
     var calendarSummary by remember { mutableStateOf("Tap to check upcoming classes/exams (read-only)") }
-    val senseiLangLabel = when (senseiLang) {
-        app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_EN -> "English"
-        app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_HI -> "हिंदी"
-        else -> "Auto (NEET→हिंदी, JEE→EN)"
+    val senseiLangLabel = if (senseiLang == app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_HI || appLanguage == "hi") {
+        "हिन्दी"
+    } else {
+        "English"
     }
     val calendarPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
@@ -475,16 +492,17 @@ fun SettingsHub(
                 )
                 SettingsRowDivider(palette)
                 SettingsRow(
-                    "Sensei language",
+                    stringResource(R.string.settings_app_language_label),
                     senseiLangLabel,
                     Icons.Rounded.Info,
                     onClick = {
-                        val next = when (senseiLang) {
-                            app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_AUTO -> app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_EN
-                            app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_EN -> app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_HI
-                            else -> app.omkar.lockedin.nativeui.ai.SenseiPrompts.LANG_AUTO
-                        }
+                        val next = if (appLanguage == "hi") "en" else "hi"
+                        appLanguage = next
                         senseiLang = next
+                        app.omkar.lockedin.nativeui.data.AppLanguageManager.completeLanguageMigration(
+                            context.getSharedPreferences(app.omkar.lockedin.nativeui.data.AppLanguageManager.PREFS_NAME, Context.MODE_PRIVATE),
+                            next
+                        )
                         context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
                             .edit { putString(app.omkar.lockedin.nativeui.ai.SenseiPrompts.KEY_SENSEI_LANGUAGE, next) }
                     }
@@ -726,6 +744,58 @@ fun SettingsHub(
     }
     if (showDiagnosticsDialog) {
         DiagnosticsDialog(onDismiss = { showDiagnosticsDialog = false })
+    }
+    if (showLanguageMigrationDialog) {
+        GlassAlertDialog(
+            onDismissRequest = {
+                app.omkar.lockedin.nativeui.data.AppLanguageManager.markMigrationChecked(
+                    context.getSharedPreferences(app.omkar.lockedin.nativeui.data.AppLanguageManager.PREFS_NAME, Context.MODE_PRIVATE)
+                )
+                showLanguageMigrationDialog = false
+            },
+            containerColor = palette.surface1,
+            title = {
+                Text(
+                    text = stringResource(R.string.lang_migration_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.lang_migration_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textSecondary
+                )
+            },
+            confirmButton = {
+                GlassDialogButton(stringResource(R.string.lang_english)) {
+                    appLanguage = "en"
+                    senseiLang = "en"
+                    app.omkar.lockedin.nativeui.data.AppLanguageManager.completeLanguageMigration(
+                        context.getSharedPreferences(app.omkar.lockedin.nativeui.data.AppLanguageManager.PREFS_NAME, Context.MODE_PRIVATE),
+                        "en"
+                    )
+                    context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
+                        .edit { putString(app.omkar.lockedin.nativeui.ai.SenseiPrompts.KEY_SENSEI_LANGUAGE, "en") }
+                    showLanguageMigrationDialog = false
+                }
+            },
+            dismissButton = {
+                GlassDialogButton(stringResource(R.string.lang_hindi)) {
+                    appLanguage = "hi"
+                    senseiLang = "hi"
+                    app.omkar.lockedin.nativeui.data.AppLanguageManager.completeLanguageMigration(
+                        context.getSharedPreferences(app.omkar.lockedin.nativeui.data.AppLanguageManager.PREFS_NAME, Context.MODE_PRIVATE),
+                        "hi"
+                    )
+                    context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE)
+                        .edit { putString(app.omkar.lockedin.nativeui.ai.SenseiPrompts.KEY_SENSEI_LANGUAGE, "hi") }
+                    showLanguageMigrationDialog = false
+                }
+            }
+        )
     }
     if (showPrivacyPolicy) {
         PrivacyPolicyScreen(onBack = { showPrivacyPolicy = false })
