@@ -33,6 +33,19 @@ object SenseiRouter {
         else -> Route.OFFLINE_FALLBACK
     }
 
+    fun selectTier(taskHint: TaskHint): ModelTier = when (taskHint) {
+        TaskHint.CLASSIFY -> ModelTier.CHEAP
+        TaskHint.SHORT_REPLY -> ModelTier.FAST
+        TaskHint.DEFAULT_CHAT -> ModelTier.EFFICIENT
+        TaskHint.COMPLEX_REASONING -> ModelTier.CAPABLE
+    }
+
+    fun taskHintForMode(mode: TutorMode): TaskHint = when (mode) {
+        TutorMode.QUICK_FORMULA -> TaskHint.SHORT_REPLY
+        TutorMode.EXAM_TRAP -> TaskHint.DEFAULT_CHAT
+        TutorMode.STEP_BY_STEP -> TaskHint.COMPLEX_REASONING
+    }
+
     fun proxyUrl(projectId: String, region: String = DEFAULT_REGION): String =
         "https://$region-$projectId.cloudfunctions.net/$FUNCTION_NAME"
 
@@ -123,7 +136,8 @@ object SenseiRouter {
         subject: String,
         mode: TutorMode,
         question: String,
-        systemPrompt: String = "You are Sensei, a concise JEE/NEET study tutor."
+        systemPrompt: String = "You are Sensei, a concise JEE/NEET study tutor.",
+        taskHint: TaskHint = taskHintForMode(mode)
     ): AiRestResponse {
         val isOnline = !app.omkar.lockedin.nativeui.data.OfflineStateManager.isOffline.value
         val authUser = runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser }.getOrNull()
@@ -133,7 +147,8 @@ object SenseiRouter {
                 streamName = streamName,
                 subject = subject,
                 mode = mode,
-                question = question
+                question = question,
+                taskHint = taskHint
             )
             Route.FREE_PROXY -> {
                 val projectId = runCatching {

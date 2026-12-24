@@ -978,7 +978,9 @@ private fun DiagnosticsDialog(onDismiss: () -> Unit) {
     val syncDiag = remember(context) { app.omkar.lockedin.nativeui.data.SyncDiagnostics.read(context) }
     val pendingQueue = app.omkar.lockedin.nativeui.data.SyncRepository.uiState.collectAsStateWithLifecycle().value.pendingQueueSize
     val lastSyncTs = remember(syncDiag) { app.omkar.lockedin.nativeui.data.SyncDiagnostics.formatTimestamp(syncDiag.finishedAtMs) }
-    val summaryText = remember(appVersion, signingSha1, uid, email, projectId, syncDiag, pendingQueue, lastCrashDate) {
+    val aiTierStatuses = remember { app.omkar.lockedin.nativeui.ai.AiDiagnostics.allStatuses() }
+    val lastAiError = remember { app.omkar.lockedin.nativeui.ai.AiDiagnostics.lastTierError }
+    val summaryText = remember(appVersion, signingSha1, uid, email, projectId, syncDiag, pendingQueue, lastCrashDate, aiTierStatuses) {
         buildString {
             appendLine("App: v$appVersion (${BuildConfig.VERSION_CODE})")
             appendLine("Signing SHA-1: $signingSha1")
@@ -991,6 +993,16 @@ private fun DiagnosticsDialog(onDismiss: () -> Unit) {
                 appendLine("Last sync error: ${syncDiag.lastErrorCode} — ${syncDiag.lastErrorMessage}")
             }
             appendLine("Pending offline queue: $pendingQueue")
+            if (aiTierStatuses.isNotEmpty()) {
+                appendLine("AI Tier Status:")
+                aiTierStatuses.forEach { st ->
+                    val statusTag = if (st.ok) "OK" else "ERR(${st.httpCode})"
+                    appendLine("  ${st.provider.shortName} ${st.tier.name} (${st.model}): $statusTag ${st.shortError}".trimEnd())
+                }
+            }
+            if (lastAiError != null) {
+                appendLine("Last AI tier error: ${lastAiError.provider.shortName} ${lastAiError.tier.name} HTTP ${lastAiError.httpCode} — ${lastAiError.shortError}")
+            }
             appendLine("Last crash: ${lastCrashDate ?: "None"}")
         }.trim()
     }
@@ -1038,6 +1050,24 @@ private fun DiagnosticsDialog(onDismiss: () -> Unit) {
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.error
                     )
+                }
+                if (aiTierStatuses.isNotEmpty()) {
+                    Text(
+                        text = "AI Status:",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.textPrimary
+                    )
+                    aiTierStatuses.forEach { st ->
+                        val color = if (st.ok) palette.success else palette.error
+                        val statusText = if (st.ok) "Connected" else "Error ${st.httpCode}"
+                        Text(
+                            text = "${st.provider.shortName} · ${st.tier.userLabel}: $statusText" +
+                                if (!st.ok && st.shortError.isNotBlank()) " — ${st.shortError.take(80)}" else "",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = color
+                        )
+                    }
                 }
                 if (lastCrashDate != null) {
                     Text(

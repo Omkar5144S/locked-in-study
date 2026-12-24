@@ -143,7 +143,8 @@ class CopilotController(
                     streamName = "JEE / NEET",
                     subject = currentContext.activeSubject.ifBlank { currentContext.destinationLabel },
                     mode = TutorMode.STEP_BY_STEP,
-                    question = "[Context: ${currentContext.contextBadge()}] $prompt"
+                    question = "[Context: ${currentContext.contextBadge()}] $prompt",
+                    taskHint = TaskHint.DEFAULT_CHAT
                 )
             }
             if (response.ok && response.text.isNotBlank()) {

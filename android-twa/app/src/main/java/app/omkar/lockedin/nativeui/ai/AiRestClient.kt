@@ -60,6 +60,70 @@ object AiRestClient {
 
     private const val CONNECT_TIMEOUT_MS = 12_000
     private const val READ_TIMEOUT_MS = 45_000
+    const val PLAIN_CONNECTION_ERROR = "AI couldn't reach the model — check your provider key or try again in a minute."
+
+    internal fun buildGeminiGenerateUrl(
+        model: String,
+        apiVersion: String = "v1beta",
+        stream: Boolean = false
+    ): String {
+        val encodedModel = URLEncoder.encode(model.trim(), "UTF-8")
+        val suffix = if (stream) ":streamGenerateContent?alt=sse" else ":generateContent"
+        return "https://generativelanguage.googleapis.com/$apiVersion/models/$encodedModel$suffix"
+    }
+
+    internal fun buildGeminiHeaders(apiKey: String, stream: Boolean = false): Map<String, String> = buildMap {
+        put("x-goog-api-key", apiKey.trim())
+        put("Content-Type", "application/json; charset=UTF-8")
+        if (stream) put("Accept", "text/event-stream")
+    }
+
+    internal fun buildGeminiGenerateBody(
+        systemPrompt: String,
+        userParts: JSONArray,
+        maxOutputTokens: Int = 2048,
+        thinkingBudget: Int = 0,
+        model: String = "",
+        responseMimeType: String? = null,
+        history: List<ChatTurn> = emptyList()
+    ): String {
+        val genConfig = JSONObject()
+            .put("temperature", 0.3)
+            .put("maxOutputTokens", maxOutputTokens)
+        if (!responseMimeType.isNullOrBlank()) {
+            genConfig.put("responseMimeType", responseMimeType)
+        }
+        if (thinkingBudget > 0 && model.contains("2.5", ignoreCase = true)) {
+            genConfig.put("thinkingConfig", JSONObject().put("thinkingBudget", thinkingBudget))
+        }
+        val contents = JSONArray()
+        for (turn in history.takeLast(8)) {
+            val role = if (turn.role.equals("assistant", ignoreCase = true) || turn.role.equals("model", ignoreCase = true)) "model" else "user"
+            contents.put(
+                JSONObject()
+                    .put("role", role)
+                    .put("parts", JSONArray().put(JSONObject().put("text", turn.content)))
+            )
+        }
+        contents.put(
+            JSONObject()
+                .put("role", "user")
+                .put("parts", userParts)
+        )
+        return JSONObject().apply {
+            if (systemPrompt.isNotBlank()) {
+                put(
+                    "systemInstruction",
+                    JSONObject().put(
+                        "parts",
+                        JSONArray().put(JSONObject().put("text", systemPrompt))
+                    )
+                )
+            }
+            put("contents", contents)
+            put("generationConfig", genConfig)
+        }.toString()
+    }
 
     suspend fun testKey(
         provider: AiProvider,
@@ -68,24 +132,31 @@ object AiRestClient {
         baseUrl: String = ""
     ): AiRestResponse = withContext(Dispatchers.IO) {
         val cleanKey = apiKey.trim()
-        val cleanModel = model.trim().ifBlank { provider.defaultModel }
+        val efficientSpec = ModelTierConfig.specFor(provider, ModelTier.EFFICIENT)
+        val cleanModel = model.trim().ifBlank { efficientSpec.model }
         if (cleanKey.isBlank()) {
-            return@withContext AiRestResponse(ok = false, errorMessage = "Enter an API key first.")
+            return@withContext AiRestResponse(ok = false, errorMessage = "Enter a provider key first.")
         }
 
         when (provider) {
             AiProvider.GEMINI -> {
-                val encodedModel = URLEncoder.encode(cleanModel, "UTF-8")
-                val encodedKey = URLEncoder.encode(cleanKey, "UTF-8")
-                val url = "https://generativelanguage.googleapis.com/v1beta/models/$encodedModel?key=$encodedKey"
-                val (code, body) = executeHttp("GET", url, emptyMap(), null)
+                val url = buildGeminiGenerateUrl(cleanModel, efficientSpec.apiVersion, stream = false)
+                val payload = buildGeminiGenerateBody(
+                    systemPrompt = "",
+                    userParts = JSONArray().put(JSONObject().put("text", "OK")),
+                    maxOutputTokens = 1,
+                    model = cleanModel
+                )
+                val (code, body) = executeHttp("POST", url, buildGeminiHeaders(cleanKey), payload)
                 if (code in 200..299) {
+                    AiDiagnostics.recordTierOk(provider, ModelTier.EFFICIENT, cleanModel, code)
                     AiRestResponse(ok = true, text = "Connected", httpCode = code)
                 } else {
+                    AiDiagnostics.recordTierError(provider, ModelTier.EFFICIENT, cleanModel, code, body)
                     AiRestResponse(
                         ok = false,
                         httpCode = code,
-                        errorMessage = formatHttpError(code, body)
+                        errorMessage = PLAIN_CONNECTION_ERROR
                     )
                 }
             }
@@ -96,26 +167,28 @@ object AiRestClient {
                 }
                 val payload = JSONObject().apply {
                     put("model", cleanModel)
-                    put("max_tokens", 8)
+                    put("max_tokens", 1)
                     put("temperature", 0.0)
                     put(
                         "messages",
                         JSONArray().put(
                             JSONObject()
                                 .put("role", "user")
-                                .put("content", "Reply with OK.")
+                                .put("content", "OK")
                         )
                     )
                 }.toString()
                 val headers = buildOpenAiHeaders(provider, cleanKey)
                 val (code, body) = executeHttp("POST", endpoint, headers, payload)
                 if (code in 200..299) {
+                    AiDiagnostics.recordTierOk(provider, ModelTier.EFFICIENT, cleanModel, code)
                     AiRestResponse(ok = true, text = "Connected", httpCode = code)
                 } else {
+                    AiDiagnostics.recordTierError(provider, ModelTier.EFFICIENT, cleanModel, code, body)
                     AiRestResponse(
                         ok = false,
                         httpCode = code,
-                        errorMessage = formatHttpError(code, body)
+                        errorMessage = PLAIN_CONNECTION_ERROR
                     )
                 }
             }
@@ -129,7 +202,8 @@ object AiRestClient {
         mode: TutorMode,
         question: String,
         history: List<ChatTurn> = emptyList(),
-        studentContextSummary: String? = null
+        studentContextSummary: String? = null,
+        taskHint: TaskHint = SenseiRouter.taskHintForMode(mode)
     ): AiRestResponse = withContext(Dispatchers.IO) {
         AiErrorFormatter.validatePrompt(question)?.let { msg ->
             return@withContext AiRestResponse(ok = false, errorMessage = msg)
@@ -138,7 +212,7 @@ object AiRestClient {
         if (cleanKey.isBlank()) {
             return@withContext AiRestResponse(
                 ok = false,
-                errorMessage = "No API key configured. Open Settings -> AI Key / BYOK to add one."
+                errorMessage = "Add a provider key in Settings to use AI."
             )
         }
 
@@ -147,19 +221,41 @@ object AiRestClient {
         val systemPrompt = SenseiPrompts.buildSystemPrompt(streamName, subject, task, studentContextSummary)
         val userPrompt = question.trim()
 
-        when (config.provider) {
-            AiProvider.GEMINI -> callGemini(
-                apiKey = cleanKey,
-                model = tuning.effectiveModel,
-                systemPrompt = systemPrompt,
-                userPrompt = userPrompt,
-                maxOutputTokens = tuning.maxOutputTokens,
-                thinkingBudget = tuning.thinkingBudget,
-                history = history
-            )
-            AiProvider.OPENROUTER, AiProvider.DEEPSEEK, AiProvider.OPENAI, AiProvider.CUSTOM ->
-                callOpenAiCompatible(config.provider, cleanKey, tuning.effectiveModel, config.baseUrl, systemPrompt, userPrompt)
+        val startTier = SenseiRouter.selectTier(taskHint)
+        val chain = ModelTierConfig.fallbackChain(startTier)
+        var lastResponse = AiRestResponse(ok = false, errorMessage = PLAIN_CONNECTION_ERROR)
+        for (tier in chain) {
+            val spec = ModelTierConfig.specFor(config.provider, tier)
+            val modelToUse = if (tier == startTier && config.model.isNotBlank() && config.provider != AiProvider.GEMINI) {
+                config.model.trim()
+            } else {
+                spec.model
+            }
+            val resp = when (config.provider) {
+                AiProvider.GEMINI -> callGemini(
+                    apiKey = cleanKey,
+                    model = modelToUse,
+                    systemPrompt = systemPrompt,
+                    userPrompt = userPrompt,
+                    maxOutputTokens = minOf(tuning.maxOutputTokens, spec.maxTokens),
+                    thinkingBudget = if (tier == ModelTier.CAPABLE) tuning.thinkingBudget else 0,
+                    history = history,
+                    apiVersion = spec.apiVersion
+                )
+                AiProvider.OPENROUTER, AiProvider.DEEPSEEK, AiProvider.OPENAI, AiProvider.CUSTOM ->
+                    callOpenAiCompatible(config.provider, cleanKey, modelToUse, config.baseUrl, systemPrompt, userPrompt)
+            }
+            if (resp.ok) {
+                AiDiagnostics.recordTierOk(config.provider, tier, modelToUse, resp.httpCode)
+                return@withContext resp
+            }
+            AiDiagnostics.recordTierError(config.provider, tier, modelToUse, resp.httpCode, resp.errorMessage)
+            lastResponse = resp
+            if (resp.httpCode != 404) {
+                return@withContext resp
+            }
         }
+        lastResponse
     }
 
     suspend fun generateJarvisCheckIn(config: ByokConfig, subject: String, distractingApp: String): AiRestResponse =
@@ -284,7 +380,8 @@ object AiRestClient {
         responseMimeType: String? = null,
         maxOutputTokens: Int = 2048,
         thinkingBudget: Int = 0,
-        history: List<ChatTurn> = emptyList()
+        history: List<ChatTurn> = emptyList(),
+        apiVersion: String = "v1beta"
     ): AiRestResponse = callGeminiParts(
         apiKey = apiKey,
         model = model,
@@ -293,7 +390,8 @@ object AiRestClient {
         responseMimeType = responseMimeType,
         maxOutputTokens = maxOutputTokens,
         thinkingBudget = thinkingBudget,
-        history = history
+        history = history,
+        apiVersion = apiVersion
     )
 
     private fun callGeminiParts(
@@ -304,50 +402,21 @@ object AiRestClient {
         responseMimeType: String? = null,
         maxOutputTokens: Int = 2048,
         thinkingBudget: Int = 0,
-        history: List<ChatTurn> = emptyList()
+        history: List<ChatTurn> = emptyList(),
+        apiVersion: String = "v1beta"
     ): AiRestResponse {
-        val encodedModel = URLEncoder.encode(model, "UTF-8")
-        val encodedKey = URLEncoder.encode(apiKey, "UTF-8")
-        val url = "https://generativelanguage.googleapis.com/v1beta/models/$encodedModel:generateContent?key=$encodedKey"
-
-        val genConfig = JSONObject()
-            .put("temperature", 0.3)
-            .put("maxOutputTokens", maxOutputTokens)
-        if (!responseMimeType.isNullOrBlank()) {
-            genConfig.put("responseMimeType", responseMimeType)
-        }
-        if (thinkingBudget > 0 && model.contains("2.5", ignoreCase = true)) {
-            genConfig.put("thinkingConfig", JSONObject().put("thinkingBudget", thinkingBudget))
-        }
-
-        val contents = JSONArray()
-        for (turn in history.takeLast(8)) {
-            val role = if (turn.role.equals("assistant", ignoreCase = true) || turn.role.equals("model", ignoreCase = true)) "model" else "user"
-            contents.put(
-                JSONObject()
-                    .put("role", role)
-                    .put("parts", JSONArray().put(JSONObject().put("text", turn.content)))
-            )
-        }
-        contents.put(
-            JSONObject()
-                .put("role", "user")
-                .put("parts", userParts)
+        val url = buildGeminiGenerateUrl(model, apiVersion, stream = false)
+        val payload = buildGeminiGenerateBody(
+            systemPrompt = systemPrompt,
+            userParts = userParts,
+            maxOutputTokens = maxOutputTokens,
+            thinkingBudget = thinkingBudget,
+            model = model,
+            responseMimeType = responseMimeType,
+            history = history
         )
 
-        val payload = JSONObject().apply {
-            put(
-                "systemInstruction",
-                JSONObject().put(
-                    "parts",
-                    JSONArray().put(JSONObject().put("text", systemPrompt))
-                )
-            )
-            put("contents", contents)
-            put("generationConfig", genConfig)
-        }.toString()
-
-        val (code, body) = executeHttp("POST", url, emptyMap(), payload)
+        val (code, body) = executeHttp("POST", url, buildGeminiHeaders(apiKey), payload)
         if (code !in 200..299) {
             return AiRestResponse(ok = false, httpCode = code, errorMessage = AiErrorFormatter.formatHttpError(code, body))
         }
@@ -584,9 +653,7 @@ object AiRestClient {
         activeConn: AtomicReference<HttpURLConnection?>,
         onDelta: (String) -> Unit
     ): Boolean {
-        val encodedModel = URLEncoder.encode(model, "UTF-8")
-        val encodedKey = URLEncoder.encode(apiKey, "UTF-8")
-        val url = "https://generativelanguage.googleapis.com/v1beta/models/$encodedModel:streamGenerateContent?alt=sse&key=$encodedKey"
+        val url = buildGeminiGenerateUrl(model, "v1beta", stream = true)
         val genConfig = JSONObject()
             .put("temperature", 0.3)
             .put("maxOutputTokens", maxOutputTokens)
@@ -610,8 +677,7 @@ object AiRestClient {
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
             doOutput = true
-            setRequestProperty("Accept", "text/event-stream")
-            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            buildGeminiHeaders(apiKey, stream = true).forEach { (k, v) -> setRequestProperty(k, v) }
             val bytes = payload.toByteArray(StandardCharsets.UTF_8)
             setFixedLengthStreamingMode(bytes.size)
             outputStream.use { it.write(bytes) }
@@ -788,9 +854,7 @@ object AiRestClient {
         activeConn: AtomicReference<HttpURLConnection?> = AtomicReference(null),
         onDelta: suspend (String) -> Unit
     ): AiRestResponse {
-        val encodedModel = URLEncoder.encode(model, "UTF-8")
-        val encodedKey = URLEncoder.encode(apiKey, "UTF-8")
-        val url = "https://generativelanguage.googleapis.com/v1beta/models/$encodedModel:streamGenerateContent?alt=sse&key=$encodedKey"
+        val url = buildGeminiGenerateUrl(model, "v1beta", stream = true)
 
         val genConfig = JSONObject()
             .put("temperature", 0.3)
@@ -821,8 +885,7 @@ object AiRestClient {
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
                 doOutput = true
-                setRequestProperty("Accept", "text/event-stream")
-                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                buildGeminiHeaders(apiKey, stream = true).forEach { (k, v) -> setRequestProperty(k, v) }
                 val bytes = payload.toByteArray(StandardCharsets.UTF_8)
                 setFixedLengthStreamingMode(bytes.size)
                 outputStream.use { it.write(bytes) }
