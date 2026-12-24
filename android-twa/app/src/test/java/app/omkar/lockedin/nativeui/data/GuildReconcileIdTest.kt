@@ -70,7 +70,7 @@ class GuildReconcileIdTest {
                 } else {
                     Result.success(listOf(GuildMemberEntity("g_kicked", "owner2", "Owner", 2L)))
                 }
-            override suspend fun addMember(member: GuildMemberEntity): Result<Unit> = Result.success(Unit)
+            override suspend fun addMember(member: GuildMemberEntity, joinedViaCode: String?): Result<Unit> = Result.success(Unit)
             override suspend fun deleteMember(guildId: String, uid: String): Result<Unit> = Result.success(Unit)
             override suspend fun deleteGuildBatch(guildId: String, memberUids: List<String>, inviteCode: String): Result<Unit> = Result.success(Unit)
             override suspend fun updateGuild(guildId: String, updates: Map<String, Any>): Result<Unit> = Result.success(Unit)

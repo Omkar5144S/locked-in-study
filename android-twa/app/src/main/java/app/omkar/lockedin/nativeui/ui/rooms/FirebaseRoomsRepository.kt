@@ -652,17 +652,32 @@ class FirebaseRoomsRepository(context: Context) {
         val directDoc = request("GET", directUrl, null, token)
         var found = directDoc?.let { parseRoomDoc(it) }
 
-        // 2. Fallback scan if casing/id differed
+        // 2. Fallback targeted query (limit 1) instead of scanning 50 docs
         if (found == null) {
-            val listUrl = "$BASE_URL/rooms?pageSize=50&key=${urlEncode(WEB_API_KEY)}"
-            val listRes = request("GET", listUrl, null, token)
-            val docs = listRes?.optJSONArray("documents")
-            if (docs != null) {
-                for (i in 0 until docs.length()) {
-                    val candidate = parseRoomDoc(docs.optJSONObject(i) ?: continue) ?: continue
-                    if (normalizeRoomCode(candidate.code) == cleanCode ||
-                        normalizeRoomCode(candidate.id) == cleanCode
-                    ) {
+            val queryBody = JSONObject().put(
+                "structuredQuery",
+                JSONObject()
+                    .put("from", JSONArray().put(JSONObject().put("collectionId", "rooms")))
+                    .put(
+                        "where",
+                        JSONObject().put(
+                            "fieldFilter",
+                            JSONObject()
+                                .put("field", JSONObject().put("fieldPath", "roomId"))
+                                .put("op", "EQUAL")
+                                .put("value", str(cleanCode))
+                        )
+                    )
+                    .put("limit", 1)
+            ).toString()
+            val queryUrl = "$BASE_URL:runQuery?key=${urlEncode(WEB_API_KEY)}"
+            val queryRes = requestRaw("POST", queryUrl, queryBody, token)
+            if (queryRes != null) {
+                val arr = runCatching { JSONArray(queryRes) }.getOrNull()
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val doc = arr.optJSONObject(i)?.optJSONObject("document") ?: continue
+                        val candidate = parseRoomDoc(doc) ?: continue
                         found = candidate
                         break
                     }
@@ -1567,6 +1582,68 @@ class FirebaseRoomsRepository(context: Context) {
         val documentPath = name.substringAfter("/documents/", "")
         if (documentPath.isBlank()) return null
         return "$BASE_URL/${documentPath.split('/').joinToString("/") { urlEncode(it) }}"
+    }
+
+    private fun requestRaw(
+        method: String,
+        urlString: String,
+        body: String?,
+        token: String?,
+        retryOnAuthError: Boolean = true
+    ): String? {
+        val isRead = method == "GET" || urlString.contains(":runQuery")
+        val isWrite = !isRead && (method == "PATCH" || method == "POST" || method == "PUT" || method == "DELETE")
+        if ((isRead || isWrite) && !quotaGuard.tryConsume(isRead)) {
+            lastSyncError = FirestoreQuotaGuard.SAVED_MESSAGE
+            lastHttpCode = 429
+            return null
+        }
+        var conn: HttpURLConnection? = null
+        return try {
+            val finalUrl = if (urlString.contains("key=")) {
+                urlString
+            } else {
+                val sep = if (urlString.contains('?')) '&' else '?'
+                "$urlString${sep}key=${urlEncode(WEB_API_KEY)}"
+            }
+            conn = (URL(finalUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = method
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
+                setRequestProperty("Authorization", PresenceAuth.authorizationHeader(token).orEmpty())
+                lastRequestBearerAttached = !token.isNullOrBlank()
+                setRequestProperty("Accept", "application/json")
+                if (body != null) {
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                    val bytes = body.toByteArray(StandardCharsets.UTF_8)
+                    setFixedLengthStreamingMode(bytes.size)
+                    val os: OutputStream = outputStream
+                    os.write(bytes)
+                    os.close()
+                }
+            }
+            val code = conn.responseCode
+            lastHttpCode = code
+            if (code == 401 && retryOnAuthError && !token.isNullOrBlank()) {
+                conn.disconnect()
+                conn = null
+                PresenceAuth.invalidateToken(appContext)
+                val freshToken = PresenceAuth.getIdToken(appContext)
+                return requestRaw(method, urlString, body, freshToken, retryOnAuthError = false)
+            }
+            if (code !in 200..299) {
+                if (code == 429) {
+                    quotaGuard.tripRemoteCooldown()
+                }
+                return null
+            }
+            readStreamText(conn.inputStream)
+        } catch (_: Exception) {
+            null
+        } finally {
+            conn?.disconnect()
+        }
     }
 
     private fun request(

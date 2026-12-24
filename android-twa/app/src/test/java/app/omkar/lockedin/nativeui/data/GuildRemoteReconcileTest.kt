@@ -47,7 +47,7 @@ class GuildRemoteReconcileTest {
             override suspend fun getGuild(guildId: String): Result<GuildEntity?> = Result.success(remoteGuilds[guildId])
             override suspend fun listMembers(guildId: String): Result<List<GuildMemberEntity>> =
                 Result.success(remoteMembers[guildId].orEmpty())
-            override suspend fun addMember(member: GuildMemberEntity): Result<Unit> = Result.success(Unit)
+            override suspend fun addMember(member: GuildMemberEntity, joinedViaCode: String?): Result<Unit> = Result.success(Unit)
             override suspend fun deleteMember(guildId: String, uid: String): Result<Unit> = Result.success(Unit)
             override suspend fun deleteGuildBatch(guildId: String, memberUids: List<String>, inviteCode: String): Result<Unit> = Result.success(Unit)
             override suspend fun updateGuild(guildId: String, updates: Map<String, Any>): Result<Unit> = Result.success(Unit)

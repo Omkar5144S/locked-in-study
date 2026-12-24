@@ -132,12 +132,7 @@ public class FocusMonitorService extends Service {
 
     private void reportPresence() {
         if (!FocusConfigStore.hasPresenceTarget(this)) return;
-        // I-13: Only acquire wake lock when actively tracking room presence.
-        if (FocusConfigStore.hasPresenceTarget(this)) {
-            acquirePresenceWakeLock();
-        } else {
-            releasePresenceWakeLock();
-        }
+        acquirePresenceWakeLock();
         String pkg = queryRecentForegroundPackage();
         if (pkg == null || pkg.isEmpty()) return;
         PresenceReporter.reportThrottled(this, pkg, resolveAppLabel(pkg));

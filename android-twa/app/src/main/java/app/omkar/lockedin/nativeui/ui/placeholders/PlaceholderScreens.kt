@@ -1267,22 +1267,24 @@ fun NativeSettingsSheet(
                             }
                         )
                     }
-                    OutlinedButton(
-                        onClick = {
-                            val current = ByokVault.getConfig(context)
-                            ByokVault.saveConfig(
-                                context = context,
-                                provider = AiProvider.GEMINI,
-                                apiKey = current.apiKey,
-                                model = "gemini-4-hydrogen",
-                                baseUrl = current.baseUrl
-                            )
-                            onByokSaved()
-                            Toast.makeText(context, "Diagnostic model set: gemini-4-hydrogen", Toast.LENGTH_SHORT).show()
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Use gemini-4-hydrogen (Debug)", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (app.omkar.lockedin.BuildConfig.DEBUG) {
+                        OutlinedButton(
+                            onClick = {
+                                val current = ByokVault.getConfig(context)
+                                ByokVault.saveConfig(
+                                    context = context,
+                                    provider = AiProvider.GEMINI,
+                                    apiKey = current.apiKey,
+                                    model = "gemini-4-hydrogen",
+                                    baseUrl = current.baseUrl
+                                )
+                                onByokSaved()
+                                Toast.makeText(context, "Diagnostic model set: gemini-4-hydrogen", Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Use gemini-4-hydrogen (Debug)", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(

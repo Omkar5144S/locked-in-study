@@ -24,6 +24,12 @@ public final class PresenceReporter {
     private static final String PREFS = "lockedin_presence_prefs";
     private static final String KEY_LAST_REPORT = "last_report_ms";
     private static final long MIN_INTERVAL_MS = 12_000L;
+    static final long HEARTBEAT_INTERVAL_MS = 5 * 60_000L;
+
+    private static volatile String lastWrittenRoom = "";
+    private static volatile String lastWrittenPkg = "";
+    private static volatile String lastWrittenStatus = "";
+    private static volatile long lastWrittenAtMs = 0L;
 
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "lockedin-presence");
@@ -37,41 +43,75 @@ public final class PresenceReporter {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    public static void reportThrottled(Context ctx, String foregroundPkg, String appLabel) {
-        long now = System.currentTimeMillis();
-        SharedPreferences p = prefs(ctx);
-        if (now - p.getLong(KEY_LAST_REPORT, 0L) < MIN_INTERVAL_MS) return;
-        p.edit().putLong(KEY_LAST_REPORT, now).apply();
-
-        final String room = FocusConfigStore.getPresenceRoom(ctx);
-        final String peer = FocusConfigStore.getPresencePeer(ctx);
-        final String name = FocusConfigStore.getPresenceName(ctx);
-        final String pkg = foregroundPkg == null ? "" : foregroundPkg.trim();
-        final String label = appLabel == null || appLabel.isEmpty() ? pkg : appLabel.trim();
-        final Context app = ctx.getApplicationContext();
-
-        EXECUTOR.execute(() -> publish(app, room, peer, name, pkg, label));
+    static boolean shouldReportPresence(
+            String prevRoom,
+            String prevPkg,
+            String prevStatus,
+            long prevWriteMs,
+            String room,
+            String pkg,
+            String status,
+            long nowMs
+    ) {
+        if (prevWriteMs <= 0L) return true;
+        boolean changed = !safeEq(prevRoom, room) || !safeEq(prevPkg, pkg) || !safeEq(prevStatus, status);
+        if (changed) return true;
+        return (nowMs - prevWriteMs) >= HEARTBEAT_INTERVAL_MS;
     }
 
-    private static void publish(Context ctx, String room, String peer, String name, String pkg, String label) {
-        if (room == null || peer == null || room.isEmpty() || peer.isEmpty()) return;
-        String token = PresenceAuth.getIdToken(ctx);
-        String uid = PresenceAuth.getUid(ctx);
-        if (token == null || token.isEmpty() || uid == null || uid.isEmpty()) return;
+    private static boolean safeEq(String a, String b) {
+        return (a == null ? "" : a).equals(b == null ? "" : b);
+    }
 
+    private static String computeStatus(Context ctx, String pkg) {
         Set<String> allowlist = FocusConfigStore.getAllowlist(ctx);
         boolean ownApp = pkg.isEmpty()
                 || pkg.equals(ctx.getPackageName())
                 || "com.android.chrome".equals(pkg)
                 || "com.android.systemui".equals(pkg);
-        String status;
-        if (ownApp) {
-            status = "IN_ROOM";
-        } else if (allowlist.contains(pkg)) {
-            status = "STUDYING";
-        } else {
-            status = "AWAY";
+        if (ownApp) return "IN_ROOM";
+        if (allowlist.contains(pkg)) return "STUDYING";
+        return "AWAY";
+    }
+
+    public static void reportThrottled(Context ctx, String foregroundPkg, String appLabel) {
+        long now = System.currentTimeMillis();
+        final String room = FocusConfigStore.getPresenceRoom(ctx);
+        final String peer = FocusConfigStore.getPresencePeer(ctx);
+        final String name = FocusConfigStore.getPresenceName(ctx);
+        final String pkg = foregroundPkg == null ? "" : foregroundPkg.trim();
+        final String label = appLabel == null || appLabel.isEmpty() ? pkg : appLabel.trim();
+        final String status = computeStatus(ctx, pkg);
+
+        if (!shouldReportPresence(
+                lastWrittenRoom, lastWrittenPkg, lastWrittenStatus, lastWrittenAtMs,
+                room, pkg, status, now
+        )) {
+            return;
         }
+
+        SharedPreferences p = prefs(ctx);
+        if (now - p.getLong(KEY_LAST_REPORT, 0L) < MIN_INTERVAL_MS
+                && safeEq(lastWrittenRoom, room)
+                && safeEq(lastWrittenPkg, pkg)
+                && safeEq(lastWrittenStatus, status)) {
+            return;
+        }
+        lastWrittenRoom = room == null ? "" : room;
+        lastWrittenPkg = pkg;
+        lastWrittenStatus = status;
+        lastWrittenAtMs = now;
+        p.edit().putLong(KEY_LAST_REPORT, now).apply();
+
+        final Context app = ctx.getApplicationContext();
+        EXECUTOR.execute(() -> publish(app, room, peer, name, pkg, label, status));
+    }
+
+    private static void publish(Context ctx, String room, String peer, String name, String pkg, String label, String status) {
+        if (room == null || peer == null || room.isEmpty() || peer.isEmpty()) return;
+        String token = PresenceAuth.getIdToken(ctx);
+        String uid = PresenceAuth.getUid(ctx);
+        if (token == null || token.isEmpty() || uid == null || uid.isEmpty()) return;
 
         long now = System.currentTimeMillis();
         try {
@@ -147,6 +187,10 @@ public final class PresenceReporter {
     }
 
     public static void clear(Context ctx) {
+        lastWrittenRoom = "";
+        lastWrittenPkg = "";
+        lastWrittenStatus = "";
+        lastWrittenAtMs = 0L;
         prefs(ctx).edit().putLong(KEY_LAST_REPORT, 0L).apply();
     }
 }

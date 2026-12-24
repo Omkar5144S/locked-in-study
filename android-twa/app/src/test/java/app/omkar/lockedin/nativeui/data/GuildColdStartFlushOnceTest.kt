@@ -61,7 +61,7 @@ class GuildColdStartFlushOnceTest {
             override suspend fun resolveInvite(code: String): Result<GuildInviteEntity?> = Result.success(null)
             override suspend fun getGuild(guildId: String): Result<GuildEntity?> = Result.success(null)
             override suspend fun listMembers(guildId: String): Result<List<GuildMemberEntity>> = Result.success(emptyList())
-            override suspend fun addMember(member: GuildMemberEntity): Result<Unit> = Result.success(Unit)
+            override suspend fun addMember(member: GuildMemberEntity, joinedViaCode: String?): Result<Unit> = Result.success(Unit)
             override suspend fun deleteMember(guildId: String, uid: String): Result<Unit> = Result.success(Unit)
             override suspend fun deleteGuildBatch(guildId: String, memberUids: List<String>, inviteCode: String): Result<Unit> = Result.success(Unit)
             override suspend fun updateGuild(guildId: String, updates: Map<String, Any>): Result<Unit> = Result.success(Unit)

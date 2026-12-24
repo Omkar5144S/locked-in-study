@@ -59,7 +59,7 @@ interface GuildRemoteClient {
     suspend fun resolveInvite(code: String): Result<GuildInviteEntity?>
     suspend fun getGuild(guildId: String): Result<GuildEntity?>
     suspend fun listMembers(guildId: String): Result<List<GuildMemberEntity>>
-    suspend fun addMember(member: GuildMemberEntity): Result<Unit>
+    suspend fun addMember(member: GuildMemberEntity, joinedViaCode: String? = null): Result<Unit>
     suspend fun deleteMember(guildId: String, uid: String): Result<Unit>
     suspend fun deleteGuildBatch(guildId: String, memberUids: List<String>, inviteCode: String): Result<Unit>
     suspend fun updateGuild(guildId: String, updates: Map<String, Any>): Result<Unit>
@@ -440,13 +440,13 @@ object GuildRepository {
                     GuildLogic.OP_JOIN,
                     "guilds/${guild.guildId}/members",
                     "${guild.guildId}:$myUid",
-                    encodeMember(myMember),
+                    encodeMember(myMember, joinedViaCode = code),
                     nowMs
                 )
             )
             return@withContext GuildActionResult.Success(guild)
         }
-        val addRes = remote.addMember(myMember)
+        val addRes = remote.addMember(myMember, joinedViaCode = code)
         if (addRes.isFailure) {
             val err = addRes.exceptionOrNull()
             if (isAuthOrPermissionError(err)) {
@@ -461,7 +461,7 @@ object GuildRepository {
                     GuildLogic.OP_JOIN,
                     "guilds/${guild.guildId}/members",
                     "${guild.guildId}:$myUid",
-                    encodeMember(myMember),
+                    encodeMember(myMember, joinedViaCode = code),
                     nowMs
                 )
             )
@@ -759,8 +759,10 @@ object GuildRepository {
                         remote.createGuild(guild, creator, invite).getOrThrow()
                     }
                     GuildLogic.OP_JOIN -> {
-                        val member = decodeMember(JSONObject(op.payloadJson))
-                        remote.addMember(member).getOrThrow()
+                        val obj = JSONObject(op.payloadJson)
+                        val member = decodeMember(obj)
+                        val joinedViaCode = obj.optString("joinedViaCode").takeIf { it.isNotBlank() }
+                        remote.addMember(member, joinedViaCode = joinedViaCode).getOrThrow()
                     }
                     GuildLogic.OP_LEAVE, GuildLogic.OP_KICK -> {
                         val parts = op.targetId.split(':', limit = 2)
@@ -916,11 +918,12 @@ object GuildRepository {
         lastSyncedAt = o.optLong("lastSyncedAt", 0L)
     )
 
-    private fun encodeMember(m: GuildMemberEntity): String = JSONObject()
+    private fun encodeMember(m: GuildMemberEntity, joinedViaCode: String? = null): String = JSONObject()
         .put("guildId", m.guildId)
         .put("uid", m.uid)
         .put("displayName", m.displayName)
         .put("joinedAt", m.joinedAt)
+        .apply { if (!joinedViaCode.isNullOrBlank()) put("joinedViaCode", joinedViaCode) }
         .toString()
 
     private fun decodeMember(o: JSONObject): GuildMemberEntity = GuildMemberEntity(
@@ -969,7 +972,8 @@ private class FirestoreGuildRemoteClient(
                 "guildId" to creatorMember.guildId,
                 "uid" to creatorMember.uid,
                 "displayName" to creatorMember.displayName,
-                "joinedAt" to creatorMember.joinedAt
+                "joinedAt" to creatorMember.joinedAt,
+                "joinedViaCode" to invite.code
             ),
             SetOptions.merge()
         )
@@ -1037,21 +1041,22 @@ private class FirestoreGuildRemoteClient(
         }
     }
 
-    override suspend fun addMember(member: GuildMemberEntity): Result<Unit> = runCatching {
+    override suspend fun addMember(member: GuildMemberEntity, joinedViaCode: String?): Result<Unit> = runCatching {
+        val payload = buildMap<String, Any> {
+            put("guildId", member.guildId)
+            put("uid", member.uid)
+            put("displayName", member.displayName)
+            put("joinedAt", member.joinedAt)
+            if (!joinedViaCode.isNullOrBlank()) {
+                put("joinedViaCode", joinedViaCode)
+            }
+        }
         awaitTask {
             firestore.collection(GuildLogic.COLLECTION_GUILDS)
                 .document(member.guildId)
                 .collection(GuildLogic.SUBCOLLECTION_MEMBERS)
                 .document(member.uid)
-                .set(
-                    mapOf(
-                        "guildId" to member.guildId,
-                        "uid" to member.uid,
-                        "displayName" to member.displayName,
-                        "joinedAt" to member.joinedAt
-                    ),
-                    SetOptions.merge()
-                )
+                .set(payload, SetOptions.merge())
         }
         Unit
     }

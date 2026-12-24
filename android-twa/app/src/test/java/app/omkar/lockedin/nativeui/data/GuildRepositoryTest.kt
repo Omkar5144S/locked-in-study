@@ -57,7 +57,7 @@ class GuildRepositoryTest {
             override suspend fun getGuild(guildId: String): Result<GuildEntity?> = Result.success(guilds[guildId])
             override suspend fun listMembers(guildId: String): Result<List<GuildMemberEntity>> =
                 Result.success(members[guildId].orEmpty().toList())
-            override suspend fun addMember(member: GuildMemberEntity): Result<Unit> {
+            override suspend fun addMember(member: GuildMemberEntity, joinedViaCode: String?): Result<Unit> {
                 members.getOrPut(member.guildId) { mutableListOf() }.apply {
                     removeAll { it.uid == member.uid }
                     add(member)

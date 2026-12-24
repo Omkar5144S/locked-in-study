@@ -43,7 +43,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -89,6 +92,99 @@ fun formatStatusClock(millis: Long): String {
     return String.format(Locale.US, "%02d:%02d", time.hour, time.minute)
 }
 
+data class TimeAndBatterySnapshot(
+    val clock: String,
+    val batteryPercent: Int,
+    val isCharging: Boolean
+)
+
+/**
+ * Shared singleton provider so StatusLine and LandscapeCommandTopBar share
+ * a single ACTION_BATTERY_CHANGED BroadcastReceiver and clock state.
+ */
+object TimeAndBatteryProvider {
+    private val lock = Any()
+    private var refCount = 0
+    private var receiver: BroadcastReceiver? = null
+    private var registeredContext: Context? = null
+    private val _state = MutableStateFlow(
+        TimeAndBatterySnapshot(
+            clock = formatStatusClock(System.currentTimeMillis()),
+            batteryPercent = 100,
+            isCharging = false
+        )
+    )
+    val state: StateFlow<TimeAndBatterySnapshot> = _state
+
+    val activeReceiverCount: Int
+        get() = synchronized(lock) { if (receiver != null) 1 else 0 }
+
+    fun acquire(context: Context) {
+        val appCtx = context.applicationContext
+        synchronized(lock) {
+            refCount++
+            if (receiver != null) return
+            val initial = appCtx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            _state.value = TimeAndBatterySnapshot(
+                clock = formatStatusClock(System.currentTimeMillis()),
+                batteryPercent = batteryPercent(initial).coerceIn(0, 100),
+                isCharging = isCharging(initial)
+            )
+            val rx = object : BroadcastReceiver() {
+                override fun onReceive(c: Context, intent: Intent?) {
+                    val cur = _state.value
+                    val pct = batteryPercent(intent).coerceIn(0, 100)
+                    val nowCharging = isCharging(intent)
+                    if (batteryFifthChanged(cur.batteryPercent, pct) || nowCharging != cur.isCharging) {
+                        _state.value = cur.copy(batteryPercent = pct, isCharging = nowCharging)
+                    }
+                }
+            }
+            appCtx.registerReceiver(rx, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            receiver = rx
+            registeredContext = appCtx
+        }
+    }
+
+    fun release() {
+        synchronized(lock) {
+            refCount = (refCount - 1).coerceAtLeast(0)
+            if (refCount > 0) return
+            val rx = receiver
+            val ctx = registeredContext
+            receiver = null
+            registeredContext = null
+            if (rx != null && ctx != null) {
+                runCatching { ctx.unregisterReceiver(rx) }
+            }
+        }
+    }
+
+    fun tickClock(nowMs: Long = System.currentTimeMillis()) {
+        val formatted = formatStatusClock(nowMs)
+        if (_state.value.clock != formatted) {
+            _state.value = _state.value.copy(clock = formatted)
+        }
+    }
+}
+
+@Composable
+fun rememberTimeAndBatteryState(): TimeAndBatterySnapshot {
+    val context = LocalContext.current
+    DisposableEffect(context) {
+        TimeAndBatteryProvider.acquire(context)
+        onDispose { TimeAndBatteryProvider.release() }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            TimeAndBatteryProvider.tickClock()
+            delay(60_000)
+        }
+    }
+    val snap by TimeAndBatteryProvider.state.collectAsState()
+    return snap
+}
+
 @Composable
 fun StatusLine(
     isFocusRunning: Boolean,
@@ -96,37 +192,8 @@ fun StatusLine(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
-    val context = LocalContext.current
     val timeStyle = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum")
-
-    var clock = remember { mutableStateOf(formatStatusClock(System.currentTimeMillis())) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(60_000)
-            clock.value = formatStatusClock(System.currentTimeMillis())
-        }
-    }
-
-    var battery = remember { androidx.compose.runtime.mutableIntStateOf(readBatteryPercent(context)) }
-    var charging = remember { mutableStateOf(readBatteryCharging(context)) }
-    var lastFifth = remember { androidx.compose.runtime.mutableIntStateOf(batteryFifth(battery.value)) }
-
-    DisposableEffect(context) {
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent?) {
-                val pct = batteryPercent(intent)
-                val nowCharging = isCharging(intent)
-                if (batteryFifthChanged(battery.value, pct) || nowCharging != charging.value) {
-                    lastFifth.value = batteryFifth(pct)
-                    battery.value = pct.coerceIn(0, 100)
-                    charging.value = nowCharging
-                }
-            }
-        }
-        val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
-        context.registerReceiver(receiver, filter)
-        onDispose { context.unregisterReceiver(receiver) }
-    }
+    val snapshot = rememberTimeAndBatteryState()
 
     Row(
         modifier = modifier
@@ -140,7 +207,7 @@ fun StatusLine(
     ) {
         // Left: clock, tabular numerals so the minute tick never shifts the row.
         Text(
-            text = clock.value,
+            text = snapshot.clock,
             style = timeStyle,
             color = palette.textSecondary,
             modifier = Modifier.weight(1f)
@@ -161,11 +228,11 @@ fun StatusLine(
         // Right: battery percent + charging indicator (emerald dot while charging).
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "${battery.value}%",
+                text = "${snapshot.batteryPercent}%",
                 style = timeStyle,
-                color = if (charging.value) EmeraldFocus else palette.textSecondary
+                color = if (snapshot.isCharging) EmeraldFocus else palette.textSecondary
             )
-            if (charging.value) {
+            if (snapshot.isCharging) {
                 Spacer(modifier = Modifier.width(4.dp))
                 Box(
                     modifier = Modifier
@@ -225,34 +292,8 @@ fun LandscapeCommandTopBar(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
-    val context = LocalContext.current
     val timeStyle = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum")
-
-    var clock by remember { mutableStateOf(formatStatusClock(System.currentTimeMillis())) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(60_000)
-            clock = formatStatusClock(System.currentTimeMillis())
-        }
-    }
-
-    var battery by remember { androidx.compose.runtime.mutableIntStateOf(readBatteryPercent(context)) }
-    var charging by remember { mutableStateOf(readBatteryCharging(context)) }
-
-    DisposableEffect(context) {
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent?) {
-                val pct = batteryPercent(intent)
-                val nowCharging = isCharging(intent)
-                if (batteryFifthChanged(battery, pct) || nowCharging != charging) {
-                    battery = pct.coerceIn(0, 100)
-                    charging = nowCharging
-                }
-            }
-        }
-        context.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        onDispose { context.unregisterReceiver(receiver) }
-    }
+    val snapshot = rememberTimeAndBatteryState()
 
     var showMicroGoalDialog by remember { mutableStateOf(false) }
     var microGoalDraft by remember(microGoal) { mutableStateOf(microGoal) }
@@ -279,7 +320,7 @@ fun LandscapeCommandTopBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = clock,
+                text = snapshot.clock,
                 style = timeStyle,
                 color = palette.textSecondary,
                 maxLines = 1,
@@ -484,13 +525,13 @@ fun LandscapeCommandTopBar(
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "$battery%",
+                    text = "${snapshot.batteryPercent}%",
                     style = timeStyle,
-                    color = if (charging) EmeraldFocus else palette.textSecondary,
+                    color = if (snapshot.isCharging) EmeraldFocus else palette.textSecondary,
                     maxLines = 1,
                     softWrap = false
                 )
-                if (charging) {
+                if (snapshot.isCharging) {
                     Spacer(modifier = Modifier.width(4.dp))
                     Box(
                         modifier = Modifier

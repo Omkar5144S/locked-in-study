@@ -299,10 +299,10 @@ class ByokClient(
         val response = try {
             when (provider) {
                 ByokProvider.GEMINI -> {
-                    val url = geminiUrlFor(model) + key
+                    val url = geminiUrlFor(model)
                     val res = transport.post(
                         url = url,
-                        headers = emptyMap(),
+                        headers = AiRestClient.buildGeminiHeaders(key),
                         body = buildGeminiRequest(prompt, systemContext, maxOutputTokens = maxTokens),
                         timeoutMs = TIMEOUT_MS
                     )
@@ -417,12 +417,11 @@ class ByokClient(
         const val GEMINI_PRO_MODEL = "gemini-2.5-pro"
         const val OPENAI_FAST_MODEL = "gpt-4o-mini"
         const val OPENAI_SMART_MODEL = "gpt-4o"
-        const val GEMINI_URL =
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key="
+        val GEMINI_URL: String = AiRestClient.buildGeminiGenerateUrl(GEMINI_FLASH_MODEL, "v1beta", stream = false)
         const val OPENAI_URL = "https://api.openai.com/v1/chat/completions"
 
         fun geminiUrlFor(model: String): String =
-            "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key="
+            AiRestClient.buildGeminiGenerateUrl(model, "v1beta", stream = false)
 
         /** I-4: Route cheap tasks to flash/mini and complex reasoning tasks to pro/smart models. */
         fun modelFor(provider: ByokProvider, taskType: AiTaskType): String {
