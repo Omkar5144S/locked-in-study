@@ -126,6 +126,26 @@ object ByokVault {
         return fallback.all.keys.any { it.startsWith(KEY_API_PREFIX) }
     }
 
+    /** Manually retries migrating legacy plaintext keys to EncryptedSharedPreferences. */
+    fun retryLegacyMigration(context: Context): Boolean {
+        val appCtx = context.applicationContext
+        val encrypted = try {
+            encryptedPrefsFactory(appCtx)
+        } catch (e: Exception) {
+            encryptedBacking = false
+            legacyPlaintextDetected = runCatching {
+                fallbackPrefsFactory(appCtx).all.keys.any { it.startsWith(KEY_API_PREFIX) }
+            }.getOrDefault(legacyPlaintextDetected)
+            logWarn("Retry migration failed: encrypted storage unavailable", e)
+            return false
+        }
+        synchronized(this) {
+            migrateLegacyFallbackIfPresent(appCtx, encrypted)
+            cachedPrefs = encrypted
+        }
+        return !hasUnencryptedLegacyKey(appCtx)
+    }
+
     private fun logWarn(msg: String, t: Throwable? = null) {
         runCatching {
             if (t != null) Log.w(TAG, msg, t) else Log.w(TAG, msg)

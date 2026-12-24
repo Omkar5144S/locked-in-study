@@ -258,11 +258,15 @@ fun SettingsHub(
             )
 
             // U1: dismissible newer-version banner (no auto-download, no force update).
-            val dismissedBanner = UpdateAvailabilityStore.isDismissed(
-                context, updateState.latestVersion.orEmpty()
-            )
+            val latestVer = updateState.latestVersion.orEmpty()
+            val dismissedBanner = UpdateAvailabilityStore.isDismissed(context, latestVer)
+            val snoozedUntil = UpdateAvailabilityStore.snoozedUntilMs(context, latestVer)
             val bannerVersion = UpdateAvailabilityLogic.bannerVersion(
-                updateState.latestVersion, installedVersion, dismissedBanner
+                latestVersion = updateState.latestVersion,
+                installedVersion = installedVersion,
+                dismissed = dismissedBanner,
+                nowMs = System.currentTimeMillis(),
+                snoozedUntilMs = snoozedUntil
             )
             if (bannerVersion != null) {
                 UpdateAvailableBanner(
@@ -855,18 +859,44 @@ private fun AppUpdatesDialog(
         dismissButton = {
             Row {
                 if (available) {
+                    val latestVer = state.latestVersion.orEmpty()
                     TextButton(onClick = {
-                        val apkUrl = state.apkUrl?.takeIf { it.isNotBlank() }
-                        if (apkUrl != null && onInstallApk != null) {
-                            onInstallApk(apkUrl)
+                        val canInstall = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                            context.packageManager.canRequestPackageInstalls()
                         } else {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, UpdateAvailabilityStore.releasePageUrl(state).toUri())
-                                )
+                            true
+                        }
+                        val action = UpdateAvailabilityLogic.resolveDownloadAction(
+                            apkUrl = state.apkUrl,
+                            canRequestPackageInstalls = canInstall
+                        )
+                        val apkUrl = state.apkUrl?.takeIf { it.isNotBlank() }
+                        when (action) {
+                            UpdateAvailabilityLogic.UpdateDownloadAction.DIRECT_DOWNLOAD,
+                            UpdateAvailabilityLogic.UpdateDownloadAction.PERMISSION_GATED -> {
+                                if (apkUrl != null && onInstallApk != null) {
+                                    onInstallApk(apkUrl)
+                                } else {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_VIEW, UpdateAvailabilityStore.releasePageUrl(state).toUri())
+                                        )
+                                    }
+                                }
+                            }
+                            UpdateAvailabilityLogic.UpdateDownloadAction.OPEN_RELEASE_PAGE -> {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_VIEW, UpdateAvailabilityStore.releasePageUrl(state).toUri())
+                                    )
+                                }
                             }
                         }
-                    }) { Text("Download") }
+                    }) { Text(stringResource(R.string.update_download_install)) }
+                    TextButton(onClick = {
+                        UpdateAvailabilityStore.snoozeFor24h(context, latestVer)
+                        onDismiss()
+                    }) { Text(stringResource(R.string.update_later)) }
                 }
                 GlassDialogButton("Close")
             }
@@ -1058,6 +1088,9 @@ private fun DiagnosticsDialog(onDismiss: () -> Unit) {
     var showPermissionHelp by remember { mutableStateOf(false) }
     var isRunningCollectionCheck by remember { mutableStateOf(false) }
     var collectionResults by remember { mutableStateOf<List<app.omkar.lockedin.nativeui.data.CollectionDiagnosticResult>>(emptyList()) }
+    var hasLegacyByokKey by remember(context) {
+        mutableStateOf(app.omkar.lockedin.nativeui.ai.ByokVault.hasUnencryptedLegacyKey(context))
+    }
     val scope = rememberCoroutineScope()
     val summaryText = remember(appVersion, signingSha1, uid, email, projectId, syncDiag, pendingQueue, lastCrashDate, aiTierStatuses, collectionResults) {
         buildString {
@@ -1183,6 +1216,24 @@ private fun DiagnosticsDialog(onDismiss: () -> Unit) {
                             style = MaterialTheme.typography.labelSmall,
                             color = color
                         )
+                    }
+                }
+                if (hasLegacyByokKey) {
+                    Text(
+                        text = stringResource(R.string.byok_legacy_plaintext_warning),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.error
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val ok = app.omkar.lockedin.nativeui.ai.ByokVault.retryLegacyMigration(context)
+                            hasLegacyByokKey = app.omkar.lockedin.nativeui.ai.ByokVault.hasUnencryptedLegacyKey(context)
+                            val msgRes = if (ok) R.string.byok_migration_succeeded else R.string.byok_migration_failed
+                            Toast.makeText(context, context.getString(msgRes), Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.byok_retry_migration), maxLines = 1)
                     }
                 }
                 if (lastCrashDate != null) {

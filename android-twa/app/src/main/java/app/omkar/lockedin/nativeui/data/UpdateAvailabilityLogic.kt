@@ -7,6 +7,29 @@ object UpdateAvailabilityLogic {
     /** Silent check throttle: once per 12h. */
     const val CHECK_INTERVAL_MS: Long = 12L * 60L * 60L * 1000L
 
+    /** "Later" snooze duration: 24h. */
+    const val LATER_SUPPRESS_MS: Long = 24L * 60L * 60L * 1000L
+
+    enum class UpdateDownloadAction {
+        DIRECT_DOWNLOAD,
+        PERMISSION_GATED,
+        OPEN_RELEASE_PAGE
+    }
+
+    /** Resolves which update action runs when user taps Download. */
+    fun resolveDownloadAction(
+        apkUrl: String?,
+        canRequestPackageInstalls: Boolean
+    ): UpdateDownloadAction = when {
+        apkUrl.isNullOrBlank() -> UpdateDownloadAction.OPEN_RELEASE_PAGE
+        !canRequestPackageInstalls -> UpdateDownloadAction.PERMISSION_GATED
+        else -> UpdateDownloadAction.DIRECT_DOWNLOAD
+    }
+
+    /** True while a "Later" snooze window is still active. */
+    fun isSuppressedByLater(nowMs: Long, snoozedUntilMs: Long): Boolean =
+        snoozedUntilMs > 0L && nowMs < snoozedUntilMs
+
     /** Latest release tag helpers strip a leading "v"/"V". */
     fun normalizeVersion(raw: String): String = raw.trim().trimStart('v', 'V')
 
@@ -17,11 +40,12 @@ object UpdateAvailabilityLogic {
         return (nowMs - lastCheckMs) >= CHECK_INTERVAL_MS
     }
 
-    /** Numeric semver comparison (major.minor.patch, ignores pre-release suffixes). */
+    /** Numeric version comparison (supports 3, 4, or 5 dot-separated segments). */
     fun isNewer(remote: String, installed: String): Boolean {
         val r = parseParts(remote)
         val i = parseParts(installed)
-        for (idx in 0 until 3) {
+        val len = maxOf(3, r.size, i.size)
+        for (idx in 0 until len) {
             val a = r.getOrElse(idx) { 0 }
             val b = i.getOrElse(idx) { 0 }
             if (a != b) return a > b
@@ -48,11 +72,18 @@ object UpdateAvailabilityLogic {
 
     /**
      * Banner version to show (normalized without "v") when a newer release exists and the user
-     * has not dismissed the banner for that version. Null when nothing to show.
+     * has not dismissed or snoozed it via "Later" within the last 24h. Null when nothing to show.
      */
-    fun bannerVersion(latestVersion: String?, installedVersion: String, dismissed: Boolean): String? {
+    fun bannerVersion(
+        latestVersion: String?,
+        installedVersion: String,
+        dismissed: Boolean,
+        nowMs: Long = 0L,
+        snoozedUntilMs: Long = 0L
+    ): String? {
         val latest = latestVersion?.trim().orEmpty()
         if (latest.isBlank() || dismissed) return null
+        if (isSuppressedByLater(nowMs, snoozedUntilMs)) return null
         if (!isNewer(latest, installedVersion)) return null
         return normalizeVersion(latest)
     }

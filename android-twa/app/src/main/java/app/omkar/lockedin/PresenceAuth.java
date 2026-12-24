@@ -428,9 +428,7 @@ public final class PresenceAuth {
         return e.contains("invalid_grant")
             || e.contains("invalid_refresh_token")
             || e.contains("token_expired")
-            || e.contains("user_disabled")
-            || e.contains("token_expired")
-            || e.contains("USER_DISABLED");
+            || e.contains("user_disabled");
     }
 
     private static JSONObject postJson(String urlString, String body) {

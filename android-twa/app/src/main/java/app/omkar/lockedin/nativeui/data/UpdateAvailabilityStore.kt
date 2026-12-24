@@ -20,6 +20,7 @@ object UpdateAvailabilityStore {
     const val KEY_LATEST_APK_URL = "latest_apk_url"
     const val KEY_LAST_RESULT_MS = "last_update_result_ms"
     const val DISMISS_PREFIX = "update_banner_dismissed_"
+    const val LATER_UNTIL_PREFIX = "update_later_until_"
 
     data class State(
         val latestVersion: String? = null,
@@ -75,12 +76,32 @@ object UpdateAvailabilityStore {
         }
     }
 
-    /** Version for the dismissible top banner, or null when up to date / dismissed. */
-    fun bannerVersion(context: Context, installedVersion: String): String? {
+    fun snoozeFor24h(context: Context, version: String, nowMs: Long = System.currentTimeMillis()) {
+        val normalized = UpdateAvailabilityLogic.normalizeVersion(version)
+        if (normalized.isBlank()) return
+        prefs(context).edit {
+            putLong(LATER_UNTIL_PREFIX + normalized, nowMs + UpdateAvailabilityLogic.LATER_SUPPRESS_MS)
+        }
+    }
+
+    fun snoozedUntilMs(context: Context, version: String): Long =
+        prefs(context).getLong(LATER_UNTIL_PREFIX + UpdateAvailabilityLogic.normalizeVersion(version), 0L)
+
+    fun isSnoozed(context: Context, version: String, nowMs: Long = System.currentTimeMillis()): Boolean =
+        UpdateAvailabilityLogic.isSuppressedByLater(nowMs, snoozedUntilMs(context, version))
+
+    /** Version for the dismissible top banner, or null when up to date / dismissed / snoozed. */
+    fun bannerVersion(context: Context, installedVersion: String, nowMs: Long = System.currentTimeMillis()): String? {
         val st = read(context)
         val latest = st.latestVersion ?: return null
         val dismissed = isDismissed(context, latest)
-        return UpdateAvailabilityLogic.bannerVersion(latest, installedVersion, dismissed)
+        return UpdateAvailabilityLogic.bannerVersion(
+            latestVersion = latest,
+            installedVersion = installedVersion,
+            dismissed = dismissed,
+            nowMs = nowMs,
+            snoozedUntilMs = snoozedUntilMs(context, latest)
+        )
     }
 
     fun releasePageUrl(state: State): String =
