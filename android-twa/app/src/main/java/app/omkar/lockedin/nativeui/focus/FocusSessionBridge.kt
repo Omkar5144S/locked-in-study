@@ -42,6 +42,7 @@ sealed interface FocusRemoteAction {
     data object HideOverlayBubble : FocusRemoteAction
     data object AddFiveMinutes : FocusRemoteAction
     data object ToggleStrictBlocker : FocusRemoteAction
+    data object EndSession : FocusRemoteAction
 }
 
 /**

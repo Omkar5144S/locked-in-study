@@ -411,6 +411,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                     is FocusRemoteAction.ToggleStrictBlocker -> {
                         setStrictMode(!_uiState.value.strictModeEnabled)
                     }
+                    is FocusRemoteAction.EndSession -> reset()
                 }
             }
         }
