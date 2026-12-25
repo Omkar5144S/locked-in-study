@@ -27,7 +27,7 @@ class CrossLinkNavTest {
         val onNavigateRoute: (String, String?) -> Unit = { route, label ->
             invoked.add(route to label)
         }
-        val cp = ExtraBlock.CheckpointBlock(checkpointId = "c1", label = "Angular momentum", timestampSeconds = 4360)
+        val cp = ExtraBlock.CheckpointBlock(checkpointId = "c1", label = "Angular momentum", timestampSec = 4360)
         val route = ExtraBlock.resolveCrossLinkRoute(cp)
         val label = ExtraBlock.resolveCrossLinkLabel(cp)
         if (route != null) {

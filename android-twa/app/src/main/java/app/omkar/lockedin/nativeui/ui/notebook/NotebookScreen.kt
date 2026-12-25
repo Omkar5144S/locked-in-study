@@ -7086,7 +7086,7 @@ internal fun ProNotebookStudio(
     }
 
     if (showNoteSearchDialog) {
-        AlertDialog(
+        androidx.compose.material3.AlertDialog(
             onDismissRequest = { showNoteSearchDialog = false },
             title = { Text(stringResource(R.string.notes_search_title)) },
             text = {
@@ -7159,7 +7159,7 @@ internal fun ProNotebookStudio(
     if (showVersionHistoryDialog) {
         val dateFormat = remember { java.text.SimpleDateFormat("MMM d, HH:mm:ss", java.util.Locale.getDefault()) }
         val selectedSnap = previewSnapshot
-        AlertDialog(
+        androidx.compose.material3.AlertDialog(
             onDismissRequest = {
                 previewSnapshot = null
                 showVersionHistoryDialog = false

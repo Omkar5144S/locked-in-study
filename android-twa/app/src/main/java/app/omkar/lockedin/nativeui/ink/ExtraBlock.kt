@@ -132,7 +132,7 @@ sealed class ExtraBlock {
 
         /** Human-readable entity label for snackbar confirmation after cross-link navigation. */
         fun resolveCrossLinkLabel(block: ExtraBlock): String? = when (block) {
-            is CheckpointBlock -> "checkpoint ${formatCheckpointTimestamp(block.timestampSeconds)} — ${block.label}".trim()
+            is CheckpointBlock -> "checkpoint ${formatCheckpointTimestamp(block.timestampSec)} — ${block.label}".trim()
             is PyqBlock -> "PYQ — ${block.label}".trim()
             is ErrorTagBlock -> "error tag — ${block.label}".trim()
             is RetroBlock -> "retro — ${block.label}".trim()

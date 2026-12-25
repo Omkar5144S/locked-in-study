@@ -1450,8 +1450,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             val updatedDeck = hydratedDeck.copy(pages = mutable, currentPageIndex = index + 1)
             NotesStorage.saveDeck(getApplication(), updatedDeck)
             _state.update { it.copy(activeDeck = updatedDeck, inkStatusMessage = "Duplicated Page ${index + 1}") }
-            personalUndoSnapshots.clear()
-            personalRedoSnapshots.clear()
+            commandStack.clear()
             _whiteboardState.update { it.copy(personalStrokes = cloned.strokes, personalRedoStack = emptyList(), hasPersonalRedo = false) }
         }
     }
@@ -1482,8 +1481,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             )
             NotesStorage.saveDeck(getApplication(), updatedDeck)
             _state.update { it.copy(activeDeck = updatedDeck, inkStatusMessage = "Deleted Page ${index + 1}") }
-            personalUndoSnapshots.clear()
-            personalRedoSnapshots.clear()
+            commandStack.clear()
             _whiteboardState.update {
                 it.copy(
                     personalStrokes = updatedDeck.activePage.strokes,
@@ -1522,8 +1520,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val safeTarget = targetIdx.coerceIn(0, deck.pages.lastIndex)
         val applySwitch: (NoteDeck) -> Unit = { hydrated ->
             _state.update { it.copy(activeDeck = hydrated) }
-            personalUndoSnapshots.clear()
-            personalRedoSnapshots.clear()
+            commandStack.clear()
             _whiteboardState.update {
                 it.copy(
                     personalStrokes = hydrated.activePage.strokes,
