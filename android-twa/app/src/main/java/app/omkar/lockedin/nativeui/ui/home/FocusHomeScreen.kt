@@ -956,8 +956,17 @@ fun FocusHomeScreen(
             val weakAcc = weakLabel?.let { label ->
                 today.weakChapterStats.firstOrNull { it.chapter.equals(label, ignoreCase = true) }?.accuracyPercent
             }
+            val dueErrorTaggedCount = remember(context) {
+                val allCards = app.omkar.lockedin.nativeui.data.RevisionDeckStore
+                    .loadDecks(context)
+                    .flatMap { it.cards }
+                app.omkar.lockedin.nativeui.data.ErrorTagSpacedReview
+                    .dueTaggedCards(allCards)
+                    .size
+            }
             val strategyLine = remember(
                 today.dueCards,
+                dueErrorTaggedCount,
                 weakLabel,
                 weakAcc,
                 today.nextUncoveredChapter,
@@ -967,6 +976,7 @@ fun FocusHomeScreen(
                 AiMentorLogic.localStrategy(
                     AiMentorLogic.Inputs(
                         dueCards = today.dueCards,
+                        dueErrorTaggedCards = dueErrorTaggedCount,
                         weakChapterName = weakLabel,
                         weakChapterAccuracyPct = weakAcc,
                         nextSyllabusChapter = today.nextUncoveredChapter,
@@ -1004,6 +1014,77 @@ fun FocusHomeScreen(
                         AiMentorLogic.dismissToday(context, todayDateKey)
                         mentorDismissed = true
                     }
+                )
+            }
+        }
+        val sprintCards = remember(context) {
+            val allCards = app.omkar.lockedin.nativeui.data.RevisionDeckStore
+                .loadDecks(context)
+                .flatMap { it.cards }
+            app.omkar.lockedin.nativeui.data.FormulaSprintLogic.buildSprintCards(
+                formulaEntries = emptyList(),
+                fallbackCards = allCards
+            )
+        }
+        if (sprintCards.isNotEmpty()) {
+            var showFormulaSprint by remember { mutableStateOf(false) }
+            var sprintSession by remember(sprintCards) {
+                mutableStateOf(
+                    app.omkar.lockedin.nativeui.data.FormulaSprintSession(cards = sprintCards)
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            if (!showFormulaSprint) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 2.dp)
+                        .clip(RoundedCornerShape(Dimens.radiusSm))
+                        .background(palette.surface1)
+                        .border(1.dp, palette.border.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusSm))
+                        .clickable { showFormulaSprint = true }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(R.string.formula_sprint_title),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "${sprintCards.size} cards",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textMuted
+                    )
+                }
+            } else {
+                app.omkar.lockedin.nativeui.ui.ai.FormulaSprintCardView(
+                    session = sprintSession,
+                    onReveal = {
+                        sprintSession = sprintSession.copy(revealed = true)
+                    },
+                    onGotIt = {
+                        val active = sprintSession.activeCard
+                        sprintSession = if (active == null) sprintSession else sprintSession.copy(
+                            currentIndex = sprintSession.currentIndex + 1,
+                            revealed = false,
+                            gotItIds = sprintSession.gotItIds + active.id
+                        )
+                    },
+                    onMissed = {
+                        val active = sprintSession.activeCard
+                        sprintSession = if (active == null) sprintSession else sprintSession.copy(
+                            currentIndex = sprintSession.currentIndex + 1,
+                            revealed = false,
+                            missedIds = sprintSession.missedIds + active.id
+                        )
+                    },
+                    onRestart = {
+                        sprintSession = app.omkar.lockedin.nativeui.data.FormulaSprintSession(cards = sprintCards)
+                    },
+                    modifier = Modifier.padding(horizontal = 2.dp)
                 )
             }
         }

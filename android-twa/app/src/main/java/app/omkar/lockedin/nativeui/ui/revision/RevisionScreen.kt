@@ -106,14 +106,27 @@ fun RevisionScreen(
         if (includeAllCards) deck.cards else ReviewScheduler.dueCards(deck.cards)
     }
     val activeCard = queue.getOrNull(currentIndex.coerceIn(0, (queue.size - 1).coerceAtLeast(0)))
+    var selectedErrorTag by remember(activeCard?.id) {
+        mutableStateOf<app.omkar.lockedin.nativeui.data.ErrorReasonTag?>(null)
+    }
 
     val onGrade: (ReviewGrade) -> Unit = { grade ->
         val card = activeCard
         if (card != null) {
+            if (grade == ReviewGrade.AGAIN && selectedErrorTag != null) {
+                val scheduled = app.omkar.lockedin.nativeui.data.ErrorTagSpacedReview.scheduleWrongCard(
+                    card = card,
+                    errorTag = selectedErrorTag
+                )
+                deck = deck.copy(
+                    cards = deck.cards.map { if (it.id == card.id) scheduled else it }
+                )
+            }
             val updated = RevisionDeckStore.gradeCard(context, deck.deckId, card.id, grade)
             if (updated != null) {
                 deck = updated
             }
+            selectedErrorTag = null
             reviewedCount++
             app.omkar.lockedin.nativeui.data.ProductMetricsStore.record(
                 context,
@@ -452,6 +465,13 @@ fun RevisionScreen(
                         Text(stringResource(R.string.rev_reveal_answer), fontWeight = FontWeight.Bold)
                     }
                 } else {
+                    ErrorReasonTagChips(
+                        selected = selectedErrorTag,
+                        onSelect = { selectedErrorTag = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp)
+                    )
                     // Explicit 4-button grading bar
                     Row(
                         modifier = Modifier.fillMaxWidth(),

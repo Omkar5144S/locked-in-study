@@ -12,6 +12,7 @@ object AiMentorLogic {
 
     data class Inputs(
         val dueCards: Int = 0,
+        val dueErrorTaggedCards: Int = 0,
         val weakChapterName: String? = null,
         val weakChapterAccuracyPct: Int? = null,
         val nextSyllabusChapter: String? = null,
@@ -41,6 +42,8 @@ object AiMentorLogic {
      * Deterministic priority order (first match wins).
      */
     fun localStrategy(inputs: Inputs): String = when {
+        inputs.dueErrorTaggedCards > 0 ->
+            "Retry ${inputs.dueErrorTaggedCards} tagged mistake${if (inputs.dueErrorTaggedCards == 1) "" else "s"} due now"
         inputs.dueCards > 10 ->
             "Review 3 due cards now — 5 min"
         !inputs.weakChapterName.isNullOrBlank() &&
