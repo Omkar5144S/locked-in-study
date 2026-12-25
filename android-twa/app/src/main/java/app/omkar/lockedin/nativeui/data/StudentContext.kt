@@ -44,6 +44,7 @@ object StudentContextLogic {
         val daysToExam: Int? = null,
         val recentSessions: List<RecentSession> = emptyList(),
         val syllabusCompletion: SyllabusCompletion = SyllabusCompletion(0, null, null),
+        val chapterStages: Map<String, ChapterStage> = emptyMap(),
         val lastUpdatedMs: Long = 0L
     )
 
@@ -100,6 +101,15 @@ object StudentContextLogic {
                 .put("nextChapter", input.syllabusCompletion.nextChapter ?: JSONObject.NULL)
                 .put("nextSubject", input.syllabusCompletion.nextSubject ?: JSONObject.NULL)
         )
+        if (input.chapterStages.isNotEmpty()) {
+            val stagesObj = JSONObject()
+            input.chapterStages.forEach { (id, stage) ->
+                if (id.isNotBlank() && stage != ChapterStage.NOT_STARTED) {
+                    stagesObj.put(id, stage.wire)
+                }
+            }
+            root.put("chapterStages", stagesObj)
+        }
         root.put("lastUpdatedMs", input.lastUpdatedMs)
         return root.toString()
     }
@@ -229,6 +239,7 @@ class StudentContextRepository(
                 daysToExam = daysToExam,
                 recentSessions = recent.ifEmpty { historyRecent },
                 syllabusCompletion = syllabus,
+                chapterStages = ChapterStageStore.getAllStages(ctx),
                 lastUpdatedMs = now
             )
         )

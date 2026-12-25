@@ -1110,4 +1110,11 @@
   <string name="cal_events_empty_body">No device events scheduled in the next 7 days.</string>
   <string name="cal_events_allow_cta">Allow calendar access</string>
   <string name="cal_events_add_cta">Log session</string>
+  <string name="chapter_stage_not_started">Not Started</string>
+  <string name="chapter_stage_lectures_done">Lectures Done — Practice Left</string>
+  <string name="chapter_stage_revised">Revised / Locked In</string>
+  <string name="chapter_stage_nudge_lecture">Next step: Watch Lecture 1 to build fundamentals.</string>
+  <string name="chapter_stage_nudge_practice">Lectures done! Jump straight into Practice, PYQs, or Error Bank.</string>
+  <string name="chapter_stage_nudge_revision">Locked in — schedule a quick revision check.</string>
+  <string name="chapter_stage_progress_cd">%1$s progress %2$d percent</string>
 </resources>
