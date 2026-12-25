@@ -1143,4 +1143,14 @@
   <string name="block_subject_label">विषय</string>
   <string name="block_chapter_label">अध्याय</string>
   <string name="formula_sprint_from_note">आपके नोट से</string>
+  <string name="block_link_checkpoint">चेकपॉइंट जोड़ें</string>
+  <string name="block_link_pyq">PYQ जोड़ें</string>
+  <string name="block_link_error_tag">त्रुटि टैग जोड़ें</string>
+  <string name="block_link_retro">रेट्रो जोड़ें</string>
+  <string name="block_cross_link_empty">अभी कोई आइटम नहीं मिला</string>
+  <string name="block_open_route_hint">देखने के लिए %1$s टैब खोलें</string>
+  <string name="related_notes_title_count">संबंधित नोट्स (%1$d)</string>
+  <string name="block_mask_action">छुपाएँ</string>
+  <string name="block_unmask_action">दिखाएँ</string>
+  <string name="block_reveal_action">प्रकट करें</string>
 </resources>

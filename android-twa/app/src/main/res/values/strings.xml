@@ -1183,4 +1183,14 @@
   <string name="block_subject_label">Subject</string>
   <string name="block_chapter_label">Chapter</string>
   <string name="formula_sprint_from_note">From your note</string>
+  <string name="block_link_checkpoint">Link Checkpoint</string>
+  <string name="block_link_pyq">Link PYQ</string>
+  <string name="block_link_error_tag">Link Error Tag</string>
+  <string name="block_link_retro">Link Retro</string>
+  <string name="block_cross_link_empty">No items found yet</string>
+  <string name="block_open_route_hint">Open %1$s tab to view</string>
+  <string name="related_notes_title_count">Related notes (%1$d)</string>
+  <string name="block_mask_action">Mask</string>
+  <string name="block_unmask_action">Unmask</string>
+  <string name="block_reveal_action">Reveal</string>
 </resources>

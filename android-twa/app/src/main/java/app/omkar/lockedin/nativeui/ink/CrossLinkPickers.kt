@@ -22,7 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.omkar.lockedin.LockedInApplication
+import app.omkar.lockedin.Application
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.data.PyqBankStore
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
@@ -53,7 +53,7 @@ suspend fun loadCrossLinkOptions(
     runCatching {
         when (type) {
             CrossLinkPickerType.CHECKPOINT -> {
-                val app = context.applicationContext as? LockedInApplication
+                val app = context.applicationContext as? Application
                 val dao = app?.getContainer()?.database?.lectureCheckpointDao()
                 val rows = dao?.getRecent(30).orEmpty()
                 rows.map { cp ->
@@ -81,7 +81,7 @@ suspend fun loadCrossLinkOptions(
                     CrossLinkPickerOption(
                         id = q.id,
                         title = "PYQ #${q.id.takeLast(6)} — ${q.chapter}",
-                        subtitle = q.question.take(80)
+                        subtitle = q.q.take(80)
                     )
                 }
             }

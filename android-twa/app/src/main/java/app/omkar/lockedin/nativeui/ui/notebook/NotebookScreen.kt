@@ -3053,6 +3053,9 @@ internal fun ProNotebookStudio(
                             val subject = uiState.activeDeck?.folderName?.ifBlank { "Notes" } ?: "Notes"
                             val clozeStroke = SharedStroke(
                                 id = "cloze_${textBlock.id}_${mask.start}_${mask.end}",
+                                colorArgb = 0xFFFFFFFFL,
+                                thickness = 1f,
+                                points = emptyList(),
                                 shape = "cloze",
                                 text = wire
                             )
@@ -3196,7 +3199,7 @@ internal fun ProNotebookStudio(
                     )
                 }
                 val activeDeckForRelated = uiState.activeDeck
-                val relatedNotes = remember(activeDeckForRelated?.deckId, activeDeckForRelated?.folderName, uiState.decks) {
+                val relatedNotes = remember(activeDeckForRelated?.id, activeDeckForRelated?.folderName, uiState.decks) {
                     if (activeDeckForRelated == null) emptyList()
                     else app.omkar.lockedin.nativeui.ink.BacklinksLogic.findRelatedNotes(activeDeckForRelated, uiState.decks)
                 }

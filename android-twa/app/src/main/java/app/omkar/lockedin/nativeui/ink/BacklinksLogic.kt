@@ -13,7 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -49,7 +49,7 @@ object BacklinksLogic {
         if (folderKey.isEmpty() && titleKey.isEmpty()) return emptyList()
         return allDecks
             .filter { other ->
-                other.deckId != currentDeck.deckId && (
+                other.id != currentDeck.id && (
                     (folderKey.isNotEmpty() && other.folderName.trim().equals(folderKey, ignoreCase = true)) ||
                         (titleKey.isNotEmpty() && other.title.trim().equals(titleKey, ignoreCase = true))
                     )
@@ -86,7 +86,7 @@ fun RelatedNotesPanel(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Link,
+                    imageVector = Icons.Rounded.Bookmark,
                     contentDescription = null,
                     tint = palette.primaryBright,
                     modifier = Modifier.size(13.dp)

@@ -23,7 +23,7 @@ class FormulaSprintReactivityTest {
         yield()
 
         val emptyDeck = NoteDeck(
-            deckId = "d1",
+            id = "d1",
             title = "Kinematics",
             folderName = "Physics",
             pages = listOf(NotePage(pageId = "p1", extraBlocks = emptyList()))
