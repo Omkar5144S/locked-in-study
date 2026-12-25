@@ -11,7 +11,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.EditNote
-import androidx.compose.material.icons.rounded.ExitToApp
+import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Favorite
@@ -106,7 +106,7 @@ fun IconKey.toImageVector(): ImageVector = when (this) {
     IconKey.PALETTE -> Icons.Rounded.Palette
     IconKey.EXPAND_LESS -> Icons.Rounded.ExpandLess
     IconKey.EXPAND_MORE -> Icons.Rounded.ExpandMore
-    IconKey.LOGOUT -> Icons.Rounded.ExitToApp
+    IconKey.LOGOUT -> Icons.AutoMirrored.Rounded.ExitToApp
     IconKey.COPY -> Icons.Rounded.ContentCopy
 }
 
