@@ -218,7 +218,8 @@ object AiRestClient {
 
         val task = SenseiPrompts.taskForTutorMode(mode)
         val tuning = SenseiPrompts.resolveTuning(config, task)
-        val systemPrompt = SenseiPrompts.buildSystemPrompt(streamName, subject, task, studentContextSummary)
+        val baseSystemPrompt = SenseiPrompts.buildSystemPrompt(streamName, subject, task, null)
+        val systemPrompt = SenseiContextAssembler.appendToSystemPrompt(baseSystemPrompt, studentContextSummary.orEmpty())
         val userPrompt = question.trim()
 
         val startTier = SenseiRouter.selectTier(taskHint)

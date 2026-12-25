@@ -122,6 +122,7 @@ object MicroRetroRingBufferStore {
     fun load(context: Context): List<MicroRetroRecord> =
         MicroRetroRingBuffer.deserialize(prefs(context).getString(MicroRetroRingBuffer.KEY_RETROS_JSON, null))
 
+    @Synchronized
     fun record(context: Context, record: MicroRetroRecord) {
         val updated = MicroRetroRingBuffer.append(load(context), record)
         prefs(context).edit()
