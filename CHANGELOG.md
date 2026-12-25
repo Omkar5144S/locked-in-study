@@ -1,3 +1,10 @@
+## [3.3.0.9] — 2026-12-25 (versionCode 326) — Education Batch (3-State Chapters, Error-Tag Spaced Review, Formula Sprint, 2x Resume)
+
+- **G1 3-State Chapter Toggle (`ChapterStageStore.kt`, `ChapterStageToggle.kt`, `StudentContext.kt`, EN+HI strings)**: Added `NOT_STARTED`, `LECTURES_DONE_PRACTICE_LEFT` (0.5 progress credit, skips "watch Lecture 1" nudges in favor of Practice/PYQs/Error Bank), and `REVISED` persisted in local prefs and merged into `student_context` JSON without schema changes.
+- **G2 Error-Tag Spaced Review (`ErrorTagSpacedReview.kt`, `ReviewScheduler.kt`, `RevisionDeckStore.kt`, `ErrorReasonTagChips.kt`, EN+HI strings)**: Added optional `CONCEPT_GAP`, `SILLY_ERROR`, `TIME_PRESSURE`, and `FORGOT_FORMULA` tags with a 3d → 7d → 21d retry ladder; fully backward-compatible with legacy null/absent card tags.
+- **G3 Formula Sprint & 2x Resume (`FormulaSprintLogic.kt`, `FormulaSprintCard.kt`, `LectureCheckpointBookmarkLogic.kt`, `LectureCheckpointResumeCard.kt`, EN+HI strings)**: Added 5-card masked active-recall Formula Sprint warm-up and Lecture Checkpoint "2x Resume" bookmark card built on existing `lecture_checkpoints` (no embedded video player).
+- **G4 Reduced-Motion Overlay Fix, Tests & Bump (`FocusOverlayService.kt`, 4 new unit tests)**: Added explicit `CompositionLocalProvider(LocalReducedMotion provides ...)` around the separate `ComposeView` overlay window hosting `RadialFocusHud`; added `ChapterStageToggleTest`, `ErrorTagSpacedReviewTest`, `FormulaSprintTest`, and `LectureCheckpointBookmarkTest`; bumped `versionCode` 325 → 326 (`versionName "3.3.0.9"`).
+
 ## [3.3.0.8.3] — 2026-12-25 (versionCode 325) — Remaining color sweep + reduced-motion dedupe
 
 - Color cleanup: finished remaining IndigoPrimary/SlateSurface sweep outside top-10 and CalendarScreen heatmap fallback · Motion cleanup: deduped rememberReducedMotionFlag to root LocalReducedMotion

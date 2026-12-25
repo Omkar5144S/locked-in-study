@@ -41,7 +41,7 @@ fun ChapterStageToggle(
     val palette = LocalLockedInPalette.current
     val stageColor = when (stage) {
         ChapterStage.NOT_STARTED -> palette.textSecondary
-        ChapterStage.LECTURES_DONE_PRACTICE_LEFT -> palette.accentSecondary
+        ChapterStage.LECTURES_DONE_PRACTICE_LEFT -> palette.secondary
         ChapterStage.REVISED -> palette.primary
     }
     val nudgeRes = when (stage.recommendedNudgeKind()) {
@@ -105,7 +105,7 @@ fun ChapterStageToggle(
                     ChapterStage.LECTURES_DONE_PRACTICE_LEFT -> R.string.chapter_stage_lectures_done
                     ChapterStage.REVISED -> R.string.chapter_stage_revised
                 }
-                val bg = if (selected) stageColor.copy(alpha = 0.16f) else palette.background
+                val bg = if (selected) stageColor.copy(alpha = 0.16f) else palette.surface0
                 val border = if (selected) stageColor else palette.border
                 val fg = if (selected) stageColor else palette.textSecondary
                 Box(

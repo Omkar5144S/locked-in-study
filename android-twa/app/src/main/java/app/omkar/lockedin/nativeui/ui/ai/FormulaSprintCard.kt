@@ -87,7 +87,7 @@ fun FormulaSprintCardView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusSm))
-                    .background(palette.background)
+                    .background(palette.surface0)
                     .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
                     .clickable(enabled = !session.revealed, onClick = onReveal)
                     .padding(Motion.SPACE_16),

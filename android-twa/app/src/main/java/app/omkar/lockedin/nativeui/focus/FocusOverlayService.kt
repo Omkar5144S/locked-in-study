@@ -12,6 +12,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -30,6 +31,8 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.omkar.lockedin.nativeui.NativeMainActivity
 import app.omkar.lockedin.nativeui.audio.SoundscapeController
+import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
+import app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -159,73 +162,77 @@ class FocusOverlayService : Service() {
             setViewTreeViewModelStoreOwner(owner)
             setViewTreeSavedStateRegistryOwner(owner)
             setContent {
-                val snap by FocusSessionBridge.snapshot.collectAsStateWithLifecycle()
-                val soundState by SoundscapeController.state.collectAsStateWithLifecycle()
+                CompositionLocalProvider(
+                    LocalReducedMotion provides (rememberMotionDurationScale() == 0f)
+                ) {
+                    val snap by FocusSessionBridge.snapshot.collectAsStateWithLifecycle()
+                    val soundState by SoundscapeController.state.collectAsStateWithLifecycle()
 
-                when (overlayMode) {
-                    FocusOverlayMode.DOCKED -> {
-                        DockedFocusOrb(
-                            snapshot = snap,
-                            onDragDelta = { dx, dy ->
-                                moveDockedOrb(dx, dy)
-                            },
-                            onDragFinished = {
-                                snapToHorizontalEdge()
-                            },
-                            onSingleTapRequested = {
-                                switchOverlayMode(FocusOverlayMode.QUICK_CARD)
-                            },
-                            onLongPressRequested = {
-                                switchOverlayMode(FocusOverlayMode.CENTER_RING)
-                            }
-                        )
-                    }
-                    FocusOverlayMode.QUICK_CARD -> {
-                        FloatingQuickControlCard(
-                            snapshot = snap,
-                            dockedX = dockedX,
-                            dockedY = dockedY,
-                            screenWidthPx = screenWidthPx,
-                            screenHeightPx = screenHeightPx,
-                            onPauseResume = {
-                                FocusSessionBridge.dispatchAction(FocusRemoteAction.TogglePauseResume)
-                            },
-                            onAddFiveMinutes = {
-                                FocusSessionBridge.dispatchAction(FocusRemoteAction.AddFiveMinutes)
-                            },
-                            onQuickMistakeNote = {
-                                FocusSessionBridge.dispatchAction(
-                                    FocusRemoteAction.FlagMistake("Quick Mistake @ ${snap.formattedTime}")
-                                )
-                                switchOverlayMode(FocusOverlayMode.DOCKED)
-                            },
-                            onReturnToApp = {
-                                executeHudAction(RadialHudAction.OPEN_APP, snap)
-                                switchOverlayMode(FocusOverlayMode.DOCKED)
-                            },
-                            onDismiss = { switchOverlayMode(FocusOverlayMode.DOCKED) }
-                        )
-                    }
-                    FocusOverlayMode.CENTER_RING -> {
-                        CenterFocusRingOverlay(
-                            snapshot = snap,
-                            isSoundscapePlaying = soundState.isPlaying,
-                            startOffsetX = dockedX + dockWidthPx / 2f - screenWidthPx / 2f,
-                            startOffsetY = dockedY + dockHeightPx / 2f - screenHeightPx / 2f,
-                            onToggleStrictBlocker = {
-                                FocusSessionBridge.dispatchAction(FocusRemoteAction.ToggleStrictBlocker)
-                            },
-                            onPauseResume = {
-                                FocusSessionBridge.dispatchAction(FocusRemoteAction.TogglePauseResume)
-                            },
-                            onDragReleaseToEdge = { releaseScreenX, releaseScreenY ->
-                                val targetEdgeX = if (releaseScreenX < screenWidthPx / 2f) 0 else (screenWidthPx - dockWidthPx).coerceAtLeast(0)
-                                dockedX = targetEdgeX
-                                dockedY = (releaseScreenY.roundToInt() - dockHeightPx / 2).coerceIn(0, (screenHeightPx - dockHeightPx).coerceAtLeast(0))
-                                switchOverlayMode(FocusOverlayMode.DOCKED)
-                            },
-                            onCollapse = { switchOverlayMode(FocusOverlayMode.DOCKED) }
-                        )
+                    when (overlayMode) {
+                        FocusOverlayMode.DOCKED -> {
+                            DockedFocusOrb(
+                                snapshot = snap,
+                                onDragDelta = { dx, dy ->
+                                    moveDockedOrb(dx, dy)
+                                },
+                                onDragFinished = {
+                                    snapToHorizontalEdge()
+                                },
+                                onSingleTapRequested = {
+                                    switchOverlayMode(FocusOverlayMode.QUICK_CARD)
+                                },
+                                onLongPressRequested = {
+                                    switchOverlayMode(FocusOverlayMode.CENTER_RING)
+                                }
+                            )
+                        }
+                        FocusOverlayMode.QUICK_CARD -> {
+                            FloatingQuickControlCard(
+                                snapshot = snap,
+                                dockedX = dockedX,
+                                dockedY = dockedY,
+                                screenWidthPx = screenWidthPx,
+                                screenHeightPx = screenHeightPx,
+                                onPauseResume = {
+                                    FocusSessionBridge.dispatchAction(FocusRemoteAction.TogglePauseResume)
+                                },
+                                onAddFiveMinutes = {
+                                    FocusSessionBridge.dispatchAction(FocusRemoteAction.AddFiveMinutes)
+                                },
+                                onQuickMistakeNote = {
+                                    FocusSessionBridge.dispatchAction(
+                                        FocusRemoteAction.FlagMistake("Quick Mistake @ ${snap.formattedTime}")
+                                    )
+                                    switchOverlayMode(FocusOverlayMode.DOCKED)
+                                },
+                                onReturnToApp = {
+                                    executeHudAction(RadialHudAction.OPEN_APP, snap)
+                                    switchOverlayMode(FocusOverlayMode.DOCKED)
+                                },
+                                onDismiss = { switchOverlayMode(FocusOverlayMode.DOCKED) }
+                            )
+                        }
+                        FocusOverlayMode.CENTER_RING -> {
+                            CenterFocusRingOverlay(
+                                snapshot = snap,
+                                isSoundscapePlaying = soundState.isPlaying,
+                                startOffsetX = dockedX + dockWidthPx / 2f - screenWidthPx / 2f,
+                                startOffsetY = dockedY + dockHeightPx / 2f - screenHeightPx / 2f,
+                                onToggleStrictBlocker = {
+                                    FocusSessionBridge.dispatchAction(FocusRemoteAction.ToggleStrictBlocker)
+                                },
+                                onPauseResume = {
+                                    FocusSessionBridge.dispatchAction(FocusRemoteAction.TogglePauseResume)
+                                },
+                                onDragReleaseToEdge = { releaseScreenX, releaseScreenY ->
+                                    val targetEdgeX = if (releaseScreenX < screenWidthPx / 2f) 0 else (screenWidthPx - dockWidthPx).coerceAtLeast(0)
+                                    dockedX = targetEdgeX
+                                    dockedY = (releaseScreenY.roundToInt() - dockHeightPx / 2).coerceIn(0, (screenHeightPx - dockHeightPx).coerceAtLeast(0))
+                                    switchOverlayMode(FocusOverlayMode.DOCKED)
+                                },
+                                onCollapse = { switchOverlayMode(FocusOverlayMode.DOCKED) }
+                            )
+                        }
                     }
                 }
             }
