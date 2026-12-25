@@ -57,6 +57,7 @@ fun InkSnapToast(
         is DetectedShape.Line -> R.string.ink_snapped_to_line
         is DetectedShape.Circle -> R.string.ink_snapped_to_circle
         is DetectedShape.Rectangle -> R.string.ink_snapped_to_rectangle
+        is DetectedShape.Arrow -> R.string.ink_snapped_to_arrow
         null -> null
     }
 

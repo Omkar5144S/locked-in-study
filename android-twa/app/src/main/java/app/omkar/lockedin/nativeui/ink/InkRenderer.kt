@@ -194,6 +194,50 @@ object InkGeometry {
         }
         return null
     }
+
+    /**
+     * Pixel-level eraser: removes points within [radiusPx] of ([px], [py]) from [stroke].
+     * - If erased in the middle: splits into two strokes.
+     * - If erased at start/end: shortens the stroke.
+     * - If entire stroke is covered: returns empty list.
+     * - If untouched: returns listOf(stroke).
+     */
+    fun erasePointsInRadius(
+        stroke: InkStrokeData,
+        px: Float,
+        py: Float,
+        radiusPx: Float
+    ): List<InkStrokeData> {
+        if (stroke.points.isEmpty()) return emptyList()
+        val radiusSq = radiusPx * radiusPx
+        val segments = ArrayList<MutableList<InkPointSample>>()
+        var current: MutableList<InkPointSample>? = null
+        var removedAny = false
+
+        for (pt in stroke.points) {
+            val dx = pt.x - px
+            val dy = pt.y - py
+            val hit = dx * dx + dy * dy <= radiusSq
+            if (hit) {
+                removedAny = true
+                current = null
+            } else {
+                if (current == null) {
+                    current = ArrayList()
+                    segments.add(current)
+                }
+                current.add(pt)
+            }
+        }
+
+        if (!removedAny) return listOf(stroke)
+        if (segments.isEmpty()) return emptyList()
+
+        return segments.mapIndexed { index, pts ->
+            if (index == 0) stroke.copy(points = pts)
+            else stroke.copy(id = "${stroke.id}_split_$index", points = pts)
+        }
+    }
 }
 
 /**
@@ -795,11 +839,16 @@ fun InkRenderer(
         val style = latestPenStyle
         if (style.type == PenType.ERASER) {
             eraserCursor?.let { pos ->
+                val cursorEffect = if (style.eraserMode == InkEraserMode.PIXEL) {
+                    PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+                } else {
+                    null
+                }
                 drawCircle(
                     color = Color.Gray.copy(alpha = if (reducedMotion) 0.55f else 0.35f),
                     radius = style.baseWidthDp * density,
                     center = pos,
-                    style = Stroke(width = 2f)
+                    style = Stroke(width = 2f, pathEffect = cursorEffect)
                 )
             }
             return@Canvas

@@ -28,6 +28,17 @@ enum class PenType(val id: String, val labelResId: Int) {
 }
 
 /**
+ * Sub-mode for [PenType.ERASER].
+ * STROKE removes whole strokes; PIXEL removes points within radius and splits/shortens strokes.
+ */
+enum class InkEraserMode(val labelResId: Int) {
+    STROKE(R.string.ink_eraser_mode_stroke),
+    PIXEL(R.string.ink_eraser_mode_pixel);
+
+    fun toggle(): InkEraserMode = if (this == STROKE) PIXEL else STROKE
+}
+
+/**
  * Complete styling parameters for a notebook ink tool.
  */
 data class PenStyle(
@@ -36,7 +47,8 @@ data class PenStyle(
     val baseWidthDp: Float,
     val pressureScale: Float,
     val opacity: Float,
-    val jitterPx: Float
+    val jitterPx: Float,
+    val eraserMode: InkEraserMode = InkEraserMode.STROKE
 ) {
     /**
      * Velocity-modulated width for Fountain pen:
@@ -140,13 +152,14 @@ data class PenStyle(
             jitterPx = 0f
         )
 
-        fun eraser() = PenStyle(
+        fun eraser(mode: InkEraserMode = InkEraserMode.STROKE) = PenStyle(
             type = PenType.ERASER,
             color = Color.Transparent,
             baseWidthDp = 16f,
             pressureScale = 0f,
             opacity = 1f,
-            jitterPx = 0f
+            jitterPx = 0f,
+            eraserMode = mode
         )
 
         fun presetFor(type: PenType, color: Color): PenStyle = when (type) {

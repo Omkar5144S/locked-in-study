@@ -24,6 +24,15 @@ sealed class DetectedShape {
     data class Rectangle(val corners: List<InkPointSample>) : DetectedShape() {
         override val labelKey: String = "rectangle"
     }
+
+    data class Arrow(
+        val start: InkPointSample,
+        val end: InkPointSample,
+        val headLeft: InkPointSample,
+        val headRight: InkPointSample
+    ) : DetectedShape() {
+        override val labelKey: String = "arrow"
+    }
 }
 
 /**
@@ -41,6 +50,9 @@ object ShapeSnapper {
     const val MAX_CLOSED_LOOP_GAP_DP = 20f
     const val CIRCLE_RADIUS_TOLERANCE = 0.25f
     const val MIN_CORNER_ANGLE_DEG = 60f
+    const val MIN_ARROW_HEAD_LENGTH_DP = 15f
+    const val MAX_ARROW_HEAD_ANGLE_DEG = 55f
+    const val MIN_ARROW_HEAD_ANGLE_DEG = 5f
 
     fun detectShape(
         points: List<InkPointSample>,
@@ -62,7 +74,10 @@ object ShapeSnapper {
             detectCircle(points, minLinePx * 0.25f)?.let { return it }
         }
 
-        // 2. Check straight line.
+        // 2. Check arrow before plain line so arrowheads do not fall back to lines or miss.
+        detectArrow(points, minLinePx, maxLineDevPx, MIN_ARROW_HEAD_LENGTH_DP * safeDensity)?.let { return it }
+
+        // 3. Check straight line.
         if (endpointDist >= minLinePx && allPointsWithinLine(points, start, end, maxLineDevPx)) {
             return DetectedShape.Line(start, end)
         }
@@ -96,6 +111,91 @@ object ShapeSnapper {
                 shape.corners[0]
             )
         }
+        is DetectedShape.Arrow -> listOf(
+            shape.start,
+            shape.end,
+            shape.headLeft,
+            shape.end,
+            shape.headRight
+        )
+    }
+
+    /**
+     * Detects a single-stroke arrow: straight main shaft (>= 40dp, points within 8dp)
+     * followed at the end by an arrowhead barb/vee (>= 15dp, within 30° range of shaft direction).
+     */
+    private fun detectArrow(
+        points: List<InkPointSample>,
+        minLinePx: Float,
+        maxLineDevPx: Float,
+        minHeadLenPx: Float
+    ): DetectedShape.Arrow? {
+        if (points.size < 4) return null
+        val start = points.first()
+
+        // Find the furthest point along the main shaft (potential arrowhead tip).
+        var tipIdx = -1
+        var maxDist = 0f
+        for (i in 1 until points.size - 1) {
+            val d = hypot(points[i].x - start.x, points[i].y - start.y)
+            if (d > maxDist) {
+                maxDist = d
+                tipIdx = i
+            }
+        }
+        if (tipIdx < 1 || maxDist < minLinePx) return null
+
+        val tip = points[tipIdx]
+        val shaft = points.subList(0, tipIdx + 1)
+        if (!allPointsWithinLine(shaft, start, tip, maxLineDevPx)) return null
+
+        val tail = points.subList(tipIdx, points.size)
+        if (tail.size < 2) return null
+
+        // Main shaft reverse direction (pointing back from tip toward start).
+        val revX = start.x - tip.x
+        val revY = start.y - tip.y
+        val revLen = hypot(revX, revY)
+        if (revLen < 1e-3f) return null
+
+        // Check first barb segment (from tip to the furthest tail endpoint or return vertex).
+        var barbEndIdx = tail.size - 1
+        var maxBarbDist = 0f
+        for (i in 1 until tail.size) {
+            val d = hypot(tail[i].x - tip.x, tail[i].y - tip.y)
+            if (d > maxBarbDist) {
+                maxBarbDist = d
+                barbEndIdx = i
+            }
+        }
+        if (maxBarbDist < minHeadLenPx) return null
+
+        val barbEnd = tail[barbEndIdx]
+        val bX = barbEnd.x - tip.x
+        val bY = barbEnd.y - tip.y
+        val cosAngle = ((bX * revX + bY * revY) / (maxBarbDist * revLen)).coerceIn(-1f, 1f)
+        val angleDeg = Math.toDegrees(acos(cosAngle.toDouble())).toFloat()
+        if (angleDeg < MIN_ARROW_HEAD_ANGLE_DEG || angleDeg > MAX_ARROW_HEAD_ANGLE_DEG) return null
+
+        // Construct clean symmetrical 45-degree arrowhead wings.
+        val ux = revX / revLen
+        val uy = revY / revLen
+        val headLen = maxBarbDist.coerceAtLeast(minHeadLenPx)
+        val wingAngle = Math.toRadians(45.0)
+        val cosW = cos(wingAngle).toFloat()
+        val sinW = sin(wingAngle).toFloat()
+
+        val headLeft = InkPointSample(
+            x = tip.x + headLen * (ux * cosW - uy * sinW),
+            y = tip.y + headLen * (ux * sinW + uy * cosW),
+            pressure = 1f
+        )
+        val headRight = InkPointSample(
+            x = tip.x + headLen * (ux * cosW + uy * sinW),
+            y = tip.y + headLen * (-ux * sinW + uy * cosW),
+            pressure = 1f
+        )
+        return DetectedShape.Arrow(start, tip, headLeft, headRight)
     }
 
     private fun detectCircle(points: List<InkPointSample>, minMeanRadiusPx: Float): DetectedShape.Circle? {

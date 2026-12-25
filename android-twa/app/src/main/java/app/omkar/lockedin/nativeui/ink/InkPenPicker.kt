@@ -89,7 +89,11 @@ fun InkPenPickerBar(
                             shape = RoundedCornerShape(8.dp)
                         )
                         .clickable {
-                            onStyleChange(PenStyle.presetFor(penType, selectedStyle.color))
+                            if (penType == PenType.ERASER && selectedStyle.type == PenType.ERASER) {
+                                onStyleChange(selectedStyle.copy(eraserMode = selectedStyle.eraserMode.toggle()))
+                            } else {
+                                onStyleChange(PenStyle.presetFor(penType, selectedStyle.color))
+                            }
                         }
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -101,14 +105,25 @@ fun InkPenPickerBar(
                         tint = if (isSelected) palette.primaryBright else palette.textSecondary,
                         modifier = Modifier.size(16.dp)
                     )
-                    Text(
-                        text = stringResource(penType.labelResId),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                        color = if (isSelected) palette.primaryBright else palette.textPrimary,
-                        maxLines = 1,
-                        softWrap = false
-                    )
+                    Column(horizontalAlignment = Alignment.Start) {
+                        Text(
+                            text = stringResource(penType.labelResId),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (isSelected) palette.primaryBright else palette.textPrimary,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        if (penType == PenType.ERASER && isSelected) {
+                            Text(
+                                text = stringResource(selectedStyle.eraserMode.labelResId),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textSecondary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
                 }
             }
         }
