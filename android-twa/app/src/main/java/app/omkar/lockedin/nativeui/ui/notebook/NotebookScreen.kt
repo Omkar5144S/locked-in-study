@@ -1295,8 +1295,21 @@ internal fun ProNotebookStudio(
         } else {
             lassoSelectedIds = emptySet()
             showLassoMistakePicker = false
-            val undidBlock = attachedVm?.undoLastBlockChange() == true
-            if (!undidBlock) onUndo()
+            onUndo()
+        }
+    }
+    val undoHaptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val handleStudioUndoToLastSave: () -> Unit = {
+        val count = attachedVm?.undoToLastSave() ?: 0
+        if (count > 0) {
+            lassoSelectedIds = emptySet()
+            showLassoMistakePicker = false
+            Toast.makeText(
+                context,
+                context.getString(R.string.notes_reverted_to_last_save, count),
+                Toast.LENGTH_SHORT
+            ).show()
+            undoHaptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
         }
     }
     val handleStudioRedo: () -> Unit = {
@@ -5933,7 +5946,16 @@ internal fun ProNotebookStudio(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(Dimens.space1)
                             ) {
-                                IconButton(onClick = handleStudioUndo, modifier = Modifier.size(28.dp)) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .combinedClickable(
+                                            onClick = handleStudioUndo,
+                                            onLongClick = handleStudioUndoToLastSave
+                                        )
+                                ) {
                                     Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", tint = palette.textPrimary, modifier = Modifier.size(17.dp))
                                 }
                                 IconButton(onClick = handleStudioRedo, enabled = wbState.canRedo, modifier = Modifier.size(28.dp)) {
@@ -6272,7 +6294,16 @@ internal fun ProNotebookStudio(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    IconButton(onClick = handleStudioUndo, modifier = Modifier.size(28.dp)) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .combinedClickable(
+                                onClick = handleStudioUndo,
+                                onLongClick = handleStudioUndoToLastSave
+                            )
+                    ) {
                         Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", tint = TextPrimary, modifier = Modifier.size(16.dp))
                     }
                     IconButton(onClick = handleStudioRedo, enabled = wbState.canRedo, modifier = Modifier.size(28.dp)) {

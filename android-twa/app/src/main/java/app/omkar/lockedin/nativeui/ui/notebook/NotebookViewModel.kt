@@ -108,10 +108,10 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
     private val _state = MutableStateFlow(NotebookUiState())
     val state: StateFlow<NotebookUiState> = _state.asStateFlow()
 
-    private val personalUndoSnapshots = ArrayDeque<List<SharedStroke>>()
-    private val personalRedoSnapshots = ArrayDeque<List<SharedStroke>>()
+    internal val commandStack = app.omkar.lockedin.nativeui.ink.NoteCommandStack()
     private var eraseGestureSnapshot: List<SharedStroke>? = null
     private var eraseGestureChanged: Boolean = false
+    private var eraseGestureCommandPushed: Boolean = false
     private var deckWriteJob: Job? = null
     private var personalWriteJob: Job? = null
     /** R3 Step 7: debounced Drive sync, cancelled when a newer save supersedes it. */
@@ -245,15 +245,77 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         _state.update { it.copy(activeDeck = updatedDeck) }
     }
 
-    // ---- v3.4.1.2 G2: Mixed-Mode Extra Blocks (TEXT, IMAGE, FORMULA) ----
-    private val blockUndoStack = ArrayDeque<Pair<String, List<ExtraBlock>>>()
-    private val maxBlockUndoSteps = 30
+    // ---- v3.4.1.2 G2 + v3.4.1.4 G2: Mixed-Mode Extra Blocks unified onto NoteCommandStack ----
+    private fun currentCommandState(): app.omkar.lockedin.nativeui.ink.NoteCommandState {
+        val strokes = _whiteboardState.value.personalStrokes
+        val blocks = _state.value.activeDeck?.activePage?.extraBlocks ?: emptyList()
+        return app.omkar.lockedin.nativeui.ink.NoteCommandState(strokes, blocks)
+    }
 
-    private fun pushBlockUndo(pageId: String, previous: List<ExtraBlock>) {
-        if (blockUndoStack.size >= maxBlockUndoSteps) {
-            blockUndoStack.removeFirst()
+    private fun applyCommandState(
+        next: app.omkar.lockedin.nativeui.ink.NoteCommandState,
+        previousBlocks: List<ExtraBlock> = _state.value.activeDeck?.activePage?.extraBlocks ?: emptyList()
+    ) {
+        val deck = _state.value.activeDeck
+        val activePage = deck?.activePage
+        val filesDir = getApplication<Application>().filesDir
+        if (activePage != null && next.blocks != previousBlocks) {
+            val prevIds = previousBlocks.mapTo(HashSet()) { it.id }
+            val nextIds = next.blocks.mapTo(HashSet()) { it.id }
+            next.blocks.forEach { block ->
+                if (block is ExtraBlock.ImageBlock && block.id !in prevIds) {
+                    app.omkar.lockedin.nativeui.ink.ImageOrphanCleanup.cancelPendingDelete(filesDir, block.id)
+                }
+            }
+            previousBlocks.forEach { block ->
+                if (block is ExtraBlock.ImageBlock && block.id !in nextIds) {
+                    app.omkar.lockedin.nativeui.ink.ImageOrphanCleanup.markPendingDelete(filesDir, block.id)
+                }
+            }
         }
-        blockUndoStack.addLast(pageId to previous)
+
+        _whiteboardState.update {
+            it.copy(
+                personalStrokes = next.strokes,
+                hasPersonalRedo = commandStack.canRedo()
+            )
+        }
+
+        if (deck != null) {
+            val idx = deck.safePageIndex
+            if (idx in deck.pages.indices) {
+                val prevFormulas = previousBlocks.filterIsInstance<ExtraBlock.FormulaBlock>()
+                val nextFormulas = next.blocks.filterIsInstance<ExtraBlock.FormulaBlock>()
+                val updatedPages = deck.pages.toMutableList()
+                updatedPages[idx] = deck.pages[idx].copy(
+                    strokes = next.strokes,
+                    extraBlocks = next.blocks,
+                    updatedAtMs = System.currentTimeMillis()
+                )
+                val updatedDeck = deck.copy(pages = updatedPages, updatedAtMs = System.currentTimeMillis())
+                _state.update { it.copy(activeDeck = updatedDeck) }
+                scheduleDeckWrite(updatedDeck)
+                if (prevFormulas != nextFormulas) {
+                    app.omkar.lockedin.nativeui.ink.FormulaBlockChangeBus.notifyChanged()
+                }
+            }
+        }
+        persistPersonalWhiteboard()
+    }
+
+    private fun pushCommand(cmd: app.omkar.lockedin.nativeui.ink.NoteCommand) {
+        commandStack.push(cmd)
+        _whiteboardState.update { it.copy(hasPersonalRedo = commandStack.canRedo()) }
+    }
+
+    fun undoToLastSave(): Int {
+        val undone = commandStack.undoToLastSave()
+        if (undone.isEmpty()) return 0
+        var state = currentCommandState()
+        val prevBlocks = state.blocks
+        undone.forEach { state = it.reverse(state) }
+        applyCommandState(state, previousBlocks = prevBlocks)
+        return undone.size
     }
 
     private fun mutatePageBlocks(
@@ -267,11 +329,33 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val page = deck.pages[idx]
         val nextBlocks = transform(page.extraBlocks)
         if (nextBlocks == page.extraBlocks) return page
-        if (recordUndo) pushBlockUndo(page.pageId, page.extraBlocks)
+        if (recordUndo) {
+            val prevById = page.extraBlocks.associateBy { it.id }
+            val nextById = nextBlocks.associateBy { it.id }
+            val added = nextBlocks.filter { it.id !in prevById }
+            val removed = page.extraBlocks.filter { it.id !in nextById }
+            val updated = nextBlocks.firstOrNull { prevById[it.id]?.let { p -> p != it } == true }
+            when {
+                added.size == 1 && removed.isEmpty() && updated == null ->
+                    pushCommand(app.omkar.lockedin.nativeui.ink.NoteCommand.AddBlock(added.first()))
+                removed.size == 1 && added.isEmpty() && updated == null ->
+                    pushCommand(app.omkar.lockedin.nativeui.ink.NoteCommand.DeleteBlock(removed.first()))
+                updated != null && added.isEmpty() && removed.isEmpty() ->
+                    pushCommand(app.omkar.lockedin.nativeui.ink.NoteCommand.UpdateBlock(prevById.getValue(updated.id), updated))
+                else ->
+                    pushCommand(
+                        app.omkar.lockedin.nativeui.ink.NoteCommand.RestoreSnapshotCommand(
+                            oldState = app.omkar.lockedin.nativeui.ink.NoteCommandState(_whiteboardState.value.personalStrokes, page.extraBlocks),
+                            newState = app.omkar.lockedin.nativeui.ink.NoteCommandState(_whiteboardState.value.personalStrokes, nextBlocks)
+                        )
+                    )
+            }
+        }
         val updatedPage = page.copy(extraBlocks = nextBlocks, updatedAtMs = System.currentTimeMillis())
         val updatedPages = deck.pages.toMutableList().also { it[idx] = updatedPage }
         val updatedDeck = deck.copy(pages = updatedPages, updatedAtMs = System.currentTimeMillis())
         NotesStorage.saveDeck(getApplication(), updatedDeck)
+        commandStack.markSaved()
         _state.update { it.copy(activeDeck = updatedDeck) }
         return updatedPage
     }
@@ -390,30 +474,9 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun undoLastBlockChange(): Boolean {
-        val deck = _state.value.activeDeck ?: return false
-        val activePage = deck.activePage
-        val top = blockUndoStack.lastOrNull() ?: return false
-        if (top.first != activePage.pageId) return false
-        blockUndoStack.removeLast()
-        val idx = deck.safePageIndex
-        if (idx !in deck.pages.indices) return false
-        val currentIds = activePage.extraBlocks.mapTo(HashSet()) { it.id }
-        val filesDir = getApplication<Application>().filesDir
-        top.second.forEach { block ->
-            if (block is ExtraBlock.ImageBlock && block.id !in currentIds) {
-                app.omkar.lockedin.nativeui.ink.ImageOrphanCleanup.cancelPendingDelete(filesDir, block.id)
-            }
-        }
-        val prevFormulas = activePage.extraBlocks.filterIsInstance<ExtraBlock.FormulaBlock>()
-        val nextFormulas = top.second.filterIsInstance<ExtraBlock.FormulaBlock>()
-        val updatedPages = deck.pages.toMutableList()
-        updatedPages[idx] = activePage.copy(extraBlocks = top.second, updatedAtMs = System.currentTimeMillis())
-        val updatedDeck = deck.copy(pages = updatedPages, updatedAtMs = System.currentTimeMillis())
-        NotesStorage.saveDeck(getApplication(), updatedDeck)
-        _state.update { it.copy(activeDeck = updatedDeck) }
-        if (prevFormulas != nextFormulas) {
-            app.omkar.lockedin.nativeui.ink.FormulaBlockChangeBus.notifyChanged()
-        }
+        val cmd = commandStack.undo() ?: return false
+        val prev = currentCommandState()
+        applyCommandState(cmd.reverse(prev), previousBlocks = prev.blocks)
         return true
     }
 
@@ -580,7 +643,6 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         }
         if (updated == current) return
         if (!eraseGestureChanged && wb.mode == WhiteboardMode.PERSONAL) {
-            pushPersonalUndoSnapshot(eraseGestureSnapshot ?: current)
             eraseGestureChanged = true
         }
         _whiteboardState.update { state ->
@@ -594,6 +656,11 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
 
     fun endEraseGesture() {
         if (eraseGestureChanged) {
+            val before = eraseGestureSnapshot
+            val after = _whiteboardState.value.personalStrokes
+            if (before != null && before != after && _whiteboardState.value.mode == WhiteboardMode.PERSONAL) {
+                pushCommand(app.omkar.lockedin.nativeui.ink.NoteCommand.BulkStrokeCommand(before, after))
+            }
             if (_state.value.isNotebookOpen || _state.value.activeDeck != null) {
                 syncActiveDeckFromPersonalBoard()
             }
@@ -603,6 +670,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         }
         eraseGestureSnapshot = null
         eraseGestureChanged = false
+        eraseGestureCommandPushed = false
     }
 
     fun commitTextNote(x: Float, y: Float, text: String) {
@@ -704,10 +772,11 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun pushPersonalUndoSnapshot(strokes: List<SharedStroke>) {
-        if (personalUndoSnapshots.size >= 40) personalUndoSnapshots.removeFirst()
-        personalUndoSnapshots.addLast(strokes)
-        personalRedoSnapshots.clear()
-        _whiteboardState.update { it.copy(hasPersonalRedo = false) }
+        // Legacy bridge retained only for callers not yet migrated to typed commands.
+        val current = _whiteboardState.value.personalStrokes
+        if (strokes != current) {
+            pushCommand(app.omkar.lockedin.nativeui.ink.NoteCommand.BulkStrokeCommand(strokes, current))
+        }
     }
 
     /**
@@ -739,10 +808,10 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             pointWidths = emptyList()
         )
         if (wb.mode == WhiteboardMode.PERSONAL) {
-            pushPersonalUndoSnapshot(wb.personalStrokes)
             val withRaw = wb.personalStrokes + rawStroke
-            pushPersonalUndoSnapshot(withRaw)
             val withSnapped = wb.personalStrokes + snappedStroke
+            pushCommand(app.omkar.lockedin.nativeui.ink.NoteCommand.AddStroke(rawStroke))
+            pushCommand(app.omkar.lockedin.nativeui.ink.NoteCommand.BulkStrokeCommand(withRaw, withSnapped))
             _whiteboardState.update { it.copy(personalStrokes = withSnapped, personalRedoStack = emptyList(), hasPersonalRedo = false) }
             if (_state.value.isNotebookOpen || _state.value.activeDeck != null) {
                 syncActiveDeckFromPersonalBoard()
@@ -758,7 +827,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val wb = _whiteboardState.value
         val modeAtCommit = wb.mode
         if (modeAtCommit == WhiteboardMode.PERSONAL) {
-            pushPersonalUndoSnapshot(wb.personalStrokes)
+            pushCommand(app.omkar.lockedin.nativeui.ink.NoteCommand.AddStroke(stroke))
         }
         _whiteboardState.update { WhiteboardModel.addStroke(it, stroke, modeAtCommit) }
         if (_state.value.isNotebookOpen || _state.value.activeDeck != null) {
@@ -774,11 +843,16 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
     fun updateWhiteboardStroke(updated: SharedStroke) {
         val wb = _whiteboardState.value
         val modeAtUpdate = wb.mode
+        val next = WhiteboardModel.updateStrokeInState(wb, updated, modeAtUpdate)
         if (modeAtUpdate == WhiteboardMode.PERSONAL) {
-            pushPersonalUndoSnapshot(wb.personalStrokes)
+            pushCommand(
+                app.omkar.lockedin.nativeui.ink.NoteCommand.BulkStrokeCommand(
+                    oldStrokes = wb.personalStrokes,
+                    newStrokes = next.personalStrokes
+                )
+            )
         }
-        _whiteboardState.update { state ->
-            val next = WhiteboardModel.updateStrokeInState(state, updated, modeAtUpdate)
+        _whiteboardState.update {
             if (modeAtUpdate == WhiteboardMode.PERSONAL) {
                 next.copy(personalRedoStack = emptyList(), hasPersonalRedo = false)
             } else {
@@ -794,16 +868,21 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
     }
 
     /**
-     * Commits a lasso group move, scale, or recolor as a single atomic undo/redo transaction.
+     * Commits a lasso/rectangle group move, scale, or recolor as a single atomic undo/redo transaction.
      */
     fun updateWhiteboardStrokeGroup(updatedGroup: List<SharedStroke>) {
         if (updatedGroup.isEmpty()) return
         val wb = _whiteboardState.value
         val modeAtUpdate = wb.mode
         if (modeAtUpdate == WhiteboardMode.PERSONAL) {
-            pushPersonalUndoSnapshot(wb.personalStrokes)
             val nextStrokes = WhiteboardModel.replaceStrokesById(wb.personalStrokes, updatedGroup)
-            _whiteboardState.update { it.copy(personalStrokes = nextStrokes, personalRedoStack = emptyList()) }
+            pushCommand(
+                app.omkar.lockedin.nativeui.ink.NoteCommand.BulkStrokeCommand(
+                    oldStrokes = wb.personalStrokes,
+                    newStrokes = nextStrokes
+                )
+            )
+            _whiteboardState.update { it.copy(personalStrokes = nextStrokes, personalRedoStack = emptyList(), hasPersonalRedo = false) }
             if (_state.value.isNotebookOpen || _state.value.activeDeck != null) {
                 syncActiveDeckFromPersonalBoard()
             }
@@ -814,17 +893,38 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun undoWhiteboardStroke() {
+    /**
+     * v3.4.1.4 G4: Deletes a group of selected strokes as a single undoable command.
+     */
+    fun deleteWhiteboardStrokeGroup(strokeIds: Set<String>) {
+        if (strokeIds.isEmpty()) return
         val wb = _whiteboardState.value
-        if (wb.mode == WhiteboardMode.PERSONAL && personalUndoSnapshots.isNotEmpty()) {
-            val prevSnapshot = personalUndoSnapshots.removeLast()
-            if (personalRedoSnapshots.size >= 40) personalRedoSnapshots.removeFirst()
-            personalRedoSnapshots.addLast(wb.personalStrokes)
-            _whiteboardState.update { it.copy(personalStrokes = prevSnapshot, hasPersonalRedo = personalRedoSnapshots.isNotEmpty()) }
+        if (wb.mode == WhiteboardMode.PERSONAL) {
+            val nextStrokes = wb.personalStrokes.filterNot { it.id in strokeIds }
+            if (nextStrokes.size == wb.personalStrokes.size) return
+            pushCommand(
+                app.omkar.lockedin.nativeui.ink.NoteCommand.BulkStrokeCommand(
+                    oldStrokes = wb.personalStrokes,
+                    newStrokes = nextStrokes
+                )
+            )
+            _whiteboardState.update { it.copy(personalStrokes = nextStrokes, personalRedoStack = emptyList(), hasPersonalRedo = false) }
             if (_state.value.isNotebookOpen || _state.value.activeDeck != null) {
                 syncActiveDeckFromPersonalBoard()
             }
             persistPersonalWhiteboard()
+        } else {
+            val nextStrokes = wb.sharedStrokes.filterNot { it.id in strokeIds }
+            _whiteboardState.update { it.copy(sharedStrokes = nextStrokes) }
+        }
+    }
+
+    fun undoWhiteboardStroke() {
+        val wb = _whiteboardState.value
+        if (wb.mode == WhiteboardMode.PERSONAL && commandStack.canUndo()) {
+            val cmd = commandStack.undo() ?: return
+            val prev = currentCommandState()
+            applyCommandState(cmd.reverse(prev), previousBlocks = prev.blocks)
             return
         }
         val uid = if (wb.mode == WhiteboardMode.SHARED) {
@@ -845,15 +945,10 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
 
     fun redoWhiteboardStroke() {
         val wb = _whiteboardState.value
-        if (wb.mode == WhiteboardMode.PERSONAL && personalRedoSnapshots.isNotEmpty()) {
-            val nextSnapshot = personalRedoSnapshots.removeLast()
-            if (personalUndoSnapshots.size >= 40) personalUndoSnapshots.removeFirst()
-            personalUndoSnapshots.addLast(wb.personalStrokes)
-            _whiteboardState.update { it.copy(personalStrokes = nextSnapshot, hasPersonalRedo = personalRedoSnapshots.isNotEmpty()) }
-            if (_state.value.isNotebookOpen || _state.value.activeDeck != null) {
-                syncActiveDeckFromPersonalBoard()
-            }
-            persistPersonalWhiteboard()
+        if (wb.mode == WhiteboardMode.PERSONAL && commandStack.canRedo()) {
+            val cmd = commandStack.redo() ?: return
+            val prev = currentCommandState()
+            applyCommandState(cmd.apply(prev), previousBlocks = prev.blocks)
             return
         }
         val (nextState, restored) = WhiteboardModel.redoLast(wb, wb.mode)
@@ -873,12 +968,14 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val wb = _whiteboardState.value
         val mode = wb.mode
         if (mode == WhiteboardMode.PERSONAL) {
-            // Clearing is undoable: snapshot the non-empty personal board exactly
-            // like erase/stroke gestures, and discard stale snapshot redo history.
             if (wb.personalStrokes.isNotEmpty()) {
-                pushPersonalUndoSnapshot(wb.personalStrokes)
+                pushCommand(
+                    app.omkar.lockedin.nativeui.ink.NoteCommand.BulkStrokeCommand(
+                        oldStrokes = wb.personalStrokes,
+                        newStrokes = emptyList()
+                    )
+                )
             }
-            personalRedoSnapshots.clear()
             _whiteboardState.update { it.copy(hasPersonalRedo = false) }
         }
         val nextState = WhiteboardModel.clearActive(wb, mode).let { cleared ->
@@ -1007,8 +1104,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun openNotebookDeck(deck: NoteDeck) {
-        personalUndoSnapshots.clear()
-        personalRedoSnapshots.clear()
+        commandStack.clear()
         val applyOpenedDeck: (NoteDeck) -> Unit = { hydrated ->
             _state.update {
                 it.copy(
@@ -1321,8 +1417,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val updatedDeck = deck.copy(pages = updatedPages, currentPageIndex = updatedPages.lastIndex)
         _state.update { it.copy(activeDeck = updatedDeck) }
         scheduleDeckWrite(updatedDeck)
-        personalUndoSnapshots.clear()
-        personalRedoSnapshots.clear()
+        commandStack.clear()
         _whiteboardState.update { it.copy(personalStrokes = emptyList(), personalRedoStack = emptyList(), hasPersonalRedo = false) }
     }
 
@@ -1364,8 +1459,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         mutable.add(insertAt, newPage)
         val updatedDeck = deck.copy(pages = mutable, currentPageIndex = insertAt)
         _state.update { it.copy(activeDeck = updatedDeck, inkStatusMessage = "Inserted Page ${insertAt + 1}") }
-        personalUndoSnapshots.clear()
-        personalRedoSnapshots.clear()
+        commandStack.clear()
         _whiteboardState.update { it.copy(personalStrokes = emptyList(), personalRedoStack = emptyList(), hasPersonalRedo = false) }
         scheduleDeckWrite(updatedDeck)
     }
@@ -1515,6 +1609,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             val ctx = getApplication<Application>()
             val deck = _state.value.activeDeck ?: fallback
             NotesStorage.saveDeck(ctx, deck)
+            commandStack.markSaved()
             app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playNoteSaved(ctx)
 
             // R3 Step 2 — index the handwriting on the saved page. Recognition
@@ -1650,10 +1745,15 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             _state.update { it.copy(inkStatusMessage = "Draw a circle, triangle, rectangle, or straight arrow to snap.") }
             return
         }
+            val nextList = list.dropLast(1) + snapped
         if (wb.mode == WhiteboardMode.PERSONAL) {
-            pushPersonalUndoSnapshot(wb.personalStrokes)
+            pushCommand(
+                app.omkar.lockedin.nativeui.ink.NoteCommand.BulkStrokeCommand(
+                    oldStrokes = wb.personalStrokes,
+                    newStrokes = nextList
+                )
+            )
         }
-        val nextList = list.dropLast(1) + snapped
         _whiteboardState.update { state ->
             if (state.mode == WhiteboardMode.SHARED) state.copy(sharedStrokes = nextList)
             else state.copy(personalStrokes = nextList, personalRedoStack = emptyList())
@@ -1706,8 +1806,13 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
                 )
                 if (latestWb.mode == WhiteboardMode.PERSONAL) {
                     val removedStrokes = latestWb.personalStrokes.filter { it.id in idSet }
-                    pushPersonalUndoSnapshot(latestWb.personalStrokes)
                     val replaced = (latestWb.personalStrokes.filterNot { it.id in idSet } + textStroke).takeLast(300)
+                    pushCommand(
+                        app.omkar.lockedin.nativeui.ink.NoteCommand.BulkStrokeCommand(
+                            oldStrokes = latestWb.personalStrokes,
+                            newStrokes = replaced
+                        )
+                    )
                     _whiteboardState.update {
                         it.copy(personalStrokes = replaced, personalRedoStack = emptyList())
                     }
@@ -1764,6 +1869,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             delay(350L)
             val latest = WhiteboardModel.serializePersonalStrokes(_whiteboardState.value.personalStrokes)
             wbPrefs.edit { putString(KEY_PERSONAL_STROKES, latest) }
+            commandStack.markSaved()
         }
     }
 }
