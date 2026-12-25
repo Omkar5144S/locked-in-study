@@ -14,7 +14,7 @@ class ZenLandscapePolicyTest {
 
     @Test
     fun requestedOrientationMapsCorrectly() {
-        assertEquals(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, ZenLandscapePolicy.requestedOrientationFor(true))
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE, ZenLandscapePolicy.requestedOrientationFor(true))
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, ZenLandscapePolicy.requestedOrientationFor(false))
     }
 
