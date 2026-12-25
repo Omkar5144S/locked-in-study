@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.cbt
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -60,11 +61,9 @@ import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
-import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
-import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
@@ -96,7 +95,7 @@ fun CbtAutopsyView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusLg))
-                    .background(SlateSurface)
+                    .background(LocalLockedInPalette.current.surface)
                     .border(1.dp, EmeraldFocus.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusLg))
                     .padding(Dimens.space4),
                 verticalArrangement = Arrangement.spacedBy(Dimens.space2)
@@ -160,7 +159,7 @@ fun CbtAutopsyView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(Dimens.radiusLg))
-                        .background(SlateSurface)
+                        .background(LocalLockedInPalette.current.surface)
                         .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -201,7 +200,7 @@ fun CbtAutopsyView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(Dimens.radiusLg))
-                        .background(SlateSurface)
+                        .background(LocalLockedInPalette.current.surface)
                         .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -251,7 +250,7 @@ fun CbtAutopsyView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(Dimens.radiusLg))
-                        .background(SlateSurface)
+                        .background(LocalLockedInPalette.current.surface)
                         .border(1.dp, AmberStreak.copy(alpha = 0.4f), RoundedCornerShape(Dimens.radiusLg))
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -284,8 +283,8 @@ fun CbtAutopsyView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusLg))
-                    .background(SlateSurface)
-                    .border(1.dp, IndigoPrimary.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusLg))
+                    .background(LocalLockedInPalette.current.surface)
+                    .border(1.dp, LocalLockedInPalette.current.primary.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusLg))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -388,7 +387,7 @@ fun CbtAutopsyView(
                 Button(
                     onClick = onDone,
                     modifier = Modifier.weight(1f).height(48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary),
+                    colors = ButtonDefaults.buttonColors(containerColor = LocalLockedInPalette.current.primary),
                     shape = RoundedCornerShape(Dimens.radiusMd)
                 ) {
                     Text(stringResource(R.string.nb_done), fontWeight = FontWeight.Bold)
@@ -414,7 +413,7 @@ private fun CbtReviewQuestionRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radiusMd))
-            .background(SlateSurface)
+            .background(LocalLockedInPalette.current.surface)
             .border(1.dp, borderColor, RoundedCornerShape(Dimens.radiusMd))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -519,7 +518,7 @@ fun CbtTrendChartCard(history: List<CbtHistoryEntry>) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radiusLg))
-            .background(SlateSurface)
+            .background(LocalLockedInPalette.current.surface)
             .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)

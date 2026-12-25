@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.navigation
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
@@ -17,8 +18,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.R
-import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
-import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 
@@ -40,7 +39,7 @@ fun PermissionRationaleDialog(
 ) {
     GlassAlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = SlateSurface,
+        containerColor = LocalLockedInPalette.current.surface,
         shape = RoundedCornerShape(Dimens.radiusLg),
         title = {
             Text(
@@ -61,7 +60,7 @@ fun PermissionRationaleDialog(
             Button(
                 onClick = onConfirm,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = IndigoPrimary,
+                    containerColor = LocalLockedInPalette.current.primary,
                     contentColor = TextPrimary
                 ),
                 shape = RoundedCornerShape(Dimens.radiusSm)

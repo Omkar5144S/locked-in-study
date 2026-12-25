@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.profile
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
 import androidx.compose.runtime.LaunchedEffect
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
@@ -70,9 +71,7 @@ import app.omkar.lockedin.nativeui.data.ReferralLogic
 import app.omkar.lockedin.nativeui.data.ReferralRepository
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
-import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
-import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
@@ -250,7 +249,7 @@ fun OnboardingAuthSheet(
                 }
                 .tactileSheetEntrance()
                 .clip(RoundedCornerShape(Dimens.radiusLg))
-                .background(SlateSurface)
+                .background(LocalLockedInPalette.current.surface)
                 .border(1.dp, cardBorderColor, RoundedCornerShape(Dimens.radiusLg))
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -327,7 +326,7 @@ fun OnboardingAuthSheet(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(Dimens.radiusSm),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (consentGiven) EmeraldFocus else SlateSurface,
+                        containerColor = if (consentGiven) EmeraldFocus else LocalLockedInPalette.current.surface,
                         contentColor = if (consentGiven) TextPrimary else TextSecondary
                     )
                 ) {
@@ -443,7 +442,7 @@ fun OnboardingAuthSheet(
                     enabled = consentGiven && !isBusy,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(Dimens.radiusSm),
-                    colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
+                    colors = ButtonDefaults.buttonColors(containerColor = LocalLockedInPalette.current.primary, contentColor = TextPrimary)
                 ) {
                     if (isBusy) {
                         CircularProgressIndicator(
@@ -462,7 +461,7 @@ fun OnboardingAuthSheet(
                     onClick = { showEmailForm = true; isCreateAccount = false },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(Dimens.radiusSm),
-                    colors = ButtonDefaults.buttonColors(containerColor = if (consentGiven) SlateSurface else SlateSurface.copy(alpha = 0.5f), contentColor = if (consentGiven) TextPrimary else TextMuted),
+                    colors = ButtonDefaults.buttonColors(containerColor = if (consentGiven) LocalLockedInPalette.current.surface else LocalLockedInPalette.current.surface.copy(alpha = 0.5f), contentColor = if (consentGiven) TextPrimary else TextMuted),
                 ) { Text(stringResource(R.string.onboarding_sign_in_email), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 
                 OutlinedButton(onClick = { showEmailForm = true; isCreateAccount = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(Dimens.radiusSm)) {
@@ -529,7 +528,7 @@ fun OnboardingAuthSheet(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(stringResource(R.string.onboarding_forgot_password), color = IndigoPrimary)
+                    Text(stringResource(R.string.onboarding_forgot_password), color = LocalLockedInPalette.current.primary)
                 }
                 OutlinedButton(
                     onClick = {
@@ -661,7 +660,7 @@ fun OnboardingAuthSheet(
         Dialog(onDismissRequest = { showPrivacy = false }) {
             Surface(
                 shape = RoundedCornerShape(Dimens.radiusLg),
-                color = SlateSurface
+                color = LocalLockedInPalette.current.surface
             ) {
                 PrivacyPolicyContent(Modifier.heightIn(max = 560.dp))
             }
@@ -671,7 +670,7 @@ fun OnboardingAuthSheet(
         Dialog(onDismissRequest = { showTerms = false }) {
             Surface(
                 shape = RoundedCornerShape(Dimens.radiusLg),
-                color = SlateSurface
+                color = LocalLockedInPalette.current.surface
             ) {
                 TermsContent(Modifier.heightIn(max = 560.dp))
             }

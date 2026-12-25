@@ -55,7 +55,6 @@ import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
-import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 
 @Composable
@@ -129,7 +128,7 @@ fun LockedInTopBar(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(SlateSurface)
+                    .background(LocalLockedInPalette.current.surface)
                     .border(1.dp, SlateBorder, CircleShape)
                     .clickable(onClick = onSearchClick),
                 contentAlignment = Alignment.Center
@@ -209,7 +208,7 @@ fun LockedInTopBar(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(SlateSurface)
+                        .background(LocalLockedInPalette.current.surface)
                         .border(1.dp, SlateBorder, CircleShape)
                 ) {
                     Icon(

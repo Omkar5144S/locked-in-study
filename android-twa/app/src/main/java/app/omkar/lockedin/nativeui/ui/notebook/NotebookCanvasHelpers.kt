@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.notebook
+import app.omkar.lockedin.core.design.VividTokens
 
 import app.omkar.lockedin.R
 import androidx.compose.ui.res.stringResource
@@ -289,11 +290,9 @@ import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
-import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
-import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
@@ -566,7 +565,7 @@ internal fun DrawScope.drawLiveStrokeZeroAlloc(
             nativePaint.color = LockedInColors.TranslucentBlue9003.toArgb()
             nc.drawRoundRect(left, top, right, bottom, 12f, 12f, nativePaint)
             nativePaint.style = android.graphics.Paint.Style.STROKE
-            nativePaint.color = IndigoPrimary.toArgb()
+            nativePaint.color = VividTokens.current.accentPrimary.toArgb()
             nativePaint.strokeWidth = 2f
             nc.drawRoundRect(left, top, right, bottom, 12f, 12f, nativePaint)
         }
@@ -832,7 +831,7 @@ internal fun DrawScope.renderStudioStroke(
         val isRevealed = revealedItemIds[strokeId] == true
         if (isRevealed) {
             drawRoundRect(
-                color = LockedInColors.IndigoPrimary,
+                color = VividTokens.current.accentPrimary.copy(alpha = 0.20f),
                 topLeft = Offset(left, top),
                 size = Size(rw, rh),
                 cornerRadius = CornerRadius(12f, 12f)
@@ -854,7 +853,7 @@ internal fun DrawScope.renderStudioStroke(
                 cornerRadius = CornerRadius(12f, 12f)
             )
             drawRoundRect(
-                color = IndigoPrimary.copy(alpha = 0.85f),
+                color = VividTokens.current.accentPrimary.copy(alpha = 0.85f),
                 topLeft = Offset(left, top),
                 size = Size(rw, rh),
                 cornerRadius = CornerRadius(12f, 12f),
@@ -903,7 +902,7 @@ internal fun DrawScope.renderStudioStroke(
             cornerRadius = CornerRadius(18f, 18f)
         )
         drawRoundRect(
-            color = if (hidden) IndigoPrimary else color,
+            color = if (hidden) VividTokens.current.accentPrimary else color,
             topLeft = Offset(bx, by),
             size = Size(bw, bh),
             cornerRadius = CornerRadius(18f, 18f),

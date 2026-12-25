@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.ai
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
 import android.Manifest
@@ -42,7 +43,6 @@ import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.ui.calendar.MistakeLogCard
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
-import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import java.io.File
@@ -289,7 +289,7 @@ fun StudyMistakeLogPane(
         }
         GlassAlertDialog(
             onDismissRequest = { previewPhotoPath = null },
-            containerColor = SlateSurface,
+            containerColor = LocalLockedInPalette.current.surface,
             title = { Text(stringResource(R.string.cal_mistake_photo), color = TextPrimary) },
             text = {
                 if (bmp != null) {

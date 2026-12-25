@@ -60,7 +60,6 @@ import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
-import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.PremiumRankBadge
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
@@ -141,7 +140,7 @@ fun LeaderboardSheet(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(Dimens.radiusSm))
-                            .background(if (selected) IndigoPrimary else androidx.compose.ui.graphics.Color.Transparent)
+                            .background(if (selected) LocalLockedInPalette.current.primary else androidx.compose.ui.graphics.Color.Transparent)
                             .clickable { period = tab }
                             .padding(vertical = Dimens.space2),
                         contentAlignment = Alignment.Center
@@ -248,7 +247,7 @@ private fun LeaderboardRow(rank: Int, entry: LeaderboardEntry, showMaxTierBadge:
             modifier = Modifier
                 .size(34.dp)
                 .clip(CircleShape)
-                .background(if (entry.isSelf) IndigoPrimary else SlateBorder),
+                .background(if (entry.isSelf) LocalLockedInPalette.current.primary else SlateBorder),
             contentAlignment = Alignment.Center
         ) {
             Text(

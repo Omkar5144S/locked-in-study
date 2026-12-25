@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ocr
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -93,11 +94,9 @@ import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
-import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
-import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
@@ -497,7 +496,7 @@ fun DocumentImportSheet(
 
             if (isBusy) {
                 Surface(
-                    color = SlateSurface,
+                    color = LocalLockedInPalette.current.surface,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth().border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
                 ) {
@@ -547,7 +546,7 @@ fun DocumentImportSheet(
                     Surface(
                         color = IndigoDim.copy(alpha = 0.25f),
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().border(1.dp, IndigoPrimary.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                        modifier = Modifier.fillMaxWidth().border(1.dp, LocalLockedInPalette.current.primary.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
                     ) {
                         Text(
                             text = "Privacy & BYOK: OCR runs locally on-device. Data is only sent to Gemini (using your BYOK key) when you explicitly tap Extract Questions or approve Vision fallback.",
@@ -616,7 +615,7 @@ fun DocumentImportSheet(
                         ) {
                             itemsIndexed(pendingQueue, key = { _, it -> it.id }) { _, item ->
                                 Surface(
-                                    color = SlateSurface,
+                                    color = LocalLockedInPalette.current.surface,
                                     shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier.fillMaxWidth().border(1.dp, SlateBorder, RoundedCornerShape(10.dp))
                                 ) {
@@ -691,7 +690,7 @@ fun DocumentImportSheet(
                                     .fillMaxWidth()
                                     .heightIn(max = 260.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(SlateSurface),
+                                    .background(LocalLockedInPalette.current.surface),
                                 contentScale = ContentScale.Fit
                             )
                         }
@@ -753,7 +752,7 @@ fun DocumentImportSheet(
                             onClick = { runOcrOnProcessedImage() },
                             enabled = !isBusy && pendingProcessedImageFile != null,
                             modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
+                            colors = ButtonDefaults.buttonColors(containerColor = LocalLockedInPalette.current.primary)
                         ) {
                             Text("Scan Text (Offline ML Kit OCR)", maxLines = 1, softWrap = false)
                         }
@@ -783,7 +782,7 @@ fun DocumentImportSheet(
                             onClick = { runGeminiExtractionFromOcr() },
                             enabled = !isBusy && ocrText.isNotBlank(),
                             modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
+                            colors = ButtonDefaults.buttonColors(containerColor = LocalLockedInPalette.current.primary)
                         ) {
                             Text("Extract Questions with Gemini", maxLines = 1, softWrap = false)
                         }
@@ -853,7 +852,7 @@ fun DocumentImportSheet(
                         itemsIndexed(drafts, key = { _, it -> it.id }) { idx, draft ->
                             val isEditing = editingDraftId == draft.id
                             Surface(
-                                color = SlateSurface,
+                                color = LocalLockedInPalette.current.surface,
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1022,7 +1021,7 @@ fun DocumentImportSheet(
                             Button(
                                 onClick = { stage = ImportStage.PRACTICE },
                                 enabled = accepted.isNotEmpty(),
-                                colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
+                                colors = ButtonDefaults.buttonColors(containerColor = LocalLockedInPalette.current.primary)
                             ) {
                                 Text("Practice (${accepted.size})", maxLines = 1, softWrap = false)
                             }
@@ -1128,7 +1127,7 @@ private fun InstantPracticeRunner(
         }
 
         Surface(
-            color = SlateSurface,
+            color = LocalLockedInPalette.current.surface,
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth().border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
         ) {
@@ -1200,7 +1199,7 @@ private fun InstantPracticeRunner(
                 },
                 enabled = questions.size > 1,
                 modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
+                colors = ButtonDefaults.buttonColors(containerColor = LocalLockedInPalette.current.primary)
             ) {
                 Text("Next", maxLines = 1, softWrap = false)
             }

@@ -21,7 +21,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
-import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInRaised
 import app.omkar.lockedin.nativeui.ui.theme.tabular
@@ -60,7 +59,7 @@ fun BestTimeChart(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusSm))
-                    .background(IndigoPrimary.copy(alpha = 0.14f))
+                    .background(LocalLockedInPalette.current.primary.copy(alpha = 0.14f))
                     .border(1.dp, IndigoBright.copy(alpha = 0.35f), RoundedCornerShape(Dimens.radiusSm))
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
@@ -88,7 +87,7 @@ fun BestTimeChart(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(Dimens.radiusPill))
-                            .background(if (selected) IndigoPrimary.copy(alpha = 0.22f) else palette.surface2)
+                            .background(if (selected) LocalLockedInPalette.current.primary.copy(alpha = 0.22f) else palette.surface2)
                             .border(
                                 1.dp,
                                 if (selected) IndigoBright else palette.border,
@@ -123,7 +122,7 @@ fun BestTimeChart(
                     val isPeak = stats.hasData && hour in peakHours
                     val barColor = when {
                         isPeak -> IndigoBright
-                        avg > 0f -> IndigoPrimary.copy(alpha = 0.55f)
+                        avg > 0f -> LocalLockedInPalette.current.primary.copy(alpha = 0.55f)
                         else -> palette.surface2
                     }
                     Box(

@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.revision
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import androidx.compose.ui.res.stringResource
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
@@ -70,11 +71,9 @@ import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
-import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
-import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
@@ -165,7 +164,7 @@ fun RevisionScreen(
                             .size(38.dp)
                             .clip(RoundedCornerShape(Dimens.radiusSm))
                             .background(IndigoDim.copy(alpha = 0.4f))
-                            .border(1.dp, IndigoPrimary.copy(alpha = 0.4f), RoundedCornerShape(Dimens.radiusSm)),
+                            .border(1.dp, LocalLockedInPalette.current.primary.copy(alpha = 0.4f), RoundedCornerShape(Dimens.radiusSm)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(Icons.Rounded.Style, contentDescription = null, tint = IndigoBright) // decorative
@@ -225,7 +224,7 @@ fun RevisionScreen(
                         verticalArrangement = Arrangement.spacedBy(Dimens.space3),
                         modifier = Modifier
                             .clip(RoundedCornerShape(Dimens.radiusLg))
-                            .background(SlateSurface)
+                            .background(LocalLockedInPalette.current.surface)
                             .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
                             .padding(Dimens.space6)
                     ) {
@@ -269,7 +268,7 @@ fun RevisionScreen(
                                         currentIndex = 0
                                         isFlipped = false
                                     },
-                                    colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
+                                    colors = ButtonDefaults.buttonColors(containerColor = LocalLockedInPalette.current.primary)
                                 ) {
                                     Text(stringResource(R.string.rev_practice_all, deck.cards.size))
                                 }
@@ -320,7 +319,7 @@ fun RevisionScreen(
                             color = when {
                                 dragOffsetX > 70f -> EmeraldFocus
                                 dragOffsetX < -70f -> CrimsonAlert
-                                isFlipped -> IndigoPrimary
+                                isFlipped -> LocalLockedInPalette.current.primary
                                 else -> SlateBorder
                             },
                             shape = RoundedCornerShape(Dimens.radiusLg)
@@ -448,7 +447,7 @@ fun RevisionScreen(
                             .fillMaxWidth()
                             .height(50.dp),
                         shape = RoundedCornerShape(Dimens.radiusMd),
-                        colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
+                        colors = ButtonDefaults.buttonColors(containerColor = LocalLockedInPalette.current.primary)
                     ) {
                         Text(stringResource(R.string.rev_reveal_answer), fontWeight = FontWeight.Bold)
                     }

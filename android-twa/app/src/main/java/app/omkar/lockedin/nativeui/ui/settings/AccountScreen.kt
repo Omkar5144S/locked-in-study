@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.settings
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
 import android.content.Context
@@ -44,7 +45,6 @@ import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.GlassModalBottomSheet
 import app.omkar.lockedin.nativeui.ui.theme.LockedInOverlay
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
-import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import app.omkar.lockedin.nativeui.ui.theme.tactileSheetEntrance
@@ -205,7 +205,7 @@ fun AccountScreen(onBack: () -> Unit) {
                     enabled = !isDeleting,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(Dimens.radiusSm),
-                    colors = ButtonDefaults.buttonColors(containerColor = SlateSurface)
+                    colors = ButtonDefaults.buttonColors(containerColor = LocalLockedInPalette.current.surface)
                 ) {
                     Text(stringResource(R.string.account_delete_cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }

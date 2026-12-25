@@ -1367,7 +1367,7 @@ private fun WhiteboardDiagramCanvas(
             ) {
                 val nodeColors = listOf(
                     LockedInColors.Sky400 to LockedInColors.Sky400.copy(alpha = 0.16f),
-                    LockedInColors.IndigoBright to LockedInColors.IndigoPrimary,
+                    LockedInColors.IndigoBright to LocalLockedInPalette.current.primary.copy(alpha = 0.20f),
                     LockedInColors.Emerald400 to LockedInColors.Emerald400.copy(alpha = 0.16f)
                 )
                 safeNodes.take(3).forEachIndexed { idx, label ->

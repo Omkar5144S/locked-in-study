@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.math
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 import androidx.compose.ui.res.stringResource
 import app.omkar.lockedin.R
@@ -58,11 +59,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
-import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
-import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
@@ -384,7 +383,7 @@ fun InteractiveFunctionPlotterDialog(
 
     GlassAlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = SlateSurface,
+        containerColor = LocalLockedInPalette.current.surface,
         title = {
             Text(stringResource(R.string.math_function_plotter), color = TextPrimary, fontWeight = FontWeight.Bold)
         },
@@ -413,10 +412,10 @@ fun InteractiveFunctionPlotterDialog(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(Dimens.radiusSm))
-                                .background(if (expression == preset) IndigoPrimary.copy(alpha = 0.25f) else SlateElevated)
+                                .background(if (expression == preset) LocalLockedInPalette.current.primary.copy(alpha = 0.25f) else SlateElevated)
                                 .border(
                                     1.dp,
-                                    if (expression == preset) IndigoPrimary else SlateBorder,
+                                    if (expression == preset) LocalLockedInPalette.current.primary else SlateBorder,
                                     RoundedCornerShape(Dimens.radiusSm)
                                 )
                                 .clickable {
@@ -469,7 +468,7 @@ fun InteractiveFunctionPlotterDialog(
             Button(
                 onClick = { onInsertPlot(expression.trim()) },
                 enabled = isValid,
-                colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
+                colors = ButtonDefaults.buttonColors(containerColor = LocalLockedInPalette.current.primary)
             ) {
                 Text(stringResource(R.string.math_insert_slide))
             }

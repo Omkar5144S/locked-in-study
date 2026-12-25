@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.cbt
+import app.omkar.lockedin.core.design.VividTokens
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
 import android.content.Context
@@ -82,12 +84,10 @@ import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
-import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTypography
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
-import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
@@ -516,7 +516,7 @@ private fun CbtLauncherLobby(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(Dimens.radiusLg))
-                        .background(SlateSurface)
+                        .background(LocalLockedInPalette.current.surface)
                         .border(1.5.dp, AmberStreak, RoundedCornerShape(Dimens.radiusLg))
                         .padding(Dimens.space4),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -555,7 +555,7 @@ private fun CbtLauncherLobby(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusLg))
-                    .background(SlateSurface)
+                    .background(LocalLockedInPalette.current.surface)
                     .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
                     .padding(Dimens.space4),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -627,7 +627,7 @@ private fun CbtLauncherLobby(
                 Button(
                     onClick = onStartTest,
                     modifier = Modifier.fillMaxWidth().height(48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary),
+                    colors = ButtonDefaults.buttonColors(containerColor = LocalLockedInPalette.current.primary),
                     shape = RoundedCornerShape(Dimens.radiusMd)
                 ) {
                     Text("Start ${selectedBlueprint.shortLabel}", fontWeight = FontWeight.Bold)
@@ -658,7 +658,7 @@ private fun CbtLauncherLobby(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(Dimens.radiusMd))
-                        .background(SlateSurface)
+                        .background(LocalLockedInPalette.current.surface)
                         .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -770,7 +770,7 @@ private fun CbtActiveRunner(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(Dimens.radiusLg))
-                .background(SlateSurface)
+                .background(LocalLockedInPalette.current.surface)
                 .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
                 .padding(Dimens.space4),
             verticalArrangement = Arrangement.spacedBy(Dimens.space3)
@@ -914,7 +914,7 @@ private fun CbtActiveRunner(
                         onUpdateSession(CbtSessionStore.selectQuestion(session, nextQ))
                     },
                     modifier = Modifier.weight(1.2f),
-                    colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary),
+                    colors = ButtonDefaults.buttonColors(containerColor = LocalLockedInPalette.current.primary),
                     shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
                     Text(stringResource(R.string.cbt_save_and_next), style = LockedInTypography.bodySmall, fontWeight = FontWeight.Bold)
@@ -934,7 +934,7 @@ private fun CbtActiveRunner(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(Dimens.radiusLg))
-                .background(SlateSurface)
+                .background(LocalLockedInPalette.current.surface)
                 .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1017,5 +1017,5 @@ private fun statusColor(status: CbtQuestionStatus): Color = when (status) {
     CbtQuestionStatus.NOT_ANSWERED -> CrimsonAlert
     CbtQuestionStatus.ANSWERED -> EmeraldFocus
     CbtQuestionStatus.MARKED_FOR_REVIEW -> AmberStreak
-    CbtQuestionStatus.ANSWERED_AND_MARKED -> IndigoPrimary
+    CbtQuestionStatus.ANSWERED_AND_MARKED -> VividTokens.current.accentPrimary
 }

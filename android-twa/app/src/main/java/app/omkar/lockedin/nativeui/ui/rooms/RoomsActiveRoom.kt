@@ -285,11 +285,9 @@ import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
-import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
-import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
@@ -520,7 +518,7 @@ internal fun ActiveRoomContent(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(SlateElevated)
-                            .border(1.dp, IndigoPrimary.copy(alpha = 0.45f), RoundedCornerShape(50))
+                            .border(1.dp, LocalLockedInPalette.current.primary.copy(alpha = 0.45f), RoundedCornerShape(50))
                             .clickable {
                                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                                 cm?.setPrimaryClip(ClipData.newPlainText("LOCKED-IN Room Code", room.code))
@@ -570,7 +568,7 @@ internal fun ActiveRoomContent(
                 val diagnosticsText by diagnosticsFlow?.collectAsStateWithLifecycle()
                     ?: remember(uiState.connectionDiagnostics) { mutableStateOf(uiState.connectionDiagnostics) }
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(Dimens.radiusSm)).background(SlateSurface)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(Dimens.radiusSm)).background(LocalLockedInPalette.current.surface)
                         .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusSm)).padding(horizontal = Dimens.space3, vertical = 8.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
@@ -714,7 +712,7 @@ internal fun ActiveRoomContent(
                     FilledIconButton(
                         onClick = onToggleRoomTimer,
                         colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = if (uiState.roomTimerRunning) AmberStreak else IndigoPrimary,
+                            containerColor = if (uiState.roomTimerRunning) AmberStreak else LocalLockedInPalette.current.primary,
                             contentColor = if (uiState.roomTimerRunning) ObsidianBg else TextPrimary
                         )
                     ) {
@@ -734,7 +732,7 @@ internal fun ActiveRoomContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusMd))
-                    .background(SlateSurface)
+                    .background(LocalLockedInPalette.current.surface)
                     .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
                     .padding(Dimens.space3),
                 verticalArrangement = Arrangement.spacedBy(Dimens.space2)
@@ -1068,7 +1066,7 @@ internal fun ActiveRoomContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusMd))
-                    .background(SlateSurface)
+                    .background(LocalLockedInPalette.current.surface)
                     .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1135,7 +1133,7 @@ internal fun ActiveRoomContent(
                         onClick = onSendMessage,
                         enabled = uiState.chatInput.isNotBlank(),
                         colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = IndigoPrimary,
+                            containerColor = LocalLockedInPalette.current.primary,
                             contentColor = TextPrimary
                         )
                     ) {
@@ -1192,7 +1190,7 @@ internal fun ActiveRoomContent(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(SlateSurface)
+                    .background(LocalLockedInPalette.current.surface)
                     .border(1.dp, SlateBorder)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(Dimens.space2)
@@ -1262,7 +1260,7 @@ internal fun ActiveRoomContent(
                             onClick = onToggleRoomTimer,
                             modifier = Modifier.size(32.dp),
                             colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = if (uiState.roomTimerRunning) AmberStreak else IndigoPrimary,
+                                containerColor = if (uiState.roomTimerRunning) AmberStreak else LocalLockedInPalette.current.primary,
                                 contentColor = if (uiState.roomTimerRunning) ObsidianBg else TextPrimary
                             )
                         ) {
@@ -1461,10 +1459,10 @@ private fun ParticipantCard(
         modifier = modifier
             .clickable(onClick = onClick)
             .clip(RoundedCornerShape(Dimens.radiusMd))
-            .background(SlateSurface)
+            .background(LocalLockedInPalette.current.surface)
             .border(
                 1.dp,
-                if (speakerLevel > 0.12f) EmeraldFocus.copy(alpha = speakerLevel.coerceIn(0f, 1f)) else if (peer.isSelf) IndigoPrimary.copy(alpha = 0.6f) else SlateBorder,
+                if (speakerLevel > 0.12f) EmeraldFocus.copy(alpha = speakerLevel.coerceIn(0f, 1f)) else if (peer.isSelf) LocalLockedInPalette.current.primary.copy(alpha = 0.6f) else SlateBorder,
                 RoundedCornerShape(Dimens.radiusMd)
             )
             .padding(Dimens.space3),
@@ -1509,7 +1507,7 @@ private fun ParticipantCard(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(IndigoPrimary, IndigoBright))),
+                    .background(Brush.linearGradient(listOf(LocalLockedInPalette.current.primary, IndigoBright))),
                 contentAlignment = Alignment.Center
             ) {
                 Text(

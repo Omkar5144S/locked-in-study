@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.ai
+import app.omkar.lockedin.core.design.VividTokens
 import androidx.compose.ui.res.stringResource
 import app.omkar.lockedin.R
 
@@ -115,7 +116,6 @@ import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
-import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInMotion
 import app.omkar.lockedin.nativeui.ui.theme.adaptiveLayoutMetrics
@@ -676,11 +676,11 @@ private fun VideoFeedCard(
 }
 
 private fun subjectColor(subject: String): Color = when (subject.trim().lowercase()) {
-    "physics" -> IndigoPrimary
+    "physics" -> VividTokens.current.accentPrimary
     "chemistry" -> EmeraldFocus
     "maths", "mathematics" -> AmberStreak
     "biology" -> IndigoBright
-    else -> IndigoPrimary
+    else -> VividTokens.current.accentPrimary
 }
 
 @Composable
