@@ -1,3 +1,9 @@
+## [3.4.0] — 2026-12-26 (versionCode 331) — Sensei Agentic Core (Slice 1)
+
+- **G1 Offline `session_retros` Ring Buffer + Live Context Wiring (`MicroRetro.kt`, `NativeMainActivity.kt`, `AiDoubtViewModel.kt`)**: Added `MicroRetroRingBuffer` and SharedPreferences-backed `MicroRetroRingBufferStore` (latest 3 retros, zero Room migration, works offline); invoked via `MicroRetroController.onRecorded` on submit; wired `SenseiContextAssembler.snapshot(...)` + `formatBlock(...)` + `appendToSystemPrompt(...)` on `Dispatchers.IO` into live Sensei doubt system prompts (chapters with `LECTURES_DONE_PRACTICE_LEFT`, due `ErrorTagSpacedReview` counts/top 3 tags, latest 3 retros).
+- **G2 Direct Tier Routing Extraction (`functions/tierRouting.js`, `functions/index.js`, `functions/senseiProxy.test.js`)**: Extracted `selectGeminiModel(tier)` (`gemini-3.5-flash-lite` default, `gemini-helium` for `tier: "capable"`) into `functions/tierRouting.js`, imported in `functions/index.js`, and updated `functions/senseiProxy.test.js` to import and execute it directly without regex extraction.
+- **G3 Tests (`MicroRetroRingBufferTest.kt`)**: Added unit tests verifying 3-item eviction, serialize/deserialize reload, invalid-entry filtering, and `MicroRetroController.submit` callback invocation.
+
 ## [3.3.0.9.4] — 2026-12-25 (versionCode 330) — Cleanup Recs + Sensei Context Foundation (v3.4.0 Prep)
 
 - **G1 Cleanup Recs (`LandscapeDashboard.kt`, `LockedInIcon.kt`, `functions/senseiProxy.test.js`)**: Migrated deprecated `Icons.Rounded.List` and `Icons.Rounded.ExitToApp` to `Icons.AutoMirrored.Rounded.*`; added zero-dependency Node `node:test` unit test verifying `senseiProxy` tier routing (`gemini-3.5-flash-lite` default, `gemini-helium` for `tier: "capable"`).
