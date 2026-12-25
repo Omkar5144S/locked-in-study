@@ -1,6 +1,7 @@
 const admin = require("firebase-admin");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { defineSecret } = require("firebase-functions/params");
+const { selectGeminiModel } = require("./tierRouting");
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -12,8 +13,6 @@ const FREE_DAILY_QUOTA = 15;
 const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 1 minute
 const RATE_LIMIT_MAX_PER_WINDOW = 5;
 const MAX_PROMPT_CHARS = 4000;
-const GEMINI_MODEL = "gemini-3.5-flash-lite";
-const GEMINI_CAPABLE_MODEL = "gemini-helium";
 
 function utcDayKey(nowMs) {
   const d = new Date(nowMs);
@@ -99,8 +98,7 @@ exports.senseiProxy = onCall(
       throw new HttpsError("failed-precondition", "Free AI proxy is not configured on the server.");
     }
 
-    const tierRaw = typeof request.data?.tier === "string" ? request.data.tier.trim().toLowerCase() : "";
-    const selectedModel = tierRaw === "capable" ? GEMINI_CAPABLE_MODEL : GEMINI_MODEL;
+    const selectedModel = selectGeminiModel(request.data?.tier);
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent`;
     const body = {
       contents: [
