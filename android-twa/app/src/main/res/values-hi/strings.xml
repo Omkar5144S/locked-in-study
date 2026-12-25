@@ -1082,4 +1082,17 @@
   <string name="error_tag_time_pressure">समय का दबाव</string>
   <string name="error_tag_forgot_formula">फ़ॉर्मूला भूले</string>
   <string name="error_tag_retry_schedule">%1$d दिन में फिर से अभ्यास</string>
+  <string name="formula_sprint_title">5-मिनट फ़ॉर्मूला स्प्रिंट</string>
+  <string name="formula_sprint_tap_reveal">उत्तर देखने के लिए टैप करें</string>
+  <string name="formula_sprint_got_it">याद था</string>
+  <string name="formula_sprint_missed">छूट गया</string>
+  <string name="formula_sprint_done">स्प्रिंट पूरा: %1$d/%2$d याद रहे</string>
+  <string name="formula_sprint_restart">फिर चलाएं</string>
+  <string name="checkpoint_resume_title">2x रिज़्यूम बुकमार्क</string>
+  <string name="checkpoint_resume_empty">तुरंत वापस आने के लिए लेक्चर टाइमस्टैम्प सहेजें।</string>
+  <string name="checkpoint_time_hint">1:12:40</string>
+  <string name="checkpoint_topic_hint">विषय</string>
+  <string name="checkpoint_doubt_hint">वैकल्पिक 1-लाइन लंबित शंका</string>
+  <string name="checkpoint_save_cta">बुकमार्क सहेजें</string>
+  <string name="checkpoint_pending_doubt_prefix">शंका: %1$s</string>
 </resources>

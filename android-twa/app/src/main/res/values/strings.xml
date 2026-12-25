@@ -1122,4 +1122,17 @@
   <string name="error_tag_time_pressure">Time Pressure</string>
   <string name="error_tag_forgot_formula">Forgot Formula</string>
   <string name="error_tag_retry_schedule">Retry in %1$dd</string>
+  <string name="formula_sprint_title">5-Min Formula Sprint</string>
+  <string name="formula_sprint_tap_reveal">Tap formula to reveal</string>
+  <string name="formula_sprint_got_it">Got it</string>
+  <string name="formula_sprint_missed">Missed</string>
+  <string name="formula_sprint_done">Sprint complete: %1$d/%2$d recalled</string>
+  <string name="formula_sprint_restart">Run again</string>
+  <string name="checkpoint_resume_title">2x Resume Bookmark</string>
+  <string name="checkpoint_resume_empty">Save your lecture timestamp to jump right back in.</string>
+  <string name="checkpoint_time_hint">1:12:40</string>
+  <string name="checkpoint_topic_hint">Topic</string>
+  <string name="checkpoint_doubt_hint">Optional 1-line pending doubt</string>
+  <string name="checkpoint_save_cta">Save bookmark</string>
+  <string name="checkpoint_pending_doubt_prefix">Doubt: %1$s</string>
 </resources>
