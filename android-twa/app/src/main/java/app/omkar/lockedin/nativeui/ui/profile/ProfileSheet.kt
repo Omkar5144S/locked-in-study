@@ -6,11 +6,21 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.IntSize
+import app.omkar.lockedin.nativeui.haptics.Haptics
+import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
+import app.omkar.lockedin.nativeui.motion.Motion
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -210,6 +220,8 @@ fun ProfileSheet(
 
     val previewInitials = initials.ifBlank { deriveInitials(displayName) }.take(2).uppercase()
     val heroBorderBrush = Brush.linearGradient(listOf(palette.primary, palette.accent))
+    val view = LocalView.current
+    val reducedMotion = LocalReducedMotion.current
 
     GlassModalBottomSheet(
         onDismissRequest = onDismiss
@@ -219,10 +231,15 @@ fun ProfileSheet(
                 .fillMaxWidth()
                 .tactileSheetEntrance()
                 .verticalScroll(rememberScrollState())
-                .padding(start = Dimens.space5, end = Dimens.space5, top = Dimens.space3, bottom = Dimens.space4),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(
+                    start = Motion.spaceCardPaddingDp.dp,
+                    end = Motion.spaceCardPaddingDp.dp,
+                    top = Motion.spaceCardGapDp.dp,
+                    bottom = Motion.spaceSectionDp.dp
+                ),
+            verticalArrangement = Arrangement.spacedBy(Motion.spaceSectionDp.dp)
         ) {
-            // W5 Hero Identity Card (1dp accentPrimary -> accentSecondary gradient border)
+            // Identity Header Card (48dp avatar, 16dp horizontal spacing, titleLarge name, bodyMedium subtitle)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -234,25 +251,25 @@ fun ProfileSheet(
                     }
                     .clip(RoundedCornerShape(Dimens.radiusLg))
                     .background(palette.surface1)
-                    .border(1.dp, heroBorderBrush, RoundedCornerShape(Dimens.radiusLg))
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .border(1.dp, palette.border.copy(alpha = 0.2f), RoundedCornerShape(Dimens.radiusLg))
+                    .padding(Motion.spaceCardPaddingDp.dp),
+                verticalArrangement = Arrangement.spacedBy(Motion.spaceCardGapDp.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Motion.spaceCardPaddingDp.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(64.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .background(Brush.linearGradient(listOf(palette.primary, palette.accent)))
-                            .border(2.dp, palette.surface0, CircleShape),
+                            .border(1.dp, palette.surface0, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = previewInitials,
-                            style = MaterialTheme.typography.headlineSmall,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
                             color = if (palette.isLight) androidx.compose.ui.graphics.Color.White else palette.textPrimary
                         )
@@ -264,7 +281,7 @@ fun ProfileSheet(
                         ) {
                             Text(
                                 text = displayName.ifBlank { stringResource(R.string.profile_default_name) },
-                                style = MaterialTheme.typography.headlineSmall,
+                                style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = palette.textPrimary,
                                 maxLines = 1,
@@ -300,7 +317,7 @@ fun ProfileSheet(
                                 classLevel = selectedClassLevel,
                                 examTarget = examTarget.ifBlank { stringResource(R.string.profile_default_target) }
                             ),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = palette.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -312,7 +329,7 @@ fun ProfileSheet(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(palette.surface2)
-                            .border(1.dp, palette.border, RoundedCornerShape(50))
+                            .border(1.dp, palette.border.copy(alpha = 0.2f), RoundedCornerShape(50))
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
@@ -326,43 +343,73 @@ fun ProfileSheet(
                 }
             }
 
-            // W5 3-Tile Premium Stats Row: Total Focus · Current Streak · Days to Exam
-            Row(
+            // Overview section: 2-column grid of stat cards (12dp gap, surfaceContainer bg, 1px hairline border, 16dp padding)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(R.string.profile_section_overview),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.textSecondary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.height(Motion.spaceHeaderBelowDp.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(Motion.spaceCardGapDp.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Motion.spaceCardGapDp.dp)
+                    ) {
+                        StatCard(
+                            modifier = Modifier.weight(1f),
+                            icon = app.omkar.lockedin.nativeui.ui.theme.IconKey.FOCUS_TIMER.toImageVector(),
+                            iconTint = palette.primary,
+                            badgeBg = palette.primaryDim,
+                            label = "FOCUS",
+                            value = formatMinutes(totalFocusMinutes),
+                            numericValue = totalFocusMinutes,
+                            numericFormat = ::formatMinutes,
+                            sublabel = "≈ ${(totalFocusMinutes / 25).coerceAtLeast(0)} sessions"
+                        )
+                        StatCard(
+                            modifier = Modifier.weight(1f),
+                            icon = app.omkar.lockedin.nativeui.ui.theme.IconKey.STREAK.toImageVector(),
+                            iconTint = palette.accent,
+                            badgeBg = palette.accent.copy(alpha = 0.16f),
+                            label = "STREAK",
+                            value = "${streakDays}d",
+                            numericValue = streakDays,
+                            numericFormat = { "${it}d" },
+                            sublabel = if (streakDays > 0) "Active" else "Start today"
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Motion.spaceCardGapDp.dp)
+                    ) {
+                        StatCard(
+                            modifier = Modifier.weight(1f),
+                            icon = app.omkar.lockedin.nativeui.ui.theme.IconKey.CALENDAR.toImageVector(),
+                            iconTint = palette.success,
+                            badgeBg = palette.secondaryDim,
+                            label = "EXAM",
+                            value = if (daysToExam != null) "${daysToExam}d" else "—",
+                            numericValue = daysToExam,
+                            numericFormat = { "${it}d" },
+                            sublabel = if (daysToExam != null) "Days left" else "Set date"
+                        )
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+
+            // Appearance & Account section header
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(Motion.spaceHeaderBelowDp.dp)
             ) {
-                StatCard(
-                    modifier = Modifier.weight(1f),
-                    icon = app.omkar.lockedin.nativeui.ui.theme.IconKey.FOCUS_TIMER.toImageVector(),
-                    iconTint = palette.primary,
-                    badgeBg = palette.primaryDim,
-                    label = "FOCUS",
-                    value = formatMinutes(totalFocusMinutes),
-                    numericValue = totalFocusMinutes,
-                    numericFormat = ::formatMinutes,
-                    sublabel = "≈ ${(totalFocusMinutes / 25).coerceAtLeast(0)} sessions"
-                )
-                StatCard(
-                    modifier = Modifier.weight(1f),
-                    icon = app.omkar.lockedin.nativeui.ui.theme.IconKey.STREAK.toImageVector(),
-                    iconTint = palette.accent,
-                    badgeBg = palette.accent.copy(alpha = 0.16f),
-                    label = "STREAK",
-                    value = "${streakDays}d",
-                    numericValue = streakDays,
-                    numericFormat = { "${it}d" },
-                    sublabel = if (streakDays > 0) "Active" else "Start today"
-                )
-                StatCard(
-                    modifier = Modifier.weight(1f),
-                    icon = app.omkar.lockedin.nativeui.ui.theme.IconKey.CALENDAR.toImageVector(),
-                    iconTint = palette.success,
-                    badgeBg = palette.secondaryDim,
-                    label = "EXAM",
-                    value = if (daysToExam != null) "${daysToExam}d" else "—",
-                    numericValue = daysToExam,
-                    numericFormat = { "${it}d" },
-                    sublabel = if (daysToExam != null) "Days left" else "Set date"
+                Text(
+                    text = stringResource(R.string.profile_section_appearance),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.textSecondary,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
 
@@ -371,10 +418,13 @@ fun ProfileSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusMd))
-                    .background(palette.surface1)
-                    .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
-                    .clickable { themePickerExpanded = !themePickerExpanded }
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .border(1.dp, palette.border.copy(alpha = 0.2f), RoundedCornerShape(Dimens.radiusMd))
+                    .clickable {
+                        Haptics.select(view)
+                        themePickerExpanded = !themePickerExpanded
+                    }
+                    .padding(horizontal = Motion.spaceCardPaddingDp.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -422,8 +472,12 @@ fun ProfileSheet(
 
             AnimatedVisibility(
                 visible = themePickerExpanded,
-                enter = fadeIn(tween(180)) + expandVertically(tween(200)),
-                exit = fadeOut(tween(140)) + shrinkVertically(tween(180))
+                enter = fadeIn(Motion.fast) + expandVertically(
+                    spring(dampingRatio = Motion.GENTLE_DAMPING, stiffness = Motion.GENTLE_STIFFNESS)
+                ),
+                exit = fadeOut(Motion.fast) + shrinkVertically(
+                    spring(dampingRatio = Motion.GENTLE_DAMPING, stiffness = Motion.GENTLE_STIFFNESS)
+                )
             ) {
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -458,7 +512,10 @@ fun ProfileSheet(
                     .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(palette.surface1)
                     .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
-                    .clickable { editExpanded = !editExpanded }
+                    .clickable {
+                        Haptics.select(view)
+                        editExpanded = !editExpanded
+                    }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -478,8 +535,12 @@ fun ProfileSheet(
 
             AnimatedVisibility(
                 visible = editExpanded,
-                enter = fadeIn(tween(180)) + expandVertically(tween(220)),
-                exit = fadeOut(tween(140)) + shrinkVertically(tween(200))
+                enter = fadeIn(Motion.fast) + expandVertically(
+                    spring(dampingRatio = Motion.GENTLE_DAMPING, stiffness = Motion.GENTLE_STIFFNESS)
+                ),
+                exit = fadeOut(Motion.fast) + shrinkVertically(
+                    spring(dampingRatio = Motion.GENTLE_DAMPING, stiffness = Motion.GENTLE_STIFFNESS)
+                )
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     // Companion Rename
@@ -1041,10 +1102,26 @@ fun ProfileSheet(
                 ) {
                     Text(stringResource(R.string.settings_cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                app.omkar.lockedin.nativeui.ui.theme.PremiumGradientButton(
-                    text = stringResource(R.string.profile_save),
-                    onClick = {
-                        val cleanName = displayName.trim().ifBlank { context.getString(R.string.profile_default_name) }
+                val saveInteraction = remember { MutableInteractionSource() }
+                val savePressed by saveInteraction.collectIsPressedAsState()
+                val saveScale by animateFloatAsState(
+                    targetValue = if (savePressed && !reducedMotion) Motion.pressScale else 1f,
+                    animationSpec = if (reducedMotion) snap() else Motion.springSnappy,
+                    label = "profile_save_scale"
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .graphicsLayer {
+                            scaleX = saveScale
+                            scaleY = saveScale
+                        }
+                ) {
+                    app.omkar.lockedin.nativeui.ui.theme.PremiumGradientButton(
+                        text = stringResource(R.string.profile_save),
+                        onClick = {
+                            Haptics.confirm(view)
+                            val cleanName = displayName.trim().ifBlank { context.getString(R.string.profile_default_name) }
                         val cleanTarget = examTarget.trim().ifBlank { context.getString(R.string.profile_default_target) }
                         val cleanInitials = initials.ifBlank { deriveInitials(cleanName) }.take(2).uppercase()
                         onSave(
@@ -1057,11 +1134,12 @@ fun ProfileSheet(
                             selectedClassLevel,
                             coachingBatch
                         )
-                    },
-                    topColor = IndigoPrimary,
-                    bottomColor = IndigoPrimary.copy(alpha = 0.8f),
-                    modifier = Modifier.weight(1f)
-                )
+                        },
+                        topColor = palette.primary,
+                        bottomColor = palette.primary.copy(alpha = 0.8f),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -1091,13 +1169,14 @@ private fun StatCard(
     numericValue: Int? = null,
     numericFormat: (Int) -> String = { it.toString() }
 ) {
+    val palette = LocalLockedInPalette.current
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(Dimens.radiusMd))
-            .background(SlateElevated)
-            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
-            .padding(Dimens.space3),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .border(1.dp, palette.border.copy(alpha = 0.2f), RoundedCornerShape(Dimens.radiusMd))
+            .padding(Motion.spaceCardPaddingDp.dp),
+        verticalArrangement = Arrangement.spacedBy(Motion.spaceHeaderBelowDp.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1115,15 +1194,20 @@ private fun StatCard(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = TextSecondary
+                color = palette.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
         if (numericValue != null) {
             app.omkar.lockedin.nativeui.ui.theme.AnimatedCounter(
                 value = numericValue,
                 format = numericFormat,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                color = TextPrimary
+                style = MaterialTheme.typography.displaySmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = palette.textPrimary
             )
         } else {
             Text(

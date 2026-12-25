@@ -1049,4 +1049,7 @@
   <string name="onboarding_v2_s2_body">हर नोट को अपने सिलेबस के अनुसार रखें।</string>
   <string name="onboarding_v2_s3_title">जो भूलें उसका दोहराव</string>
   <string name="onboarding_v2_s3_body">फ़्लैशकार्ड और स्पेस्ड रिवीज़न से कॉन्सेप्ट पक्के रखें।</string>
+  <!-- Profile redesign section headers (v3.3.0.8.1.4 G5) -->
+  <string name="profile_section_overview">सारांश</string>
+  <string name="profile_section_appearance">रूप और खाता</string>
 </resources>

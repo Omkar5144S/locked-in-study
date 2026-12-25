@@ -1089,4 +1089,7 @@
   <string name="onboarding_v2_s2_body">Keep every note mirrored to your syllabus.</string>
   <string name="onboarding_v2_s3_title">Review what you forget</string>
   <string name="onboarding_v2_s3_body">Flashcards and spaced review keep concepts sharp.</string>
+  <!-- Profile redesign section headers (v3.3.0.8.1.4 G5) -->
+  <string name="profile_section_overview">Overview</string>
+  <string name="profile_section_appearance">Appearance &amp; Account</string>
 </resources>
