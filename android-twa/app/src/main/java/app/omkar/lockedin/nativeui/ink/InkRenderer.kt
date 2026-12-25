@@ -167,6 +167,29 @@ object InkGeometry {
             timeMs = curr.timeMs + horizonMs.toLong()
         )
     }
+
+    /**
+     * Returns the ID of the first stroke that has any point within [radiusPx] of ([px], [py]).
+     */
+    fun hitTestStrokeId(
+        strokes: List<InkStrokeData>,
+        px: Float,
+        py: Float,
+        radiusPx: Float
+    ): String? {
+        val radiusSq = radiusPx * radiusPx
+        for (i in strokes.indices.reversed()) {
+            val stroke = strokes[i]
+            for (pt in stroke.points) {
+                val dx = pt.x - px
+                val dy = pt.y - py
+                if (dx * dx + dy * dy <= radiusSq) {
+                    return stroke.id
+                }
+            }
+        }
+        return null
+    }
 }
 
 /**
@@ -324,6 +347,195 @@ fun InkRenderer(
                     val lastPt = activePoints.last()
                     drawLine(
                         color = latestColor.copy(alpha = (latestColor.alpha * latestOpacity * 0.45f).coerceIn(0f, 1f)),
+                        start = Offset(lastPt.x, lastPt.y),
+                        end = Offset(predicted.x, predicted.y),
+                        strokeWidth = (wetWidthPx * 0.7f).coerceAtLeast(1f),
+                        cap = StrokeCap.Round,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Full-featured v3.4.1.0 [InkRenderer] overload accepting [PenStyle] (6 pen types,
+ * velocity-modulated Fountain taper, Pencil grain jitter, Highlighter transparency,
+ * stroke-level Eraser with cursor, and reduced-motion-safe prediction).
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun InkRenderer(
+    strokes: List<InkStrokeData>,
+    penStyle: PenStyle,
+    onStrokeComplete: (InkStrokeData) -> Unit,
+    modifier: Modifier = Modifier,
+    isEnabled: Boolean = true,
+    onEraseStroke: ((String) -> Unit)? = null
+) {
+    if (!isEnabled) {
+        Box(modifier = modifier)
+        return
+    }
+
+    val reducedMotion = LocalReducedMotion.current
+    val density = LocalDensity.current.density
+    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+    var bakedBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+
+    val activePoints = remember { mutableStateListOf<InkPointSample>() }
+    var activeTick by remember { mutableIntStateOf(0) }
+    var eraserCursor by remember { mutableStateOf<Offset?>(null) }
+    var erasedInGesture by remember { mutableStateOf(emptySet<String>()) }
+
+    val latestPenStyle by rememberUpdatedState(penStyle)
+    val latestStrokes by rememberUpdatedState(strokes)
+    val latestOnStrokeComplete by rememberUpdatedState(onStrokeComplete)
+    val latestOnEraseStroke by rememberUpdatedState(onEraseStroke)
+
+    LaunchedEffect(strokes, canvasSize, density) {
+        if (canvasSize.width <= 0 || canvasSize.height <= 0) return@LaunchedEffect
+        val bitmap = ImageBitmap(canvasSize.width, canvasSize.height)
+        val canvas = ComposeCanvas(bitmap)
+        val paint = androidx.compose.ui.graphics.Paint().apply {
+            isAntiAlias = true
+            style = androidx.compose.ui.graphics.PaintingStyle.Stroke
+            strokeCap = StrokeCap.Round
+            strokeJoin = StrokeJoin.Round
+        }
+        for (stroke in strokes) {
+            if (stroke.points.isEmpty()) continue
+            val avgPressure = InkGeometry.averagePressure(stroke.points)
+            val widthPx = InkGeometry.computeStrokeWidthPx(
+                baseWidthDp = stroke.baseWidthDp,
+                density = density,
+                pressure = avgPressure,
+                pressureScale = stroke.pressureScale
+            )
+            paint.color = stroke.color.copy(alpha = (stroke.color.alpha * stroke.opacity).coerceIn(0f, 1f))
+            if (stroke.isFountain && stroke.points.size >= 3) {
+                // Draw fountain segments with velocity modulation + start/end taper.
+                val total = stroke.points.size
+                val fountainPreset = PenStyle.fountain(stroke.color).copy(baseWidthDp = stroke.baseWidthDp)
+                for (i in 1 until total) {
+                    val prev = stroke.points[i - 1]
+                    val curr = stroke.points[i]
+                    val vel = fountainPreset.computeVelocity(prev, curr)
+                    val baseMod = fountainPreset.computeFountainWidth(stroke.baseWidthDp, vel)
+                    val tapered = fountainPreset.applyFountainTaper(baseMod, i, total)
+                    paint.strokeWidth = (tapered * density).coerceAtLeast(0.8f)
+                    canvas.drawLine(Offset(prev.x, prev.y), Offset(curr.x, curr.y), paint)
+                }
+            } else {
+                paint.strokeWidth = widthPx
+                canvas.drawPath(InkGeometry.buildSmoothPath(stroke.points), paint)
+            }
+        }
+        bakedBitmap = bitmap
+    }
+
+    Canvas(
+        modifier = modifier
+            .fillMaxSize()
+            .onSizeChanged { newSize ->
+                if (newSize.width > 0 && newSize.height > 0 && newSize != canvasSize) {
+                    canvasSize = newSize
+                }
+            }
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Main)
+                        val primary = event.changes.firstOrNull() ?: continue
+                        val style = latestPenStyle
+                        val isEraser = style.type == PenType.ERASER
+
+                        if (primary.pressed) {
+                            if (isEraser) {
+                                val pos = primary.position
+                                eraserCursor = pos
+                                val radiusPx = style.baseWidthDp * density
+                                val hitId = InkGeometry.hitTestStrokeId(latestStrokes, pos.x, pos.y, radiusPx)
+                                if (hitId != null && hitId !in erasedInGesture) {
+                                    erasedInGesture = erasedInGesture + hitId
+                                    latestOnEraseStroke?.invoke(hitId)
+                                }
+                                primary.consume()
+                            } else {
+                                for (hist in primary.historical) {
+                                    val raw = InkPointSample(
+                                        x = hist.position.x,
+                                        y = hist.position.y,
+                                        pressure = primary.pressure,
+                                        timeMs = hist.uptimeMillis
+                                    )
+                                    activePoints.add(style.applyJitter(raw))
+                                }
+                                val rawCurr = InkPointSample(
+                                    x = primary.position.x,
+                                    y = primary.position.y,
+                                    pressure = primary.pressure,
+                                    timeMs = primary.uptimeMillis
+                                )
+                                activePoints.add(style.applyJitter(rawCurr))
+                                activeTick++
+                                primary.consume()
+                            }
+                        } else {
+                            if (isEraser) {
+                                eraserCursor = null
+                                erasedInGesture = emptySet()
+                            } else if (activePoints.isNotEmpty()) {
+                                val completed = style.toStrokeData(activePoints.toList())
+                                activePoints.clear()
+                                activeTick++
+                                latestOnStrokeComplete(completed)
+                                primary.consume()
+                            }
+                        }
+                    }
+                }
+            }
+    ) {
+        bakedBitmap?.let { bmp -> drawImage(bmp) }
+
+        val style = latestPenStyle
+        if (style.type == PenType.ERASER) {
+            eraserCursor?.let { pos ->
+                drawCircle(
+                    color = Color.Gray.copy(alpha = if (reducedMotion) 0.55f else 0.35f),
+                    radius = style.baseWidthDp * density,
+                    center = pos,
+                    style = Stroke(width = 2f)
+                )
+            }
+            return@Canvas
+        }
+
+        if (activeTick >= 0 && activePoints.isNotEmpty()) {
+            val wetPath = InkGeometry.buildSmoothPath(activePoints)
+            val avgPressure = InkGeometry.averagePressure(activePoints)
+            val wetWidthPx = InkGeometry.computeStrokeWidthPx(
+                baseWidthDp = style.baseWidthDp,
+                density = density,
+                pressure = avgPressure,
+                pressureScale = style.pressureScale
+            )
+            drawPath(
+                path = wetPath,
+                color = style.color.copy(alpha = (style.color.alpha * style.opacity).coerceIn(0f, 1f)),
+                style = Stroke(
+                    width = wetWidthPx,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round
+                )
+            )
+            if (style.type.supportsPrediction && !reducedMotion && activePoints.size >= 2) {
+                InkGeometry.predictNextPoint(activePoints, horizonMs = 16f)?.let { predicted ->
+                    val lastPt = activePoints.last()
+                    drawLine(
+                        color = style.color.copy(alpha = (style.color.alpha * style.opacity * 0.45f).coerceIn(0f, 1f)),
                         start = Offset(lastPt.x, lastPt.y),
                         end = Offset(predicted.x, predicted.y),
                         strokeWidth = (wetWidthPx * 0.7f).coerceAtLeast(1f),
