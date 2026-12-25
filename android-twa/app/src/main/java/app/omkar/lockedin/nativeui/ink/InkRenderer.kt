@@ -471,8 +471,13 @@ object InkViewportCulling {
         )
         val result = ArrayList<InkStrokeData>(strokes.size)
         for (stroke in strokes) {
-            val bounds = boundsCache.getOrPut(stroke.id) {
-                computeBounds(stroke.points) ?: continue
+            val cached = boundsCache[stroke.id]
+            val bounds = if (cached != null) {
+                cached
+            } else {
+                val computed = computeBounds(stroke.points) ?: continue
+                boundsCache[stroke.id] = computed
+                computed
             }
             if (bounds.intersects(expanded)) {
                 result.add(stroke)

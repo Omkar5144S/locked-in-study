@@ -15,6 +15,7 @@ class MathSolverTest {
     fun evaluatesPowerAndDecimal() {
         // 3.14^2 * 2.9 = 9.8596 * 2.9 = 28.59284 -> "28.59"
         assertEquals("28.59", MathSolver.evaluateExpression("3.14^2 * 2.9 ="))
+        assertEquals("28.59", MathSolver.evaluateExpression("3.14^2 * 2.9"))
     }
 
     @Test
