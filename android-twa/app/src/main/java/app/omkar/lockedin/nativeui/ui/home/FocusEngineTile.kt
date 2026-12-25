@@ -81,12 +81,22 @@ private val MomentumCyan = LockedInColors.Cyan400
 private val MomentumViolet = LockedInColors.Purple500
 private val MomentumMagenta = LockedInColors.Pink500
 
-fun momentumColorFor(state: MomentumState): Color = when (state) {
-    MomentumState.WARMING_UP -> MomentumAmber
-    MomentumState.LOCKED_IN -> MomentumCyan
-    MomentumState.IN_FLOW -> MomentumViolet
-    MomentumState.OVERDRIVE -> MomentumMagenta
-}
+fun momentumColorFor(state: MomentumState, palette: app.omkar.lockedin.nativeui.ui.theme.LockedInPalette? = null): Color =
+    if (palette != null) {
+        when (state) {
+            MomentumState.WARMING_UP -> palette.secondary
+            MomentumState.LOCKED_IN -> palette.primary
+            MomentumState.IN_FLOW -> palette.primaryBright
+            MomentumState.OVERDRIVE -> palette.accent
+        }
+    } else {
+        when (state) {
+            MomentumState.WARMING_UP -> MomentumAmber
+            MomentumState.LOCKED_IN -> MomentumCyan
+            MomentumState.IN_FLOW -> MomentumViolet
+            MomentumState.OVERDRIVE -> MomentumMagenta
+        }
+    }
 
 data class AnimatedMomentumState(
     val momentum: MomentumState,
@@ -105,8 +115,9 @@ fun rememberAnimatedMomentum(
         remainingMs = uiState.remainingMs,
         elapsedMs = uiState.elapsedMs
     )
+    val palette = LocalLockedInPalette.current
     val momentum = FocusEngineLogic.momentumForElapsedMinutes(elapsedMinutes)
-    val targetColor = momentumColorFor(momentum)
+    val targetColor = momentumColorFor(momentum, palette)
     val targetGlow = if (uiState.isRunning) momentum.glowAlpha else 0.08f
     val animColor = animateColorAsState(
         targetValue = targetColor,
@@ -390,9 +401,12 @@ fun FocusEngineTile(
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
-                val diameter = min(maxWidth.value, maxHeight.value).coerceAtLeast(110f).dp
+                val diameter = min(maxWidth.value, maxHeight.value)
+                    .coerceAtMost(maxHeight.value)
+                    .coerceAtLeast(88f)
+                    .dp
                 val digitSp = FocusTimerLogic.landscapeTimerFontSizeSp(uiState.formattedTime)
-                    .coerceAtMost((diameter.value * 0.22f).coerceAtLeast(24f))
+                    .coerceAtMost((diameter.value * 0.22f).coerceAtLeast(22f))
 
                 Box(
                     modifier = Modifier.size(diameter),

@@ -620,10 +620,10 @@ fun FocusHomeScreen(
                     .align(Alignment.TopEnd)
                     .padding(top = 8.dp, end = 12.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(if (zenLandscapeEnabled) IndigoPrimary.copy(alpha = 0.25f) else SlateSurface.copy(alpha = 0.9f))
+                    .background(if (zenLandscapeEnabled) palette.primary.copy(alpha = 0.22f) else palette.surface.copy(alpha = 0.92f))
                     .border(
                         1.dp,
-                        if (zenLandscapeEnabled) IndigoBright.copy(alpha = 0.7f) else SlateElevated,
+                        if (zenLandscapeEnabled) palette.primary.copy(alpha = 0.7f) else palette.border,
                         RoundedCornerShape(50)
                     )
                     .clickable {
@@ -638,7 +638,7 @@ fun FocusHomeScreen(
                 Text(
                     text = if (zenLandscapeEnabled) "Zen: On" else "Zen Landscape",
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (zenLandscapeEnabled) IndigoBright else TextSecondary,
+                    color = if (zenLandscapeEnabled) palette.primaryBright else palette.textSecondary,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -689,10 +689,10 @@ fun FocusHomeScreen(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(if (selected) IndigoPrimary else SlateSurface)
+                        .background(if (selected) palette.primary else palette.surface)
                         .border(
                             width = 1.dp,
-                            color = if (selected) IndigoBright else SlateBorder,
+                            color = if (selected) palette.primaryBright else palette.border,
                             shape = RoundedCornerShape(50)
                         )
                         .clickable(enabled = !uiState.isRunning) { onSelectMode(FocusMode.Custom) }
@@ -701,7 +701,7 @@ fun FocusHomeScreen(
                     Text(
                         text = stringResource(R.string.focus_mode_custom, uiState.customMinutes),
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (selected) TextPrimary else TextSecondary,
+                        color = if (selected) palette.textPrimary else palette.textSecondary,
                         maxLines = 1,
                         softWrap = false
                     )
@@ -711,15 +711,15 @@ fun FocusHomeScreen(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(IndigoDim.copy(alpha = 0.45f))
-                        .border(1.dp, IndigoPrimary.copy(alpha = 0.5f), RoundedCornerShape(50))
+                        .background(palette.primaryDim.copy(alpha = 0.45f))
+                        .border(1.dp, palette.primary.copy(alpha = 0.5f), RoundedCornerShape(50))
                         .clickable(onClick = onLaunchCbtMock)
                         .padding(horizontal = 10.dp, vertical = 7.dp)
                 ) {
                     Text(
                         text = stringResource(R.string.focus_cbt_pill),
                         style = MaterialTheme.typography.labelMedium,
-                        color = IndigoBright,
+                        color = palette.primaryBright,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         softWrap = false
@@ -1007,9 +1007,9 @@ fun FocusHomeScreen(
         )
         val glowPhaseColor by animateColorAsState(
             targetValue = when (glowPhase) {
-                ZenLandscapePolicy.GlowPhase.WARMING_UP -> VividTokens.Dark.warmingStreak
-                ZenLandscapePolicy.GlowPhase.DEEP_FOCUS -> VividTokens.Dark.deepFocus
-                ZenLandscapePolicy.GlowPhase.RECOVERY -> VividTokens.Dark.recovery
+                ZenLandscapePolicy.GlowPhase.WARMING_UP -> palette.secondary
+                ZenLandscapePolicy.GlowPhase.DEEP_FOCUS -> palette.primary
+                ZenLandscapePolicy.GlowPhase.RECOVERY -> palette.success
             },
             animationSpec = if (effectiveReducedMotion) snap() else tween(durationMillis = 800),
             label = "ambient_glow_phase_color"
@@ -1038,8 +1038,11 @@ fun FocusHomeScreen(
             label = "ambient_glow_scale"
         )
 
+        val timerRingSize = if (isLandscape) (screenHeightDp * 0.48f).coerceIn(164f, 220f).dp else 252.dp
         Box(
-            modifier = Modifier.size(252.dp),
+            modifier = Modifier
+                .padding(top = if (isLandscape) 12.dp else 0.dp)
+                .size(timerRingSize),
             contentAlignment = Alignment.Center
         ) {
             val activeAccent = momentumColor
@@ -1084,7 +1087,7 @@ fun FocusHomeScreen(
                 )
 
                 drawArc(
-                    color = SlateElevated,
+                    color = palette.surface2,
                     startAngle = -90f,
                     sweepAngle = 360f,
                     useCenter = false,
@@ -1097,7 +1100,7 @@ fun FocusHomeScreen(
                 if (sweep > 0f) {
                     drawArc(
                         brush = Brush.sweepGradient(
-                            colors = listOf(IndigoPrimary, activeAccent, IndigoBright)
+                            colors = listOf(palette.primary, activeAccent, palette.primaryBright)
                         ),
                         startAngle = -90f,
                         sweepAngle = sweep,
@@ -1204,10 +1207,10 @@ fun FocusHomeScreen(
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .background(if (zenLandscapeEnabled) IndigoPrimary.copy(alpha = 0.2f) else SlateSurface)
+                .background(if (zenLandscapeEnabled) palette.primary.copy(alpha = 0.22f) else palette.surface2)
                 .border(
                     1.dp,
-                    if (zenLandscapeEnabled) IndigoBright.copy(alpha = 0.7f) else SlateElevated,
+                    if (zenLandscapeEnabled) palette.primary.copy(alpha = 0.7f) else palette.border,
                     RoundedCornerShape(50)
                 )
                 .clickable {
@@ -1222,7 +1225,7 @@ fun FocusHomeScreen(
             Text(
                 text = if (zenLandscapeEnabled) "Zen Landscape: On" else "Zen Landscape",
                 style = MaterialTheme.typography.labelSmall,
-                color = if (zenLandscapeEnabled) IndigoBright else TextSecondary,
+                color = if (zenLandscapeEnabled) palette.primaryBright else palette.textSecondary,
                 fontWeight = FontWeight.SemiBold
             )
         }
@@ -1234,8 +1237,8 @@ fun FocusHomeScreen(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(SlateSurface)
-                        .border(1.dp, SlateElevated, RoundedCornerShape(50))
+                        .background(palette.surface2)
+                        .border(1.dp, palette.border, RoundedCornerShape(50))
                         .clickable {
                             showTemplatesSheet = true
                             pillScope.launch {
@@ -1250,22 +1253,22 @@ fun FocusHomeScreen(
                     Text(
                         text = stringResource(R.string.focus_templates_chip),
                         style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary,
+                        color = palette.textSecondary,
                         fontWeight = FontWeight.Bold
                     )
                 }
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(IndigoDim.copy(alpha = 0.6f))
-                        .border(1.dp, IndigoBright.copy(alpha = 0.5f), RoundedCornerShape(50))
+                        .background(palette.primaryDim.copy(alpha = 0.55f))
+                        .border(1.dp, palette.primary.copy(alpha = 0.55f), RoundedCornerShape(50))
                         .clickable(onClick = openWhatNow)
                         .padding(horizontal = Dimens.space3, vertical = 5.dp)
                 ) {
                     Text(
                         text = stringResource(R.string.what_now_chip),
                         style = MaterialTheme.typography.labelSmall,
-                        color = IndigoBright,
+                        color = palette.primaryBright,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -2037,15 +2040,15 @@ fun FocusHomeScreen(
             modifier = Modifier
                 .padding(top = if (pillExpanded) 4.dp else 0.dp)
                 .clip(RoundedCornerShape(50))
-                .background(VividTokens.Dark.deepFocus.copy(alpha = 0.92f))
-                .border(1.dp, IndigoBright.copy(alpha = 0.6f), RoundedCornerShape(50))
+                .background(palette.primary)
+                .border(1.dp, palette.primaryBright.copy(alpha = 0.65f), RoundedCornerShape(50))
                 .clickable { pillExpanded = !pillExpanded }
                 .padding(horizontal = 14.dp, vertical = 9.dp)
         ) {
             Text(
                 text = if (pillExpanded) stringResource(R.string.focus_c_close) else stringResource(R.string.focus_c_actions),
                 style = MaterialTheme.typography.labelMedium,
-                color = TextPrimary,
+                color = palette.textPrimary,
                 fontWeight = FontWeight.Bold
             )
         }
