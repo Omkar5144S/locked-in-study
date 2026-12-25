@@ -7,6 +7,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +35,7 @@ import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.haptics.Haptics
 import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
 import app.omkar.lockedin.nativeui.motion.Motion
+import app.omkar.lockedin.nativeui.motion.pressScale
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 
 /**
@@ -78,11 +81,14 @@ fun EmptyState(
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(16.dp))
+        val actionInteraction = remember { MutableInteractionSource() }
         Button(
             onClick = {
                 Haptics.select(view)
                 onAction()
             },
+            interactionSource = actionInteraction,
+            modifier = Modifier.pressScale(actionInteraction),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = palette.primary,
@@ -155,11 +161,14 @@ fun ErrorState(
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(12.dp))
+        val retryInteraction = remember { MutableInteractionSource() }
         Button(
             onClick = {
                 Haptics.warn(view)
                 onRetry()
             },
+            interactionSource = retryInteraction,
+            modifier = Modifier.pressScale(retryInteraction),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = palette.primary,

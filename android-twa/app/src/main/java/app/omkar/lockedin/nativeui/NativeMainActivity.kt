@@ -173,6 +173,7 @@ import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInMotion
 import androidx.compose.runtime.CompositionLocalProvider
 import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
+import app.omkar.lockedin.nativeui.motion.Motion
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTheme
 import app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale
 import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
@@ -817,7 +818,7 @@ class NativeMainActivity : ComponentActivity() {
                                 )
                             }.getOrDefault(1f)
                         }
-                        val isReducedMotion = motionScale == 0f
+                        val isReducedMotion = LocalReducedMotion.current
                         AnimatedContent(
                             targetState = currentDestination,
                             modifier = paneModifier,
@@ -827,31 +828,7 @@ class NativeMainActivity : ComponentActivity() {
                                         androidx.compose.animation.ExitTransition.None
                                 } else {
                                     val forward = targetState.ordinal >= initialState.ordinal
-                                    // R4: slide 14% + scale 0.95, spring damping 0.76.
-                                    val slideSpec = LockedInMotion.screenSpring<IntOffset>(motionScale)
-                                    val fadeSpec = LockedInMotion.screenSpring<Float>(motionScale)
-                                    val scaleSpec = LockedInMotion.screenSpring<Float>(motionScale)
-                                    val slideFraction = LockedInMotion.SCREEN_ENTER_SLIDE_FRACTION
-                                    val enterScale = LockedInMotion.SCREEN_ENTER_SCALE
-                                    if (forward) {
-                                        (slideInHorizontally(animationSpec = slideSpec) { (it * slideFraction).toInt() } +
-                                            scaleIn(initialScale = enterScale, animationSpec = scaleSpec) +
-                                            fadeIn(animationSpec = fadeSpec))
-                                            .togetherWith(
-                                                slideOutHorizontally(animationSpec = slideSpec) { -(it * slideFraction).toInt() } +
-                                                    scaleOut(targetScale = enterScale, animationSpec = scaleSpec) +
-                                                    fadeOut(animationSpec = fadeSpec)
-                                            )
-                                    } else {
-                                        (slideInHorizontally(animationSpec = slideSpec) { -(it * slideFraction).toInt() } +
-                                            scaleIn(initialScale = enterScale, animationSpec = scaleSpec) +
-                                            fadeIn(animationSpec = fadeSpec))
-                                            .togetherWith(
-                                                slideOutHorizontally(animationSpec = slideSpec) { (it * slideFraction).toInt() } +
-                                                    scaleOut(targetScale = enterScale, animationSpec = scaleSpec) +
-                                                    fadeOut(animationSpec = fadeSpec)
-                                            )
-                                    }
+                                    Motion.sharedAxisX(forward = forward)
                                 }
                             },
                             label = "main_tab_transition"

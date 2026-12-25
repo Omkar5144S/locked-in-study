@@ -1,6 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.calendar
 import app.omkar.lockedin.nativeui.motion.Motion
 import app.omkar.lockedin.nativeui.ui.state.EmptyState
+import app.omkar.lockedin.nativeui.ui.state.NumberTicker
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 import androidx.compose.ui.res.stringResource
 import app.omkar.lockedin.R
@@ -778,8 +779,8 @@ private fun StatTile(
                 )
                 Spacer(modifier = Modifier.width(2.dp))
             }
-            Text(
-                text = value,
+            NumberTicker(
+                value = value,
                 style = MaterialTheme.typography.titleMedium,
                 color = accent,
                 fontWeight = FontWeight.Bold

@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.profile
+import app.omkar.lockedin.nativeui.ui.state.NumberTicker
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import android.content.Intent
@@ -1183,21 +1184,18 @@ private fun StatCard(
             )
         }
         if (numericValue != null) {
-            app.omkar.lockedin.nativeui.ui.theme.AnimatedCounter(
-                value = numericValue,
-                format = numericFormat,
-                style = MaterialTheme.typography.displaySmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontFeatureSettings = "tnum"
-                ),
+            NumberTicker(
+                value = numericFormat(numericValue),
+                style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.Bold,
                 color = palette.textPrimary
             )
         } else {
-            Text(
-                text = value,
+            NumberTicker(
+                value = value,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = TextPrimary
+                color = palette.textPrimary
             )
         }
         Text(
