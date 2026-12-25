@@ -1162,4 +1162,25 @@
   <string name="ink_eraser_mode_stroke">Stroke</string>
   <string name="ink_eraser_mode_pixel">Pixel</string>
   <string name="ink_snapped_to_arrow">Snapped to arrow</string>
+  <string name="block_add_title">Add block</string>
+  <string name="block_text">Text</string>
+  <string name="block_add_text">Add text</string>
+  <string name="block_edit_text">Edit text</string>
+  <string name="block_font_size">Font size</string>
+  <string name="block_color">Color</string>
+  <string name="block_delete">Delete</string>
+  <string name="block_image">Image</string>
+  <string name="block_add_image">Add image</string>
+  <string name="block_pick_image">Pick image</string>
+  <string name="block_delete_image">Delete image</string>
+  <string name="block_lock_aspect">Lock ratio</string>
+  <string name="block_formula">Formula</string>
+  <string name="block_add_formula">Add formula</string>
+  <string name="block_latex_label">LaTeX</string>
+  <string name="block_preview_label">Preview</string>
+  <string name="block_save">Save</string>
+  <string name="block_delete_formula">Delete formula</string>
+  <string name="block_subject_label">Subject</string>
+  <string name="block_chapter_label">Chapter</string>
+  <string name="formula_sprint_from_note">From your note</string>
 </resources>

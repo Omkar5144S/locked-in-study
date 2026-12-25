@@ -1122,4 +1122,25 @@
   <string name="ink_eraser_mode_stroke">स्ट्रोक</string>
   <string name="ink_eraser_mode_pixel">पिक्सेल</string>
   <string name="ink_snapped_to_arrow">तीर में बदला गया</string>
+  <string name="block_add_title">ब्लॉक जोड़ें</string>
+  <string name="block_text">टेक्स्ट</string>
+  <string name="block_add_text">टेक्स्ट जोड़ें</string>
+  <string name="block_edit_text">टेक्स्ट संपादित करें</string>
+  <string name="block_font_size">फ़ॉन्ट आकार</string>
+  <string name="block_color">रंग</string>
+  <string name="block_delete">हटाएँ</string>
+  <string name="block_image">चित्र</string>
+  <string name="block_add_image">चित्र जोड़ें</string>
+  <string name="block_pick_image">चित्र चुनें</string>
+  <string name="block_delete_image">चित्र हटाएँ</string>
+  <string name="block_lock_aspect">अनुपात लॉक करें</string>
+  <string name="block_formula">सूत्र</string>
+  <string name="block_add_formula">सूत्र जोड़ें</string>
+  <string name="block_latex_label">LaTeX</string>
+  <string name="block_preview_label">पूर्वावलोकन</string>
+  <string name="block_save">सहेजें</string>
+  <string name="block_delete_formula">सूत्र हटाएँ</string>
+  <string name="block_subject_label">विषय</string>
+  <string name="block_chapter_label">अध्याय</string>
+  <string name="formula_sprint_from_note">आपके नोट से</string>
 </resources>

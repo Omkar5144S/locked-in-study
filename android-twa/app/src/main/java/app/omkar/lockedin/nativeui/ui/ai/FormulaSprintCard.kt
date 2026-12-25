@@ -78,11 +78,29 @@ fun FormulaSprintCardView(
                 Text(stringResource(R.string.formula_sprint_restart))
             }
         } else {
-            Text(
-                text = "${active.subject} · ${active.chapter}",
-                style = MaterialTheme.typography.labelSmall,
-                color = palette.textSecondary
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${active.subject} · ${active.chapter}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.textSecondary
+                )
+                if (active.fromNote) {
+                    Text(
+                        text = stringResource(R.string.formula_sprint_from_note),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.primary,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(palette.primaryDim)
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

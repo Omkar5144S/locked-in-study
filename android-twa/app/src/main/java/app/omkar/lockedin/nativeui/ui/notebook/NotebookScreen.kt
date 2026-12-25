@@ -291,8 +291,15 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material.icons.rounded.Create
 import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material3.Surface
+import app.omkar.lockedin.nativeui.ink.AddExtraBlockSheet
 import app.omkar.lockedin.nativeui.ink.DetectedShape
+import app.omkar.lockedin.nativeui.ink.ExtraBlock
+import app.omkar.lockedin.nativeui.ink.ExtraBlocksOverlay
+import app.omkar.lockedin.nativeui.ink.FormulaEditorDialog
+import app.omkar.lockedin.nativeui.ink.InkEraserMode
 import app.omkar.lockedin.nativeui.ink.InkPenPickerBar
+import app.omkar.lockedin.nativeui.ink.savePickedImageToAppStorage
+import androidx.activity.result.PickVisualMediaRequest
 import app.omkar.lockedin.nativeui.ink.InkPointSample
 import app.omkar.lockedin.nativeui.ink.InkRenderer
 import app.omkar.lockedin.nativeui.ink.InkSnapToast
@@ -585,6 +592,35 @@ internal fun ProNotebookStudio(
     }
     var localPageTemplate by remember(uiState.activeDeck?.id, uiState.activeDeck?.safePageIndex, activePageTemplate) {
         mutableStateOf(activePageTemplate)
+    }
+    // v3.4.1.2 G3/G4/G5: Mixed-mode overlay blocks state
+    var showAddBlockSheet by remember { mutableStateOf(false) }
+    var selectedExtraBlockId by remember(uiState.activeDeck?.id, uiState.activeDeck?.safePageIndex) { mutableStateOf<String?>(null) }
+    var editingFormulaBlock by remember { mutableStateOf<ExtraBlock.FormulaBlock?>(null) }
+    var showNewFormulaDialog by remember { mutableStateOf(false) }
+    val activePageBlocks = uiState.activeDeck?.activePage?.extraBlocks ?: emptyList()
+    val blockPickerContext = LocalContext.current
+    val blockPickerScope = rememberCoroutineScope()
+    val blockImagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { pickedUri ->
+        val pageId = uiState.activeDeck?.activePage?.pageId ?: return@rememberLauncherForActivityResult
+        if (pickedUri != null) {
+            blockPickerScope.launch {
+                val blockId = java.util.UUID.randomUUID().toString()
+                val saved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    savePickedImageToAppStorage(blockPickerContext, pickedUri, blockId)
+                }
+                if (saved != null) {
+                    val created = attachedVm?.addImageBlock(
+                        pageId = pageId,
+                        uri = saved.first,
+                        aspectRatio = saved.second
+                    )
+                    selectedExtraBlockId = created?.id
+                }
+            }
+        }
     }
     val zoomWindowEnabled = wbState.zoomWindowEnabled
     val zoomWindowMinimized = wbState.zoomWindowMinimized
@@ -1258,7 +1294,8 @@ internal fun ProNotebookStudio(
         } else {
             lassoSelectedIds = emptySet()
             showLassoMistakePicker = false
-            onUndo()
+            val undidBlock = attachedVm?.undoLastBlockChange() == true
+            if (!undidBlock) onUndo()
         }
     }
     val handleStudioRedo: () -> Unit = {
@@ -1537,7 +1574,8 @@ internal fun ProNotebookStudio(
 
                 if (isErasing) {
                     attachedVm?.beginEraseGesture()
-                    attachedVm?.eraseAtPoint(startPt)
+                    val inkMode = if (inkEnginePenStyle.type == InkEnginePenType.ERASER) inkEnginePenStyle.eraserMode else null
+                    attachedVm?.eraseAtPoint(startPt, inkMode)
                     eraserCursorNorm = startPt
                 } else {
                     var snappedStart = mapWithOptionalRulerOrGrid(sx, sy, applyGridForShapes = isShape)
@@ -1608,7 +1646,8 @@ internal fun ProNotebookStudio(
                         kotlin.math.hypot((pt.x - lastErase.x).toDouble(), (pt.y - lastErase.y).toDouble()) >= 0.002
                     ) {
                         eraserCursorNorm = pt
-                        attachedVm?.eraseAtPoint(pt)
+                        val inkMode = if (inkEnginePenStyle.type == InkEnginePenType.ERASER) inkEnginePenStyle.eraserMode else null
+                        attachedVm?.eraseAtPoint(pt, inkMode)
                     }
                     return
                 }
@@ -2962,6 +3001,27 @@ internal fun ProNotebookStudio(
                 )
             }
 
+            // v3.4.1.2 G2-G5: Typed extra blocks overlay rendered ABOVE the ink canvas
+            val activePageIdForBlocks = uiState.activeDeck?.activePage?.pageId
+            if (activePageIdForBlocks != null && activePageBlocks.isNotEmpty()) {
+                ExtraBlocksOverlay(
+                    blocks = activePageBlocks,
+                    selectedBlockId = selectedExtraBlockId,
+                    onSelectBlock = { selectedExtraBlockId = it },
+                    onUpdateBlock = { updated, recordUndo ->
+                        attachedVm?.updateBlock(activePageIdForBlocks, updated, recordUndo = recordUndo)
+                    },
+                    onDeleteBlock = { blockId ->
+                        attachedVm?.deleteBlock(activePageIdForBlocks, blockId)
+                        if (selectedExtraBlockId == blockId) selectedExtraBlockId = null
+                    },
+                    onEditFormula = { formulaBlock ->
+                        editingFormulaBlock = formulaBlock
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
             // v3.4.1.1 G1: InkPenPickerBar toggle + expandable picker at top of canvas
             Column(
                 modifier = Modifier
@@ -3026,6 +3086,102 @@ internal fun ProNotebookStudio(
                             )
                         }
                     }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = palette.surface.copy(alpha = 0.92f),
+                        border = BorderStroke(1.dp, if (showAddBlockSheet) palette.primaryBright else palette.border),
+                        modifier = Modifier.clickable { showAddBlockSheet = !showAddBlockSheet }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = stringResource(R.string.block_add_title),
+                                tint = palette.primaryBright,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+                if (showAddBlockSheet) {
+                    val activePageId = uiState.activeDeck?.activePage?.pageId
+                    AddExtraBlockSheet(
+                        onAddText = {
+                            if (activePageId != null) {
+                                val created = attachedVm?.addTextBlock(
+                                    pageId = activePageId,
+                                    colorHex = (palette.textPrimary.value shr 32).toLong()
+                                )
+                                selectedExtraBlockId = created?.id
+                            }
+                        },
+                        onAddImage = {
+                            blockImagePickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        onAddFormula = {
+                            showNewFormulaDialog = true
+                        },
+                        onDismiss = { showAddBlockSheet = false }
+                    )
+                }
+                if (showNewFormulaDialog) {
+                    val activeDeckForFormula = uiState.activeDeck
+                    FormulaEditorDialog(
+                        initialSubject = activeDeckForFormula?.folderName.orEmpty(),
+                        initialChapter = activeDeckForFormula?.title.orEmpty(),
+                        isEditing = false,
+                        onSave = { latex, subject, chapter ->
+                            val pageId = activeDeckForFormula?.activePage?.pageId
+                            if (pageId != null) {
+                                val created = attachedVm?.addFormulaBlock(
+                                    pageId = pageId,
+                                    latex = latex,
+                                    subject = subject,
+                                    chapter = chapter
+                                )
+                                selectedExtraBlockId = created?.id
+                            }
+                            showNewFormulaDialog = false
+                        },
+                        onDismiss = { showNewFormulaDialog = false }
+                    )
+                }
+                editingFormulaBlock?.let { existingFormula ->
+                    val activePageId = uiState.activeDeck?.activePage?.pageId
+                    FormulaEditorDialog(
+                        initialLatex = existingFormula.latex,
+                        initialSubject = existingFormula.subject.orEmpty(),
+                        initialChapter = existingFormula.chapter.orEmpty(),
+                        isEditing = true,
+                        onSave = { latex, subject, chapter ->
+                            if (activePageId != null) {
+                                attachedVm?.updateBlock(
+                                    activePageId,
+                                    existingFormula.copy(
+                                        latex = latex,
+                                        displayLatex = ExtraBlock.formatDisplayLatex(latex),
+                                        subject = subject,
+                                        chapter = chapter
+                                    ),
+                                    recordUndo = true
+                                )
+                            }
+                            editingFormulaBlock = null
+                        },
+                        onDelete = {
+                            if (activePageId != null) {
+                                attachedVm?.deleteBlock(activePageId, existingFormula.id)
+                                if (selectedExtraBlockId == existingFormula.id) selectedExtraBlockId = null
+                            }
+                            editingFormulaBlock = null
+                        },
+                        onDismiss = { editingFormulaBlock = null }
+                    )
                 }
                 if (showPageTemplateSheet) {
                     Surface(
@@ -3079,7 +3235,13 @@ internal fun ProNotebookStudio(
                         onStyleChange = { nextStyle ->
                             inkEnginePenStyle = nextStyle
                             when (nextStyle.type) {
-                                InkEnginePenType.ERASER -> onSelectTool(WhiteboardTool.ERASER)
+                                InkEnginePenType.ERASER -> {
+                                    attachedVm?.setEraserMode(
+                                        if (nextStyle.eraserMode == InkEraserMode.PIXEL) EraserMode.PARTIAL_PIXEL
+                                        else EraserMode.WHOLE_STROKE
+                                    )
+                                    onSelectTool(WhiteboardTool.ERASER)
+                                }
                                 InkEnginePenType.HIGHLIGHTER -> onSelectTool(WhiteboardTool.HIGHLIGHTER)
                                 else -> onSelectTool(WhiteboardTool.PEN)
                             }

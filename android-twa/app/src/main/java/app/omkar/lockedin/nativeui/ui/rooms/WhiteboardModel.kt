@@ -232,6 +232,11 @@ object WhiteboardModel {
         source = source.replace('{', '(').replace('}', ')')
         if (source.isBlank() || source.length > 256) return null
         val eqAt = source.indexOf('=')
+        if (!source.contains('x', ignoreCase = true) && (eqAt < 0 || eqAt == source.lastIndex)) {
+            val evaluated = app.omkar.lockedin.nativeui.ink.MathSolver.evaluateExpression(source) ?: return null
+            val num = evaluated.toDoubleOrNull() ?: return null
+            return MathSolveResult(evaluated, num)
+        }
         val result = if (eqAt >= 0) {
             if (source.indexOf('=', eqAt + 1) >= 0) return null
             val leftText = source.substring(0, eqAt)

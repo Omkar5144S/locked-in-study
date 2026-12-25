@@ -1023,10 +1023,26 @@ fun FocusHomeScreen(
                 )
             }
         }
-        val sprintCards = remember(cachedAllCards) {
+        val noteFormulaBlocks by androidx.compose.runtime.produceState(
+            initialValue = emptyList<app.omkar.lockedin.nativeui.ink.ExtraBlock.FormulaBlock>(),
+            key1 = context
+        ) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val folders = app.omkar.lockedin.nativeui.ui.rooms.NotesStorage.loadFolders(context)
+                    val decks = folders.flatMap { folder ->
+                        app.omkar.lockedin.nativeui.ui.rooms.NotesStorage.loadDecksForFolder(context, folder)
+                            .map { app.omkar.lockedin.nativeui.ui.rooms.NotesStorage.hydrateAllPages(it) }
+                    }
+                    app.omkar.lockedin.nativeui.data.FormulaSprintLogic.collectFormulaBlocks(decks)
+                }.getOrDefault(emptyList())
+            }
+        }
+        val sprintCards = remember(cachedAllCards, noteFormulaBlocks) {
             app.omkar.lockedin.nativeui.data.FormulaSprintLogic.buildSprintCards(
                 formulaEntries = emptyList(),
-                fallbackCards = cachedAllCards
+                fallbackCards = cachedAllCards,
+                noteFormulas = noteFormulaBlocks
             )
         }
         if (sprintCards.isNotEmpty()) {

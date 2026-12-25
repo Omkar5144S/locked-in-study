@@ -9,6 +9,11 @@ import app.omkar.lockedin.PresenceAuth
 import app.omkar.lockedin.nativeui.data.MistakeErrorClass
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
+import app.omkar.lockedin.nativeui.ink.ExtraBlock
+import app.omkar.lockedin.nativeui.ink.InkEraserMode
+import app.omkar.lockedin.nativeui.ink.InkGeometry
+import app.omkar.lockedin.nativeui.ink.InkPointSample
+import app.omkar.lockedin.nativeui.ink.InkStrokeData
 import app.omkar.lockedin.nativeui.ui.rooms.DigitalInkAndShapeHelper
 import app.omkar.lockedin.nativeui.ui.rooms.DualWhiteboardState
 import app.omkar.lockedin.nativeui.ui.rooms.EraserMode
@@ -240,6 +245,132 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         _state.update { it.copy(activeDeck = updatedDeck) }
     }
 
+    // ---- v3.4.1.2 G2: Mixed-Mode Extra Blocks (TEXT, IMAGE, FORMULA) ----
+    private val blockUndoStack = ArrayDeque<Pair<String, List<ExtraBlock>>>()
+    private val maxBlockUndoSteps = 30
+
+    private fun pushBlockUndo(pageId: String, previous: List<ExtraBlock>) {
+        if (blockUndoStack.size >= maxBlockUndoSteps) {
+            blockUndoStack.removeFirst()
+        }
+        blockUndoStack.addLast(pageId to previous)
+    }
+
+    private fun mutatePageBlocks(
+        pageId: String,
+        recordUndo: Boolean = true,
+        transform: (List<ExtraBlock>) -> List<ExtraBlock>
+    ): NotePage? {
+        val deck = _state.value.activeDeck ?: return null
+        val idx = deck.pages.indexOfFirst { it.pageId == pageId }.takeIf { it >= 0 } ?: deck.safePageIndex
+        if (idx !in deck.pages.indices) return null
+        val page = deck.pages[idx]
+        val nextBlocks = transform(page.extraBlocks)
+        if (nextBlocks == page.extraBlocks) return page
+        if (recordUndo) pushBlockUndo(page.pageId, page.extraBlocks)
+        val updatedPage = page.copy(extraBlocks = nextBlocks, updatedAtMs = System.currentTimeMillis())
+        val updatedPages = deck.pages.toMutableList().also { it[idx] = updatedPage }
+        val updatedDeck = deck.copy(pages = updatedPages, updatedAtMs = System.currentTimeMillis())
+        NotesStorage.saveDeck(getApplication(), updatedDeck)
+        _state.update { it.copy(activeDeck = updatedDeck) }
+        return updatedPage
+    }
+
+    fun addTextBlock(
+        pageId: String,
+        x: Float = 0.22f,
+        y: Float = 0.30f,
+        content: String = "",
+        fontSizeSp: Float = 16f,
+        colorHex: Long = 0xFFE5E7EBL
+    ): ExtraBlock.TextBlock {
+        val block = ExtraBlock.TextBlock(
+            x = x.coerceIn(0f, 0.85f),
+            y = y.coerceIn(0f, 0.88f),
+            width = 0.56f,
+            height = 0.14f,
+            content = content,
+            fontSizeSp = fontSizeSp.coerceIn(12f, 32f),
+            colorHex = colorHex
+        )
+        mutatePageBlocks(pageId) { it + block }
+        return block
+    }
+
+    fun addImageBlock(
+        pageId: String,
+        x: Float = 0.22f,
+        y: Float = 0.25f,
+        uri: String,
+        aspectRatio: Float = 1.5f
+    ): ExtraBlock.ImageBlock {
+        val width = 0.50f
+        val safeAspect = aspectRatio.coerceIn(0.25f, 4f)
+        val height = (width / safeAspect).coerceIn(0.10f, 0.60f)
+        val block = ExtraBlock.ImageBlock(
+            x = x.coerceIn(0f, 0.85f),
+            y = y.coerceIn(0f, 0.85f),
+            width = width,
+            height = height,
+            uri = uri,
+            aspectRatio = safeAspect
+        )
+        mutatePageBlocks(pageId) { it + block }
+        return block
+    }
+
+    fun addFormulaBlock(
+        pageId: String,
+        x: Float = 0.22f,
+        y: Float = 0.30f,
+        latex: String,
+        subject: String? = _state.value.activeDeck?.folderName,
+        chapter: String? = _state.value.activeDeck?.title
+    ): ExtraBlock.FormulaBlock {
+        val clean = latex.trim()
+        val block = ExtraBlock.FormulaBlock(
+            x = x.coerceIn(0f, 0.85f),
+            y = y.coerceIn(0f, 0.88f),
+            width = 0.56f,
+            height = 0.12f,
+            latex = clean,
+            displayLatex = ExtraBlock.formatDisplayLatex(clean),
+            createdAtMs = System.currentTimeMillis(),
+            subject = subject?.takeIf { it.isNotBlank() },
+            chapter = chapter?.takeIf { it.isNotBlank() }
+        )
+        mutatePageBlocks(pageId) { it + block }
+        return block
+    }
+
+    fun updateBlock(pageId: String, block: ExtraBlock, recordUndo: Boolean = true) {
+        mutatePageBlocks(pageId, recordUndo = recordUndo) { list ->
+            list.map { existing -> if (existing.id == block.id) block else existing }
+        }
+    }
+
+    fun deleteBlock(pageId: String, blockId: String) {
+        mutatePageBlocks(pageId, recordUndo = true) { list ->
+            list.filterNot { it.id == blockId }
+        }
+    }
+
+    fun undoLastBlockChange(): Boolean {
+        val deck = _state.value.activeDeck ?: return false
+        val activePage = deck.activePage
+        val top = blockUndoStack.lastOrNull() ?: return false
+        if (top.first != activePage.pageId) return false
+        blockUndoStack.removeLast()
+        val idx = deck.safePageIndex
+        if (idx !in deck.pages.indices) return false
+        val updatedPages = deck.pages.toMutableList()
+        updatedPages[idx] = activePage.copy(extraBlocks = top.second, updatedAtMs = System.currentTimeMillis())
+        val updatedDeck = deck.copy(pages = updatedPages, updatedAtMs = System.currentTimeMillis())
+        NotesStorage.saveDeck(getApplication(), updatedDeck)
+        _state.update { it.copy(activeDeck = updatedDeck) }
+        return true
+    }
+
     fun toggleZoomWindow() {
         _whiteboardState.update { it.copy(zoomWindowEnabled = !it.zoomWindowEnabled, zoomWindowMinimized = false) }
     }
@@ -382,17 +513,22 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         eraseGestureChanged = false
     }
 
-    fun eraseAtPoint(pt: NormalizedPoint) {
+    fun eraseAtPoint(pt: NormalizedPoint, inkEraserMode: InkEraserMode? = null) {
         val wb = _whiteboardState.value
         val baseRadius = (0.014f + wb.strokeThickness * 0.0022f).coerceIn(0.016f, 0.068f)
         // The model divides hitRadius by zoomScale (radius / zoomScale) so the
         // physical eraser footprint stays constant at 0.25x and 5x zoom.
         val current = wb.activeStrokes
-        val updated = when (wb.eraserMode) {
+        val effectiveMode = when (inkEraserMode) {
+            InkEraserMode.PIXEL -> EraserMode.PARTIAL_PIXEL
+            InkEraserMode.STROKE -> EraserMode.WHOLE_STROKE
+            null -> wb.eraserMode
+        }
+        val updated = when (effectiveMode) {
             EraserMode.WHOLE_STROKE -> WhiteboardModel.eraseWholeStrokes(
                 current, pt, hitRadius = baseRadius, zoomScale = wb.zoomScale
             )
-            EraserMode.PARTIAL_PIXEL -> WhiteboardModel.erasePartialStrokes(
+            EraserMode.PARTIAL_PIXEL -> erasePartialStrokesWithInkGeometry(
                 current, pt, hitRadius = baseRadius, zoomScale = wb.zoomScale
             )
         }
@@ -1567,6 +1703,54 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             delay(350L)
             val latest = WhiteboardModel.serializePersonalStrokes(_whiteboardState.value.personalStrokes)
             wbPrefs.edit { putString(KEY_PERSONAL_STROKES, latest) }
+        }
+    }
+}
+
+/**
+ * v3.4.1.2 G1: Pixel-level eraser helper delegating to [InkGeometry.erasePointsInRadius].
+ * Operates in normalized [0..1] coordinates so hit radius stays scale-consistent across zoom levels.
+ */
+internal fun erasePartialStrokesWithInkGeometry(
+    strokes: List<SharedStroke>,
+    eraserPt: NormalizedPoint,
+    hitRadius: Float = 0.028f,
+    zoomScale: Float = 1f
+): List<SharedStroke> {
+    val effectiveRadius = (hitRadius / zoomScale.coerceAtLeast(0.25f)).coerceAtLeast(0.004f)
+    return strokes.flatMap { stroke ->
+        if (stroke.shape != "freehand" || stroke.points.isEmpty()) {
+            listOf(stroke)
+        } else {
+            val inkData = InkStrokeData(
+                id = stroke.id,
+                points = stroke.points.mapIndexed { idx, p ->
+                    val raw = stroke.rawPoints.getOrNull(idx)
+                    InkPointSample(
+                        x = p.x,
+                        y = p.y,
+                        pressure = raw?.pressure ?: 1f,
+                        timeMs = raw?.timeMs ?: idx.toLong()
+                    )
+                },
+                color = androidx.compose.ui.graphics.Color(stroke.colorArgb),
+                baseWidthDp = stroke.thickness
+            )
+            val segments = InkGeometry.erasePointsInRadius(inkData, eraserPt.x, eraserPt.y, effectiveRadius)
+            when {
+                segments.isEmpty() -> emptyList()
+                segments.size == 1 && segments[0].points.size == stroke.points.size -> listOf(stroke)
+                else -> segments.mapIndexed { idx, seg ->
+                    val nextPts = seg.points.map { NormalizedPoint(it.x, it.y) }
+                    val nextRaw = seg.points.map { InkPoint(it.x, it.y, pressure = it.pressure, timeMs = it.timeMs) }
+                    stroke.copy(
+                        id = if (idx == 0) stroke.id else "${stroke.id}_split_$idx",
+                        points = nextPts,
+                        rawPoints = nextRaw,
+                        pointWidths = emptyList()
+                    )
+                }
+            }
         }
     }
 }

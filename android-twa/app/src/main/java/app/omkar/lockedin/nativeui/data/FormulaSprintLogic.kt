@@ -1,13 +1,16 @@
 package app.omkar.lockedin.nativeui.data
 
 import app.omkar.lockedin.data.db.FormulaBankEntryEntity
+import app.omkar.lockedin.nativeui.ink.ExtraBlock
+import app.omkar.lockedin.nativeui.ui.rooms.NoteDeck
 
 data class FormulaSprintCard(
     val id: String,
     val subject: String,
     val chapter: String,
     val prompt: String,
-    val answer: String
+    val answer: String,
+    val fromNote: Boolean = false
 )
 
 data class FormulaSprintSession(
@@ -52,14 +55,35 @@ object FormulaSprintLogic {
     }
 
     /**
+     * Collects all [ExtraBlock.FormulaBlock] entries across [decks], newest first.
+     */
+    fun collectFormulaBlocks(decks: List<NoteDeck>): List<ExtraBlock.FormulaBlock> =
+        decks.flatMap { deck ->
+            deck.pages.flatMap { page ->
+                page.extraBlocks.filterIsInstance<ExtraBlock.FormulaBlock>().map { block ->
+                    if (block.subject.isNullOrBlank() || block.chapter.isNullOrBlank()) {
+                        block.copy(
+                            subject = block.subject?.takeIf { it.isNotBlank() } ?: deck.folderName,
+                            chapter = block.chapter?.takeIf { it.isNotBlank() } ?: deck.title
+                        )
+                    } else {
+                        block
+                    }
+                }
+            }
+        }.sortedByDescending { it.createdAtMs }
+
+    /**
      * Builds up to [limit] sprint cards, prioritizing [chapterFilter] matches first
-     * and falling back to remaining formula bank entries then flashcards.
+     * and falling back to remaining formula bank entries, note FormulaBlocks (deduped by
+     * displayLatex), then flashcards.
      */
     fun buildSprintCards(
         formulaEntries: List<FormulaBankEntryEntity>,
         fallbackCards: List<FlashcardItem> = emptyList(),
         chapterFilter: String? = null,
-        limit: Int = DEFAULT_LIMIT
+        limit: Int = DEFAULT_LIMIT,
+        noteFormulas: List<ExtraBlock.FormulaBlock> = emptyList()
     ): List<FormulaSprintCard> {
         if (limit <= 0) return emptyList()
         val chapterKey = chapterFilter?.trim().orEmpty()
@@ -73,17 +97,46 @@ object FormulaSprintLogic {
 
         val result = ArrayList<FormulaSprintCard>(limit)
         val seenIds = HashSet<String>()
+        val seenDisplayLatex = HashSet<String>()
 
         for (entry in prioritized) {
             if (result.size >= limit) break
             if (!seenIds.add(entry.id)) continue
+            val displayKey = ExtraBlock.formatDisplayLatex(entry.formulaText).trim().lowercase()
+            if (displayKey.isNotEmpty()) seenDisplayLatex.add(displayKey)
             val (prompt, answer) = maskFormula(entry.formulaText)
             result += FormulaSprintCard(
                 id = entry.id,
                 subject = entry.subject,
                 chapter = entry.chapter,
                 prompt = prompt,
-                answer = answer
+                answer = answer,
+                fromNote = false
+            )
+        }
+
+        val prioritizedNotes = if (chapterKey.isNotEmpty()) {
+            val matching = noteFormulas.filter { it.chapter.equals(chapterKey, ignoreCase = true) }
+            val others = noteFormulas.filterNot { it.chapter.equals(chapterKey, ignoreCase = true) }
+            matching + others
+        } else {
+            noteFormulas
+        }
+        for (block in prioritizedNotes) {
+            if (result.size >= limit) break
+            val display = block.displayLatex.ifBlank { ExtraBlock.formatDisplayLatex(block.latex) }.trim()
+            if (display.isEmpty()) continue
+            val displayKey = display.lowercase()
+            if (!seenDisplayLatex.add(displayKey)) continue
+            if (!seenIds.add(block.id)) continue
+            val (prompt, answer) = maskFormula(display)
+            result += FormulaSprintCard(
+                id = block.id,
+                subject = block.subject?.takeIf { it.isNotBlank() } ?: "Notes",
+                chapter = block.chapter?.takeIf { it.isNotBlank() } ?: "Note",
+                prompt = prompt,
+                answer = answer,
+                fromNote = true
             )
         }
 
@@ -96,7 +149,8 @@ object FormulaSprintLogic {
                     subject = card.subject,
                     chapter = chapterKey.ifBlank { card.sourceTag },
                     prompt = card.front.trim(),
-                    answer = card.back.trim()
+                    answer = card.back.trim(),
+                    fromNote = false
                 )
             }
         }

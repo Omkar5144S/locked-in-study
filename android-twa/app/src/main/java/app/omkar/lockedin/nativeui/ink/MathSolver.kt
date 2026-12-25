@@ -114,6 +114,7 @@ object MathSolver {
             .replace("√", "sqrt")
             .replace("π", "pi")
             .replace(",", "")
+            .replace(Regex("(?<=\\d)\\("), "*(")
             .lowercase(Locale.ROOT)
     }
 

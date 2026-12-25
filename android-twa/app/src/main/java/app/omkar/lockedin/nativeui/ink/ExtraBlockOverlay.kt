@@ -1,0 +1,661 @@
+package app.omkar.lockedin.nativeui.ink
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Build
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.omkar.lockedin.R
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import coil.compose.AsyncImage
+import java.io.File
+import java.io.FileOutputStream
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/**
+ * v3.4.1.2 G4: Downscales a picked image so max dimension <= 2048px, compresses to WebP quality 85,
+ * and saves to `filesDir/images/<blockId>.webp`. Returns (absolutePath, aspectRatio) or null.
+ */
+fun savePickedImageToAppStorage(
+    context: Context,
+    sourceUri: Uri,
+    blockId: String,
+    maxDimensionPx: Int = 2048
+): Pair<String, Float>? = runCatching {
+    val resolver = context.contentResolver
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    resolver.openInputStream(sourceUri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    val rawW = bounds.outWidth
+    val rawH = bounds.outHeight
+    if (rawW <= 0 || rawH <= 0) return null
+
+    var sampleSize = 1
+    while ((rawW / sampleSize) > maxDimensionPx * 2 || (rawH / sampleSize) > maxDimensionPx * 2) {
+        sampleSize *= 2
+    }
+    val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+    val decoded = resolver.openInputStream(sourceUri)?.use {
+        BitmapFactory.decodeStream(it, null, decodeOpts)
+    } ?: return null
+
+    val maxSide = max(decoded.width, decoded.height)
+    val scaled = if (maxSide > maxDimensionPx) {
+        val ratio = maxDimensionPx.toFloat() / maxSide.toFloat()
+        val dstW = (decoded.width * ratio).roundToInt().coerceAtLeast(1)
+        val dstH = (decoded.height * ratio).roundToInt().coerceAtLeast(1)
+        Bitmap.createScaledBitmap(decoded, dstW, dstH, true).also {
+            if (it !== decoded) decoded.recycle()
+        }
+    } else {
+        decoded
+    }
+
+    val aspect = (scaled.width.toFloat() / scaled.height.toFloat().coerceAtLeast(1f)).coerceIn(0.25f, 4f)
+    val dir = File(context.filesDir, "images").apply { if (!exists()) mkdirs() }
+    val outFile = File(dir, "$blockId.webp")
+    @Suppress("DEPRECATION")
+    val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        Bitmap.CompressFormat.WEBP_LOSSY
+    } else {
+        Bitmap.CompressFormat.WEBP
+    }
+    FileOutputStream(outFile).use { fos ->
+        scaled.compress(format, 85, fos)
+        fos.flush()
+    }
+    scaled.recycle()
+    outFile.absolutePath to aspect
+}.getOrNull()
+
+/**
+ * v3.4.1.2 G3/G4/G5: Sheet to insert a Text, Image, or Formula block onto the active page.
+ */
+@Composable
+fun AddExtraBlockSheet(
+    onAddText: () -> Unit,
+    onAddImage: () -> Unit,
+    onAddFormula: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val palette = LocalLockedInPalette.current
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = palette.surface,
+        border = BorderStroke(1.dp, palette.border),
+        shadowElevation = 6.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.block_add_title),
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.textSecondary,
+                fontWeight = FontWeight.SemiBold
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ExtraBlockOptionChip(
+                    icon = Icons.Rounded.TextFields,
+                    label = stringResource(R.string.block_text),
+                    onClick = {
+                        onAddText()
+                        onDismiss()
+                    }
+                )
+                ExtraBlockOptionChip(
+                    icon = Icons.Rounded.PhotoLibrary,
+                    label = stringResource(R.string.block_image),
+                    onClick = {
+                        onAddImage()
+                        onDismiss()
+                    }
+                )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = palette.surface1,
+                    border = BorderStroke(1.dp, palette.border),
+                    modifier = Modifier.clickable {
+                        onAddFormula()
+                        onDismiss()
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "Σ",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = palette.primaryBright,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = stringResource(R.string.block_formula),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.textPrimary,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExtraBlockOptionChip(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit
+) {
+    val palette = LocalLockedInPalette.current
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = palette.surface1,
+        border = BorderStroke(1.dp, palette.border),
+        modifier = Modifier.clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(icon, contentDescription = label, tint = palette.primaryBright, modifier = Modifier.size(16.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.textPrimary,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
+
+/**
+ * v3.4.1.2 G5: Dialog for creating or editing a [ExtraBlock.FormulaBlock].
+ */
+@Composable
+fun FormulaEditorDialog(
+    initialLatex: String = "",
+    initialSubject: String = "",
+    initialChapter: String = "",
+    isEditing: Boolean = false,
+    onSave: (latex: String, subject: String?, chapter: String?) -> Unit,
+    onDelete: (() -> Unit)? = null,
+    onDismiss: () -> Unit
+) {
+    val palette = LocalLockedInPalette.current
+    var latex by remember(initialLatex) { mutableStateOf(initialLatex) }
+    var subject by remember(initialSubject) { mutableStateOf(initialSubject) }
+    var chapter by remember(initialChapter) { mutableStateOf(initialChapter) }
+    val preview = remember(latex) { ExtraBlock.formatDisplayLatex(latex) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(if (isEditing) R.string.block_formula else R.string.block_add_formula),
+                style = MaterialTheme.typography.titleMedium
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = latex,
+                    onValueChange = { latex = it },
+                    label = { Text(stringResource(R.string.block_latex_label)) },
+                    placeholder = { Text("v² = u² + 2as") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(palette.surface1)
+                        .border(1.dp, palette.primary.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.block_preview_label),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textSecondary
+                    )
+                    Text(
+                        text = preview.ifBlank { "—" },
+                        style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+                        color = palette.textPrimary
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = subject,
+                        onValueChange = { subject = it },
+                        label = { Text(stringResource(R.string.block_subject_label)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = chapter,
+                        onValueChange = { chapter = it },
+                        label = { Text(stringResource(R.string.block_chapter_label)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (latex.isNotBlank()) {
+                        onSave(
+                            latex.trim(),
+                            subject.trim().ifBlank { null },
+                            chapter.trim().ifBlank { null }
+                        )
+                    }
+                },
+                enabled = latex.isNotBlank()
+            ) {
+                Text(stringResource(R.string.block_save))
+            }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (isEditing && onDelete != null) {
+                    TextButton(onClick = onDelete) {
+                        Text(stringResource(R.string.block_delete_formula), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                OutlinedButton(onClick = onDismiss) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        }
+    )
+}
+
+/**
+ * v3.4.1.2 G2-G5: Renders typed [ExtraBlock] overlays ABOVE the ink canvas using
+ * normalized coordinates × canvas dimensions.
+ */
+@Composable
+fun ExtraBlocksOverlay(
+    blocks: List<ExtraBlock>,
+    selectedBlockId: String?,
+    onSelectBlock: (String?) -> Unit,
+    onUpdateBlock: (ExtraBlock, Boolean) -> Unit,
+    onDeleteBlock: (String) -> Unit,
+    onEditFormula: (ExtraBlock.FormulaBlock) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (blocks.isEmpty()) return
+    val palette = LocalLockedInPalette.current
+    val density = LocalDensity.current
+    val textColorPresets = remember(palette.primary, palette.secondary, palette.textPrimary) {
+        listOf(
+            palette.textPrimary,
+            palette.primary,
+            palette.secondary,
+            Color(0xFFEF4444),
+            Color(0xFF10B981),
+            Color(0xFFF59E0B),
+            Color(0xFF3B82F6),
+            Color(0xFFA855F7)
+        )
+    }
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val containerW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+        val containerH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+
+        blocks.forEach { block ->
+            val isSelected = selectedBlockId == block.id
+            var dragX by remember(block.id, block.x) { mutableFloatStateOf(block.x) }
+            var dragY by remember(block.id, block.y) { mutableFloatStateOf(block.y) }
+            var dragW by remember(block.id, block.width) { mutableFloatStateOf(block.width) }
+            var dragH by remember(block.id, block.height) { mutableFloatStateOf(block.height) }
+
+            val widthDp = with(density) { (dragW * containerW).coerceAtLeast(72f).toDp() }
+            val heightDp = with(density) { (dragH * containerH).coerceAtLeast(44f).toDp() }
+            val offsetX = (dragX * containerW).roundToInt()
+            val offsetY = (dragY * containerH).roundToInt()
+
+            val updatedCoords: (Float, Float, Float, Float) -> ExtraBlock = { nx, ny, nw, nh ->
+                when (block) {
+                    is ExtraBlock.TextBlock -> block.copy(x = nx, y = ny, width = nw, height = nh)
+                    is ExtraBlock.ImageBlock -> block.copy(x = nx, y = ny, width = nw, height = nh)
+                    is ExtraBlock.FormulaBlock -> block.copy(x = nx, y = ny, width = nw, height = nh)
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(offsetX, offsetY) }
+                    .width(widthDp)
+                    .height(heightDp)
+                    .pointerInput(block.id) {
+                        detectDragGesturesAfterLongPress(
+                            onDrag = { change, dragAmount ->
+                                change.consume()
+                                dragX = (dragX + dragAmount.x / containerW).coerceIn(0f, (1f - dragW).coerceAtLeast(0f))
+                                dragY = (dragY + dragAmount.y / containerH).coerceIn(0f, (1f - dragH).coerceAtLeast(0f))
+                            },
+                            onDragEnd = {
+                                onUpdateBlock(updatedCoords(dragX, dragY, dragW, dragH), true)
+                            }
+                        )
+                    }
+            ) {
+                when (block) {
+                    is ExtraBlock.TextBlock -> {
+                        var draftText by remember(block.id, block.content) { mutableStateOf(block.content) }
+                        var draftSize by remember(block.id, block.fontSizeSp) { mutableFloatStateOf(block.fontSizeSp) }
+                        var draftColor by remember(block.id, block.colorHex) { mutableStateOf(block.colorHex) }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(
+                                    if (isSelected) palette.surface.copy(alpha = 0.92f)
+                                    else palette.surface.copy(alpha = 0.25f)
+                                )
+                                .border(
+                                    width = if (isSelected) 1.5.dp else 0.dp,
+                                    color = if (isSelected) palette.primary else Color.Transparent,
+                                    shape = RoundedCornerShape(8.dp)
+                                )
+                                .clickable { onSelectBlock(block.id) }
+                                .padding(8.dp)
+                        ) {
+                            if (isSelected) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    BasicTextField(
+                                        value = draftText,
+                                        onValueChange = { draftText = it },
+                                        textStyle = TextStyle(
+                                            color = Color(draftColor),
+                                            fontSize = draftSize.sp
+                                        ),
+                                        cursorBrush = SolidColor(palette.primary),
+                                        modifier = Modifier.fillMaxWidth().weight(1f, fill = false)
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "${draftSize.roundToInt()}sp",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = palette.textSecondary
+                                        )
+                                        TextButton(
+                                            onClick = {
+                                                onUpdateBlock(
+                                                    block.copy(
+                                                        content = draftText,
+                                                        fontSizeSp = draftSize,
+                                                        colorHex = draftColor
+                                                    ),
+                                                    true
+                                                )
+                                                onSelectBlock(null)
+                                            }
+                                        ) {
+                                            Text(stringResource(R.string.block_save), style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        IconButton(
+                                            onClick = { onDeleteBlock(block.id) },
+                                            modifier = Modifier.size(24.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Rounded.Delete,
+                                                contentDescription = stringResource(R.string.block_delete),
+                                                tint = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                    Slider(
+                                        value = draftSize,
+                                        onValueChange = { draftSize = it },
+                                        valueRange = 12f..32f,
+                                        modifier = Modifier.height(18.dp)
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        textColorPresets.forEach { preset ->
+                                            val argb = (preset.value shr 32).toLong()
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(16.dp)
+                                                    .clip(CircleShape)
+                                                    .background(preset)
+                                                    .border(
+                                                        if (draftColor == argb) 2.dp else 1.dp,
+                                                        if (draftColor == argb) palette.textPrimary else palette.border,
+                                                        CircleShape
+                                                    )
+                                                    .clickable { draftColor = argb }
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                Text(
+                                    text = block.content.ifBlank { stringResource(R.string.block_edit_text) },
+                                    style = MaterialTheme.typography.bodyLarge.copy(
+                                        fontSize = block.fontSizeSp.sp,
+                                        color = Color(block.colorHex)
+                                    )
+                                )
+                            }
+                        }
+                    }
+
+                    is ExtraBlock.ImageBlock -> {
+                        var lockAspect by remember(block.id) { mutableStateOf(true) }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(8.dp))
+                                .border(
+                                    1.dp,
+                                    if (isSelected) palette.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
+                                    RoundedCornerShape(8.dp)
+                                )
+                                .clickable { onSelectBlock(if (isSelected) null else block.id) }
+                        ) {
+                            AsyncImage(
+                                model = File(block.uri),
+                                contentDescription = stringResource(R.string.block_image),
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            if (isSelected) {
+                                Row(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(4.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(palette.surface.copy(alpha = 0.88f)),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    IconButton(
+                                        onClick = { lockAspect = !lockAspect },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(
+                                            if (lockAspect) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                                            contentDescription = stringResource(R.string.block_lock_aspect),
+                                            tint = palette.textPrimary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { onDeleteBlock(block.id) },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Delete,
+                                            contentDescription = stringResource(R.string.block_delete_image),
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                                // Bottom-right resize handle (aspect-locked by default)
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .size(20.dp)
+                                        .clip(CircleShape)
+                                        .background(palette.primary)
+                                        .pointerInput(block.id, lockAspect) {
+                                            detectDragGestures(
+                                                onDrag = { change, dragAmount ->
+                                                    change.consume()
+                                                    val nextW = (dragW + dragAmount.x / containerW).coerceIn(0.12f, 1f - dragX)
+                                                    val nextH = if (lockAspect) {
+                                                        ((nextW * containerW) / block.aspectRatio.coerceAtLeast(0.1f) / containerH)
+                                                            .coerceIn(0.08f, 1f - dragY)
+                                                    } else {
+                                                        (dragH + dragAmount.y / containerH).coerceIn(0.08f, 1f - dragY)
+                                                    }
+                                                    dragW = nextW
+                                                    dragH = nextH
+                                                },
+                                                onDragEnd = {
+                                                    onUpdateBlock(updatedCoords(dragX, dragY, dragW, dragH), true)
+                                                }
+                                            )
+                                        }
+                                )
+                            }
+                        }
+                    }
+
+                    is ExtraBlock.FormulaBlock -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainer)
+                                .border(1.dp, palette.primary, RoundedCornerShape(8.dp))
+                                .clickable {
+                                    onSelectBlock(block.id)
+                                    onEditFormula(block)
+                                }
+                                .padding(12.dp)
+                        ) {
+                            Text(
+                                text = "Σ",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.primary,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.align(Alignment.TopEnd)
+                            )
+                            Text(
+                                text = block.displayLatex.ifBlank { block.latex },
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                                color = palette.textPrimary,
+                                modifier = Modifier.align(Alignment.CenterStart).padding(end = 16.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Corner resize handle for selected text/formula blocks
+                if (isSelected && block !is ExtraBlock.ImageBlock) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(16.dp)
+                            .clip(CircleShape)
+                            .background(palette.primary)
+                            .pointerInput(block.id) {
+                                detectDragGestures(
+                                    onDrag = { change, dragAmount ->
+                                        change.consume()
+                                        dragW = (dragW + dragAmount.x / containerW).coerceIn(0.16f, 1f - dragX)
+                                        dragH = (dragH + dragAmount.y / containerH).coerceIn(0.08f, 1f - dragY)
+                                    },
+                                    onDragEnd = {
+                                        onUpdateBlock(updatedCoords(dragX, dragY, dragW, dragH), true)
+                                    }
+                                )
+                            }
+                    )
+                }
+            }
+        }
+    }
+}

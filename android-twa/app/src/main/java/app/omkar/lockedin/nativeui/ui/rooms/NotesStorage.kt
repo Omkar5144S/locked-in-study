@@ -30,6 +30,7 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import org.json.JSONArray
 import org.json.JSONObject
+import app.omkar.lockedin.nativeui.ink.ExtraBlock
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -97,7 +98,9 @@ data class NotePage(
     val audioRecordedAtMs: Long = 0L,
     val audioDurationMs: Long = 0L,
     /** v3.4.1.1 G2: per-page template name (BLANK, RULED, GRID_SMALL, GRID_LARGE, DOT_GRID, CORNELL). */
-    val template: String = "BLANK"
+    val template: String = "BLANK",
+    /** v3.4.1.2 G2: typed mixed-mode overlay blocks (text, image, formula). Additive (old files default to empty). */
+    val extraBlocks: List<ExtraBlock> = emptyList()
 )
 
 data class NoteDeck(
@@ -1314,6 +1317,9 @@ object NotesStorage {
                 if (page.template.isNotBlank() && page.template != "BLANK") {
                     put("template", page.template)
                 }
+                if (page.extraBlocks.isNotEmpty()) {
+                    put("extraBlocks", ExtraBlock.listToJson(page.extraBlocks))
+                }
             })
         }
         return JSONObject().apply {
@@ -1396,7 +1402,8 @@ object NotesStorage {
             audioPath = pObj.optString("audioPath", ""),
             audioRecordedAtMs = pObj.optLong("audioRecordedAtMs", 0L),
             audioDurationMs = pObj.optLong("audioDurationMs", 0L),
-            template = pObj.optString("template", "BLANK").ifBlank { "BLANK" }
+            template = pObj.optString("template", "BLANK").ifBlank { "BLANK" },
+            extraBlocks = ExtraBlock.listFromJson(pObj.optJSONArray("extraBlocks"))
         )
     }
 

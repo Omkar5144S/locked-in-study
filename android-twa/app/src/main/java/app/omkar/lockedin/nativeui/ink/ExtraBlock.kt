@@ -1,0 +1,175 @@
+package app.omkar.lockedin.nativeui.ink
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+/**
+ * v3.4.1.2 G2: Typed mixed-mode page overlay blocks rendered above the ink canvas.
+ * Coordinates and dimensions are normalized in [0f..1f] relative to the canvas bounds.
+ */
+sealed class ExtraBlock {
+    abstract val id: String
+    abstract val x: Float
+    abstract val y: Float
+    abstract val width: Float
+    abstract val height: Float
+
+    data class TextBlock(
+        override val id: String = UUID.randomUUID().toString(),
+        override val x: Float = 0.2f,
+        override val y: Float = 0.2f,
+        override val width: Float = 0.55f,
+        override val height: Float = 0.14f,
+        val content: String = "",
+        val fontSizeSp: Float = 16f,
+        val colorHex: Long = 0xFFE5E7EBL
+    ) : ExtraBlock()
+
+    data class ImageBlock(
+        override val id: String = UUID.randomUUID().toString(),
+        override val x: Float = 0.2f,
+        override val y: Float = 0.2f,
+        override val width: Float = 0.48f,
+        override val height: Float = 0.32f,
+        val uri: String,
+        val aspectRatio: Float = 1.5f
+    ) : ExtraBlock()
+
+    data class FormulaBlock(
+        override val id: String = UUID.randomUUID().toString(),
+        override val x: Float = 0.2f,
+        override val y: Float = 0.2f,
+        override val width: Float = 0.55f,
+        override val height: Float = 0.12f,
+        val latex: String,
+        val displayLatex: String = formatDisplayLatex(latex),
+        val createdAtMs: Long = System.currentTimeMillis(),
+        val subject: String? = null,
+        val chapter: String? = null
+    ) : ExtraBlock()
+
+    companion object {
+        const val TYPE_TEXT = "text"
+        const val TYPE_IMAGE = "image"
+        const val TYPE_FORMULA = "formula"
+
+        /** Produces a lightweight readable representation for v1 FormulaBlock cards and Sprint. */
+        fun formatDisplayLatex(raw: String): String {
+            var s = raw.trim()
+            if (s.isEmpty()) return ""
+            val fracRegex = Regex("\\\\frac\\{([^{}]+)}\\{([^{}]+)}")
+            repeat(4) {
+                val next = fracRegex.replace(s) { m -> "${m.groupValues[1]}/${m.groupValues[2]}" }
+                if (next == s) return@repeat
+                s = next
+            }
+            return s
+                .replace("\\times", "×")
+                .replace("\\cdot", "·")
+                .replace("\\div", "÷")
+                .replace("\\sqrt", "√")
+                .replace("\\pi", "π")
+                .replace("\\alpha", "α")
+                .replace("\\beta", "β")
+                .replace("\\theta", "θ")
+                .replace("\\Delta", "Δ")
+                .replace("\\Sigma", "Σ")
+        }
+
+        fun toJson(block: ExtraBlock): JSONObject = JSONObject().apply {
+            put("id", block.id)
+            put("x", block.x.toDouble())
+            put("y", block.y.toDouble())
+            put("width", block.width.toDouble())
+            put("height", block.height.toDouble())
+            when (block) {
+                is TextBlock -> {
+                    put("type", TYPE_TEXT)
+                    put("content", block.content)
+                    put("fontSizeSp", block.fontSizeSp.toDouble())
+                    put("colorHex", block.colorHex)
+                }
+                is ImageBlock -> {
+                    put("type", TYPE_IMAGE)
+                    put("uri", block.uri)
+                    put("aspectRatio", block.aspectRatio.toDouble())
+                }
+                is FormulaBlock -> {
+                    put("type", TYPE_FORMULA)
+                    put("latex", block.latex)
+                    put("displayLatex", block.displayLatex)
+                    put("createdAtMs", block.createdAtMs)
+                    if (!block.subject.isNullOrBlank()) put("subject", block.subject)
+                    if (!block.chapter.isNullOrBlank()) put("chapter", block.chapter)
+                }
+            }
+        }
+
+        fun fromJson(obj: JSONObject): ExtraBlock? {
+            val type = obj.optString("type").trim()
+            val id = obj.optString("id").ifBlank { UUID.randomUUID().toString() }
+            val x = obj.optDouble("x", 0.2).toFloat().coerceIn(0f, 1f)
+            val y = obj.optDouble("y", 0.2).toFloat().coerceIn(0f, 1f)
+            val width = obj.optDouble("width", 0.4f.toDouble()).toFloat().coerceIn(0.05f, 1f)
+            val height = obj.optDouble("height", 0.14f.toDouble()).toFloat().coerceIn(0.04f, 1f)
+            return when (type) {
+                TYPE_TEXT -> TextBlock(
+                    id = id,
+                    x = x,
+                    y = y,
+                    width = width,
+                    height = height,
+                    content = obj.optString("content", ""),
+                    fontSizeSp = obj.optDouble("fontSizeSp", 16.0).toFloat().coerceIn(12f, 32f),
+                    colorHex = obj.optLong("colorHex", 0xFFE5E7EBL)
+                )
+                TYPE_IMAGE -> {
+                    val uri = obj.optString("uri", "")
+                    if (uri.isBlank()) return null
+                    ImageBlock(
+                        id = id,
+                        x = x,
+                        y = y,
+                        width = width,
+                        height = height,
+                        uri = uri,
+                        aspectRatio = obj.optDouble("aspectRatio", 1.5).toFloat().coerceAtLeast(0.1f)
+                    )
+                }
+                TYPE_FORMULA -> {
+                    val latex = obj.optString("latex", "")
+                    if (latex.isBlank()) return null
+                    val display = obj.optString("displayLatex", "").ifBlank { formatDisplayLatex(latex) }
+                    FormulaBlock(
+                        id = id,
+                        x = x,
+                        y = y,
+                        width = width,
+                        height = height,
+                        latex = latex,
+                        displayLatex = display,
+                        createdAtMs = obj.optLong("createdAtMs", 0L),
+                        subject = obj.optString("subject", "").ifBlank { null },
+                        chapter = obj.optString("chapter", "").ifBlank { null }
+                    )
+                }
+                else -> null
+            }
+        }
+
+        fun listToJson(blocks: List<ExtraBlock>): JSONArray = JSONArray().apply {
+            for (b in blocks) put(toJson(b))
+        }
+
+        fun listFromJson(arr: JSONArray?): List<ExtraBlock> {
+            if (arr == null || arr.length() == 0) return emptyList()
+            val out = ArrayList<ExtraBlock>(arr.length())
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                fromJson(obj)?.let(out::add)
+            }
+            return out
+        }
+    }
+}
