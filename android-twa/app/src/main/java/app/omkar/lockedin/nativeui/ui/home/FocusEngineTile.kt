@@ -403,10 +403,10 @@ fun FocusEngineTile(
             ) {
                 val diameter = min(maxWidth.value, maxHeight.value)
                     .coerceAtMost(maxHeight.value)
-                    .coerceAtLeast(88f)
+                    .coerceAtLeast(72f)
                     .dp
                 val digitSp = FocusTimerLogic.landscapeTimerFontSizeSp(uiState.formattedTime)
-                    .coerceAtMost((diameter.value * 0.22f).coerceAtLeast(22f))
+                    .coerceAtMost((diameter.value * 0.22f).coerceAtLeast(20f))
 
                 Box(
                     modifier = Modifier.size(diameter),

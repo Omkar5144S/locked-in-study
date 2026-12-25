@@ -27,10 +27,10 @@ object ZenLandscapePolicy {
         isLandscape: Boolean,
         widthDp: Int,
         zenLandscapeEnabled: Boolean
-    ): Boolean = isLandscape && (shouldUseSplitView(widthDp) || zenLandscapeEnabled)
+    ): Boolean = isLandscape
 
     fun requestedOrientationFor(enabled: Boolean): Int =
-        if (enabled) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        if (enabled) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
 
     fun toggle(current: Boolean): Boolean = !current

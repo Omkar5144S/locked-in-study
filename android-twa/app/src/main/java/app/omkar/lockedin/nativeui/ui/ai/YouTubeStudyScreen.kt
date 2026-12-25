@@ -798,7 +798,7 @@ fun StudyPlayer(
     BackHandler(onBack = onBack)
 
     DisposableEffect(Unit) {
-        val activity = context as? Activity
+        val activity = app.omkar.lockedin.nativeui.ui.home.ZenLandscapePolicy.findActivity(context)
         val oldOrientation = activity?.requestedOrientation
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR
         onDispose {
