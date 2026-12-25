@@ -13,6 +13,7 @@ const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 1 minute
 const RATE_LIMIT_MAX_PER_WINDOW = 5;
 const MAX_PROMPT_CHARS = 4000;
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
+const GEMINI_CAPABLE_MODEL = "gemini-helium";
 
 function utcDayKey(nowMs) {
   const d = new Date(nowMs);
@@ -98,7 +99,9 @@ exports.senseiProxy = onCall(
       throw new HttpsError("failed-precondition", "Free AI proxy is not configured on the server.");
     }
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+    const tierRaw = typeof request.data?.tier === "string" ? request.data.tier.trim().toLowerCase() : "";
+    const selectedModel = tierRaw === "capable" ? GEMINI_CAPABLE_MODEL : GEMINI_MODEL;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent`;
     const body = {
       contents: [
         {
@@ -173,7 +176,7 @@ exports.senseiProxy = onCall(
     return {
       ok: true,
       text,
-      model: GEMINI_MODEL,
+      model: selectedModel,
       remainingToday: Math.max(0, FREE_DAILY_QUOTA - quotaState.dailyCount)
     };
   }
