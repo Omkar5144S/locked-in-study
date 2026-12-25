@@ -67,12 +67,12 @@ object MathSolver {
         }
         val stroke = SharedStroke(
             id = "math_candidate",
-            authorId = "local",
             colorArgb = 0xFFFFFFFFL,
-            strokeWidth = 3f,
+            thickness = 3f,
             points = normPoints,
-            inkPoints = inkPoints,
-            shape = "freehand"
+            authorUid = "local",
+            shape = "freehand",
+            rawPoints = inkPoints
         )
         DigitalInkAndShapeHelper.recognizeInkWithMetadata(
             strokes = listOf(stroke),

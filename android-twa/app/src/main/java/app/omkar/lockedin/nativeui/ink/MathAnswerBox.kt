@@ -16,7 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.omkar.lockedin.nativeui.R
+import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 
 /**

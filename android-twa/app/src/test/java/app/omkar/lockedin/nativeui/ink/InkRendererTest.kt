@@ -1,0 +1,75 @@
+package app.omkar.lockedin.nativeui.ink
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class InkRendererTest {
+    @Test
+    fun buildMidpointBezierSegments_producesSmoothMidpoints() {
+        val pts = listOf(
+            InkPointSample(0f, 0f, 1f, 0L),
+            InkPointSample(10f, 20f, 1f, 16L),
+            InkPointSample(30f, 20f, 1f, 32L),
+            InkPointSample(50f, 0f, 1f, 48L)
+        )
+        val segs = InkGeometry.buildMidpointBezierSegments(pts)
+        assertEquals(3, segs.size)
+        // First midpoint between (10,20) and (30,20) is (20,20)
+        assertEquals(10f, segs[0].controlX, 0.01f)
+        assertEquals(20f, segs[0].controlY, 0.01f)
+        assertEquals(20f, segs[0].endX, 0.01f)
+        assertEquals(20f, segs[0].endY, 0.01f)
+        // Last segment terminates at final sample
+        assertEquals(50f, segs.last().endX, 0.01f)
+        assertEquals(0f, segs.last().endY, 0.01f)
+    }
+
+    @Test
+    fun predictNextPoint_extrapolates16msForward() {
+        val pts = listOf(
+            InkPointSample(0f, 0f, 1f, 0L),
+            InkPointSample(16f, 8f, 1f, 16L)
+        )
+        val predicted = InkGeometry.predictNextPoint(pts, horizonMs = 16f)
+        assertNotNull(predicted)
+        assertEquals(32f, predicted!!.x, 0.01f)
+        assertEquals(16f, predicted.y, 0.01f)
+    }
+
+    @Test
+    fun predictNextPoint_returnsNullForSinglePoint() {
+        val pts = listOf(InkPointSample(5f, 5f, 1f, 0L))
+        assertNull(InkGeometry.predictNextPoint(pts))
+    }
+
+    @Test
+    fun computeStrokeWidthPx_appliesPressureScale() {
+        val noPressure = InkGeometry.computeStrokeWidthPx(2f, 2f, 0.8f, 0f)
+        val withPressure = InkGeometry.computeStrokeWidthPx(2f, 2f, 0.8f, 1f)
+        assertEquals(4f, noPressure, 0.01f)
+        assertTrue(withPressure > noPressure)
+        assertEquals(5.6f, withPressure, 0.01f)
+    }
+
+    @Test
+    fun hitTestStrokeId_findsNearbyStroke() {
+        val s1 = InkStrokeData(
+            id = "s1",
+            points = listOf(InkPointSample(10f, 10f), InkPointSample(20f, 20f)),
+            color = androidx.compose.ui.graphics.Color.White,
+            baseWidthDp = 2f
+        )
+        val s2 = InkStrokeData(
+            id = "s2",
+            points = listOf(InkPointSample(100f, 100f), InkPointSample(120f, 120f)),
+            color = androidx.compose.ui.graphics.Color.White,
+            baseWidthDp = 2f
+        )
+        assertEquals("s1", InkGeometry.hitTestStrokeId(listOf(s1, s2), 18f, 18f, 16f))
+        assertEquals("s2", InkGeometry.hitTestStrokeId(listOf(s1, s2), 115f, 115f, 16f))
+        assertNull(InkGeometry.hitTestStrokeId(listOf(s1, s2), 500f, 500f, 16f))
+    }
+}

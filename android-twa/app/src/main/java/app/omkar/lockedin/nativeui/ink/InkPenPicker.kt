@@ -19,8 +19,8 @@ import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.BorderColor
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Create
-import androidx.compose.material.icons.rounded.Draw
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -34,7 +34,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.omkar.lockedin.nativeui.R
+import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 
 /**
@@ -181,7 +181,7 @@ fun InkPenPickerBar(
 
 private fun penIconFor(type: PenType): ImageVector = when (type) {
     PenType.BALLPOINT -> Icons.Rounded.Create
-    PenType.FOUNTAIN -> Icons.Rounded.Draw
+    PenType.FOUNTAIN -> Icons.Rounded.Gesture
     PenType.PENCIL -> Icons.Rounded.Edit
     PenType.HIGHLIGHTER -> Icons.Rounded.BorderColor
     PenType.MARKER -> Icons.Rounded.Brush

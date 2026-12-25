@@ -18,10 +18,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.omkar.lockedin.nativeui.R
+import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.haptics.Haptics
 import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
 import app.omkar.lockedin.nativeui.motion.Motion
@@ -42,10 +43,11 @@ fun InkSnapToast(
 ) {
     val palette = LocalLockedInPalette.current
     val reducedMotion = LocalReducedMotion.current
+    val view = LocalView.current
 
     LaunchedEffect(shape) {
         if (shape != null) {
-            Haptics.confirm()
+            Haptics.confirm(view)
             delay(2000L)
             onDismiss()
         }

@@ -1,7 +1,7 @@
 package app.omkar.lockedin.nativeui.ink
 
 import androidx.compose.ui.graphics.Color
-import app.omkar.lockedin.nativeui.R
+import app.omkar.lockedin.R
 import kotlin.math.hypot
 import kotlin.random.Random
 
