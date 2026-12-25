@@ -1,0 +1,88 @@
+package app.omkar.lockedin.nativeui.haptics
+
+import android.content.Context
+import android.os.Build
+import android.provider.Settings
+import android.view.HapticFeedbackConstants
+import android.view.View
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalView
+
+/**
+ * Unified tactile haptic feedback helpers (v3.3.0.8.1.4).
+ *
+ * Rules:
+ * - Call only on the UI thread in response to user interactions or discrete state transitions.
+ * - Never fire on every recomposition.
+ * - Respects [Settings.System.HAPTIC_FEEDBACK_ENABLED].
+ */
+object Haptics {
+
+    internal fun isSystemHapticEnabled(context: Context): Boolean = runCatching {
+        Settings.System.getInt(
+            context.contentResolver,
+            Settings.System.HAPTIC_FEEDBACK_ENABLED,
+            1
+        ) != 0
+    }.getOrDefault(true)
+
+    internal fun confirmConstantForApi(sdkInt: Int): Int =
+        if (sdkInt >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM
+        else HapticFeedbackConstants.VIRTUAL_KEY
+
+    internal fun warnConstantForApi(sdkInt: Int): Int =
+        if (sdkInt >= Build.VERSION_CODES.R) HapticFeedbackConstants.REJECT
+        else HapticFeedbackConstants.LONG_PRESS
+
+    internal fun celebrateConstantForApi(sdkInt: Int): Int =
+        if (sdkInt >= Build.VERSION_CODES.R) HapticFeedbackConstants.VIRTUAL_KEY_RELEASE
+        else HapticFeedbackConstants.CLOCK_TICK
+
+    fun select(v: View) {
+        if (!isSystemHapticEnabled(v.context)) return
+        v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+    }
+
+    fun confirm(v: View) {
+        if (!isSystemHapticEnabled(v.context)) return
+        v.performHapticFeedback(confirmConstantForApi(Build.VERSION.SDK_INT))
+    }
+
+    fun warn(v: View) {
+        if (!isSystemHapticEnabled(v.context)) return
+        v.performHapticFeedback(warnConstantForApi(Build.VERSION.SDK_INT))
+    }
+
+    fun celebrate(v: View) {
+        if (!isSystemHapticEnabled(v.context)) return
+        v.performHapticFeedback(celebrateConstantForApi(Build.VERSION.SDK_INT))
+    }
+}
+
+class HapticsController(private val viewProvider: () -> View?) {
+    fun select() {
+        viewProvider()?.let(Haptics::select)
+    }
+
+    fun confirm() {
+        viewProvider()?.let(Haptics::confirm)
+    }
+
+    fun warn() {
+        viewProvider()?.let(Haptics::warn)
+    }
+
+    fun celebrate() {
+        viewProvider()?.let(Haptics::celebrate)
+    }
+}
+
+val LocalHaptics = compositionLocalOf { HapticsController { null } }
+
+@Composable
+fun rememberHapticsController(): HapticsController {
+    val view = LocalView.current
+    return remember(view) { HapticsController { view } }
+}
