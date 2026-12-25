@@ -2015,7 +2015,7 @@ fun FocusHomeScreen(
                         modifier = Modifier.size(38.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = stringResource(
                                 R.string.focus_companion_title,
@@ -2027,6 +2027,7 @@ fun FocusHomeScreen(
                             color = TextPrimary,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
@@ -2037,7 +2038,7 @@ fun FocusHomeScreen(
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }

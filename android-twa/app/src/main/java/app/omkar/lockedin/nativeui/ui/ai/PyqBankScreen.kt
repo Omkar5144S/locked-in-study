@@ -103,8 +103,6 @@ import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
-import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
@@ -895,7 +893,7 @@ private fun DailyQuestionBanner(
                     "Today's PYQ",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = IndigoBright,
+                    color = LocalLockedInPalette.current.primaryBright,
                     modifier = Modifier.weight(1f)
                 )
                 Row(
@@ -1037,7 +1035,7 @@ private fun SmartTenPyqView(
                         Text(
                             text = "${item.subject} • ${item.chapter} • ${item.difficulty.uppercase(Locale.ROOT)}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = IndigoBright
+                            color = LocalLockedInPalette.current.primaryBright
                         )
                         InlineMarkdownLatexText(text = item.q)
                         if (item.tags.isNotEmpty()) {
@@ -1163,7 +1161,7 @@ private fun BrowsePyqView(
             Text(
                 text = "${filtered.size} matching questions",
                 style = MaterialTheme.typography.labelSmall,
-                color = IndigoBright
+                color = LocalLockedInPalette.current.primaryBright
             )
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(filtered, key = { "flt_${it.id}" }) { item ->
@@ -1185,7 +1183,7 @@ private fun BrowsePyqView(
                                 Text(
                                     "${item.subject} • ${item.chapter} • ${item.exam}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = IndigoBright
+                                    color = LocalLockedInPalette.current.primaryBright
                                 )
                                 InlineMarkdownLatexText(text = item.q)
                             }
@@ -1205,7 +1203,7 @@ private fun BrowsePyqView(
 
         if (step != BrowseStep.SUBJECTS) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack) { Text(stringResource(R.string.pyq_back), color = IndigoBright) }
+                TextButton(onClick = onBack) { Text(stringResource(R.string.pyq_back), color = LocalLockedInPalette.current.primaryBright) }
                 Text(
                     when (step) {
                         BrowseStep.CHAPTERS -> selectedSubject
@@ -1395,7 +1393,7 @@ private fun PracticePyqView(
                 Text(
                     "${q.subject} • ${q.chapter}",
                     style = MaterialTheme.typography.labelMedium,
-                    color = IndigoBright,
+                    color = LocalLockedInPalette.current.primaryBright,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
@@ -1607,13 +1605,13 @@ private fun PracticePyqView(
                         color = SlateElevated,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(1.dp, IndigoDim.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                            .border(1.dp, LocalLockedInPalette.current.primaryDim.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
                     ) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 "Hint ${hintLevel.tag}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = IndigoBright,
+                                color = LocalLockedInPalette.current.primaryBright,
                                 fontWeight = FontWeight.Bold
                             )
                             hintSkipNote?.let { note ->
@@ -1628,7 +1626,7 @@ private fun PracticePyqView(
                     (container?.aiKeyStore?.hasAnyKey() == true)
                 if (showGradeTrigger) {
                     TextButton(onClick = { showGradeDialog = true }) {
-                        Text("Grade my answer", style = MaterialTheme.typography.labelSmall, color = IndigoBright)
+                        Text("Grade my answer", style = MaterialTheme.typography.labelSmall, color = LocalLockedInPalette.current.primaryBright)
                     }
                 }
                 if (showGradeDialog) {
@@ -1733,7 +1731,7 @@ private fun PracticePyqView(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("$label.", style = MaterialTheme.typography.labelLarge, color = IndigoBright, fontWeight = FontWeight.Bold)
+                Text("$label.", style = MaterialTheme.typography.labelLarge, color = LocalLockedInPalette.current.primaryBright, fontWeight = FontWeight.Bold)
                 Text(optText, style = MaterialTheme.typography.bodyMedium, color = TextPrimary, modifier = Modifier.weight(1f))
                 if (answered && isCorrectOpt) {
                     Icon(Icons.Rounded.CheckCircle, contentDescription = "Correct", tint = EmeraldFocus, modifier = Modifier.size(18.dp))
@@ -1805,7 +1803,7 @@ private fun PracticePyqView(
                         .border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(R.string.pyq_worked_solution), style = MaterialTheme.typography.labelSmall, color = IndigoBright, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.pyq_worked_solution), style = MaterialTheme.typography.labelSmall, color = LocalLockedInPalette.current.primaryBright, fontWeight = FontWeight.Bold)
                         Text(q.solution, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
                     }
                 }
@@ -1908,7 +1906,7 @@ private fun TimedPyqView(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(Icons.Rounded.Timer, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(40.dp)) // decorative
+            Icon(Icons.Rounded.Timer, contentDescription = null, tint = LocalLockedInPalette.current.primaryBright, modifier = Modifier.size(40.dp)) // decorative
             Spacer(Modifier.height(10.dp))
             Text(stringResource(R.string.pyq_timed_sprint), style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
@@ -1973,7 +1971,7 @@ private fun TimedPyqView(
                         .border(1.dp, if (isCorrect) EmeraldFocus else CrimsonAlert, RoundedCornerShape(12.dp))
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(R.string.pyq_q_subject_chapter, idx + 1, q.subject, q.chapter), style = MaterialTheme.typography.labelSmall, color = IndigoBright)
+                        Text(stringResource(R.string.pyq_q_subject_chapter, idx + 1, q.subject, q.chapter), style = MaterialTheme.typography.labelSmall, color = LocalLockedInPalette.current.primaryBright)
                         Text(q.q, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
                         Text(
                             "Your answer: ${chosen?.let { q.opts.getOrNull(it) } ?: "Skipped"}  |  Correct: ${q.opts.getOrNull(q.ans).orEmpty()}",
@@ -2046,7 +2044,7 @@ private fun TimedPyqView(
             modifier = Modifier.fillMaxWidth().border(1.dp, SlateBorder, RoundedCornerShape(14.dp))
         ) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("${q.subject} • ${q.chapter}", style = MaterialTheme.typography.labelSmall, color = IndigoBright)
+                Text("${q.subject} • ${q.chapter}", style = MaterialTheme.typography.labelSmall, color = LocalLockedInPalette.current.primaryBright)
                 Text(q.q, style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
             }
         }
@@ -2057,7 +2055,7 @@ private fun TimedPyqView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (isSelected) IndigoDim.copy(alpha = 0.5f) else LocalLockedInPalette.current.surface1)
+                    .background(if (isSelected) LocalLockedInPalette.current.primaryDim.copy(alpha = 0.5f) else LocalLockedInPalette.current.surface1)
                     .border(1.dp, if (isSelected) LocalLockedInPalette.current.primary else SlateBorder, RoundedCornerShape(12.dp))
                     .clickable {
                         answers[currentIdx] = optIdx
@@ -2072,7 +2070,7 @@ private fun TimedPyqView(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("${'A' + optIdx}.", style = MaterialTheme.typography.labelLarge, color = IndigoBright, fontWeight = FontWeight.Bold)
+                Text("${'A' + optIdx}.", style = MaterialTheme.typography.labelLarge, color = LocalLockedInPalette.current.primaryBright, fontWeight = FontWeight.Bold)
                 Text(optText, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
             }
         }
@@ -2115,7 +2113,7 @@ private fun PyqAnalyticsView(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(Icons.Rounded.BarChart, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(40.dp)) // decorative
+            Icon(Icons.Rounded.BarChart, contentDescription = null, tint = LocalLockedInPalette.current.primaryBright, modifier = Modifier.size(40.dp)) // decorative
             Spacer(Modifier.height(10.dp))
             Text(stringResource(R.string.pyq_no_attempts), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
             Spacer(Modifier.height(4.dp))

@@ -100,8 +100,6 @@ import app.omkar.lockedin.nativeui.ui.math.FormulaParser
 import app.omkar.lockedin.nativeui.ui.math.TextOrFormulaSegment
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
-import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
@@ -439,7 +437,7 @@ fun AiDoubtScreen(
                                 .width(196.dp)
                                 .clip(RoundedCornerShape(Dimens.radiusMd))
                                 .background(LocalLockedInPalette.current.surface1)
-                                .border(1.dp, IndigoBright.copy(alpha = 0.35f), RoundedCornerShape(Dimens.radiusMd))
+                                .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.35f), RoundedCornerShape(Dimens.radiusMd))
                                 .clickable { onOpenSampleDoubt(sample) }
                                 .padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -498,10 +496,10 @@ fun AiDoubtScreen(
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(if (selected) IndigoDim.copy(alpha = 0.65f) else LocalLockedInPalette.current.surface1)
+                                .background(if (selected) LocalLockedInPalette.current.primaryDim.copy(alpha = 0.65f) else LocalLockedInPalette.current.surface1)
                                 .border(
                                     1.dp,
-                                    if (selected) IndigoBright else SlateBorder,
+                                    if (selected) LocalLockedInPalette.current.primaryBright else SlateBorder,
                                     RoundedCornerShape(50)
                                 )
                                 .clickable { onSelectSubject(subject) }
@@ -511,7 +509,7 @@ fun AiDoubtScreen(
                         ) {
                             SubjectVectorGlyph(
                                 subject = subject,
-                                tint = if (selected) IndigoBright else AmberStreak,
+                                tint = if (selected) LocalLockedInPalette.current.primaryBright else AmberStreak,
                                 size = 12.dp
                             )
                             Text(
@@ -598,11 +596,11 @@ fun AiDoubtScreen(
                         )
                     },
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = IndigoBright,
+                        focusedBorderColor = LocalLockedInPalette.current.primaryBright,
                         unfocusedBorderColor = SlateBorder,
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary,
-                        cursorColor = IndigoBright
+                        cursorColor = LocalLockedInPalette.current.primaryBright
                     ),
                     shape = RoundedCornerShape(Dimens.radiusSm)
                 )
@@ -809,7 +807,7 @@ fun AiDoubtScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(Dimens.radiusMd))
                         .background(SlateElevated)
-                        .border(1.dp, IndigoBright.copy(alpha = 0.4f), RoundedCornerShape(Dimens.radiusMd))
+                        .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.4f), RoundedCornerShape(Dimens.radiusMd))
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -826,13 +824,13 @@ fun AiDoubtScreen(
                             Icon(
                                 imageVector = Icons.Rounded.AutoAwesome,
                                 contentDescription = null, // decorative
-                                tint = IndigoBright,
+                                tint = LocalLockedInPalette.current.primaryBright,
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
                                 text = "${active.subject} • ${active.mode.label}",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = IndigoBright,
+                                color = LocalLockedInPalette.current.primaryBright,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -913,7 +911,7 @@ fun AiDoubtScreen(
                             Icon(
                                 imageVector = if (isSpeaking) Icons.Rounded.Stop else Icons.Rounded.VolumeUp,
                                 contentDescription = null, // decorative
-                                tint = IndigoBright,
+                                tint = LocalLockedInPalette.current.primaryBright,
                                 modifier = Modifier.size(15.dp)
                             )
                             Spacer(modifier = Modifier.width(5.dp))
@@ -1028,7 +1026,7 @@ fun AiDoubtScreen(
                         .background(if (isSelected) SlateElevated else LocalLockedInPalette.current.surface1)
                         .border(
                             1.dp,
-                            if (isSelected) IndigoBright.copy(alpha = 0.55f) else SlateBorder,
+                            if (isSelected) LocalLockedInPalette.current.primaryBright.copy(alpha = 0.55f) else SlateBorder,
                             RoundedCornerShape(Dimens.radiusSm)
                         )
                         .clickable { onOpenHistoryEntry(entry) }
@@ -1042,7 +1040,7 @@ fun AiDoubtScreen(
                         Text(
                             text = "${entry.subject} • ${entry.mode.label}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = IndigoBright,
+                            color = LocalLockedInPalette.current.primaryBright,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(

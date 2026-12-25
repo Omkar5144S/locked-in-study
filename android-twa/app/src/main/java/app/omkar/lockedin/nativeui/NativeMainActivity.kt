@@ -1354,7 +1354,7 @@ class NativeMainActivity : ComponentActivity() {
                             app.omkar.lockedin.nativeui.ui.ai.companion.CompanionMascotLogic.safeBottomMarginDp(
                                 navBarHeightDp = navBarDp + 80f,
                                 senseiPillHeightDp = 48f,
-                                extraMarginDp = 16f
+                                extraMarginDp = 84f
                             )
                         }
                         safeDp.coerceAtLeast(0f).dp

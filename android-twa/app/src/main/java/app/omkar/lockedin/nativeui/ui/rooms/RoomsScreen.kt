@@ -285,8 +285,6 @@ import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
-import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
@@ -641,7 +639,7 @@ internal fun DualModeWhiteboardPanel(
                     Icon(
                         imageVector = if (isFull) Icons.Rounded.CloseFullscreen else Icons.Rounded.Fullscreen,
                         contentDescription = if (isFull) "Exit fullscreen" else "Fullscreen whiteboard",
-                        tint = IndigoBright,
+                        tint = LocalLockedInPalette.current.primaryBright,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -698,11 +696,11 @@ internal fun DualModeWhiteboardPanel(
                                     modifier = Modifier
                                         .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                         .clip(RoundedCornerShape(Dimens.radiusXs))
-                                        .background(if (activeH) IndigoDim else SlateElevated)
+                                        .background(if (activeH) LocalLockedInPalette.current.primaryDim else SlateElevated)
                                         .clickable { onResizeHeight(h) }
                                         .padding(horizontal = Motion.SPACE_8, vertical = 2.dp)
                                 ) {
-                                    Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (activeH) IndigoBright else TextMuted)
+                                    Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (activeH) LocalLockedInPalette.current.primaryBright else TextMuted)
                                 }
                             }
                         }
@@ -727,7 +725,7 @@ internal fun DualModeWhiteboardPanel(
                                 .background(Color(argb))
                                 .border(
                                     width = if (selected) 2.5.dp else 1.dp,
-                                    color = if (selected) IndigoBright else Color.White.copy(alpha = 0.25f),
+                                    color = if (selected) LocalLockedInPalette.current.primaryBright else Color.White.copy(alpha = 0.25f),
                                     shape = CircleShape
                                 )
                                 .clickable { onSelectColor(argb) }
@@ -749,7 +747,7 @@ internal fun DualModeWhiteboardPanel(
                             modifier = Modifier
                                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                 .clip(RoundedCornerShape(Dimens.radiusXs))
-                                .background(if (wbState.tool == tool) IndigoDim else SlateElevated)
+                                .background(if (wbState.tool == tool) LocalLockedInPalette.current.primaryDim else SlateElevated)
                                 .clickable { onSelectTool(tool) }
                                 .padding(horizontal = Dimens.space2, vertical = 4.dp)
                         ) {
@@ -761,28 +759,28 @@ internal fun DualModeWhiteboardPanel(
                             modifier = Modifier
                                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                 .clip(RoundedCornerShape(50))
-                                .background(IndigoDim)
+                                .background(LocalLockedInPalette.current.primaryDim)
                                 .clickable(onClick = onResetZoom)
                                 .padding(horizontal = Dimens.space2, vertical = 4.dp)
                         ) {
-                            Text(stringResource(R.string.rooms_zoom_reset, (wbState.zoomScale * 100).toInt()), style = MaterialTheme.typography.labelSmall, color = IndigoBright, maxLines = 1)
+                            Text(stringResource(R.string.rooms_zoom_reset, (wbState.zoomScale * 100).toInt()), style = MaterialTheme.typography.labelSmall, color = LocalLockedInPalette.current.primaryBright, maxLines = 1)
                         }
                     }
                     Box(
                         modifier = Modifier
                             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .clip(RoundedCornerShape(Dimens.radiusXs))
-                            .background(if (wbState.gridMode != WhiteboardGridMode.NONE) IndigoDim else SlateElevated)
+                            .background(if (wbState.gridMode != WhiteboardGridMode.NONE) LocalLockedInPalette.current.primaryDim else SlateElevated)
                             .clickable(onClick = onCycleGrid)
                             .padding(horizontal = Dimens.space2, vertical = 4.dp)
                     ) {
-                        Text(wbState.gridMode.label, style = MaterialTheme.typography.labelSmall, color = if (wbState.gridMode != WhiteboardGridMode.NONE) IndigoBright else TextSecondary, maxLines = 1, softWrap = false)
+                        Text(wbState.gridMode.label, style = MaterialTheme.typography.labelSmall, color = if (wbState.gridMode != WhiteboardGridMode.NONE) LocalLockedInPalette.current.primaryBright else TextSecondary, maxLines = 1, softWrap = false)
                     }
                     Box(
                         modifier = Modifier
                             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .clip(RoundedCornerShape(Dimens.radiusXs))
-                            .background(if (showInlineSizeSlider) IndigoDim else SlateElevated)
+                            .background(if (showInlineSizeSlider) LocalLockedInPalette.current.primaryDim else SlateElevated)
                             .clickable {
                                 if (inlineVm != null) showInlineSizeSlider = !showInlineSizeSlider else onCycleThickness()
                             }
@@ -791,7 +789,7 @@ internal fun DualModeWhiteboardPanel(
                         Text(
                             text = "${wbState.strokeThickness.roundToInt()}px",
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (showInlineSizeSlider) IndigoBright else AmberStreak,
+                            color = if (showInlineSizeSlider) LocalLockedInPalette.current.primaryBright else AmberStreak,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -817,7 +815,7 @@ internal fun DualModeWhiteboardPanel(
                         },
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     ) {
-                        Icon(Icons.Rounded.Download, contentDescription = "Export PNG", tint = IndigoBright, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.Download, contentDescription = "Export PNG", tint = LocalLockedInPalette.current.primaryBright, modifier = Modifier.size(16.dp))
                     }
                     IconButton(onClick = onClear, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
                         Icon(Icons.Rounded.DeleteOutline, contentDescription = "Clear board", tint = CrimsonAlert, modifier = Modifier.size(16.dp))
@@ -1006,6 +1004,7 @@ internal fun DualModeWhiteboardPanel(
                             }
                         }
                 ) {
+                val canvasAccentBright = LocalLockedInPalette.current.primaryBright
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
@@ -1213,7 +1212,7 @@ internal fun DualModeWhiteboardPanel(
                         val bw = ((bounds.right - bounds.left) * w).coerceAtLeast(12f)
                         val bh = ((bounds.bottom - bounds.top) * h).coerceAtLeast(12f)
                         drawRect(
-                            color = IndigoBright.copy(alpha = 0.7f),
+                            color = canvasAccentBright.copy(alpha = 0.7f),
                             topLeft = Offset(left, top),
                             size = androidx.compose.ui.geometry.Size(bw, bh),
                             style = Stroke(width = 1.6f, pathEffect = selectionDash)
@@ -1227,10 +1226,10 @@ internal fun DualModeWhiteboardPanel(
                             Offset(left + bw, top + bh)
                         ).forEach { corner ->
                             drawCircle(handleInk, radius = handleRadius, center = corner)
-                            drawCircle(IndigoBright, radius = handleRadius, center = corner, style = Stroke(2.2f))
+                            drawCircle(canvasAccentBright, radius = handleRadius, center = corner, style = Stroke(2.2f))
                         }
                         val centerPt = Offset(left + bw * 0.5f, top + bh * 0.5f)
-                        drawCircle(IndigoBright, radius = handleRadius * 0.9f, center = centerPt)
+                        drawCircle(canvasAccentBright, radius = handleRadius * 0.9f, center = centerPt)
                         drawCircle(Color.White, radius = handleRadius * 0.45f, center = centerPt)
                     }
                     if (activePoints.isNotEmpty()) {
@@ -1341,7 +1340,7 @@ private fun JoinStepsCard(
                         active -> CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp,
-                            color = IndigoBright
+                            color = LocalLockedInPalette.current.primaryBright
                         )
                         else -> Box(
                             modifier = Modifier
@@ -1905,7 +1904,7 @@ private fun RoomsLobbyContent(
                         Icon(
                             imageVector = Icons.Rounded.Groups,
                             contentDescription = null, // decorative
-                            tint = IndigoBright,
+                            tint = LocalLockedInPalette.current.primaryBright,
                             modifier = Modifier.size(36.dp)
                         )
                     },
@@ -1976,7 +1975,7 @@ private fun RoomsLobbyContent(
                             pendingJoinAction = null
                             openAppDetailsSettings(context)
                         }) {
-                            Text(stringResource(R.string.rooms_open_app_settings), color = IndigoBright)
+                            Text(stringResource(R.string.rooms_open_app_settings), color = LocalLockedInPalette.current.primaryBright)
                         }
                     }
                 }
@@ -2285,7 +2284,7 @@ private fun CreateRoomDialog(
                                 .background(if (selected) LocalLockedInPalette.current.primary else SlateElevated)
                                 .border(
                                     1.dp,
-                                    if (selected) IndigoBright else SlateBorder,
+                                    if (selected) LocalLockedInPalette.current.primaryBright else SlateBorder,
                                     RoundedCornerShape(50)
                                 )
                                 .clickable { subject = tag }

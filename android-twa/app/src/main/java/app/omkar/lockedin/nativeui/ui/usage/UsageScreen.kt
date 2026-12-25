@@ -94,8 +94,6 @@ import app.omkar.lockedin.nativeui.ui.shell.WorkspaceLayoutPolicy
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
-import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInRaised
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
@@ -480,7 +478,7 @@ private fun PermissionCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radiusMd))
-            .background(IndigoDim.copy(alpha = 0.28f))
+            .background(LocalLockedInPalette.current.primaryDim.copy(alpha = 0.28f))
             .border(1.dp, LocalLockedInPalette.current.primary.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusMd))
             .padding(Dimens.space4)
     ) {
@@ -492,7 +490,7 @@ private fun PermissionCard(
                     .background(LocalLockedInPalette.current.primary.copy(alpha = 0.22f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(imageVector = icon, contentDescription = null, tint = IndigoBright) // decorative
+                Icon(imageVector = icon, contentDescription = null, tint = LocalLockedInPalette.current.primaryBright) // decorative
             }
             Spacer(modifier = Modifier.width(12.dp))
             Text(
@@ -673,7 +671,7 @@ private fun StrictModeCard(
                     Icon(
                         imageVector = Icons.Rounded.Lock,
                         contentDescription = null, // decorative
-                        tint = if (strictFocusMode) IndigoBright else TextSecondary
+                        tint = if (strictFocusMode) LocalLockedInPalette.current.primaryBright else TextSecondary
                     )
                 }
                 Spacer(modifier = Modifier.width(12.dp))
@@ -771,7 +769,7 @@ private fun AppUsageRowCard(
                         .background(SlateElevated),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.Apps, contentDescription = null, tint = IndigoBright) // decorative
+                    Icon(Icons.Rounded.Apps, contentDescription = null, tint = LocalLockedInPalette.current.primaryBright) // decorative
                 }
             }
 
@@ -826,7 +824,7 @@ private fun AppUsageRowCard(
                                 Icon(
                                     imageVector = Icons.Rounded.Timer,
                                     contentDescription = null, // decorative
-                                    tint = if (item.dailyLimitMinutes > 0) IndigoBright else TextMuted,
+                                    tint = if (item.dailyLimitMinutes > 0) LocalLockedInPalette.current.primaryBright else TextMuted,
                                     modifier = Modifier.size(12.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -837,7 +835,7 @@ private fun AppUsageRowCard(
                                         "Set limit"
                                     },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (item.dailyLimitMinutes > 0) IndigoBright else TextMuted
+                                    color = if (item.dailyLimitMinutes > 0) LocalLockedInPalette.current.primaryBright else TextMuted
                                 )
                             }
                         }
@@ -923,7 +921,7 @@ private fun DailyLimitDialog(
         textContentColor = TextPrimary,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Block, contentDescription = null, tint = IndigoBright) // decorative
+                Icon(Icons.Rounded.Block, contentDescription = null, tint = LocalLockedInPalette.current.primaryBright) // decorative
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(text = "Daily Limit · ${app.appName}", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -955,7 +953,7 @@ private fun DailyLimitDialog(
                         Text(
                             text = if (mins == 0) "No daily limit" else "$mins minutes / day",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = if (selected) IndigoBright else TextPrimary,
+                            color = if (selected) LocalLockedInPalette.current.primaryBright else TextPrimary,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                         )
                     }
@@ -1043,6 +1041,7 @@ private fun UsageTimelineBarCard(buckets: List<TimelineBucket>, totalStudyMinute
             listOf("Physics", "Chemistry", "Maths", "Biology", "Power Break").forEach { label ->
                 val token = StudyHistoryStore.subjectVisualToken(label)
                 Row(
+                    modifier = Modifier.wrapContentWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -1056,7 +1055,8 @@ private fun UsageTimelineBarCard(buckets: List<TimelineBucket>, totalStudyMinute
                         style = MaterialTheme.typography.labelSmall,
                         color = if (label == "Power Break") palette.secondary else Color(token.colorHex),
                         maxLines = 1,
-                        softWrap = false
+                        softWrap = false,
+                        overflow = TextOverflow.Clip
                     )
                 }
             }
@@ -1107,7 +1107,7 @@ private fun UsageExportCard(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
-                    Text(stringResource(R.string.usage_export_csv_30d), color = IndigoBright)
+                    Text(stringResource(R.string.usage_export_csv_30d), color = LocalLockedInPalette.current.primaryBright)
                 }
                 Button(
                     onClick = onExportPdf,

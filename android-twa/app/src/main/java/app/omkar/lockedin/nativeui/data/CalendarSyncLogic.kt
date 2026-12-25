@@ -51,16 +51,16 @@ object CalendarSyncLogic {
         )
     }
 
-    /** v3.3.0.8.1 G2a: Dedupe device calendar events across multiple synced accounts by (title, startMs). */
+    /** v3.3.0.8.1 G2a: Dedupe device calendar events across multiple synced accounts by (title, startMinute). */
     fun dedupeEvents(events: List<StudyEvent>): List<StudyEvent> =
         dedupeByTitleAndStart(events, titleSelector = { it.title }, startSelector = { it.startMs })
 
-    /** Shared read/write path dedupe helper: normalizes title and deduplicates by (title, startMs). */
+    /** Shared read/write path dedupe helper: normalizes title and deduplicates by (title, startMinute). */
     fun <T> dedupeByTitleAndStart(
         events: List<T>,
         titleSelector: (T) -> String,
         startSelector: (T) -> Long
-    ): List<T> = events.distinctBy { titleSelector(it).trim().lowercase() to startSelector(it) }
+    ): List<T> = events.distinctBy { titleSelector(it).trim().lowercase() to (startSelector(it) / 60_000L) }
 
     fun readUpcomingEvents(context: Context, daysAhead: Int = 7): List<StudyEvent> = runCatching {
         val now = System.currentTimeMillis()

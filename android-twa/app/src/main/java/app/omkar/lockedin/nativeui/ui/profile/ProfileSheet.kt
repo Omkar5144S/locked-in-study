@@ -94,7 +94,7 @@ import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
@@ -710,7 +710,7 @@ fun ProfileSheet(
                                 .background(if (selected) LocalLockedInPalette.current.primary else SlateElevated)
                                 .border(
                                     1.dp,
-                                    if (selected) IndigoBright else SlateBorder,
+                                    if (selected) LocalLockedInPalette.current.primaryBright else SlateBorder,
                                     RoundedCornerShape(50)
                                 )
                                 .clickable { selectedClassLevel = value }
@@ -927,7 +927,7 @@ fun ProfileSheet(
                                 .background(if (selected) LocalLockedInPalette.current.primary else SlateElevated)
                                 .border(
                                     1.dp,
-                                    if (selected) IndigoBright else SlateBorder,
+                                    if (selected) LocalLockedInPalette.current.primaryBright else SlateBorder,
                                     RoundedCornerShape(Dimens.radiusSm)
                                 )
                                 .clickable {

@@ -119,8 +119,6 @@ import app.omkar.lockedin.nativeui.ui.navigation.openAppDetailsSettings
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
-import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
@@ -586,7 +584,7 @@ fun CalendarScreen(
             },
             confirmButton = {
                 TextButton(onClick = { previewPhotoPath = null }) {
-                    Text(stringResource(R.string.nb_close), color = IndigoBright)
+                    Text(stringResource(R.string.nb_close), color = LocalLockedInPalette.current.primaryBright)
                 }
             }
         )
@@ -630,7 +628,7 @@ fun CalendarScreen(
                                 false
                             ).show()
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = SlateElevated, contentColor = IndigoBright)
+                        colors = ButtonDefaults.buttonColors(containerColor = SlateElevated, contentColor = LocalLockedInPalette.current.primaryBright)
                     ) {
                         Text(stringResource(R.string.cal_start_time, SimpleDateFormat("EEE, h:mm a", Locale.getDefault()).format(startCalendar.time)))
                     }
@@ -640,7 +638,7 @@ fun CalendarScreen(
                             TextButton(
                                 onClick = { selectedExportDuration = minutes },
                                 colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
-                                    contentColor = if (selectedExportDuration == minutes) IndigoBright else TextSecondary
+                                    contentColor = if (selectedExportDuration == minutes) LocalLockedInPalette.current.primaryBright else TextSecondary
                                 )
                             ) { Text(stringResource(R.string.cal_minutes_short, minutes)) }
                         }
@@ -1326,7 +1324,7 @@ fun MistakeLogCard(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(Dimens.radiusSm))
-                            .background(IndigoDim.copy(alpha = 0.45f))
+                            .background(LocalLockedInPalette.current.primaryDim.copy(alpha = 0.45f))
                             .border(
                                 1.dp,
                                 LocalLockedInPalette.current.primary.copy(alpha = 0.45f),
@@ -1337,7 +1335,7 @@ fun MistakeLogCard(
                         Text(
                             text = "Avg ${formatAvgSecondsPerQuestion(avgSeconds)}/Q",
                             style = MaterialTheme.typography.labelMedium,
-                            color = IndigoBright,
+                            color = LocalLockedInPalette.current.primaryBright,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false
@@ -1359,7 +1357,7 @@ fun MistakeLogCard(
                     modifier = Modifier
                         .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(if (active) LocalLockedInPalette.current.primary else SlateElevated)
-                        .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
+                        .border(1.dp, if (active) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                         .clickable { onSelectSubject(subject) }
                         .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_4)
                 ) {
@@ -1423,7 +1421,7 @@ fun MistakeLogCard(
                                 "Show all (${summary.mistakes.size})"
                             },
                             style = MaterialTheme.typography.labelMedium,
-                            color = IndigoBright
+                            color = LocalLockedInPalette.current.primaryBright
                         )
                     }
                 }
@@ -1549,7 +1547,7 @@ private fun MistakeNoteRow(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(RoundedCornerShape(Dimens.radiusXs))
-                            .border(1.dp, IndigoBright.copy(alpha = 0.6f), RoundedCornerShape(Dimens.radiusXs))
+                            .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.6f), RoundedCornerShape(Dimens.radiusXs))
                             .clickable(onClick = onViewPhoto),
                         contentScale = ContentScale.Crop
                     )
@@ -1563,7 +1561,7 @@ private fun MistakeNoteRow(
                         .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Icon(Icons.Rounded.CameraAlt, contentDescription = "Camera", tint = IndigoBright, modifier = Modifier.size(13.dp))
+                        Icon(Icons.Rounded.CameraAlt, contentDescription = "Camera", tint = LocalLockedInPalette.current.primaryBright, modifier = Modifier.size(13.dp))
                         Text(stringResource(R.string.cal_cam), style = LockedInTypography.labelSmall, color = TextSecondary, fontWeight = FontWeight.Medium)
                     }
                 }
@@ -1576,7 +1574,7 @@ private fun MistakeNoteRow(
                         .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Icon(Icons.Rounded.PhotoLibrary, contentDescription = "Gallery", tint = IndigoBright, modifier = Modifier.size(13.dp))
+                        Icon(Icons.Rounded.PhotoLibrary, contentDescription = "Gallery", tint = LocalLockedInPalette.current.primaryBright, modifier = Modifier.size(13.dp))
                         Text(stringResource(R.string.cal_photo), style = LockedInTypography.labelSmall, color = TextSecondary, fontWeight = FontWeight.Medium)
                     }
                 }
@@ -1607,7 +1605,7 @@ private fun MistakeNoteRow(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(Dimens.radiusXs))
-                            .background(if (isPlaying) EmeraldFocus.copy(alpha = 0.2f) else IndigoDim.copy(alpha = 0.55f))
+                            .background(if (isPlaying) EmeraldFocus.copy(alpha = 0.2f) else LocalLockedInPalette.current.primaryDim.copy(alpha = 0.55f))
                             .border(1.dp, if (isPlaying) EmeraldFocus else LocalLockedInPalette.current.primary.copy(alpha = 0.6f), RoundedCornerShape(Dimens.radiusXs))
                             .clickable(onClick = onTogglePlayVoice)
                             .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
@@ -1616,13 +1614,13 @@ private fun MistakeNoteRow(
                             Icon(
                                 imageVector = if (isPlaying) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
                                 contentDescription = if (isPlaying) "Stop playback" else "Play voice note",
-                                tint = if (isPlaying) EmeraldFocus else IndigoBright,
+                                tint = if (isPlaying) EmeraldFocus else LocalLockedInPalette.current.primaryBright,
                                 modifier = Modifier.size(13.dp)
                             )
                             Text(
                                 text = if (isPlaying) "Playing" else "Play .m4a",
                                 style = LockedInTypography.labelSmall,
-                                color = if (isPlaying) EmeraldFocus else IndigoBright,
+                                color = if (isPlaying) EmeraldFocus else LocalLockedInPalette.current.primaryBright,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -1684,7 +1682,7 @@ private fun QuickLogSessionDialog(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(Dimens.radiusSm))
                                 .background(if (active) LocalLockedInPalette.current.primary else SlateElevated)
-                                .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
+                                .border(1.dp, if (active) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                                 .clickable {
                                     selectedMinutes = mins
                                     customMinutesText = mins.toString()
@@ -1736,7 +1734,7 @@ private fun QuickLogSessionDialog(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(Dimens.radiusSm))
                                 .background(if (active) LocalLockedInPalette.current.primary else SlateElevated)
-                                .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
+                                .border(1.dp, if (active) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                                 .clickable { subjectText = tag }
                                 .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                         ) {
@@ -1918,7 +1916,7 @@ private fun Timeline24HourCard(
                 Text(
                     text = "Tap slot",
                     style = MaterialTheme.typography.labelSmall,
-                    color = IndigoBright
+                    color = LocalLockedInPalette.current.primaryBright
                 )
             }
         }
