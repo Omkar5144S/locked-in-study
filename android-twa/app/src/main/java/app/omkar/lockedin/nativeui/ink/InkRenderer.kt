@@ -14,10 +14,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Canvas as ComposeCanvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -26,6 +28,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
+import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
 import java.util.UUID
 import kotlin.math.max
 import kotlin.math.min
@@ -132,6 +135,38 @@ object InkGeometry {
         for (pt in points) sum += pt.pressure
         return (sum / points.size).coerceIn(0f, 1f)
     }
+
+    /**
+     * Extrapolates a predicted point [horizonMs] forward from the last 2 raw samples.
+     * Returns null when fewer than 2 points exist or motion delta is zero.
+     */
+    fun predictNextPoint(
+        points: List<InkPointSample>,
+        horizonMs: Float = 16f,
+        maxLeadPx: Float = 64f
+    ): InkPointSample? {
+        if (points.size < 2 || horizonMs <= 0f) return null
+        val prev = points[points.size - 2]
+        val curr = points.last()
+        val dt = (curr.timeMs - prev.timeMs).let { if (it > 0L) it.toFloat() else 16f }
+        val vx = (curr.x - prev.x) / dt
+        val vy = (curr.y - prev.y) / dt
+        var dx = vx * horizonMs
+        var dy = vy * horizonMs
+        val mag = kotlin.math.hypot(dx, dy)
+        if (mag < 0.5f) return null
+        if (mag > maxLeadPx) {
+            val scale = maxLeadPx / mag
+            dx *= scale
+            dy *= scale
+        }
+        return InkPointSample(
+            x = curr.x + dx,
+            y = curr.y + dy,
+            pressure = curr.pressure,
+            timeMs = curr.timeMs + horizonMs.toLong()
+        )
+    }
 }
 
 /**
@@ -152,13 +187,15 @@ fun InkRenderer(
     opacity: Float = 1f,
     onStrokeComplete: (InkStrokeData) -> Unit,
     modifier: Modifier = Modifier,
-    isEnabled: Boolean = true
+    isEnabled: Boolean = true,
+    enablePrediction: Boolean = true
 ) {
     if (!isEnabled) {
         Box(modifier = modifier)
         return
     }
 
+    val reducedMotion = LocalReducedMotion.current
     val density = LocalDensity.current.density
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var bakedBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -279,6 +316,22 @@ fun InkRenderer(
                     join = StrokeJoin.Round
                 )
             )
+
+            // Layer 2b: 16ms velocity prediction ghost line (skipped under reduced motion or when disabled).
+            if (enablePrediction && !reducedMotion && activePoints.size >= 2) {
+                val predicted = InkGeometry.predictNextPoint(activePoints, horizonMs = 16f)
+                if (predicted != null) {
+                    val lastPt = activePoints.last()
+                    drawLine(
+                        color = latestColor.copy(alpha = (latestColor.alpha * latestOpacity * 0.45f).coerceIn(0f, 1f)),
+                        start = Offset(lastPt.x, lastPt.y),
+                        end = Offset(predicted.x, predicted.y),
+                        strokeWidth = (wetWidthPx * 0.7f).coerceAtLeast(1f),
+                        cap = StrokeCap.Round,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
+                    )
+                }
+            }
         }
     }
 }
