@@ -3179,6 +3179,17 @@ internal fun ProNotebookStudio(
                         onDismiss = { showAddBlockSheet = false }
                     )
                 }
+                val activeDeckForRelated = uiState.activeDeck
+                val relatedNotes = remember(activeDeckForRelated?.deckId, activeDeckForRelated?.folderName, uiState.decks) {
+                    if (activeDeckForRelated == null) emptyList()
+                    else app.omkar.lockedin.nativeui.ink.BacklinksLogic.findRelatedNotes(activeDeckForRelated, uiState.decks)
+                }
+                if (relatedNotes.isNotEmpty()) {
+                    app.omkar.lockedin.nativeui.ink.RelatedNotesPanel(
+                        relatedNotes = relatedNotes,
+                        onOpenNote = { target -> attachedVm?.flushAndOpenNotebookDeck(target) }
+                    )
+                }
                 if (showNewFormulaDialog) {
                     val activeDeckForFormula = uiState.activeDeck
                     FormulaEditorDialog(
