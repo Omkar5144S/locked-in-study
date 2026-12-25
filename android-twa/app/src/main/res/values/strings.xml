@@ -1196,4 +1196,10 @@
   <string name="block_mask_open_card">Open card</string>
   <string name="block_opened_entity_hint">Opened %1$s</string>
   <string name="notes_reverted_to_last_save">Reverted to last save (%1$d changes)</string>
+  <string name="notes_version_history">Version history</string>
+  <string name="notes_version_history_empty">No snapshots saved yet</string>
+  <string name="notes_restore_confirm_title">Restore snapshot?</string>
+  <string name="notes_restore_confirm_body">Current page will be saved as a new snapshot first. You can undo after restoring.</string>
+  <string name="notes_restore_action">Restore</string>
+  <string name="notes_version_restored">Snapshot restored</string>
 </resources>

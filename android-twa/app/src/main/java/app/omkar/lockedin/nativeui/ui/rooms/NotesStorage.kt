@@ -1284,43 +1284,65 @@ object NotesStorage {
         }
     }
 
+    internal fun serializePageObj(page: NotePage): JSONObject {
+        if (!page.isHydrated && !page.rawJson.isNullOrBlank()) {
+            val rawObj = runCatching { JSONObject(page.rawJson) }.getOrNull()
+            if (rawObj != null) return rawObj
+        }
+        val strokesArr = JSONArray()
+        for (s in page.strokes) {
+            strokesArr.put(serializeStroke(s))
+        }
+        val redoArr = JSONArray()
+        for (s in page.redoStack) {
+            redoArr.put(serializeStroke(s))
+        }
+        return JSONObject().apply {
+            put("pageId", page.pageId)
+            put("strokes", strokesArr)
+            put("redoStack", redoArr)
+            // R3: additive fields — absent in old files, all default on read.
+            if (page.recognizedText.isNotEmpty()) put("recognizedText", page.recognizedText)
+            if (page.updatedAtMs != 0L) put("updatedAtMs", page.updatedAtMs)
+            if (page.audioPath.isNotEmpty()) {
+                put("audioPath", page.audioPath)
+                put("audioRecordedAtMs", page.audioRecordedAtMs)
+                put("audioDurationMs", page.audioDurationMs)
+            }
+            if (page.template.isNotBlank() && page.template != "BLANK") {
+                put("template", page.template)
+            }
+            if (page.extraBlocks.isNotEmpty()) {
+                put("extraBlocks", ExtraBlock.listToJson(page.extraBlocks))
+            }
+        }
+    }
+
+    /** v3.4.1.4 G3: Additive per-page snapshot wrappers. Never touches the deck file format. */
+    fun snapshotPage(context: Context, page: NotePage, force: Boolean = false) {
+        val json = serializePageObj(page).toString()
+        app.omkar.lockedin.nativeui.ink.NoteVersionSnapshotStore.snapshot(
+            filesDir = context.filesDir,
+            pageId = page.pageId,
+            pageJson = json,
+            force = force
+        )
+    }
+
+    fun getPageSnapshots(context: Context, pageId: String): List<app.omkar.lockedin.nativeui.ink.PageSnapshot> =
+        app.omkar.lockedin.nativeui.ink.NoteVersionSnapshotStore.getSnapshots(context.filesDir, pageId)
+
+    fun restorePageSnapshot(context: Context, pageId: String, timestampMs: Long): NotePage? {
+        val raw = app.omkar.lockedin.nativeui.ink.NoteVersionSnapshotStore
+            .restoreSnapshot(context.filesDir, pageId, timestampMs)
+            ?: return null
+        return runCatching { deserializePageObj(JSONObject(raw)) }.getOrNull()
+    }
+
     fun serializeDeck(deck: NoteDeck): JSONObject {
         val pagesArr = JSONArray()
         for (page in deck.pages) {
-            if (!page.isHydrated && !page.rawJson.isNullOrBlank()) {
-                val rawObj = runCatching { JSONObject(page.rawJson) }.getOrNull()
-                if (rawObj != null) {
-                    pagesArr.put(rawObj)
-                    continue
-                }
-            }
-            val strokesArr = JSONArray()
-            for (s in page.strokes) {
-                strokesArr.put(serializeStroke(s))
-            }
-            val redoArr = JSONArray()
-            for (s in page.redoStack) {
-                redoArr.put(serializeStroke(s))
-            }
-            pagesArr.put(JSONObject().apply {
-                put("pageId", page.pageId)
-                put("strokes", strokesArr)
-                put("redoStack", redoArr)
-                // R3: additive fields — absent in old files, all default on read.
-                if (page.recognizedText.isNotEmpty()) put("recognizedText", page.recognizedText)
-                if (page.updatedAtMs != 0L) put("updatedAtMs", page.updatedAtMs)
-                if (page.audioPath.isNotEmpty()) {
-                    put("audioPath", page.audioPath)
-                    put("audioRecordedAtMs", page.audioRecordedAtMs)
-                    put("audioDurationMs", page.audioDurationMs)
-                }
-                if (page.template.isNotBlank() && page.template != "BLANK") {
-                    put("template", page.template)
-                }
-                if (page.extraBlocks.isNotEmpty()) {
-                    put("extraBlocks", ExtraBlock.listToJson(page.extraBlocks))
-                }
-            })
+            pagesArr.put(serializePageObj(page))
         }
         return JSONObject().apply {
             put("schema", "lockedin_notebook_v1")

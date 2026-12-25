@@ -114,6 +114,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
     private var eraseGestureCommandPushed: Boolean = false
     private var deckWriteJob: Job? = null
     private var personalWriteJob: Job? = null
+    private var snapshotJob: Job? = null
     /** R3 Step 7: debounced Drive sync, cancelled when a newer save supersedes it. */
     private var syncJob: Job? = null
 
@@ -1602,7 +1603,43 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         openNotebookDeck(target)
     }
 
+    /**
+     * v3.4.1.4 G3: Debounced 400ms snapshot trigger after edits stop.
+     * Skips duplicate content hashes via [NoteVersionSnapshotStore].
+     */
+    private fun schedulePageSnapshot() {
+        snapshotJob?.cancel()
+        snapshotJob = viewModelScope.launch(Dispatchers.IO) {
+            delay(400L)
+            val page = _state.value.activeDeck?.activePage ?: return@launch
+            NotesStorage.snapshotPage(getApplication(), page)
+        }
+    }
+
+    fun getActivePageSnapshots(): List<app.omkar.lockedin.nativeui.ink.PageSnapshot> {
+        val pageId = _state.value.activeDeck?.activePage?.pageId ?: return emptyList()
+        return NotesStorage.getPageSnapshots(getApplication(), pageId)
+    }
+
+    fun restoreActivePageSnapshot(timestampMs: Long): Boolean {
+        val deck = _state.value.activeDeck ?: return false
+        val activePage = deck.activePage
+        val restoredPage = NotesStorage.restorePageSnapshot(getApplication(), activePage.pageId, timestampMs)
+            ?: return false
+        // Push current state as a snapshot first so nothing is lost.
+        NotesStorage.snapshotPage(getApplication(), activePage, force = true)
+        val oldState = currentCommandState()
+        val newState = app.omkar.lockedin.nativeui.ink.NoteCommandState(
+            strokes = restoredPage.strokes,
+            blocks = restoredPage.extraBlocks
+        )
+        pushCommand(app.omkar.lockedin.nativeui.ink.NoteCommand.RestoreSnapshotCommand(oldState, newState))
+        applyCommandState(newState, previousBlocks = oldState.blocks)
+        return true
+    }
+
     private fun scheduleDeckWrite(fallback: NoteDeck) {
+        schedulePageSnapshot()
         deckWriteJob?.cancel()
         deckWriteJob = viewModelScope.launch(Dispatchers.IO) {
             delay(450L)

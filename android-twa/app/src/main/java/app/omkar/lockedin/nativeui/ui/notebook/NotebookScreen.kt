@@ -554,6 +554,9 @@ internal fun ProNotebookStudio(
         }
     }
     var showCreateNotebookDialog by remember { mutableStateOf(false) }
+    var showVersionHistoryDialog by remember { mutableStateOf(false) }
+    var versionHistorySnapshots by remember { mutableStateOf<List<app.omkar.lockedin.nativeui.ink.PageSnapshot>>(emptyList()) }
+    var previewSnapshot by remember { mutableStateOf<app.omkar.lockedin.nativeui.ink.PageSnapshot?>(null) }
     var localNotebookSettingsDialog by remember { mutableStateOf(false) }
     val showNotebookSettingsDialog = localNotebookSettingsDialog || uiState.isNotebookSettingsOpen
     val setNotebookSettingsVisible: (Boolean) -> Unit = { open ->
@@ -6376,6 +6379,15 @@ internal fun ProNotebookStudio(
                                 }
                             )
                             androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.notes_version_history)) },
+                                onClick = {
+                                    toolsMenuExpanded = false
+                                    versionHistorySnapshots = attachedVm?.getActivePageSnapshots().orEmpty()
+                                    previewSnapshot = null
+                                    showVersionHistoryDialog = true
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
                                 text = { Text(stringResource(R.string.nb_import_pdf), color = AmberStreak) },
                                 onClick = {
                                     toolsMenuExpanded = false
@@ -6994,6 +7006,112 @@ internal fun ProNotebookStudio(
     }
             }
         }
+    }
+
+    if (showVersionHistoryDialog) {
+        val dateFormat = remember { java.text.SimpleDateFormat("MMM d, HH:mm:ss", java.util.Locale.getDefault()) }
+        val selectedSnap = previewSnapshot
+        AlertDialog(
+            onDismissRequest = {
+                previewSnapshot = null
+                showVersionHistoryDialog = false
+            },
+            title = {
+                Text(
+                    stringResource(
+                        if (selectedSnap == null) R.string.notes_version_history
+                        else R.string.notes_restore_confirm_title
+                    )
+                )
+            },
+            text = {
+                if (selectedSnap == null) {
+                    if (versionHistorySnapshots.isEmpty()) {
+                        Text(stringResource(R.string.notes_version_history_empty))
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            versionHistorySnapshots.forEach { snap ->
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = palette.surface1,
+                                    border = BorderStroke(1.dp, palette.border),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { previewSnapshot = snap }
+                                ) {
+                                    Column(modifier = Modifier.padding(10.dp)) {
+                                        Text(
+                                            text = dateFormat.format(java.util.Date(snap.timestampMs)),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = palette.textPrimary
+                                        )
+                                        Text(
+                                            text = snap.previewText,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = palette.textSecondary,
+                                            maxLines = 2
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = dateFormat.format(java.util.Date(selectedSnap.timestampMs)),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = palette.textSecondary
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = palette.surface1,
+                            border = BorderStroke(1.dp, palette.border),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = selectedSnap.previewText,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = palette.textPrimary,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.notes_restore_confirm_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textSecondary
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                if (selectedSnap != null) {
+                    TextButton(onClick = {
+                        val restored = attachedVm?.restoreActivePageSnapshot(selectedSnap.timestampMs) == true
+                        previewSnapshot = null
+                        showVersionHistoryDialog = false
+                        if (restored) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.notes_version_restored),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }) {
+                        Text(stringResource(R.string.notes_restore_action))
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    if (selectedSnap != null) previewSnapshot = null
+                    else showVersionHistoryDialog = false
+                }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
     }
 
     if (showCreateNotebookDialog) {

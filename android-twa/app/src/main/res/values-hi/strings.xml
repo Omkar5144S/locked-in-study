@@ -1156,4 +1156,10 @@
   <string name="block_mask_open_card">कार्ड खोलें</string>
   <string name="block_opened_entity_hint">%1$s खोला गया</string>
   <string name="notes_reverted_to_last_save">अंतिम सहेजे गए संस्करण पर लौटा (%1$d बदलाव)</string>
+  <string name="notes_version_history">संस्करण इतिहास</string>
+  <string name="notes_version_history_empty">अभी कोई स्नैपशॉट सहेजा नहीं गया</string>
+  <string name="notes_restore_confirm_title">स्नैपशॉट पुनर्स्थापित करें?</string>
+  <string name="notes_restore_confirm_body">वर्तमान पेज पहले नए स्नैपशॉट के रूप में सहेजा जाएगा। आप बाद में पूर्ववत कर सकते हैं।</string>
+  <string name="notes_restore_action">पुनर्स्थापित करें</string>
+  <string name="notes_version_restored">स्नैपशॉट पुनर्स्थापित किया गया</string>
 </resources>
