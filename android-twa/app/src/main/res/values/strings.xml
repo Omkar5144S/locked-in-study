@@ -1152,4 +1152,14 @@
   <string name="ink_undo_action">Undo</string>
   <string name="ink_math_answer_label">Answer</string>
   <string name="ink_math_tap_to_insert">Tap to insert</string>
+  <string name="ink_template_blank">Blank</string>
+  <string name="ink_template_ruled">Ruled</string>
+  <string name="ink_template_grid_small">Small Grid</string>
+  <string name="ink_template_grid_large">Large Grid</string>
+  <string name="ink_template_dot_grid">Dot Grid</string>
+  <string name="ink_template_cornell">Cornell</string>
+  <string name="ink_template_picker_title">Page Template</string>
+  <string name="ink_eraser_mode_stroke">Stroke</string>
+  <string name="ink_eraser_mode_pixel">Pixel</string>
+  <string name="ink_snapped_to_arrow">Snapped to arrow</string>
 </resources>

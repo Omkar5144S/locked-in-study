@@ -226,6 +226,20 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /** v3.4.1.1 G2: persist PageTemplate on the active NotePage. */
+    fun setCurrentPageTemplate(templateName: String) {
+        val deck = _state.value.activeDeck ?: return
+        val idx = deck.safePageIndex
+        if (idx !in deck.pages.indices) return
+        val updatedPages = deck.pages.toMutableList()
+        val page = updatedPages[idx]
+        if (page.template == templateName) return
+        updatedPages[idx] = page.copy(template = templateName, updatedAtMs = System.currentTimeMillis())
+        val updatedDeck = deck.copy(pages = updatedPages, updatedAtMs = System.currentTimeMillis())
+        NotesStorage.saveDeck(getApplication(), updatedDeck)
+        _state.update { it.copy(activeDeck = updatedDeck) }
+    }
+
     fun toggleZoomWindow() {
         _whiteboardState.update { it.copy(zoomWindowEnabled = !it.zoomWindowEnabled, zoomWindowMinimized = false) }
     }

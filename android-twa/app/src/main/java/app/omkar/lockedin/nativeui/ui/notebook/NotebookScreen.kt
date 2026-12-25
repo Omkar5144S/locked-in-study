@@ -289,6 +289,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material.icons.rounded.Create
+import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material3.Surface
 import app.omkar.lockedin.nativeui.ink.DetectedShape
 import app.omkar.lockedin.nativeui.ink.InkPenPickerBar
@@ -298,6 +299,7 @@ import app.omkar.lockedin.nativeui.ink.InkSnapToast
 import app.omkar.lockedin.nativeui.ink.InkStrokeAdapter
 import app.omkar.lockedin.nativeui.ink.MathAnswerBox
 import app.omkar.lockedin.nativeui.ink.MathSolver
+import app.omkar.lockedin.nativeui.ink.PageTemplate
 import app.omkar.lockedin.nativeui.ink.PenStyle as InkEnginePenStyle
 import app.omkar.lockedin.nativeui.ink.PenType as InkEnginePenType
 import app.omkar.lockedin.nativeui.ink.ShapeSnapper
@@ -577,6 +579,13 @@ internal fun ProNotebookStudio(
     var showInkPenPicker by remember { mutableStateOf(false) }
     var inkSnapToastShape by remember { mutableStateOf<DetectedShape?>(null) }
     var inkMathAnswer by remember { mutableStateOf<Pair<String, NormalizedPoint>?>(null) }
+    var showPageTemplateSheet by remember { mutableStateOf(false) }
+    val activePageTemplate = remember(uiState.activeDeck?.id, uiState.activeDeck?.safePageIndex, uiState.activeDeck?.activePage?.template) {
+        PageTemplate.fromStorageName(uiState.activeDeck?.activePage?.template)
+    }
+    var localPageTemplate by remember(uiState.activeDeck?.id, uiState.activeDeck?.safePageIndex, activePageTemplate) {
+        mutableStateOf(activePageTemplate)
+    }
     val zoomWindowEnabled = wbState.zoomWindowEnabled
     val zoomWindowMinimized = wbState.zoomWindowMinimized
     val zoomDockScale = wbState.zoomDockScale
@@ -2516,21 +2525,23 @@ internal fun ProNotebookStudio(
                         }
                     }
             ) {
-                // Layer 1a: Grid / Page template background
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    withTransform({
-                        translate(left = wbState.panOffsetX, top = wbState.panOffsetY)
-                        scale(scaleX = wbState.zoomScale, scaleY = wbState.zoomScale, pivot = Offset(size.width * 0.5f, size.height * 0.5f))
-                    }) {
-                        drawNotebookGrid(
-                            gridMode = wbState.gridMode,
-                            paperColor = paperBgColor,
-                            zoomScale = wbState.zoomScale,
-                            minZoom = minZoom,
-                            maxZoom = maxZoom,
-                            panOffsetX = wbState.panOffsetX,
-                            panOffsetY = wbState.panOffsetY
-                        )
+                // Layer 1a: Legacy grid background (suppressed when an InkRenderer PageTemplate is active)
+                if (localPageTemplate == PageTemplate.BLANK) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        withTransform({
+                            translate(left = wbState.panOffsetX, top = wbState.panOffsetY)
+                            scale(scaleX = wbState.zoomScale, scaleY = wbState.zoomScale, pivot = Offset(size.width * 0.5f, size.height * 0.5f))
+                        }) {
+                            drawNotebookGrid(
+                                gridMode = wbState.gridMode,
+                                paperColor = paperBgColor,
+                                zoomScale = wbState.zoomScale,
+                                minZoom = minZoom,
+                                maxZoom = maxZoom,
+                                panOffsetX = wbState.panOffsetX,
+                                panOffsetY = wbState.panOffsetY
+                            )
+                        }
                     }
                 }
 
@@ -2569,6 +2580,8 @@ internal fun ProNotebookStudio(
                     zoomScale = wbState.zoomScale,
                     panOffsetX = wbState.panOffsetX,
                     panOffsetY = wbState.panOffsetY,
+                    pageTemplate = localPageTemplate,
+                    templateLineColor = palette.border,
                     modifier = Modifier.fillMaxSize()
                 )
 
@@ -2957,30 +2970,107 @@ internal fun ProNotebookStudio(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = palette.surface.copy(alpha = 0.92f),
-                    border = BorderStroke(1.dp, if (showInkPenPicker) palette.primaryBright else palette.border),
-                    modifier = Modifier.clickable { showInkPenPicker = !showInkPenPicker }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = palette.surface.copy(alpha = 0.92f),
+                        border = BorderStroke(1.dp, if (showInkPenPicker) palette.primaryBright else palette.border),
+                        modifier = Modifier.clickable { showInkPenPicker = !showInkPenPicker }
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Create,
-                            contentDescription = stringResource(inkEnginePenStyle.type.labelResId),
-                            tint = palette.primaryBright,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = stringResource(inkEnginePenStyle.type.labelResId),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.textPrimary,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Create,
+                                contentDescription = stringResource(inkEnginePenStyle.type.labelResId),
+                                tint = palette.primaryBright,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = stringResource(inkEnginePenStyle.type.labelResId),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textPrimary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = palette.surface.copy(alpha = 0.92f),
+                        border = BorderStroke(1.dp, if (showPageTemplateSheet) palette.primaryBright else palette.border),
+                        modifier = Modifier.clickable { showPageTemplateSheet = !showPageTemplateSheet }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.GridOn,
+                                contentDescription = stringResource(R.string.ink_template_picker_title),
+                                tint = palette.primaryBright,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = stringResource(localPageTemplate.labelResId),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textPrimary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+                if (showPageTemplateSheet) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = palette.surface,
+                        border = BorderStroke(1.dp, palette.border)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.ink_template_picker_title),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.textSecondary
+                            )
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                PageTemplate.entries.forEach { tpl ->
+                                    val selected = tpl == localPageTemplate
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = if (selected) palette.primaryDim else Color.Transparent,
+                                        border = BorderStroke(1.dp, if (selected) palette.primaryBright else palette.border),
+                                        modifier = Modifier.clickable {
+                                            localPageTemplate = tpl
+                                            attachedVm?.setCurrentPageTemplate(tpl.name)
+                                            showPageTemplateSheet = false
+                                        }
+                                    ) {
+                                        Text(
+                                            text = stringResource(tpl.labelResId),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                            color = if (selected) palette.primaryBright else palette.textPrimary,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 if (showInkPenPicker) {

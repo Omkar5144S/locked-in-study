@@ -1112,4 +1112,14 @@
   <string name="ink_undo_action">पूर्ववत करें</string>
   <string name="ink_math_answer_label">उत्तर</string>
   <string name="ink_math_tap_to_insert">डालने के लिए टैप करें</string>
+  <string name="ink_template_blank">सादा</string>
+  <string name="ink_template_ruled">रेखित</string>
+  <string name="ink_template_grid_small">छोटा ग्रिड</string>
+  <string name="ink_template_grid_large">बड़ा ग्रिड</string>
+  <string name="ink_template_dot_grid">डॉट ग्रिड</string>
+  <string name="ink_template_cornell">कॉर्नेल</string>
+  <string name="ink_template_picker_title">पेज टेम्पलेट</string>
+  <string name="ink_eraser_mode_stroke">स्ट्रोक</string>
+  <string name="ink_eraser_mode_pixel">पिक्सेल</string>
+  <string name="ink_snapped_to_arrow">तीर में बदला गया</string>
 </resources>

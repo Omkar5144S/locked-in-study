@@ -95,7 +95,9 @@ data class NotePage(
     /** R3 Step 3: page audio attachment (path in mediaDir) and metadata. Additive. */
     val audioPath: String = "",
     val audioRecordedAtMs: Long = 0L,
-    val audioDurationMs: Long = 0L
+    val audioDurationMs: Long = 0L,
+    /** v3.4.1.1 G2: per-page template name (BLANK, RULED, GRID_SMALL, GRID_LARGE, DOT_GRID, CORNELL). */
+    val template: String = "BLANK"
 )
 
 data class NoteDeck(
@@ -1309,6 +1311,9 @@ object NotesStorage {
                     put("audioRecordedAtMs", page.audioRecordedAtMs)
                     put("audioDurationMs", page.audioDurationMs)
                 }
+                if (page.template.isNotBlank() && page.template != "BLANK") {
+                    put("template", page.template)
+                }
             })
         }
         return JSONObject().apply {
@@ -1390,7 +1395,8 @@ object NotesStorage {
             updatedAtMs = pObj.optLong("updatedAtMs", 0L),
             audioPath = pObj.optString("audioPath", ""),
             audioRecordedAtMs = pObj.optLong("audioRecordedAtMs", 0L),
-            audioDurationMs = pObj.optLong("audioDurationMs", 0L)
+            audioDurationMs = pObj.optLong("audioDurationMs", 0L),
+            template = pObj.optString("template", "BLANK").ifBlank { "BLANK" }
         )
     }
 

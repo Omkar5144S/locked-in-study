@@ -461,7 +461,9 @@ fun InkRenderer(
     handleInput: Boolean = true,
     zoomScale: Float = 1f,
     panOffsetX: Float = 0f,
-    panOffsetY: Float = 0f
+    panOffsetY: Float = 0f,
+    pageTemplate: PageTemplate = PageTemplate.BLANK,
+    templateLineColor: Color = Color.Gray
 ) {
     if (!isEnabled) {
         Box(modifier = modifier)
@@ -601,6 +603,9 @@ fun InkRenderer(
             translate(left = panOffsetX, top = panOffsetY)
             scale(scaleX = zoomScale, scaleY = zoomScale, pivot = Offset(size.width * 0.5f, size.height * 0.5f))
         }) {
+            if (pageTemplate != PageTemplate.BLANK) {
+                drawPageTemplate(pageTemplate, templateLineColor, density)
+            }
             bakedBitmap?.let { bmp -> drawImage(bmp) }
         }
 
