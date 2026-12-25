@@ -293,8 +293,6 @@ import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
-import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
@@ -967,15 +965,15 @@ internal fun ProNotebookStudio(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(Dimens.radiusSm))
-                                .background(if (selected) IndigoDim.copy(alpha = 0.65f) else palette.surface)
-                                .border(1.dp, if (selected) IndigoBright.copy(alpha = 0.6f) else palette.border, RoundedCornerShape(Dimens.radiusSm))
+                                .background(if (selected) LocalLockedInPalette.current.primaryDim.copy(alpha = 0.65f) else palette.surface)
+                                .border(1.dp, if (selected) LocalLockedInPalette.current.primaryBright.copy(alpha = 0.6f) else palette.border, RoundedCornerShape(Dimens.radiusSm))
                                 .clickable { exportScope = idx }
                                 .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_8),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                         ) {
                             if (selected) {
-                                Icon(Icons.Rounded.Check, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(16.dp)) // decorative
+                                Icon(Icons.Rounded.Check, contentDescription = null, tint = LocalLockedInPalette.current.primaryBright, modifier = Modifier.size(16.dp)) // decorative
                             }
                             Text(label, color = palette.textPrimary, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
                         }
@@ -3157,7 +3155,7 @@ internal fun ProNotebookStudio(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(if (drawerOpenForTag) LocalLockedInPalette.current.primary else IndigoDim.copy(alpha = 0.55f))
+                            .background(if (drawerOpenForTag) LocalLockedInPalette.current.primary else LocalLockedInPalette.current.primaryDim.copy(alpha = 0.55f))
                             .clickable {
                                 annotationsDrawerCategory = if (drawerOpenForTag) null else tag
                             }
@@ -3166,7 +3164,7 @@ internal fun ProNotebookStudio(
                         Text(
                             text = if (tagCount > 0) "$glyph $tag ($tagCount)" else "$glyph $tag",
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (drawerOpenForTag) TextPrimary else IndigoBright,
+                            color = if (drawerOpenForTag) TextPrimary else LocalLockedInPalette.current.primaryBright,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -3208,7 +3206,7 @@ internal fun ProNotebookStudio(
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(Dimens.radiusMd))
                         .background(palette.surface.copy(alpha = 0.97f))
-                        .border(1.2.dp, IndigoBright.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusMd))
+                        .border(1.2.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusMd))
                         .padding(Motion.SPACE_8),
                     verticalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
@@ -3248,8 +3246,8 @@ internal fun ProNotebookStudio(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(Dimens.radiusSm))
-                                .background(IndigoDim.copy(alpha = 0.65f))
-                                .border(1.dp, IndigoBright.copy(alpha = 0.5f), RoundedCornerShape(Dimens.radiusSm))
+                                .background(LocalLockedInPalette.current.primaryDim.copy(alpha = 0.65f))
+                                .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.5f), RoundedCornerShape(Dimens.radiusSm))
                                 .clickable {
                                     val lecMin = lectureElapsedSec / 60
                                     val lecSec = lectureElapsedSec % 60
@@ -3260,7 +3258,7 @@ internal fun ProNotebookStudio(
                                 .padding(vertical = Motion.SPACE_8),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(stringResource(R.string.nb_add_category, activeCat), style = MaterialTheme.typography.labelSmall, color = IndigoBright, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.nb_add_category, activeCat), style = MaterialTheme.typography.labelSmall, color = LocalLockedInPalette.current.primaryBright, fontWeight = FontWeight.Bold)
                         }
                         if (taggedItems.isNotEmpty()) {
                             Box(
@@ -3321,7 +3319,7 @@ internal fun ProNotebookStudio(
                                         Text(
                                             text = "Pin to Strip",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = IndigoBright,
+                                            color = LocalLockedInPalette.current.primaryBright,
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.clickable {
                                                 onSetPinnedFormula(item.text)
@@ -3528,7 +3526,7 @@ internal fun ProNotebookStudio(
                                     .size(18.dp)
                                     .clip(CircleShape)
                                     .background(Color(argb))
-                                    .border(if (swatchSelected) 2.dp else 1.dp, if (swatchSelected) IndigoBright else palette.border, CircleShape)
+                                    .border(if (swatchSelected) 2.dp else 1.dp, if (swatchSelected) LocalLockedInPalette.current.primaryBright else palette.border, CircleShape)
                                     .clickable {
                                         lassoPreviewColorArgb = argb
                                         lassoOverlayTick++
@@ -3538,8 +3536,8 @@ internal fun ProNotebookStudio(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(IndigoDim.copy(alpha = 0.7f))
-                                .border(1.dp, IndigoBright.copy(alpha = 0.65f), RoundedCornerShape(50))
+                                .background(LocalLockedInPalette.current.primaryDim.copy(alpha = 0.7f))
+                                .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.65f), RoundedCornerShape(50))
                                 .clickable {
                                     commitLassoOverlayToModel(true)
                                     val ids = lassoSelectedIds
@@ -3555,7 +3553,7 @@ internal fun ProNotebookStudio(
                             Text(
                                 text = "Ink → Text",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = IndigoBright,
+                                color = LocalLockedInPalette.current.primaryBright,
                                 fontWeight = FontWeight.Bold)
                         }
                         Box(
@@ -3623,15 +3621,15 @@ internal fun ProNotebookStudio(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(IndigoDim.copy(alpha = 0.25f))
-                                .border(1.dp, IndigoBright.copy(alpha = 0.7f), RoundedCornerShape(50))
+                                .background(LocalLockedInPalette.current.primaryDim.copy(alpha = 0.25f))
+                                .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.7f), RoundedCornerShape(50))
                                 .clickable { showDiagramBrowser = true }
                                 .padding(horizontal = Dimens.space2, vertical = 3.dp)
                         ) {
                             Text(
                                 text = "Insert Diagram",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = IndigoBright,
+                                color = LocalLockedInPalette.current.primaryBright,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -3803,7 +3801,7 @@ internal fun ProNotebookStudio(
                         .size(width = 180.dp, height = 116.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color(0xE60F172A))
-                        .border(1.dp, IndigoBright.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                        .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
                 ) {
                     coil.compose.AsyncImage(
                         model = coil.request.ImageRequest.Builder(context)
@@ -4519,15 +4517,15 @@ internal fun ProNotebookStudio(
                         modifier = Modifier
                             .size(22.dp)
                             .clip(CircleShape)
-                            .background(IndigoDim.copy(alpha = 0.65f))
-                            .border(1.dp, IndigoBright.copy(alpha = 0.55f), CircleShape)
+                            .background(LocalLockedInPalette.current.primaryDim.copy(alpha = 0.65f))
+                            .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.55f), CircleShape)
                             .clickable { showTabPickerMenu = true },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Add,
                             contentDescription = "Open notebook tab",
-                            tint = IndigoBright,
+                            tint = LocalLockedInPalette.current.primaryBright,
                             modifier = Modifier.size(13.dp)
                         )
                     }
@@ -5052,16 +5050,16 @@ internal fun ProNotebookStudio(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(Dimens.radiusMd))
-                                    .background(IndigoDim.copy(alpha = 0.65f))
-                                    .border(1.dp, IndigoBright.copy(alpha = 0.6f), RoundedCornerShape(Dimens.radiusMd))
+                                    .background(LocalLockedInPalette.current.primaryDim.copy(alpha = 0.65f))
+                                    .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.6f), RoundedCornerShape(Dimens.radiusMd))
                                     .clickable { showCreateNotebookDialog = true }
                                     .padding(horizontal = Dimens.space3, vertical = 12.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Rounded.Add, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(18.dp)) // decorative
+                                Icon(Icons.Rounded.Add, contentDescription = null, tint = LocalLockedInPalette.current.primaryBright, modifier = Modifier.size(18.dp)) // decorative
                                 Spacer(Modifier.width(Motion.SPACE_4))
-                                Text(stringResource(R.string.nb_new_notebook_btn), style = MaterialTheme.typography.labelMedium, color = IndigoBright, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.nb_new_notebook_btn), style = MaterialTheme.typography.labelMedium, color = LocalLockedInPalette.current.primaryBright, fontWeight = FontWeight.Bold)
                             }
                             Row(
                                 modifier = Modifier
@@ -5095,7 +5093,7 @@ internal fun ProNotebookStudio(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(Dimens.radiusPill))
                                         .background(if (active) LocalLockedInPalette.current.primary else palette.surface)
-                                        .border(1.dp, if (active) IndigoBright else palette.border, RoundedCornerShape(Dimens.radiusPill))
+                                        .border(1.dp, if (active) LocalLockedInPalette.current.primaryBright else palette.border, RoundedCornerShape(Dimens.radiusPill))
                                         .clickable { attachedVm?.setLibrarySortMode(mode) }
                                         .padding(horizontal = Dimens.space3, vertical = Dimens.space1)
                                 ) {
@@ -5116,7 +5114,7 @@ internal fun ProNotebookStudio(
                             TextButton(onClick = {
                                 librarySelectionMode = true
                                 librarySelectedIds = emptySet()
-                            }) { Text(stringResource(R.string.nb_select), color = IndigoBright) }
+                            }) { Text(stringResource(R.string.nb_select), color = LocalLockedInPalette.current.primaryBright) }
                         }
                     }
 
@@ -5188,7 +5186,7 @@ internal fun ProNotebookStudio(
                                         Icon(
                                             Icons.AutoMirrored.Rounded.MenuBook,
                                             contentDescription = null, // decorative
-                                            tint = IndigoBright,
+                                            tint = LocalLockedInPalette.current.primaryBright,
                                             modifier = Modifier.size(40.dp)
                                         )
                                     },
@@ -5648,7 +5646,7 @@ internal fun ProNotebookStudio(
                                         )
                                         if (!showTabStrip) {
                                             androidx.compose.material3.DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.nb_show_tabs), color = IndigoBright) },
+                                                text = { Text(stringResource(R.string.nb_show_tabs), color = LocalLockedInPalette.current.primaryBright) },
                                                 onClick = { landscapeToolsMenuExpanded = false; showTabStrip = true }
                                             )
                                         }
@@ -5707,7 +5705,7 @@ internal fun ProNotebookStudio(
                                             .size(22.dp)
                                             .clip(CircleShape)
                                             .background(Color(argb))
-                                            .border(if (selected) 2.5.dp else 1.dp, if (selected) IndigoBright else Color.White.copy(alpha = 0.25f), CircleShape)
+                                            .border(if (selected) 2.5.dp else 1.dp, if (selected) LocalLockedInPalette.current.primaryBright else Color.White.copy(alpha = 0.25f), CircleShape)
                                             .clickable { onSelectColor(argb) }
                                     )
                                 }
@@ -5716,11 +5714,11 @@ internal fun ProNotebookStudio(
                                         .size(22.dp)
                                         .clip(CircleShape)
                                         .background(SlateElevated)
-                                        .border(1.dp, IndigoBright.copy(alpha = 0.7f), CircleShape)
+                                        .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.7f), CircleShape)
                                         .clickable { showCustomColorDialog = true },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Rounded.Palette, contentDescription = "Custom Color", tint = IndigoBright, modifier = Modifier.size(13.dp))
+                                    Icon(Icons.Rounded.Palette, contentDescription = "Custom Color", tint = LocalLockedInPalette.current.primaryBright, modifier = Modifier.size(13.dp))
                                 }
                                 toolPairs.forEach { (tool, label) ->
                                     val active = wbState.tool == tool
@@ -5728,21 +5726,21 @@ internal fun ProNotebookStudio(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(Dimens.radiusXs))
-                                            .background(if (active) IndigoDim else SlateElevated)
-                                            .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(Dimens.radiusXs))
+                                            .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
+                                            .border(1.dp, if (active) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(Dimens.radiusXs))
                                             .clickable { onSelectTool(tool) }
                                             .padding(vertical = Motion.SPACE_4),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Text(label, style = MaterialTheme.typography.labelSmall, color = if (active) IndigoBright else palette.textPrimary, maxLines = 1)
+                                        Text(label, style = MaterialTheme.typography.labelSmall, color = if (active) LocalLockedInPalette.current.primaryBright else palette.textPrimary, maxLines = 1)
                                     }
                                 }
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(Dimens.radiusXs))
-                                        .background(if (showSizeSliderPopover) IndigoDim else SlateElevated)
-                                        .border(1.dp, if (showSizeSliderPopover) IndigoBright else SlateBorder, RoundedCornerShape(Dimens.radiusXs))
+                                        .background(if (showSizeSliderPopover) LocalLockedInPalette.current.primaryDim else SlateElevated)
+                                        .border(1.dp, if (showSizeSliderPopover) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(Dimens.radiusXs))
                                         .clickable {
                                             if (attachedVm != null) showSizeSliderPopover = !showSizeSliderPopover else onCycleThickness()
                                         }
@@ -5911,11 +5909,11 @@ internal fun ProNotebookStudio(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(IndigoDim)
+                                .background(LocalLockedInPalette.current.primaryDim)
                                 .clickable(onClick = onResetZoom)
                                 .padding(horizontal = Motion.SPACE_4, vertical = Dimens.space1)
                         ) {
-                            Text("100%", style = MaterialTheme.typography.labelSmall, color = IndigoBright, maxLines = 1, softWrap = false)
+                            Text("100%", style = MaterialTheme.typography.labelSmall, color = LocalLockedInPalette.current.primaryBright, maxLines = 1, softWrap = false)
                         }
                     }
                     IconButton(
@@ -5923,9 +5921,9 @@ internal fun ProNotebookStudio(
                         modifier = Modifier
                             .size(28.dp)
                             .clip(CircleShape)
-                            .background(if (showRoughSheetDrawer) IndigoDim else SlateElevated)
+                            .background(if (showRoughSheetDrawer) LocalLockedInPalette.current.primaryDim else SlateElevated)
                     ) {
-                        Icon(Icons.Rounded.EditNote, contentDescription = "Rough Sheet", tint = if (showRoughSheetDrawer) IndigoBright else TextPrimary, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.EditNote, contentDescription = "Rough Sheet", tint = if (showRoughSheetDrawer) LocalLockedInPalette.current.primaryBright else TextPrimary, modifier = Modifier.size(16.dp))
                     }
                     if (showTabletOnlyTools) Box(
                         modifier = Modifier
@@ -6001,7 +5999,7 @@ internal fun ProNotebookStudio(
                                 }
                             )
                             androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(stringResource(R.string.nb_mind_map), color = IndigoBright) },
+                                text = { Text(stringResource(R.string.nb_mind_map), color = LocalLockedInPalette.current.primaryBright) },
                                 onClick = {
                                     toolsMenuExpanded = false
                                     val existingTexts = wbState.personalStrokes.filter { it.shape == "text" && it.text.isNotBlank() }.map { it.text }
@@ -6072,7 +6070,7 @@ internal fun ProNotebookStudio(
                             )
                             if (!showTabStrip) {
                                 androidx.compose.material3.DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.nb_show_tabs), color = IndigoBright) },
+                                    text = { Text(stringResource(R.string.nb_show_tabs), color = LocalLockedInPalette.current.primaryBright) },
                                     onClick = {
                                         toolsMenuExpanded = false
                                         showTabStrip = true
@@ -6116,7 +6114,7 @@ internal fun ProNotebookStudio(
                             .size(20.dp)
                             .clip(CircleShape)
                             .background(Color(argb))
-                            .border(if (selected) 2.5.dp else 1.dp, if (selected) IndigoBright else Color.White.copy(alpha = 0.25f), CircleShape)
+                            .border(if (selected) 2.5.dp else 1.dp, if (selected) LocalLockedInPalette.current.primaryBright else Color.White.copy(alpha = 0.25f), CircleShape)
                             .clickable { onSelectColor(argb) }
                     )
                 }
@@ -6125,19 +6123,19 @@ internal fun ProNotebookStudio(
                         .size(20.dp)
                         .clip(CircleShape)
                         .background(SlateElevated)
-                        .border(1.dp, IndigoBright.copy(alpha = 0.7f), CircleShape)
+                        .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.7f), CircleShape)
                         .clickable { showCustomColorDialog = true },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.Palette, contentDescription = "Custom Color", tint = IndigoBright, modifier = Modifier.size(12.dp))
+                    Icon(Icons.Rounded.Palette, contentDescription = "Custom Color", tint = LocalLockedInPalette.current.primaryBright, modifier = Modifier.size(12.dp))
                 }
                 Box {
                     val active = wbState.tool == WhiteboardTool.PEN
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(if (active) IndigoDim else SlateElevated)
-                            .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(50))
+                            .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
+                            .border(1.dp, if (active) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(50))
                             .clickable {
                                 if (active && attachedVm != null) penStyleMenuExpanded = true else onSelectTool(WhiteboardTool.PEN)
                             }
@@ -6146,7 +6144,7 @@ internal fun ProNotebookStudio(
                         Text(
                             text = if (active) "${wbState.penStyle.label} ▾" else "Pen",
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (active) IndigoBright else TextPrimary,
+                            color = if (active) LocalLockedInPalette.current.primaryBright else TextPrimary,
                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1,
                             softWrap = false
@@ -6181,15 +6179,15 @@ internal fun ProNotebookStudio(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(if (active) IndigoDim else SlateElevated)
-                            .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(50))
+                            .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
+                            .border(1.dp, if (active) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(50))
                             .clickable { onSelectTool(tool) }
                             .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
                     ) {
                         Text(
                             text = label,
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (active) IndigoBright else TextPrimary,
+                            color = if (active) LocalLockedInPalette.current.primaryBright else TextPrimary,
                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1,
                             softWrap = false
@@ -6200,15 +6198,15 @@ internal fun ProNotebookStudio(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(if (isShapeTool) IndigoDim else SlateElevated)
-                            .border(1.dp, if (isShapeTool) IndigoBright else SlateBorder, RoundedCornerShape(50))
+                            .background(if (isShapeTool) LocalLockedInPalette.current.primaryDim else SlateElevated)
+                            .border(1.dp, if (isShapeTool) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(50))
                             .clickable { shapesMenuExpanded = true }
                             .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
                     ) {
                         Text(
                             text = "Shapes",
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (isShapeTool) IndigoBright else TextPrimary,
+                            color = if (isShapeTool) LocalLockedInPalette.current.primaryBright else TextPrimary,
                             fontWeight = if (isShapeTool) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1,
                             softWrap = false
@@ -6290,8 +6288,8 @@ internal fun ProNotebookStudio(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(if (showSizeSliderPopover) IndigoDim else SlateElevated)
-                        .border(1.dp, if (showSizeSliderPopover) IndigoBright else SlateBorder, RoundedCornerShape(50))
+                        .background(if (showSizeSliderPopover) LocalLockedInPalette.current.primaryDim else SlateElevated)
+                        .border(1.dp, if (showSizeSliderPopover) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(50))
                         .clickable {
                             if (attachedVm != null) showSizeSliderPopover = !showSizeSliderPopover else onCycleThickness()
                         }
@@ -6373,7 +6371,7 @@ internal fun ProNotebookStudio(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusSm))
                     .background(palette.surface.copy(alpha = 0.88f))
-                    .border(1.dp, IndigoBright.copy(alpha = 0.28f), RoundedCornerShape(Dimens.radiusSm))
+                    .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.28f), RoundedCornerShape(Dimens.radiusSm))
                     .animateContentSize(animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow))
                     .clickable { formulaStripExpanded = !formulaStripExpanded }
                     .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
@@ -6388,11 +6386,11 @@ internal fun ProNotebookStudio(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                     ) {
-                        Icon(Icons.Rounded.PushPin, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(13.dp)) // decorative
+                        Icon(Icons.Rounded.PushPin, contentDescription = null, tint = LocalLockedInPalette.current.primaryBright, modifier = Modifier.size(13.dp)) // decorative
                         Text(
                             text = if (formulaStripExpanded) "Pinned Formula Strip" else stripText,
                             style = MaterialTheme.typography.labelSmall,
-                            color = IndigoBright,
+                            color = LocalLockedInPalette.current.primaryBright,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -6632,12 +6630,12 @@ internal fun ProNotebookStudio(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
-                                    .background(if (active) IndigoDim else SlateElevated)
-                                    .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(Dimens.radiusXs))
+                                    .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
+                                    .border(1.dp, if (active) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(Dimens.radiusXs))
                                     .clickable { nbFormat = fmt }
                                     .padding(horizontal = Dimens.space2, vertical = Motion.SPACE_4)
                             ) {
-                                Text(fmt.label, style = MaterialTheme.typography.labelSmall, color = if (active) IndigoBright else palette.textPrimary)
+                                Text(fmt.label, style = MaterialTheme.typography.labelSmall, color = if (active) LocalLockedInPalette.current.primaryBright else palette.textPrimary)
                             }
                         }
                     }
@@ -6765,11 +6763,11 @@ internal fun ProNotebookStudio(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
-                                    .background(if (active) IndigoDim else SlateElevated)
+                                    .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
                                     .clickable { prefBarrelPrimary = opt }
                                     .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                             ) {
-                                Text(opt, style = MaterialTheme.typography.labelSmall, color = if (active) IndigoBright else palette.textPrimary)
+                                Text(opt, style = MaterialTheme.typography.labelSmall, color = if (active) LocalLockedInPalette.current.primaryBright else palette.textPrimary)
                             }
                         }
                     }
@@ -6781,11 +6779,11 @@ internal fun ProNotebookStudio(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
-                                    .background(if (active) IndigoDim else SlateElevated)
+                                    .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
                                     .clickable { prefBarrelHold = opt }
                                     .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                             ) {
-                                Text(opt, style = MaterialTheme.typography.labelSmall, color = if (active) IndigoBright else palette.textPrimary)
+                                Text(opt, style = MaterialTheme.typography.labelSmall, color = if (active) LocalLockedInPalette.current.primaryBright else palette.textPrimary)
                             }
                         }
                     }
@@ -6797,11 +6795,11 @@ internal fun ProNotebookStudio(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
-                                    .background(if (active) IndigoDim else SlateElevated)
+                                    .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
                                     .clickable { prefBarrelSecondary = opt }
                                     .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                             ) {
-                                Text(opt, style = MaterialTheme.typography.labelSmall, color = if (active) IndigoBright else palette.textPrimary)
+                                Text(opt, style = MaterialTheme.typography.labelSmall, color = if (active) LocalLockedInPalette.current.primaryBright else palette.textPrimary)
                             }
                         }
                     }
@@ -6813,11 +6811,11 @@ internal fun ProNotebookStudio(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
-                                    .background(if (active) IndigoDim else SlateElevated)
+                                    .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
                                     .clickable { prefBarrelDoubleTap = opt }
                                     .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                             ) {
-                                Text(opt, style = MaterialTheme.typography.labelSmall, color = if (active) IndigoBright else palette.textPrimary)
+                                Text(opt, style = MaterialTheme.typography.labelSmall, color = if (active) LocalLockedInPalette.current.primaryBright else palette.textPrimary)
                             }
                         }
                     }
@@ -6829,11 +6827,11 @@ internal fun ProNotebookStudio(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
-                                    .background(if (active) IndigoDim else SlateElevated)
+                                    .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
                                     .clickable { prefBarrelExtra = opt }
                                     .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                             ) {
-                                Text(opt, style = MaterialTheme.typography.labelSmall, color = if (active) IndigoBright else palette.textPrimary)
+                                Text(opt, style = MaterialTheme.typography.labelSmall, color = if (active) LocalLockedInPalette.current.primaryBright else palette.textPrimary)
                             }
                         }
                     }
@@ -6855,14 +6853,14 @@ internal fun ProNotebookStudio(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
-                                    .background(if (active) IndigoDim else SlateElevated)
+                                    .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
                                     .clickable {
                                         prefGrid = tmplGrid
                                         prefPaperBg = tmplColor
                                     }
                                     .padding(horizontal = Dimens.space2, vertical = Motion.SPACE_4)
                             ) {
-                                Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (active) IndigoBright else palette.textPrimary)
+                                Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (active) LocalLockedInPalette.current.primaryBright else palette.textPrimary)
                             }
                         }
                     }
@@ -6896,11 +6894,11 @@ internal fun ProNotebookStudio(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
-                                    .background(if (active) IndigoDim else SlateElevated)
+                                    .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
                                     .clickable { prefPaperBg = argb }
                                     .padding(horizontal = Dimens.space2, vertical = Motion.SPACE_4)
                             ) {
-                                Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (active) IndigoBright else palette.textPrimary)
+                                Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (active) LocalLockedInPalette.current.primaryBright else palette.textPrimary)
                             }
                         }
                     }
@@ -7057,7 +7055,7 @@ internal fun ProNotebookStudio(
                         Text(
                             text = preset,
                             style = MaterialTheme.typography.labelSmall,
-                            color = IndigoBright,
+                            color = LocalLockedInPalette.current.primaryBright,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(Dimens.radiusXs))
@@ -7175,15 +7173,15 @@ internal fun ProNotebookStudio(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(if (active) IndigoDim else SlateElevated)
-                                .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(50))
+                                .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
+                                .border(1.dp, if (active) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(50))
                                 .clickable { onSelectFolder(folder) }
                                 .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
                         ) {
                             Text(
                                 text = folder,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (active) IndigoBright else palette.textSecondary,
+                                color = if (active) LocalLockedInPalette.current.primaryBright else palette.textSecondary,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
                             )
                         }
@@ -7323,7 +7321,7 @@ internal fun ProNotebookStudio(
                                 Text(
                                     text = "Dup",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = IndigoBright,
+                                    color = LocalLockedInPalette.current.primaryBright,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(Dimens.radiusXs))

@@ -23,7 +23,10 @@ class IndigoBrightLeakGuardTest {
         val targets = listOf(
             "src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsActiveRoom.kt",
             "src/main/java/app/omkar/lockedin/nativeui/ui/rooms/RoomsWhiteboardDialogs.kt",
-            "src/main/java/app/omkar/lockedin/nativeui/ui/insights/ConstellationScreen.kt"
+            "src/main/java/app/omkar/lockedin/nativeui/ui/insights/ConstellationScreen.kt",
+            "src/main/java/app/omkar/lockedin/nativeui/ui/notebook/NotebookScreen.kt",
+            "src/main/java/app/omkar/lockedin/nativeui/ui/rooms/ImmersiveFloatingPenPill.kt",
+            "src/main/java/app/omkar/lockedin/nativeui/ui/audio/SoundscapesSheet.kt"
         )
         val pattern = Regex("""\b(IndigoBright|IndigoDim)\b""")
         targets.forEach { rel ->

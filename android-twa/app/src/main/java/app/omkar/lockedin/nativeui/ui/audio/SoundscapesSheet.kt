@@ -76,8 +76,6 @@ import app.omkar.lockedin.nativeui.audio.SoundscapeTrack
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
-import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
@@ -133,16 +131,16 @@ fun SoundscapesSheet(
                             .clip(RoundedCornerShape(Dimens.radiusMd))
                             .background(
                                 Brush.linearGradient(
-                                    listOf(LocalLockedInPalette.current.primary.copy(alpha = 0.28f), IndigoDim.copy(alpha = 0.5f))
+                                    listOf(LocalLockedInPalette.current.primary.copy(alpha = 0.28f), LocalLockedInPalette.current.primaryDim.copy(alpha = 0.5f))
                                 )
                             )
-                            .border(1.dp, IndigoBright.copy(alpha = 0.4f), RoundedCornerShape(Dimens.radiusMd)),
+                            .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.4f), RoundedCornerShape(Dimens.radiusMd)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Headphones,
                             contentDescription = "Soundscapes",
-                            tint = IndigoBright,
+                            tint = LocalLockedInPalette.current.primaryBright,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -197,7 +195,7 @@ fun SoundscapesSheet(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .background(if (allSelected) LocalLockedInPalette.current.primary else SlateElevated)
-                        .border(1.dp, if (allSelected) IndigoBright else SlateBorder, RoundedCornerShape(50))
+                        .border(1.dp, if (allSelected) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(50))
                         .clickable { selectedCategory = null }
                         .padding(horizontal = Dimens.space3, vertical = 6.dp)
                 ) {
@@ -215,7 +213,7 @@ fun SoundscapesSheet(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(if (active) LocalLockedInPalette.current.primary else SlateElevated)
-                            .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(50))
+                            .border(1.dp, if (active) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(50))
                             .clickable { selectedCategory = cat }
                             .padding(horizontal = Dimens.space3, vertical = 6.dp)
                     ) {
@@ -272,7 +270,7 @@ fun SoundscapesSheet(
                     .background(SlateElevated)
                     .border(
                         1.dp,
-                        if (state.secondaryEnabled) IndigoBright.copy(alpha = 0.5f) else SlateBorder,
+                        if (state.secondaryEnabled) LocalLockedInPalette.current.primaryBright.copy(alpha = 0.5f) else SlateBorder,
                         RoundedCornerShape(Dimens.radiusLg)
                     )
                     .padding(horizontal = Dimens.space4, vertical = 12.dp),
@@ -319,14 +317,14 @@ fun SoundscapesSheet(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(stringResource(R.string.audio_primary_track, state.activeTrack.title), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                    Text("${(state.primaryVolume * 100f).roundToInt()}%", style = MaterialTheme.typography.labelSmall, color = IndigoBright)
+                    Text("${(state.primaryVolume * 100f).roundToInt()}%", style = MaterialTheme.typography.labelSmall, color = LocalLockedInPalette.current.primaryBright)
                 }
                 Slider(
                     value = state.primaryVolume,
                     onValueChange = onPrimaryVolumeChange,
                     valueRange = 0f..1f,
                     colors = SliderDefaults.colors(
-                        thumbColor = IndigoBright,
+                        thumbColor = LocalLockedInPalette.current.primaryBright,
                         activeTrackColor = LocalLockedInPalette.current.primary,
                         inactiveTrackColor = SlateBorder
                     )
@@ -390,7 +388,7 @@ fun SoundscapesSheet(
                         Text(
                             text = "${((1f - balance) * 100f).roundToInt()} / ${(balance * 100f).roundToInt()}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = IndigoBright
+                            color = LocalLockedInPalette.current.primaryBright
                         )
                     }
                     Slider(
@@ -398,7 +396,7 @@ fun SoundscapesSheet(
                         onValueChange = onLayerBalanceChange,
                         valueRange = 0f..1f,
                         colors = SliderDefaults.colors(
-                            thumbColor = IndigoBright,
+                            thumbColor = LocalLockedInPalette.current.primaryBright,
                             activeTrackColor = LocalLockedInPalette.current.primary,
                             inactiveTrackColor = EmeraldFocus.copy(alpha = 0.4f)
                         )
@@ -427,7 +425,7 @@ fun SoundscapesSheet(
                         Icon(
                             imageVector = if (state.volume <= 0.01f) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
                             contentDescription = "Master Volume",
-                            tint = IndigoBright,
+                            tint = LocalLockedInPalette.current.primaryBright,
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
@@ -441,7 +439,7 @@ fun SoundscapesSheet(
                         text = "${(state.volume * 100f).roundToInt()}%",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
-                        color = IndigoBright
+                        color = LocalLockedInPalette.current.primaryBright
                     )
                 }
                 Slider(
@@ -449,7 +447,7 @@ fun SoundscapesSheet(
                     onValueChange = onVolumeChange,
                     valueRange = 0f..1f,
                     colors = SliderDefaults.colors(
-                        thumbColor = IndigoBright,
+                        thumbColor = LocalLockedInPalette.current.primaryBright,
                         activeTrackColor = LocalLockedInPalette.current.primary,
                         inactiveTrackColor = SlateBorder
                     )
@@ -483,14 +481,14 @@ fun SoundscapesSheet(
                             .clip(RoundedCornerShape(Dimens.radiusSm))
                             .background(
                                 if (state.autoStopWithTimer) EmeraldDim.copy(alpha = 0.6f)
-                                else IndigoDim.copy(alpha = 0.35f)
+                                else LocalLockedInPalette.current.primaryDim.copy(alpha = 0.35f)
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Timer,
                             contentDescription = null, // decorative
-                            tint = if (state.autoStopWithTimer) EmeraldFocus else IndigoBright,
+                            tint = if (state.autoStopWithTimer) EmeraldFocus else LocalLockedInPalette.current.primaryBright,
                             modifier = Modifier.size(19.dp)
                         )
                     }
@@ -532,15 +530,15 @@ private fun SoundscapeTrackCard(
     isPlaying: Boolean,
     onClick: () -> Unit
 ) {
-    val accent = trackAccentColor(track)
+    val accent = trackAccentColor(track, LocalLockedInPalette.current.primaryBright)
     val borderColor = when {
         isPlaying -> EmeraldFocus.copy(alpha = 0.7f)
-        isSelected -> IndigoBright.copy(alpha = 0.6f)
+        isSelected -> LocalLockedInPalette.current.primaryBright.copy(alpha = 0.6f)
         else -> SlateBorder
     }
     val bgColor = when {
         isPlaying -> EmeraldDim.copy(alpha = 0.25f)
-        isSelected -> IndigoDim.copy(alpha = 0.32f)
+        isSelected -> LocalLockedInPalette.current.primaryDim.copy(alpha = 0.32f)
         else -> SlateElevated
     }
 
@@ -602,7 +600,7 @@ private fun SoundscapeTrackCard(
             Icon(
                 imageVector = Icons.Rounded.PlayArrow,
                 contentDescription = "Play ${track.title}",
-                tint = if (isSelected) IndigoBright else TextMuted,
+                tint = if (isSelected) LocalLockedInPalette.current.primaryBright else TextMuted,
                 modifier = Modifier.size(22.dp)
             )
         }
@@ -708,8 +706,8 @@ private fun trackIcon(track: SoundscapeTrack): ImageVector = when (track) {
     SoundscapeTrack.GAMMA_40HZ_BINAURAL -> Icons.Rounded.Psychology
 }
 
-private fun trackAccentColor(track: SoundscapeTrack): Color = when (track.category) {
-    SoundscapeCategory.NOISE -> IndigoBright
+private fun trackAccentColor(track: SoundscapeTrack, noiseColor: Color): Color = when (track.category) {
+    SoundscapeCategory.NOISE -> noiseColor
     SoundscapeCategory.NATURE -> if (track == SoundscapeTrack.CRACKLING_FIREPLACE) AmberStreak else LockedInColors.Sky400
     SoundscapeCategory.AMBIENT -> LockedInColors.Violet400
     SoundscapeCategory.BINAURAL -> EmeraldFocus

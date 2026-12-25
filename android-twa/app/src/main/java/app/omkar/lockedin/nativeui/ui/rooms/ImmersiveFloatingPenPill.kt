@@ -98,8 +98,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
-import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
@@ -349,7 +347,7 @@ internal fun ImmersiveFloatingPenPill(
                     ) {
                         val dotColor = when (activeTool) {
                             WhiteboardTool.ERASER -> CrimsonAlert
-                            WhiteboardTool.LASSO -> IndigoBright
+                            WhiteboardTool.LASSO -> palette.primaryBright
                             else -> Color(selectedColorArgb)
                         }
                         Box(
@@ -471,7 +469,7 @@ internal fun ImmersiveFloatingPenPill(
                             icon = Icons.Rounded.Gesture,
                             contentDescription = "Lasso",
                             active = activeTool == WhiteboardTool.LASSO,
-                            activeTint = IndigoBright,
+                            activeTint = palette.primaryBright,
                             onClick = { onSelectTool(WhiteboardTool.LASSO) }
                         )
 
@@ -489,7 +487,7 @@ internal fun ImmersiveFloatingPenPill(
                                     modifier = Modifier
                                         .sizeIn(minWidth = 40.dp, minHeight = 40.dp)
                                         .clip(CircleShape)
-                                        .background(if (colorThicknessMenuExpanded) IndigoDim else SlateElevated)
+                                        .background(if (colorThicknessMenuExpanded) palette.primaryDim else SlateElevated)
                                         .border(1.5.dp, Color(selectedColorArgb).copy(alpha = 0.85f), CircleShape)
                                         .clickable { colorThicknessMenuExpanded = !colorThicknessMenuExpanded },
                                     contentAlignment = Alignment.Center
@@ -520,7 +518,7 @@ internal fun ImmersiveFloatingPenPill(
                                                         .size(28.dp)
                                                         .clip(CircleShape)
                                                         .background(Color(argb))
-                                                        .border(if (sel) 2.2.dp else 1.dp, if (sel) IndigoBright else Color.White.copy(alpha = 0.45f), CircleShape)
+                                                        .border(if (sel) 2.2.dp else 1.dp, if (sel) palette.primaryBright else Color.White.copy(alpha = 0.45f), CircleShape)
                                                         .clickable {
                                                             onSelectColor(argb)
                                                             colorThicknessMenuExpanded = false
@@ -536,14 +534,14 @@ internal fun ImmersiveFloatingPenPill(
                                                 Box(
                                                     modifier = Modifier
                                                         .clip(RoundedCornerShape(Dimens.radiusXs))
-                                                        .background(if (sel) IndigoDim else SlateElevated)
+                                                        .background(if (sel) palette.primaryDim else SlateElevated)
                                                         .clickable {
                                                             onSelectThickness(preset)
                                                             colorThicknessMenuExpanded = false
                                                         }
                                                         .padding(horizontal = 10.dp, vertical = 5.dp)
                                                 ) {
-                                                    Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (sel) IndigoBright else palette.textPrimary)
+                                                    Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (sel) palette.primaryBright else palette.textPrimary)
                                                 }
                                             }
                                         }
@@ -563,7 +561,7 @@ internal fun ImmersiveFloatingPenPill(
                                         .background(Color(argb))
                                         .border(
                                             width = if (selected) 2.2.dp else 1.dp,
-                                            color = if (selected) IndigoBright else Color.White.copy(alpha = 0.45f),
+                                            color = if (selected) palette.primaryBright else Color.White.copy(alpha = 0.45f),
                                             shape = CircleShape
                                         )
                                         .clickable { onSelectColor(argb) }
@@ -584,10 +582,10 @@ internal fun ImmersiveFloatingPenPill(
                                     modifier = Modifier
                                         .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                         .clip(CircleShape)
-                                        .background(if (selected) IndigoDim.copy(alpha = 0.85f) else Color.Transparent)
+                                        .background(if (selected) palette.primaryDim.copy(alpha = 0.85f) else Color.Transparent)
                                         .border(
                                             width = if (selected) 1.2.dp else 0.dp,
-                                            color = if (selected) IndigoBright else Color.Transparent,
+                                            color = if (selected) palette.primaryBright else Color.Transparent,
                                             shape = CircleShape
                                         )
                                         .clickable { onSelectThickness(preset) },
@@ -643,10 +641,10 @@ internal fun ImmersiveFloatingPenPill(
                                 modifier = Modifier
                                     .size(26.dp)
                                     .clip(CircleShape)
-                                    .background(if (moreMenuExpanded || anySecondaryActive) IndigoDim else SlateElevated)
+                                    .background(if (moreMenuExpanded || anySecondaryActive) palette.primaryDim else SlateElevated)
                                     .border(
                                         1.dp,
-                                        if (moreMenuExpanded || anySecondaryActive) IndigoBright.copy(alpha = 0.7f) else palette.border,
+                                        if (moreMenuExpanded || anySecondaryActive) palette.primaryBright.copy(alpha = 0.7f) else palette.border,
                                         CircleShape
                                     )
                                     .clickable { moreMenuExpanded = !moreMenuExpanded },
@@ -655,7 +653,7 @@ internal fun ImmersiveFloatingPenPill(
                                 Icon(
                                     imageVector = Icons.Rounded.MoreHoriz,
                                     contentDescription = "More tools",
-                                    tint = if (moreMenuExpanded || anySecondaryActive) IndigoBright else palette.textPrimary,
+                                    tint = if (moreMenuExpanded || anySecondaryActive) palette.primaryBright else palette.textPrimary,
                                     modifier = Modifier.size(15.dp)
                                 )
                             }
@@ -696,7 +694,7 @@ internal fun ImmersiveFloatingPenPill(
                                         Icon(
                                             imageVector = Icons.Rounded.Straighten,
                                             contentDescription = null, // decorative
-                                            tint = if (rulerEnabled) IndigoBright else palette.textSecondary,
+                                            tint = if (rulerEnabled) palette.primaryBright else palette.textSecondary,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     },
@@ -738,14 +736,14 @@ internal fun ImmersiveFloatingPenPill(
                                             Box(
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(Dimens.radiusXs))
-                                                    .background(if (sel) IndigoDim else SlateElevated)
+                                                    .background(if (sel) palette.primaryDim else SlateElevated)
                                                     .clickable {
                                                         onSelectTool(shapeTool)
                                                         moreMenuExpanded = false
                                                     }
                                                     .padding(horizontal = 7.dp, vertical = Dimens.space1)
                                             ) {
-                                                Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (sel) IndigoBright else palette.textPrimary)
+                                                Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (sel) palette.primaryBright else palette.textPrimary)
                                             }
                                         }
                                     }
@@ -764,7 +762,7 @@ internal fun ImmersiveFloatingPenPill(
                                         Icon(
                                             imageVector = Icons.Rounded.GridOn,
                                             contentDescription = null, // decorative
-                                            tint = if (gridMode != WhiteboardGridMode.NONE) IndigoBright else palette.textSecondary,
+                                            tint = if (gridMode != WhiteboardGridMode.NONE) palette.primaryBright else palette.textSecondary,
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Text(
@@ -789,10 +787,10 @@ internal fun ImmersiveFloatingPenPill(
                                             Box(
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(Dimens.radiusXs))
-                                                    .background(if (active) IndigoDim else SlateElevated)
+                                                    .background(if (active) palette.primaryDim else SlateElevated)
                                                     .border(
                                                         1.dp,
-                                                        if (active) IndigoBright else palette.border.copy(alpha = 0.6f),
+                                                        if (active) palette.primaryBright else palette.border.copy(alpha = 0.6f),
                                                         RoundedCornerShape(Dimens.radiusXs)
                                                     )
                                                     .clickable {
@@ -808,7 +806,7 @@ internal fun ImmersiveFloatingPenPill(
                                                     text = label,
                                                     style = LockedInTypography.labelSmall,
                                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                                    color = if (active) IndigoBright else palette.textSecondary
+                                                    color = if (active) palette.primaryBright else palette.textSecondary
                                                 )
                                             }
                                         }
@@ -840,14 +838,14 @@ internal fun ImmersiveFloatingPenPill(
                                             Box(
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(Dimens.radiusXs))
-                                                    .background(if (sel) IndigoDim else SlateElevated)
+                                                    .background(if (sel) palette.primaryDim else SlateElevated)
                                                     .clickable {
                                                         onSelectTool(shapeTool)
                                                         moreMenuExpanded = false
                                                     }
                                                     .padding(horizontal = 7.dp, vertical = Dimens.space1)
                                             ) {
-                                                Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (sel) IndigoBright else palette.textPrimary)
+                                                Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (sel) palette.primaryBright else palette.textPrimary)
                                             }
                                         }
                                     }
@@ -986,15 +984,15 @@ private fun SecondaryToggleMenuRow(
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .background(if (active) IndigoDim else SlateElevated)
-                .border(1.dp, if (active) IndigoBright else palette.border, RoundedCornerShape(50))
+                .background(if (active) palette.primaryDim else SlateElevated)
+                .border(1.dp, if (active) palette.primaryBright else palette.border, RoundedCornerShape(50))
                 .padding(horizontal = 7.dp, vertical = 2.dp)
         ) {
             Text(
                 text = status,
                 style = LockedInTypography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = if (active) IndigoBright else palette.textSecondary,
+                color = if (active) palette.primaryBright else palette.textSecondary,
                 maxLines = 1
             )
         }
