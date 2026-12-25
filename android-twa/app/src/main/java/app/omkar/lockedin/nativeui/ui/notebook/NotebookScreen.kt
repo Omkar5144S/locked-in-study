@@ -3001,8 +3001,13 @@ internal fun ProNotebookStudio(
                 )
             }
 
-            // v3.4.1.2 G2-G5: Typed extra blocks overlay rendered ABOVE the ink canvas
+            // v3.4.1.2 G2-G5 / v3.4.1.3 G1: Typed extra blocks overlay rendered ABOVE the ink canvas
             val activePageIdForBlocks = uiState.activeDeck?.activePage?.pageId
+            DisposableEffect(activePageIdForBlocks) {
+                onDispose {
+                    app.omkar.lockedin.nativeui.ink.ImageOrphanCleanup.sweepPendingDeletes(context.filesDir)
+                }
+            }
             if (activePageIdForBlocks != null && activePageBlocks.isNotEmpty()) {
                 ExtraBlocksOverlay(
                     blocks = activePageBlocks,
@@ -3018,6 +3023,9 @@ internal fun ProNotebookStudio(
                     onEditFormula = { formulaBlock ->
                         editingFormulaBlock = formulaBlock
                     },
+                    zoomScale = wbState.zoomScale,
+                    panOffsetX = wbState.panOffsetX,
+                    panOffsetY = wbState.panOffsetY,
                     modifier = Modifier.fillMaxSize()
                 )
             }

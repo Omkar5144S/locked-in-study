@@ -342,9 +342,41 @@ fun FormulaEditorDialog(
     )
 }
 
+data class BlockScreenRect(
+    val xPx: Float,
+    val yPx: Float,
+    val widthPx: Float,
+    val heightPx: Float
+)
+
 /**
- * v3.4.1.2 G2-G5: Renders typed [ExtraBlock] overlays ABOVE the ink canvas using
- * normalized coordinates × canvas dimensions.
+ * v3.4.1.3 G1: Maps normalized block coordinates `[0..1]` into viewport pixels using the exact
+ * same transform order as [InkRenderer] (`translate(panOffset)` then `scale(zoom, pivot = center)`).
+ */
+fun computeBlockScreenRect(
+    nx: Float,
+    ny: Float,
+    nw: Float,
+    nh: Float,
+    viewportW: Float,
+    viewportH: Float,
+    zoomScale: Float,
+    panOffsetX: Float,
+    panOffsetY: Float
+): BlockScreenRect {
+    val z = zoomScale.coerceAtLeast(0.1f)
+    val cx = viewportW * 0.5f
+    val cy = viewportH * 0.5f
+    val xPx = (nx * viewportW - cx) * z + cx + panOffsetX
+    val yPx = (ny * viewportH - cy) * z + cy + panOffsetY
+    val widthPx = nw * viewportW * z
+    val heightPx = nh * viewportH * z
+    return BlockScreenRect(xPx = xPx, yPx = yPx, widthPx = widthPx, heightPx = heightPx)
+}
+
+/**
+ * v3.4.1.2 G2-G5 / v3.4.1.3 G1: Renders typed [ExtraBlock] overlays ABOVE the ink canvas using
+ * normalized coordinates transformed by the active ink canvas zoom/pan matrix.
  */
 @Composable
 fun ExtraBlocksOverlay(
@@ -354,6 +386,9 @@ fun ExtraBlocksOverlay(
     onUpdateBlock: (ExtraBlock, Boolean) -> Unit,
     onDeleteBlock: (String) -> Unit,
     onEditFormula: (ExtraBlock.FormulaBlock) -> Unit,
+    zoomScale: Float = 1f,
+    panOffsetX: Float = 0f,
+    panOffsetY: Float = 0f,
     modifier: Modifier = Modifier
 ) {
     if (blocks.isEmpty()) return
@@ -383,10 +418,22 @@ fun ExtraBlocksOverlay(
             var dragW by remember(block.id, block.width) { mutableFloatStateOf(block.width) }
             var dragH by remember(block.id, block.height) { mutableFloatStateOf(block.height) }
 
-            val widthDp = with(density) { (dragW * containerW).coerceAtLeast(72f).toDp() }
-            val heightDp = with(density) { (dragH * containerH).coerceAtLeast(44f).toDp() }
-            val offsetX = (dragX * containerW).roundToInt()
-            val offsetY = (dragY * containerH).roundToInt()
+            val safeZoom = zoomScale.coerceAtLeast(0.1f)
+            val rect = computeBlockScreenRect(
+                nx = dragX,
+                ny = dragY,
+                nw = dragW,
+                nh = dragH,
+                viewportW = containerW,
+                viewportH = containerH,
+                zoomScale = safeZoom,
+                panOffsetX = panOffsetX,
+                panOffsetY = panOffsetY
+            )
+            val widthDp = with(density) { rect.widthPx.coerceAtLeast(72f).toDp() }
+            val heightDp = with(density) { rect.heightPx.coerceAtLeast(44f).toDp() }
+            val offsetX = rect.xPx.roundToInt()
+            val offsetY = rect.yPx.roundToInt()
 
             val updatedCoords: (Float, Float, Float, Float) -> ExtraBlock = { nx, ny, nw, nh ->
                 when (block) {
@@ -401,12 +448,12 @@ fun ExtraBlocksOverlay(
                     .offset { IntOffset(offsetX, offsetY) }
                     .width(widthDp)
                     .height(heightDp)
-                    .pointerInput(block.id) {
+                    .pointerInput(block.id, safeZoom) {
                         detectDragGesturesAfterLongPress(
                             onDrag = { change, dragAmount ->
                                 change.consume()
-                                dragX = (dragX + dragAmount.x / containerW).coerceIn(0f, (1f - dragW).coerceAtLeast(0f))
-                                dragY = (dragY + dragAmount.y / containerH).coerceIn(0f, (1f - dragH).coerceAtLeast(0f))
+                                dragX = (dragX + dragAmount.x / (containerW * safeZoom)).coerceIn(0f, (1f - dragW).coerceAtLeast(0f))
+                                dragY = (dragY + dragAmount.y / (containerH * safeZoom)).coerceIn(0f, (1f - dragH).coerceAtLeast(0f))
                             },
                             onDragEnd = {
                                 onUpdateBlock(updatedCoords(dragX, dragY, dragW, dragH), true)
@@ -579,16 +626,16 @@ fun ExtraBlocksOverlay(
                                         .size(20.dp)
                                         .clip(CircleShape)
                                         .background(palette.primary)
-                                        .pointerInput(block.id, lockAspect) {
+                                        .pointerInput(block.id, lockAspect, safeZoom) {
                                             detectDragGestures(
                                                 onDrag = { change, dragAmount ->
                                                     change.consume()
-                                                    val nextW = (dragW + dragAmount.x / containerW).coerceIn(0.12f, 1f - dragX)
+                                                    val nextW = (dragW + dragAmount.x / (containerW * safeZoom)).coerceIn(0.12f, 1f - dragX)
                                                     val nextH = if (lockAspect) {
                                                         ((nextW * containerW) / block.aspectRatio.coerceAtLeast(0.1f) / containerH)
                                                             .coerceIn(0.08f, 1f - dragY)
                                                     } else {
-                                                        (dragH + dragAmount.y / containerH).coerceIn(0.08f, 1f - dragY)
+                                                        (dragH + dragAmount.y / (containerH * safeZoom)).coerceIn(0.08f, 1f - dragY)
                                                     }
                                                     dragW = nextW
                                                     dragH = nextH
@@ -641,12 +688,12 @@ fun ExtraBlocksOverlay(
                             .size(16.dp)
                             .clip(CircleShape)
                             .background(palette.primary)
-                            .pointerInput(block.id) {
+                            .pointerInput(block.id, safeZoom) {
                                 detectDragGestures(
                                     onDrag = { change, dragAmount ->
                                         change.consume()
-                                        dragW = (dragW + dragAmount.x / containerW).coerceIn(0.16f, 1f - dragX)
-                                        dragH = (dragH + dragAmount.y / containerH).coerceIn(0.08f, 1f - dragY)
+                                        dragW = (dragW + dragAmount.x / (containerW * safeZoom)).coerceIn(0.16f, 1f - dragX)
+                                        dragH = (dragH + dragAmount.y / (containerH * safeZoom)).coerceIn(0.08f, 1f - dragY)
                                     },
                                     onDragEnd = {
                                         onUpdateBlock(updatedCoords(dragX, dragY, dragW, dragH), true)

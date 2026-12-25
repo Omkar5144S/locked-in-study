@@ -350,6 +350,16 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun deleteBlock(pageId: String, blockId: String) {
+        val removed = _state.value.activeDeck?.pages
+            ?.firstOrNull { it.pageId == pageId }
+            ?.extraBlocks
+            ?.firstOrNull { it.id == blockId }
+        if (removed is ExtraBlock.ImageBlock) {
+            app.omkar.lockedin.nativeui.ink.ImageOrphanCleanup.markPendingDelete(
+                getApplication<Application>().filesDir,
+                blockId
+            )
+        }
         mutatePageBlocks(pageId, recordUndo = true) { list ->
             list.filterNot { it.id == blockId }
         }
@@ -363,6 +373,13 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         blockUndoStack.removeLast()
         val idx = deck.safePageIndex
         if (idx !in deck.pages.indices) return false
+        val currentIds = activePage.extraBlocks.mapTo(HashSet()) { it.id }
+        val filesDir = getApplication<Application>().filesDir
+        top.second.forEach { block ->
+            if (block is ExtraBlock.ImageBlock && block.id !in currentIds) {
+                app.omkar.lockedin.nativeui.ink.ImageOrphanCleanup.cancelPendingDelete(filesDir, block.id)
+            }
+        }
         val updatedPages = deck.pages.toMutableList()
         updatedPages[idx] = activePage.copy(extraBlocks = top.second, updatedAtMs = System.currentTimeMillis())
         val updatedDeck = deck.copy(pages = updatedPages, updatedAtMs = System.currentTimeMillis())
