@@ -286,6 +286,21 @@ import kotlinx.coroutines.launch
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material.icons.rounded.Create
+import androidx.compose.material3.Surface
+import app.omkar.lockedin.nativeui.ink.DetectedShape
+import app.omkar.lockedin.nativeui.ink.InkPenPickerBar
+import app.omkar.lockedin.nativeui.ink.InkPointSample
+import app.omkar.lockedin.nativeui.ink.InkRenderer
+import app.omkar.lockedin.nativeui.ink.InkSnapToast
+import app.omkar.lockedin.nativeui.ink.InkStrokeAdapter
+import app.omkar.lockedin.nativeui.ink.MathAnswerBox
+import app.omkar.lockedin.nativeui.ink.MathSolver
+import app.omkar.lockedin.nativeui.ink.PenStyle as InkEnginePenStyle
+import app.omkar.lockedin.nativeui.ink.PenType as InkEnginePenType
+import app.omkar.lockedin.nativeui.ink.ShapeSnapper
 import app.omkar.lockedin.nativeui.data.AcademicStream
 import app.omkar.lockedin.nativeui.data.AcademicStreams
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
@@ -557,6 +572,11 @@ internal fun ProNotebookStudio(
     var lastEquationCandidateId by remember(uiState.activeDeck?.id) { mutableStateOf(wbState.personalStrokes.lastOrNull()?.id) }
     val latestEquationStrokeId by rememberUpdatedState(wbState.personalStrokes.lastOrNull()?.id)
     val latestAutoSolveEnabled by rememberUpdatedState(uiState.notebookPreferences.autoSolveMathEnabled)
+    // v3.4.1.1 G1: InkRenderer engine state (default BALLPOINT + palette.primary)
+    var inkEnginePenStyle by remember(palette.primary) { mutableStateOf(InkEnginePenStyle.ballpoint(palette.primary)) }
+    var showInkPenPicker by remember { mutableStateOf(false) }
+    var inkSnapToastShape by remember { mutableStateOf<DetectedShape?>(null) }
+    var inkMathAnswer by remember { mutableStateOf<Pair<String, NormalizedPoint>?>(null) }
     val zoomWindowEnabled = wbState.zoomWindowEnabled
     val zoomWindowMinimized = wbState.zoomWindowMinimized
     val zoomDockScale = wbState.zoomDockScale
@@ -1710,10 +1730,49 @@ internal fun ProNotebookStudio(
                         if (pointerState.activeRulerEdgeSign != null && livePointsBuffer.size >= 2) {
                             onCommitStroke(listOf(livePointsBuffer.first(), livePointsBuffer.last()))
                         } else if (!isTapOnly || pointerState.effectiveTool == WhiteboardTool.PEN || pointerState.effectiveTool == WhiteboardTool.ERASER) {
-                            if (pointerState.effectiveTool == WhiteboardTool.PEN && liveWidthsBuffer.size == livePointsBuffer.size) {
-                                onCommitStrokeWithWidths(livePointsBuffer.toList(), liveWidthsBuffer.toList(), liveRawInkPointsBuffer.toList())
+                            val committedPts = livePointsBuffer.toList()
+                            val committedWidths = liveWidthsBuffer.toList()
+                            val committedRaw = liveRawInkPointsBuffer.toList()
+                            val cw = canvasSize.width.toFloat().coerceAtLeast(1f)
+                            val ch = canvasSize.height.toFloat().coerceAtLeast(1f)
+                            if (pointerState.effectiveTool == WhiteboardTool.PEN && committedPts.size >= 3) {
+                                val samplePts = committedPts.mapIndexed { idx, np ->
+                                    val raw = committedRaw.getOrNull(idx)
+                                    InkPointSample(
+                                        x = np.x * cw,
+                                        y = np.y * ch,
+                                        pressure = raw?.pressure ?: 1f,
+                                        timeMs = raw?.timeMs ?: (idx.toLong() * 8L)
+                                    )
+                                }
+                                val detectedShape = ShapeSnapper.detectShape(samplePts, density.density)
+                                if (detectedShape != null) {
+                                    val cleanNorm = InkStrokeAdapter.toNormalizedPoints(
+                                        ShapeSnapper.toCleanPoints(detectedShape),
+                                        cw,
+                                        ch
+                                    )
+                                    onCommitSnappedStroke(committedPts, committedWidths, detectedShape.labelKey, cleanNorm)
+                                    inkSnapToastShape = detectedShape
+                                } else {
+                                    if (committedWidths.size == committedPts.size) {
+                                        onCommitStrokeWithWidths(committedPts, committedWidths, committedRaw)
+                                    } else {
+                                        onCommitStroke(committedPts)
+                                    }
+                                    val endNorm = committedPts.lastOrNull()
+                                    if (endNorm != null) {
+                                        MathSolver.solveIfEquationAsync(samplePts, cw, ch) { answer ->
+                                            if (answer != null) {
+                                                inkMathAnswer = answer to endNorm
+                                            }
+                                        }
+                                    }
+                                }
+                            } else if (pointerState.effectiveTool == WhiteboardTool.PEN && committedWidths.size == committedPts.size) {
+                                onCommitStrokeWithWidths(committedPts, committedWidths, committedRaw)
                             } else {
-                                onCommitStroke(livePointsBuffer.toList())
+                                onCommitStroke(committedPts)
                             }
                         }
                     }
@@ -1807,154 +1866,42 @@ internal fun ProNotebookStudio(
             }
 
             val layoutDirection = LocalLayoutDirection.current
-            val committedDrawScope = remember { CanvasDrawScope() }
-            var committedLayerBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
-            var bakedStrokeCount by remember { mutableIntStateOf(0) }
-            var bakedLastStrokeId by remember { mutableStateOf<String?>(null) }
-            var bakedViewportSignature by remember { mutableStateOf("") }
-            var bakedZoom by remember { mutableFloatStateOf(wbState.zoomScale) }
-            var bakedPanX by remember { mutableFloatStateOf(wbState.panOffsetX) }
-            var bakedPanY by remember { mutableFloatStateOf(wbState.panOffsetY) }
+            // v3.4.1.1 G1: Layer 1 replaced by InkRenderer composable (no inline bakedCommittedBitmap).
             val revealSnapshot = revealedItemIds.toMap()
             val activeCrossFade = uiState.inkCrossFade
             val crossFadeFraction = inkCrossFadeProgress.value
-            val loadedPhotoCount = photoBitmaps.size
-            val bakeStrokeKey: Any = if (isInfiniteBoard) viewportBakeGeneration else wbState.personalStrokes
-
-            // Layer 1 cache: NEVER re-baked during ACTION_MOVE or live Lasso color preview!
-            val bakedCommittedBitmap = remember(
+            val inkRendererStrokes = remember(
+                wbState.personalStrokes,
                 canvasSize,
-                bakeStrokeKey,
-                wbState.gridMode,
-                paperBgColor,
                 lassoSelectedIds,
                 activeSingleDragId,
-                revealSnapshot,
-                recallViewEnabled,
-                activeCrossFade,
-                crossFadeFraction,
-                loadedPhotoCount,
-                viewportBakeGeneration
+                isLightPaper
             ) {
-                val cwInt = canvasSize.width
-                val chInt = canvasSize.height
-                if (cwInt <= 1 || chInt <= 1) return@remember null
-                val cacheWidth = if (isInfiniteBoard) cwInt * 3 / 2 else cwInt
-                val cacheHeight = if (isInfiniteBoard) chInt * 3 / 2 else chInt
-                val targetBmp = committedLayerBitmap?.takeIf { it.width == cacheWidth && it.height == cacheHeight }
-                    ?: ImageBitmap(cacheWidth, cacheHeight).also { committedLayerBitmap = it }
-                val viewportSignature = "$cwInt:$chInt:${wbState.zoomScale}:${wbState.panOffsetX}:${wbState.panOffsetY}:${wbState.gridMode}:${paperBgColor.toArgb()}:${lassoSelectedIds.size}:${lassoSelectedIds.hashCode()}:${activeSingleDragId.orEmpty()}"
-                val lastStroke = wbState.personalStrokes.lastOrNull()
-                val lastIsHighlighter = lastStroke != null && !lastStroke.isEraser && lastStroke.alpha < 0.6f
-                val incrementalAppend = bakedViewportSignature == viewportSignature &&
-                    !lastIsHighlighter &&
-                    wbState.personalStrokes.size == bakedStrokeCount + 1 &&
-                    (bakedStrokeCount == 0 || wbState.personalStrokes.getOrNull(bakedStrokeCount - 1)?.id == bakedLastStrokeId)
-                if (!incrementalAppend) targetBmp.asAndroidBitmap().eraseColor(android.graphics.Color.TRANSPARENT)
-                val w = cwInt.toFloat()
-                val h = chInt.toFloat()
-                val z = wbState.zoomScale.coerceAtLeast(0.25f)
-                val cacheBounds = WhiteboardModel.overscannedWorldViewportBounds(
-                    canvasWidthPx = w,
-                    canvasHeightPx = h,
-                    zoomScale = z,
-                    panOffsetX = wbState.panOffsetX,
-                    panOffsetY = wbState.panOffsetY,
-                    screenOverscanFraction = if (isInfiniteBoard) 0.25f else 0f
-                )
-                val vpLeft = cacheBounds.left
-                val vpTop = cacheBounds.top
-                val vpRight = cacheBounds.right
-                val vpBottom = cacheBounds.bottom
-
-                committedDrawScope.draw(
-                    density = density,
-                    layoutDirection = layoutDirection,
-                    canvas = androidx.compose.ui.graphics.Canvas(targetBmp),
-                    size = Size(cacheWidth.toFloat(), cacheHeight.toFloat())
-                ) {
-                    withTransform({
-                        if (isInfiniteBoard) translate(left = w * 0.25f, top = h * 0.25f)
-                        translate(left = wbState.panOffsetX, top = wbState.panOffsetY)
-                        scale(scaleX = wbState.zoomScale, scaleY = wbState.zoomScale, pivot = Offset(w * 0.5f, h * 0.5f))
-                    }) {
-                        val rawToBake = when {
-                            incrementalAppend -> wbState.personalStrokes.takeLast(1)
-                            isInfiniteBoard -> spatialGrid.queryBounds(vpLeft - 0.06f, vpTop - 0.06f, vpRight + 0.06f, vpBottom + 0.06f)
-                            else -> wbState.personalStrokes
-                        }
-                        // Render translucent highlighters in a pass beneath normal ink so text & equations stay crisp.
-                        val (highlighterStrokes, inkStrokes) = if (incrementalAppend) {
-                            emptyList<SharedStroke>() to rawToBake
+                val w = canvasSize.width.toFloat().coerceAtLeast(1f)
+                val h = canvasSize.height.toFloat().coerceAtLeast(1f)
+                wbState.personalStrokes
+                    .asSequence()
+                    .filter { it.shape == "freehand" && !it.isTape && it.id !in lassoSelectedIds && it.id != activeSingleDragId }
+                    .map { stroke ->
+                        val color = if (stroke.isEraser) {
+                            paperBgColor
                         } else {
-                            rawToBake.partition { !it.isEraser && it.alpha < 0.6f }
+                            Color(WhiteboardModel.calibrateInkColorForPaper(stroke.colorArgb, isLightPaper))
                         }
-                        val orderedPasses = if (highlighterStrokes.isEmpty()) listOf(inkStrokes) else listOf(highlighterStrokes, inkStrokes)
-                        for (passStrokes in orderedPasses) {
-                        for (stroke in passStrokes) {
-                            if (stroke.id in lassoSelectedIds || stroke.id == activeSingleDragId) continue
-                            val base = if (stroke.isEraser) paperBgColor else Color(WhiteboardModel.calibrateInkColorForPaper(stroke.colorArgb, isLightPaper))
-                            val fadeInMult = if (activeCrossFade?.createdTextId == stroke.id) crossFadeFraction else 1f
-                            val inkAlpha = if (kotlin.math.abs(stroke.alpha - 0.35f) < 0.001f) 0.42f else stroke.alpha
-                            val color = base.copy(alpha = (inkAlpha.coerceIn(0.1f, 1f) * fadeInMult).coerceIn(0.02f, 1f))
-                            renderStudioStroke(
-                                strokeId = stroke.id,
-                                pts = stroke.points,
-                                color = color,
-                                width = stroke.thickness,
-                                shape = stroke.shape,
-                                isDashed = stroke.isDashed,
-                                text = stroke.text,
-                                imageUri = stroke.imageUri,
-                                pointWidths = stroke.pointWidths,
-                                penStyleId = stroke.penStyle,
-                                w = w,
-                                h = h,
-                                textMeasurer = textMeasurer,
-                                textPaint = textPaint,
-                                reusablePath = reusablePath,
-                                densityScale = density.density,
-                                photoBitmaps = photoBitmaps,
-                                revealedItemIds = revealSnapshot,
-                                recallViewEnabled = recallViewEnabled
-                            )
-                        }
-                        }
-                        if (activeCrossFade != null && crossFadeFraction < 0.99f) {
-                            val fadeOutAlpha = (1f - crossFadeFraction).coerceIn(0f, 1f)
-                            for (ghost in activeCrossFade.fadedOutStrokes) {
-                                renderStudioStroke(
-                                    strokeId = ghost.id,
-                                    pts = ghost.points,
-                                    color = Color(ghost.colorArgb).copy(alpha = (ghost.alpha * fadeOutAlpha).coerceIn(0f, 1f)),
-                                    width = ghost.thickness,
-                                    shape = ghost.shape,
-                                    isDashed = ghost.isDashed,
-                                    text = ghost.text,
-                                    imageUri = ghost.imageUri,
-                                    pointWidths = ghost.pointWidths,
-                                    penStyleId = ghost.penStyle,
-                                    w = w,
-                                    h = h,
-                                    textMeasurer = textMeasurer,
-                                    textPaint = textPaint,
-                                    reusablePath = reusablePath,
-                                    densityScale = density.density,
-                                    photoBitmaps = photoBitmaps,
-                                    revealedItemIds = revealSnapshot,
-                                    recallViewEnabled = recallViewEnabled
-                                )
-                            }
-                        }
+                        InkStrokeAdapter.fromSharedStroke(stroke, w, h, colorOverride = color)
                     }
+                    .toList()
+            }
+            val specialRenderStrokes = remember(
+                wbState.personalStrokes,
+                lassoSelectedIds,
+                activeSingleDragId
+            ) {
+                wbState.personalStrokes.filter {
+                    (it.shape != "freehand" || it.isTape) &&
+                        it.id !in lassoSelectedIds &&
+                        it.id != activeSingleDragId
                 }
-                bakedStrokeCount = wbState.personalStrokes.size
-                bakedLastStrokeId = wbState.personalStrokes.lastOrNull()?.id
-                bakedViewportSignature = viewportSignature
-                bakedZoom = wbState.zoomScale
-                bakedPanX = wbState.panOffsetX
-                bakedPanY = wbState.panOffsetY
-                targetBmp
             }
 
             @OptIn(ExperimentalComposeUiApi::class)
@@ -2569,9 +2516,8 @@ internal fun ProNotebookStudio(
                         }
                     }
             ) {
-                // Layer 1: Baked committed strokes + grid (1:1 screen pixel blit; zero re-execution during live draw/lasso move)
+                // Layer 1a: Grid / Page template background
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    // R2 Step 4: grid lives in Layer 1 (not keyed on liveStrokeTick).
                     withTransform({
                         translate(left = wbState.panOffsetX, top = wbState.panOffsetY)
                         scale(scaleX = wbState.zoomScale, scaleY = wbState.zoomScale, pivot = Offset(size.width * 0.5f, size.height * 0.5f))
@@ -2586,69 +2532,86 @@ internal fun ProNotebookStudio(
                             panOffsetY = wbState.panOffsetY
                         )
                     }
-                    if (isInfiniteBoard && !viewportSettled) {
+                }
+
+                // Layer 1b: v3.4.1.1 G1 — InkRenderer replaces inline baked-bitmap Canvas.
+                InkRenderer(
+                    strokes = inkRendererStrokes,
+                    penStyle = inkEnginePenStyle,
+                    onStrokeComplete = { completed ->
+                        val w = canvasSize.width.toFloat().coerceAtLeast(1f)
+                        val h = canvasSize.height.toFloat().coerceAtLeast(1f)
+                        val detected = ShapeSnapper.detectShape(completed.points, density.density)
+                        if (detected != null) {
+                            val cleanNorm = InkStrokeAdapter.toNormalizedPoints(
+                                ShapeSnapper.toCleanPoints(detected),
+                                w,
+                                h
+                            )
+                            val rawNorm = InkStrokeAdapter.toNormalizedPoints(completed.points, w, h)
+                            onCommitSnappedStroke(rawNorm, emptyList(), detected.labelKey, cleanNorm)
+                            inkSnapToastShape = detected
+                        } else {
+                            val normPts = InkStrokeAdapter.toNormalizedPoints(completed.points, w, h)
+                            val inkPts = InkStrokeAdapter.toInkPoints(completed.points, w, h)
+                            onCommitStrokeWithWidths(normPts, emptyList(), inkPts)
+                            val lastPt = normPts.lastOrNull()
+                            if (lastPt != null) {
+                                MathSolver.solveIfEquationAsync(completed.points, w, h) { answer ->
+                                    if (answer != null) {
+                                        inkMathAnswer = answer to lastPt
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    handleInput = false,
+                    zoomScale = wbState.zoomScale,
+                    panOffsetX = wbState.panOffsetX,
+                    panOffsetY = wbState.panOffsetY,
+                    modifier = Modifier.fillMaxSize()
+                )
+
+                // Layer 1c: Non-freehand items (shapes, text, photo, tape, cloze) + cross-fade ghosts
+                if (specialRenderStrokes.isNotEmpty() || (activeCrossFade != null && crossFadeFraction < 0.99f)) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
                         val w = size.width
                         val h = size.height
-                        val z = wbState.zoomScale.coerceAtLeast(0.25f)
-                        val previewBounds = WhiteboardModel.overscannedWorldViewportBounds(
-                            canvasWidthPx = w,
-                            canvasHeightPx = h,
-                            zoomScale = z,
-                            panOffsetX = wbState.panOffsetX,
-                            panOffsetY = wbState.panOffsetY,
-                            screenOverscanFraction = 0f
-                        )
                         withTransform({
                             translate(left = wbState.panOffsetX, top = wbState.panOffsetY)
-                            scale(scaleX = z, scaleY = z, pivot = Offset(w * 0.5f, h * 0.5f))
+                            scale(scaleX = wbState.zoomScale, scaleY = wbState.zoomScale, pivot = Offset(w * 0.5f, h * 0.5f))
                         }) {
-                            for (stroke in wbState.personalStrokes) {
-                                if (!WhiteboardModel.isStrokeVisibleInViewport(stroke, previewBounds.left, previewBounds.top, previewBounds.right, previewBounds.bottom)) continue
+                            for (stroke in specialRenderStrokes) {
                                 val base = if (stroke.isEraser) paperBgColor else Color(WhiteboardModel.calibrateInkColorForPaper(stroke.colorArgb, isLightPaper))
-                                val previewColor = base.copy(alpha = (stroke.alpha * 0.72f).coerceIn(0.08f, 0.82f))
-                                if (stroke.shape == "text" || stroke.shape == "photo") {
-                                    val b = WhiteboardModel.computeStrokeBounds(stroke) ?: continue
-                                    val left = b.minX * w
-                                    val top = b.minY * h
-                                    val right = b.maxX * w
-                                    val bottom = b.maxY * h
-                                    drawRect(previewColor, Offset(left, top), Size((right - left).coerceAtLeast(4f), (bottom - top).coerceAtLeast(4f)), style = Stroke(width = 1.5f))
-                                } else if (stroke.shape != "freehand") {
+                                val fadeInMult = if (activeCrossFade?.createdTextId == stroke.id) crossFadeFraction else 1f
+                                val inkAlpha = if (kotlin.math.abs(stroke.alpha - 0.35f) < 0.001f) 0.42f else stroke.alpha
+                                val color = base.copy(alpha = (inkAlpha.coerceIn(0.1f, 1f) * fadeInMult).coerceIn(0.02f, 1f))
+                                renderStudioStroke(
+                                    strokeId = stroke.id, pts = stroke.points, color = color,
+                                    width = stroke.thickness, shape = stroke.shape, isDashed = stroke.isDashed,
+                                    text = stroke.text, imageUri = stroke.imageUri, pointWidths = stroke.pointWidths,
+                                    penStyleId = stroke.penStyle, w = w, h = h, textMeasurer = textMeasurer,
+                                    textPaint = textPaint, reusablePath = reusablePath, densityScale = density.density,
+                                    photoBitmaps = photoBitmaps, revealedItemIds = revealSnapshot,
+                                    recallViewEnabled = recallViewEnabled
+                                )
+                            }
+                            if (activeCrossFade != null && crossFadeFraction < 0.99f) {
+                                val fadeOutAlpha = (1f - crossFadeFraction).coerceIn(0f, 1f)
+                                for (ghost in activeCrossFade.fadedOutStrokes) {
                                     renderStudioStroke(
-                                        strokeId = stroke.id, pts = stroke.points, color = previewColor,
-                                        width = stroke.thickness, shape = stroke.shape, isDashed = stroke.isDashed,
-                                        text = stroke.text, imageUri = stroke.imageUri, pointWidths = emptyList(),
-                                        penStyleId = stroke.penStyle, w = w, h = h, textMeasurer = textMeasurer,
+                                        strokeId = ghost.id, pts = ghost.points,
+                                        color = Color(ghost.colorArgb).copy(alpha = (ghost.alpha * fadeOutAlpha).coerceIn(0f, 1f)),
+                                        width = ghost.thickness, shape = ghost.shape, isDashed = ghost.isDashed,
+                                        text = ghost.text, imageUri = ghost.imageUri, pointWidths = ghost.pointWidths,
+                                        penStyleId = ghost.penStyle, w = w, h = h, textMeasurer = textMeasurer,
                                         textPaint = textPaint, reusablePath = reusablePath, densityScale = density.density,
                                         photoBitmaps = photoBitmaps, revealedItemIds = revealSnapshot,
                                         recallViewEnabled = recallViewEnabled
                                     )
-                                } else {
-                                    val pts = stroke.points
-                                    if (pts.isEmpty()) continue
-                                    val path = Path().apply { moveTo(pts.first().x * w, pts.first().y * h) }
-                                    val stride = (pts.size / 32).coerceAtLeast(1)
-                                    var index = stride
-                                    while (index < pts.size) {
-                                        path.lineTo(pts[index].x * w, pts[index].y * h)
-                                        index += stride
-                                    }
-                                    if (pts.size > 1 && (pts.size - 1) % stride != 0) path.lineTo(pts.last().x * w, pts.last().y * h)
-                                    drawPath(path, previewColor, style = Stroke(width = (stroke.thickness * 0.72f).coerceAtLeast(0.75f), cap = StrokeCap.Round, join = StrokeJoin.Round))
                                 }
                             }
                         }
-                    } else if (bakedCommittedBitmap != null) {
-                        val ratio = wbState.zoomScale / bakedZoom.coerceAtLeast(0.25f)
-                        val cx = size.width * 0.5f
-                        val cy = size.height * 0.5f
-                        withTransform({
-                            translate(
-                                left = cx * (1f - ratio) + wbState.panOffsetX - ratio * bakedPanX - if (isInfiniteBoard) ratio * size.width * 0.25f else 0f,
-                                top = cy * (1f - ratio) + wbState.panOffsetY - ratio * bakedPanY - if (isInfiniteBoard) ratio * size.height * 0.25f else 0f
-                            )
-                            scale(ratio, ratio, pivot = Offset.Zero)
-                        }) { drawImage(bakedCommittedBitmap) }
                     }
                 }
 
@@ -2984,6 +2947,90 @@ internal fun ProNotebookStudio(
                     },
                     modifier = Modifier.fillMaxSize()
                 )
+            }
+
+            // v3.4.1.1 G1: InkPenPickerBar toggle + expandable picker at top of canvas
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 6.dp, start = 10.dp, end = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = palette.surface.copy(alpha = 0.92f),
+                    border = BorderStroke(1.dp, if (showInkPenPicker) palette.primaryBright else palette.border),
+                    modifier = Modifier.clickable { showInkPenPicker = !showInkPenPicker }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Create,
+                            contentDescription = stringResource(inkEnginePenStyle.type.labelResId),
+                            tint = palette.primaryBright,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = stringResource(inkEnginePenStyle.type.labelResId),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.textPrimary,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+                if (showInkPenPicker) {
+                    InkPenPickerBar(
+                        selectedStyle = inkEnginePenStyle,
+                        onStyleChange = { nextStyle ->
+                            inkEnginePenStyle = nextStyle
+                            when (nextStyle.type) {
+                                InkEnginePenType.ERASER -> onSelectTool(WhiteboardTool.ERASER)
+                                InkEnginePenType.HIGHLIGHTER -> onSelectTool(WhiteboardTool.HIGHLIGHTER)
+                                else -> onSelectTool(WhiteboardTool.PEN)
+                            }
+                            if (nextStyle.type != InkEnginePenType.ERASER) {
+                                onSelectColor(nextStyle.color.toArgb().toLong() and 0xFFFFFFFFL)
+                            }
+                            attachedVm?.setStrokeThickness(nextStyle.baseWidthDp)
+                        }
+                    )
+                }
+                InkSnapToast(
+                    shape = inkSnapToastShape,
+                    onUndo = {
+                        inkSnapToastShape = null
+                        handleStudioUndo()
+                    },
+                    onDismiss = { inkSnapToastShape = null }
+                )
+            }
+
+            // v3.4.1.1 G1: Floating MathAnswerBox near recognized equation stroke end
+            inkMathAnswer?.let { (answer, anchorNorm) ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { inkMathAnswer = null }
+                ) {
+                    val anchorXPx = (anchorNorm.x * canvasSize.width).toInt().coerceIn(8, (canvasSize.width - 180).coerceAtLeast(8))
+                    val anchorYPx = (anchorNorm.y * canvasSize.height).toInt().coerceIn(8, (canvasSize.height - 120).coerceAtLeast(8))
+                    MathAnswerBox(
+                        answer = answer,
+                        onInsert = { value ->
+                            onCommitText(anchorNorm.x.coerceIn(0.05f, 0.9f), anchorNorm.y.coerceIn(0.05f, 0.9f), value)
+                            inkMathAnswer = null
+                        },
+                        modifier = Modifier.offset { androidx.compose.ui.unit.IntOffset(anchorXPx, anchorYPx) }
+                    )
+                }
             }
 
             // R2 Step 1c: latency debug overlay (toggled by long-pressing the version
