@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -394,14 +395,22 @@ fun CalendarScreen(
 
     // In landscape the app hides LockedInTopBar, so the system status bar sits directly on top
     // of this pane. Inset the title row / Quick Log button so they never slip under it.
-    val isLandscapeDeck = applyLandscapeStatusBarPadding &&
-        windowWidthTier(LocalConfiguration.current.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
+    val config = LocalConfiguration.current
+    val isLandscape = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE ||
+        windowWidthTier(config.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
+    val isLandscapeDeck = applyLandscapeStatusBarPadding && isLandscape
 
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
+            .then(if (isLandscape) Modifier.displayCutoutPadding() else Modifier)
             .then(if (isLandscapeDeck) Modifier.statusBarsPadding() else Modifier),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 148.dp),
+        contentPadding = PaddingValues(
+            start = if (isLandscape) 24.dp else 16.dp,
+            end = if (isLandscape) 24.dp else 16.dp,
+            top = if (isLandscape) 8.dp else 12.dp,
+            bottom = 148.dp
+        ),
         verticalArrangement = Arrangement.spacedBy(Motion.SPACE_12)
     ) {
         item(contentType = "calendar_header") {

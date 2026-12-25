@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -4661,7 +4662,7 @@ internal fun ProNotebookStudio(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .then(if (isLandscape) Modifier.statusBarsPadding() else Modifier),
+                            .then(if (isLandscape) Modifier.statusBarsPadding().displayCutoutPadding() else Modifier),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -4933,7 +4934,7 @@ internal fun ProNotebookStudio(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .then(if (isLandscape) Modifier.statusBarsPadding() else Modifier),
+                            .then(if (isLandscape) Modifier.statusBarsPadding().displayCutoutPadding() else Modifier),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {

@@ -185,8 +185,10 @@ fun StudyDoubtsHistoryPane(
             .fillMaxSize()
             .then(if (isLandscape) Modifier.displayCutoutPadding() else Modifier),
         contentPadding = PaddingValues(
-            horizontal = if (isLandscape) 24.dp else 16.dp,
-            vertical = if (isLandscape) 8.dp else 12.dp
+            start = if (isLandscape) 24.dp else 16.dp,
+            end = if (isLandscape) 24.dp else 16.dp,
+            top = if (isLandscape) 8.dp else 12.dp,
+            bottom = if (isLandscape) 96.dp else 120.dp
         ),
         verticalArrangement = Arrangement.spacedBy(if (isLandscape) 8.dp else 10.dp)
     ) {
