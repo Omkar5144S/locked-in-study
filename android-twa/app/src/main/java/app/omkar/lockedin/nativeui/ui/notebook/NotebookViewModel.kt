@@ -344,6 +344,11 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         return block
     }
 
+    fun addCrossLinkBlock(pageId: String, block: ExtraBlock): ExtraBlock {
+        mutatePageBlocks(pageId) { it + block }
+        return block
+    }
+
     fun updateBlock(pageId: String, block: ExtraBlock, recordUndo: Boolean = true) {
         val prev = _state.value.activeDeck?.pages
             ?.firstOrNull { it.pageId == pageId }

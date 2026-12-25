@@ -28,11 +28,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -136,6 +143,7 @@ fun AddExtraBlockSheet(
     onAddText: () -> Unit,
     onAddImage: () -> Unit,
     onAddFormula: () -> Unit,
+    onLinkCrossLink: ((CrossLinkPickerType) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val palette = LocalLockedInPalette.current
@@ -200,6 +208,45 @@ fun AddExtraBlockSheet(
                             softWrap = false
                         )
                     }
+                }
+            }
+            if (onLinkCrossLink != null) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ExtraBlockOptionChip(
+                        icon = Icons.Rounded.Bookmark,
+                        label = stringResource(R.string.block_link_checkpoint),
+                        onClick = {
+                            onLinkCrossLink(CrossLinkPickerType.CHECKPOINT)
+                            onDismiss()
+                        }
+                    )
+                    ExtraBlockOptionChip(
+                        icon = Icons.Rounded.Quiz,
+                        label = stringResource(R.string.block_link_pyq),
+                        onClick = {
+                            onLinkCrossLink(CrossLinkPickerType.PYQ)
+                            onDismiss()
+                        }
+                    )
+                    ExtraBlockOptionChip(
+                        icon = Icons.Rounded.Warning,
+                        label = stringResource(R.string.block_link_error_tag),
+                        onClick = {
+                            onLinkCrossLink(CrossLinkPickerType.ERROR_TAG)
+                            onDismiss()
+                        }
+                    )
+                    ExtraBlockOptionChip(
+                        icon = Icons.Rounded.History,
+                        label = stringResource(R.string.block_link_retro),
+                        onClick = {
+                            onLinkCrossLink(CrossLinkPickerType.RETRO)
+                            onDismiss()
+                        }
+                    )
                 }
             }
         }
@@ -386,6 +433,7 @@ fun ExtraBlocksOverlay(
     onUpdateBlock: (ExtraBlock, Boolean) -> Unit,
     onDeleteBlock: (String) -> Unit,
     onEditFormula: (ExtraBlock.FormulaBlock) -> Unit,
+    onOpenCrossLink: (ExtraBlock) -> Unit = {},
     zoomScale: Float = 1f,
     panOffsetX: Float = 0f,
     panOffsetY: Float = 0f,
@@ -440,6 +488,10 @@ fun ExtraBlocksOverlay(
                     is ExtraBlock.TextBlock -> block.copy(x = nx, y = ny, width = nw, height = nh)
                     is ExtraBlock.ImageBlock -> block.copy(x = nx, y = ny, width = nw, height = nh)
                     is ExtraBlock.FormulaBlock -> block.copy(x = nx, y = ny, width = nw, height = nh)
+                    is ExtraBlock.CheckpointBlock -> block.copy(x = nx, y = ny, width = nw, height = nh)
+                    is ExtraBlock.PyqBlock -> block.copy(x = nx, y = ny, width = nw, height = nh)
+                    is ExtraBlock.ErrorTagBlock -> block.copy(x = nx, y = ny, width = nw, height = nh)
+                    is ExtraBlock.RetroBlock -> block.copy(x = nx, y = ny, width = nw, height = nh)
                 }
             }
 
@@ -676,6 +728,66 @@ fun ExtraBlocksOverlay(
                                 color = palette.textPrimary,
                                 modifier = Modifier.align(Alignment.CenterStart).padding(end = 16.dp)
                             )
+                        }
+                    }
+
+                    is ExtraBlock.CheckpointBlock,
+                    is ExtraBlock.PyqBlock,
+                    is ExtraBlock.ErrorTagBlock,
+                    is ExtraBlock.RetroBlock -> {
+                        val icon = when (block) {
+                            is ExtraBlock.CheckpointBlock -> Icons.Rounded.Bookmark
+                            is ExtraBlock.PyqBlock -> Icons.Rounded.Quiz
+                            is ExtraBlock.ErrorTagBlock -> Icons.Rounded.Warning
+                            is ExtraBlock.RetroBlock -> Icons.Rounded.History
+                            else -> Icons.Rounded.Bookmark
+                        }
+                        val label = when (block) {
+                            is ExtraBlock.CheckpointBlock -> block.label
+                            is ExtraBlock.PyqBlock -> block.label
+                            is ExtraBlock.ErrorTagBlock -> block.label
+                            is ExtraBlock.RetroBlock -> block.label
+                            else -> ""
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainer)
+                                .border(1.dp, palette.primary, RoundedCornerShape(8.dp))
+                                .clickable {
+                                    onSelectBlock(block.id)
+                                    onOpenCrossLink(block)
+                                }
+                                .padding(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = label,
+                                tint = palette.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                onClick = { onDeleteBlock(block.id) },
+                                modifier = Modifier.size(20.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Delete,
+                                    contentDescription = stringResource(R.string.block_delete),
+                                    tint = palette.textSecondary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
                         }
                     }
                 }

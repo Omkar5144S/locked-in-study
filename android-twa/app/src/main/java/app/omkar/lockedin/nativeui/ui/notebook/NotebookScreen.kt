@@ -3001,8 +3001,22 @@ internal fun ProNotebookStudio(
                 )
             }
 
-            // v3.4.1.2 G2-G5 / v3.4.1.3 G1: Typed extra blocks overlay rendered ABOVE the ink canvas
+            // v3.4.1.2 G2-G5 / v3.4.1.3 G1+G3: Typed extra blocks overlay rendered ABOVE the ink canvas
             val activePageIdForBlocks = uiState.activeDeck?.activePage?.pageId
+            var activeCrossLinkPicker by remember {
+                mutableStateOf<app.omkar.lockedin.nativeui.ink.CrossLinkPickerType?>(null)
+            }
+            var crossLinkOptions by remember {
+                mutableStateOf<List<app.omkar.lockedin.nativeui.ink.CrossLinkPickerOption>>(emptyList())
+            }
+            LaunchedEffect(activeCrossLinkPicker, uiState.activeDeck?.title) {
+                val pickerType = activeCrossLinkPicker ?: return@LaunchedEffect
+                crossLinkOptions = app.omkar.lockedin.nativeui.ink.loadCrossLinkOptions(
+                    context = context,
+                    type = pickerType,
+                    chapterHint = uiState.activeDeck?.title
+                )
+            }
             DisposableEffect(activePageIdForBlocks) {
                 onDispose {
                     app.omkar.lockedin.nativeui.ink.ImageOrphanCleanup.sweepPendingDeletes(context.filesDir)
@@ -3023,10 +3037,35 @@ internal fun ProNotebookStudio(
                     onEditFormula = { formulaBlock ->
                         editingFormulaBlock = formulaBlock
                     },
+                    onOpenCrossLink = { linkBlock ->
+                        val route = app.omkar.lockedin.nativeui.ink.ExtraBlock.resolveCrossLinkRoute(linkBlock)
+                        if (route != null) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.block_open_route_hint, route.replaceFirstChar { it.uppercase() }),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    },
                     zoomScale = wbState.zoomScale,
                     panOffsetX = wbState.panOffsetX,
                     panOffsetY = wbState.panOffsetY,
                     modifier = Modifier.fillMaxSize()
+                )
+            }
+            activeCrossLinkPicker?.let { pickerType ->
+                app.omkar.lockedin.nativeui.ink.CrossLinkPickerDialog(
+                    type = pickerType,
+                    options = crossLinkOptions,
+                    onPick = { opt ->
+                        if (activePageIdForBlocks != null) {
+                            val block = app.omkar.lockedin.nativeui.ink.buildCrossLinkBlock(pickerType, opt)
+                            attachedVm?.addCrossLinkBlock(activePageIdForBlocks, block)
+                            selectedExtraBlockId = block.id
+                        }
+                        activeCrossLinkPicker = null
+                    },
+                    onDismiss = { activeCrossLinkPicker = null }
                 )
             }
 
@@ -3133,6 +3172,9 @@ internal fun ProNotebookStudio(
                         },
                         onAddFormula = {
                             showNewFormulaDialog = true
+                        },
+                        onLinkCrossLink = { pickerType ->
+                            activeCrossLinkPicker = pickerType
                         },
                         onDismiss = { showAddBlockSheet = false }
                     )

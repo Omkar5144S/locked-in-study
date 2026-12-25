@@ -49,10 +49,79 @@ sealed class ExtraBlock {
         val chapter: String? = null
     ) : ExtraBlock()
 
+    /** v3.4.1.3 G3: Cross-link chip pointing to a lecture checkpoint. */
+    data class CheckpointBlock(
+        override val id: String = UUID.randomUUID().toString(),
+        override val x: Float = 0.2f,
+        override val y: Float = 0.2f,
+        override val width: Float = 0.58f,
+        override val height: Float = 0.09f,
+        val checkpointId: String,
+        val label: String,
+        val timestampSec: Int = 0
+    ) : ExtraBlock()
+
+    /** v3.4.1.3 G3: Cross-link chip pointing to a PYQ question. */
+    data class PyqBlock(
+        override val id: String = UUID.randomUUID().toString(),
+        override val x: Float = 0.2f,
+        override val y: Float = 0.2f,
+        override val width: Float = 0.58f,
+        override val height: Float = 0.09f,
+        val pyqId: String,
+        val label: String,
+        val questionExcerpt: String = ""
+    ) : ExtraBlock()
+
+    /** v3.4.1.3 G3: Cross-link chip pointing to an error-tag review item. */
+    data class ErrorTagBlock(
+        override val id: String = UUID.randomUUID().toString(),
+        override val x: Float = 0.2f,
+        override val y: Float = 0.2f,
+        override val width: Float = 0.58f,
+        override val height: Float = 0.09f,
+        val errorTagId: String,
+        val label: String,
+        val reason: String = ""
+    ) : ExtraBlock()
+
+    /** v3.4.1.3 G3: Cross-link chip pointing to a post-session micro-retro. */
+    data class RetroBlock(
+        override val id: String = UUID.randomUUID().toString(),
+        override val x: Float = 0.2f,
+        override val y: Float = 0.2f,
+        override val width: Float = 0.58f,
+        override val height: Float = 0.09f,
+        val retroId: String,
+        val label: String,
+        val rating: String = ""
+    ) : ExtraBlock()
+
     companion object {
         const val TYPE_TEXT = "text"
         const val TYPE_IMAGE = "image"
         const val TYPE_FORMULA = "formula"
+        const val TYPE_CHECKPOINT = "checkpoint"
+        const val TYPE_PYQ = "pyq"
+        const val TYPE_ERROR_TAG = "error_tag"
+        const val TYPE_RETRO = "retro"
+
+        fun formatCheckpointTimestamp(seconds: Int): String {
+            val safe = seconds.coerceAtLeast(0)
+            val h = safe / 3600
+            val m = (safe % 3600) / 60
+            val s = safe % 60
+            return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+        }
+
+        /** Maps cross-link blocks to existing top-level [LockedInDestination] route strings. */
+        fun resolveCrossLinkRoute(block: ExtraBlock): String? = when (block) {
+            is CheckpointBlock -> "insights"
+            is PyqBlock -> "study"
+            is ErrorTagBlock -> "study"
+            is RetroBlock -> "focus"
+            is TextBlock, is ImageBlock, is FormulaBlock -> null
+        }
 
         /** Produces a lightweight readable representation for v1 FormulaBlock cards and Sprint. */
         fun formatDisplayLatex(raw: String): String {
@@ -103,6 +172,30 @@ sealed class ExtraBlock {
                     if (!block.subject.isNullOrBlank()) put("subject", block.subject)
                     if (!block.chapter.isNullOrBlank()) put("chapter", block.chapter)
                 }
+                is CheckpointBlock -> {
+                    put("type", TYPE_CHECKPOINT)
+                    put("checkpointId", block.checkpointId)
+                    put("label", block.label)
+                    put("timestampSec", block.timestampSec)
+                }
+                is PyqBlock -> {
+                    put("type", TYPE_PYQ)
+                    put("pyqId", block.pyqId)
+                    put("label", block.label)
+                    put("questionExcerpt", block.questionExcerpt)
+                }
+                is ErrorTagBlock -> {
+                    put("type", TYPE_ERROR_TAG)
+                    put("errorTagId", block.errorTagId)
+                    put("label", block.label)
+                    put("reason", block.reason)
+                }
+                is RetroBlock -> {
+                    put("type", TYPE_RETRO)
+                    put("retroId", block.retroId)
+                    put("label", block.label)
+                    put("rating", block.rating)
+                }
             }
         }
 
@@ -152,6 +245,62 @@ sealed class ExtraBlock {
                         createdAtMs = obj.optLong("createdAtMs", 0L),
                         subject = obj.optString("subject", "").ifBlank { null },
                         chapter = obj.optString("chapter", "").ifBlank { null }
+                    )
+                }
+                TYPE_CHECKPOINT -> {
+                    val checkpointId = obj.optString("checkpointId", "")
+                    if (checkpointId.isBlank()) return null
+                    CheckpointBlock(
+                        id = id,
+                        x = x,
+                        y = y,
+                        width = width,
+                        height = height,
+                        checkpointId = checkpointId,
+                        label = obj.optString("label", ""),
+                        timestampSec = obj.optInt("timestampSec", 0)
+                    )
+                }
+                TYPE_PYQ -> {
+                    val pyqId = obj.optString("pyqId", "")
+                    if (pyqId.isBlank()) return null
+                    PyqBlock(
+                        id = id,
+                        x = x,
+                        y = y,
+                        width = width,
+                        height = height,
+                        pyqId = pyqId,
+                        label = obj.optString("label", ""),
+                        questionExcerpt = obj.optString("questionExcerpt", "")
+                    )
+                }
+                TYPE_ERROR_TAG -> {
+                    val errorTagId = obj.optString("errorTagId", "")
+                    if (errorTagId.isBlank()) return null
+                    ErrorTagBlock(
+                        id = id,
+                        x = x,
+                        y = y,
+                        width = width,
+                        height = height,
+                        errorTagId = errorTagId,
+                        label = obj.optString("label", ""),
+                        reason = obj.optString("reason", "")
+                    )
+                }
+                TYPE_RETRO -> {
+                    val retroId = obj.optString("retroId", "")
+                    if (retroId.isBlank()) return null
+                    RetroBlock(
+                        id = id,
+                        x = x,
+                        y = y,
+                        width = width,
+                        height = height,
+                        retroId = retroId,
+                        label = obj.optString("label", ""),
+                        rating = obj.optString("rating", "")
                     )
                 }
                 else -> null
