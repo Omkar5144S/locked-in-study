@@ -283,8 +283,6 @@ import app.omkar.lockedin.nativeui.ui.theme.CheerVectorGlyph
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
-import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
@@ -431,7 +429,7 @@ internal fun ActiveRoomContent(
                             Icon(
                                 imageVector = if (room.isPrivate) Icons.Rounded.Lock else Icons.Rounded.Public,
                                 contentDescription = null, // decorative
-                                tint = IndigoBright,
+                                tint = LocalLockedInPalette.current.primaryBright,
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
@@ -482,12 +480,12 @@ internal fun ActiveRoomContent(
                     val badgeTint = when {
                         isOffline -> AmberStreak
                         hasConnectedP2p -> EmeraldFocus
-                        else -> IndigoBright
+                        else -> LocalLockedInPalette.current.primaryBright
                     }
                     val badgeBg = when {
                         isOffline -> AmberDim.copy(alpha = 0.28f)
                         hasConnectedP2p -> EmeraldDim.copy(alpha = 0.35f)
-                        else -> IndigoDim.copy(alpha = 0.35f)
+                        else -> LocalLockedInPalette.current.primaryDim.copy(alpha = 0.35f)
                     }
                     Row(
                         modifier = Modifier
@@ -535,14 +533,14 @@ internal fun ActiveRoomContent(
                                 letterSpacing = 1.sp
                             ),
                             fontWeight = FontWeight.Bold,
-                            color = IndigoBright,
+                            color = LocalLockedInPalette.current.primaryBright,
                             maxLines = 1,
                             softWrap = false
                         )
                         Icon(
                             imageVector = Icons.Rounded.ContentCopy,
                             contentDescription = stringResource(R.string.room_cd_copy_code),
-                            tint = IndigoBright,
+                            tint = LocalLockedInPalette.current.primaryBright,
                             modifier = Modifier.size(13.dp)
                         )
                     }
@@ -553,7 +551,7 @@ internal fun ActiveRoomContent(
                         Icon(
                             imageVector = Icons.Rounded.BugReport,
                             contentDescription = stringResource(R.string.room_diagnostics_title),
-                            tint = if (diagnosticsExpanded) IndigoBright else TextMuted,
+                            tint = if (diagnosticsExpanded) LocalLockedInPalette.current.primaryBright else TextMuted,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -575,7 +573,7 @@ internal fun ActiveRoomContent(
                         modifier = Modifier.fillMaxWidth()) {
                         Text(
                             text = stringResource(R.string.room_diagnostics_title),
-                            color = IndigoBright,
+                            color = LocalLockedInPalette.current.primaryBright,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -811,8 +809,8 @@ internal fun ActiveRoomContent(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(Dimens.radiusSm))
-                            .background(if (uiState.deskDimEnabled) IndigoDim.copy(alpha = 0.4f) else SlateElevated)
-                            .border(1.dp, if (uiState.deskDimEnabled) IndigoBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
+                            .background(if (uiState.deskDimEnabled) LocalLockedInPalette.current.primaryDim.copy(alpha = 0.4f) else SlateElevated)
+                            .border(1.dp, if (uiState.deskDimEnabled) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                             .clickable { onSetDeskDim(!uiState.deskDimEnabled) }
                             .padding(horizontal = Dimens.space2, vertical = 7.dp),
                         horizontalArrangement = Arrangement.Center,
@@ -821,7 +819,7 @@ internal fun ActiveRoomContent(
                         Text(
                             text = if (uiState.deskDimEnabled) "Desk Dim: ON" else "Desk Dim",
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (uiState.deskDimEnabled) IndigoBright else TextSecondary,
+                            color = if (uiState.deskDimEnabled) LocalLockedInPalette.current.primaryBright else TextSecondary,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false
@@ -841,7 +839,7 @@ internal fun ActiveRoomContent(
                         Text(
                             text = stringResource(R.string.room_switch_cam),
                             style = MaterialTheme.typography.labelSmall,
-                            color = IndigoBright,
+                            color = LocalLockedInPalette.current.primaryBright,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false
@@ -861,7 +859,7 @@ internal fun ActiveRoomContent(
                         Text(
                             text = stringResource(R.string.room_focus_sound),
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (noiseDrawerExpanded) EmeraldFocus else IndigoBright,
+                            color = if (noiseDrawerExpanded) EmeraldFocus else LocalLockedInPalette.current.primaryBright,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false
@@ -1216,7 +1214,7 @@ internal fun ActiveRoomContent(
                             Text(
                                 text = room.code,
                                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                                color = IndigoBright,
+                                color = LocalLockedInPalette.current.primaryBright,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.clickable {
                                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -1292,8 +1290,8 @@ internal fun ActiveRoomContent(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(50))
-                                .background(if (selected) IndigoDim else SlateElevated)
-                                .border(1.dp, if (selected) IndigoBright else SlateBorder, RoundedCornerShape(50))
+                                .background(if (selected) LocalLockedInPalette.current.primaryDim else SlateElevated)
+                                .border(1.dp, if (selected) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(50))
                                 .clickable { activeRoomTab = idx }
                                 .padding(horizontal = Dimens.space2, vertical = 7.dp),
                             contentAlignment = Alignment.Center
@@ -1302,7 +1300,7 @@ internal fun ActiveRoomContent(
                                 text = label,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) IndigoBright else TextSecondary,
+                                color = if (selected) LocalLockedInPalette.current.primaryBright else TextSecondary,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -1507,7 +1505,7 @@ private fun ParticipantCard(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(LocalLockedInPalette.current.primary, IndigoBright))),
+                    .background(Brush.linearGradient(listOf(LocalLockedInPalette.current.primary, LocalLockedInPalette.current.primaryBright))),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -1549,7 +1547,7 @@ private fun ParticipantCard(
                     val connTint = when {
                         connState.startsWith("Connected") -> EmeraldFocus
                         connState.contains("Reconnect") -> AmberStreak
-                        else -> IndigoBright
+                        else -> LocalLockedInPalette.current.primaryBright
                     }
                     Row(
                         modifier = Modifier
@@ -1594,14 +1592,14 @@ private fun ParticipantCard(
                     .clip(RoundedCornerShape(50))
                     .background(
                         if (focusing) EmeraldFocus.copy(alpha = 0.18f)
-                        else IndigoDim.copy(alpha = 0.4f)
+                        else LocalLockedInPalette.current.primaryDim.copy(alpha = 0.4f)
                     )
                     .padding(horizontal = Dimens.space2, vertical = 3.dp)
             ) {
                 Text(
                     text = if (timerShared) "TIMER $formattedTimer" else peer.status.replace('_', ' '),
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (focusing || timerShared) EmeraldFocus else IndigoBright,
+                    color = if (focusing || timerShared) EmeraldFocus else LocalLockedInPalette.current.primaryBright,
                     maxLines = 1
                 )
             }
@@ -1627,7 +1625,7 @@ private fun ParticipantCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusXs))
-                    .background(IndigoDim.copy(alpha = 0.28f))
+                    .background(LocalLockedInPalette.current.primaryDim.copy(alpha = 0.28f))
                     .padding(horizontal = Dimens.space2, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -1635,13 +1633,13 @@ private fun ParticipantCard(
                 Icon(
                     imageVector = Icons.Rounded.Headphones,
                     contentDescription = null, // decorative
-                    tint = IndigoBright,
+                    tint = LocalLockedInPalette.current.primaryBright,
                     modifier = Modifier.size(12.dp)
                 )
                 Text(
                     text = formattedActivity,
                     style = MaterialTheme.typography.labelSmall,
-                    color = IndigoBright,
+                    color = LocalLockedInPalette.current.primaryBright,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1702,7 +1700,7 @@ private fun ChatMessageBubble(
             .fillMaxWidth()
             .padding(top = if (topSpacing) Dimens.space2 else 0.dp)
             .clip(RoundedCornerShape(Dimens.radiusSm))
-            .background(if (msg.isSelf) IndigoDim.copy(alpha = 0.35f) else SlateElevated)
+            .background(if (msg.isSelf) LocalLockedInPalette.current.primaryDim.copy(alpha = 0.35f) else SlateElevated)
             .padding(horizontal = Dimens.space3, vertical = Dimens.space2),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
@@ -1716,7 +1714,7 @@ private fun ChatMessageBubble(
                     text = if (msg.isSelf) "${msg.senderName} (You)" else msg.senderName,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = if (msg.isSelf) IndigoBright else EmeraldFocus,
+                    color = if (msg.isSelf) LocalLockedInPalette.current.primaryBright else EmeraldFocus,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)

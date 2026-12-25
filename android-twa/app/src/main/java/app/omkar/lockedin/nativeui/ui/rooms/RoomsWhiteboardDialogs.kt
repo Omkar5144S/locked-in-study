@@ -280,8 +280,6 @@ import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
-import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
@@ -632,8 +630,8 @@ internal fun PaperAndGridDialog(
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(if (active) IndigoDim else SlateElevated)
-                                .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(50))
+                                .background(if (active) palette.primaryDim else SlateElevated)
+                                .border(1.dp, if (active) palette.primaryBright else SlateBorder, RoundedCornerShape(50))
                                 .clickable { onSelectPaperArgb(argb) }
                                 .padding(horizontal = 9.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -646,7 +644,7 @@ internal fun PaperAndGridDialog(
                                     .background(preview)
                                     .border(1.dp, palette.border, CircleShape)
                             )
-                            Text(label, style = MaterialTheme.typography.labelSmall, color = if (active) IndigoBright else TextPrimary)
+                            Text(label, style = MaterialTheme.typography.labelSmall, color = if (active) palette.primaryBright else TextPrimary)
                         }
                     }
                 }

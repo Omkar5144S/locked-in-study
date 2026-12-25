@@ -203,16 +203,44 @@ object AccountSyncManager {
         _status.value = AccountSyncStatus()
     }
 
+    internal fun resolveStatusMessage(
+        hasUser: Boolean,
+        isAnonymous: Boolean,
+        email: String?
+    ): String = when {
+        hasUser && !isAnonymous && !email.isNullOrBlank() -> "Waiting to sync"
+        !hasUser -> "Not signed in"
+        hasUser && isAnonymous -> "Guest mode · local only"
+        else -> "Not signed in"
+    }
+
+    private fun resolveCurrentAuthFallbackMessage(): String {
+        val user = runCatching {
+            com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+        }.getOrNull()
+        return resolveStatusMessage(
+            hasUser = user != null,
+            isAnonymous = user?.isAnonymous == true,
+            email = user?.email
+        )
+    }
+
     fun lastStatus(context: Context): AccountSyncStatus {
         val p = syncPrefs(context)
         val state = runCatching {
             AccountSyncState.valueOf(p.getString(KEY_LAST_STATE, null) ?: AccountSyncState.GUEST.name)
         }.getOrDefault(AccountSyncState.GUEST)
+        val storedMsg = p.getString(KEY_LAST_MESSAGE, null)
+        val fallbackMsg = resolveCurrentAuthFallbackMessage()
+        val message = when {
+            storedMsg.isNullOrBlank() -> fallbackMsg
+            storedMsg.contains("Guest mode", ignoreCase = true) && fallbackMsg == "Waiting to sync" -> fallbackMsg
+            else -> storedMsg
+        }
         return AccountSyncStatus(
             state = state,
             lastSyncedAtMs = p.getLong(KEY_LAST_SYNC_AT, 0L),
-            message = p.getString(KEY_LAST_MESSAGE, null)
-                ?: if (isSyncEnabled(context)) "Waiting for first sync" else "Guest mode · local only"
+            message = message
         )
     }
 
@@ -220,7 +248,7 @@ object AccountSyncManager {
 
     private suspend fun syncOnce(context: Context) {
         if (!isSyncEnabled(context)) {
-            publish(context, AccountSyncState.GUEST, "Guest mode · local only")
+            publish(context, AccountSyncState.GUEST, resolveCurrentAuthFallbackMessage())
             return
         }
         if (!shouldRunFallback(
@@ -242,7 +270,7 @@ object AccountSyncManager {
         syncMutex.withLock {
             runCatching {
                 if (!isSyncEnabled(context)) {
-                    publish(context, AccountSyncState.GUEST, "Guest mode · local only")
+                    publish(context, AccountSyncState.GUEST, resolveCurrentAuthFallbackMessage())
                     error("Sign in to sync your account.")
                 }
                 if (PresenceAuth.getApiKey(context).isBlank()) {
