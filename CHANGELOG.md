@@ -1,3 +1,8 @@
+## [3.3.0.9.4] — 2026-12-25 (versionCode 330) — Cleanup Recs + Sensei Context Foundation (v3.4.0 Prep)
+
+- **G1 Cleanup Recs (`LandscapeDashboard.kt`, `LockedInIcon.kt`, `functions/senseiProxy.test.js`)**: Migrated deprecated `Icons.Rounded.List` and `Icons.Rounded.ExitToApp` to `Icons.AutoMirrored.Rounded.*`; added zero-dependency Node `node:test` unit test verifying `senseiProxy` tier routing (`gemini-3.5-flash-lite` default, `gemini-helium` for `tier: "capable"`).
+- **G2 Sensei Context Foundation (`SenseiContextAssembler.kt`, `SenseiContextAssemblerTest.kt`)**: Added pure, read-only, token-efficient `SenseiContextAssembler` summarizing `LECTURES_DONE_PRACTICE_LEFT` chapters, due `ErrorTagSpacedReview` retry counts/top tags, and latest 3 `session_retros` outcomes with additive `appendToSystemPrompt` helper (no changes to existing prompts or history).
+
 ## [3.3.0.9.3] — 2026-12-25 (versionCode 329) — Multi-Area Slice: .9.2 Follow-ups + Profile/Study Polish + Blaze-Ready Prep
 
 - **G1 .9.2 Follow-ups (`EducationWiringVerificationTest.kt`, `ErrorTagPersistenceTest.kt`, `FocusHomeScreen.kt`)**: Updated `EducationWiringVerificationTest` assertion to match `RevisionDeckStore.gradeCard` wiring after `.9.2`; added Robolectric `ErrorTagPersistenceTest` covering `errorTag`/`errorRetryStage` round-trip and legacy null-safe cards; added `statusBarsPadding()` and `displayCutoutPadding()` on the landscape `Zen: On` pill.
