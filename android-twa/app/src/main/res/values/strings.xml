@@ -1073,4 +1073,10 @@
   <string name="byok_retry_migration">Retry migration</string>
   <string name="byok_migration_succeeded">Legacy key migrated to encrypted storage</string>
   <string name="byok_migration_failed">Migration failed — encrypted storage unavailable</string>
+  <!-- IconKey content descriptions (v3.3.0.8.1.3 / .4) -->
+  <string name="icon_cd_palette">Theme palette</string>
+  <string name="icon_cd_expand_less">Collapse</string>
+  <string name="icon_cd_expand_more">Expand</string>
+  <string name="icon_cd_logout">Sign out</string>
+  <string name="icon_cd_copy">Copy</string>
 </resources>

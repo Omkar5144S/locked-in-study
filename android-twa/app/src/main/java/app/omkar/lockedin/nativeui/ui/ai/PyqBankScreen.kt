@@ -113,6 +113,7 @@ import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -885,10 +886,10 @@ private fun DailyQuestionBanner(
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = SlateSurface,
+        color = LocalLockedInPalette.current.surface1,
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, if (answeredToday) EmeraldFocus.copy(alpha = 0.5f) else IndigoPrimary.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .border(1.dp, if (answeredToday) EmeraldFocus.copy(alpha = 0.5f) else LocalLockedInPalette.current.primary.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -943,7 +944,7 @@ private fun DailyQuestionBanner(
                     )
                     Button(
                         onClick = onSolveDaily,
-                        colors = ButtonDefaults.buttonColors(containerColor = if (answeredToday) SlateElevated else IndigoPrimary),
+                        colors = ButtonDefaults.buttonColors(containerColor = if (answeredToday) SlateElevated else LocalLockedInPalette.current.primary),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp)) // decorative
@@ -982,10 +983,10 @@ private fun SmartTenPyqView(
         item(key = "smart_10_hero") {
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = SlateSurface,
+                color = LocalLockedInPalette.current.surface1,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, IndigoPrimary.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                    .border(1.dp, LocalLockedInPalette.current.primary.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
             ) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -1008,8 +1009,8 @@ private fun SmartTenPyqView(
                             text = "Start 10Q Set",
                             onClick = { onStartSmartDrill(smartSet) },
                             enabled = smartSet.isNotEmpty(),
-                            topColor = IndigoPrimary,
-                            bottomColor = IndigoPrimary.copy(alpha = 0.8f),
+                            topColor = LocalLockedInPalette.current.primary,
+                            bottomColor = LocalLockedInPalette.current.primary.copy(alpha = 0.8f),
                             modifier = Modifier.weight(1f)
                         )
                         OutlinedButton(onClick = onLaunchCbtDrill) {
@@ -1023,7 +1024,7 @@ private fun SmartTenPyqView(
             val isBookmarked = item.id in bookmarks
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = SlateSurface,
+                color = LocalLockedInPalette.current.surface1,
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
@@ -1171,7 +1172,7 @@ private fun BrowsePyqView(
                     val isBookmarked = item.id in bookmarks
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = SlateSurface,
+                        color = LocalLockedInPalette.current.surface1,
                         modifier = Modifier
                             .fillMaxWidth()
                             .border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
@@ -1317,7 +1318,7 @@ private fun BrowsePyqView(
 private fun BrowseCardRow(title: String, subtitle: String, onClick: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = SlateSurface,
+        color = LocalLockedInPalette.current.surface1,
         modifier = Modifier
             .fillMaxWidth()
             .border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
@@ -1423,7 +1424,7 @@ private fun PracticePyqView(
         // Question card
         Surface(
             shape = RoundedCornerShape(14.dp),
-            color = SlateSurface,
+            color = LocalLockedInPalette.current.surface1,
             modifier = Modifier
                 .fillMaxWidth()
                 .border(1.dp, SlateBorder, RoundedCornerShape(14.dp))
@@ -1717,10 +1718,10 @@ private fun PracticePyqView(
                 else -> SlateBorder
             }
             val bgColor = when {
-                !answered -> SlateSurface
+                !answered -> LocalLockedInPalette.current.surface1
                 isCorrectOpt -> EmeraldDim.copy(alpha = 0.45f)
                 isSelected -> CrimsonAlert.copy(alpha = 0.2f)
-                else -> SlateSurface
+                else -> LocalLockedInPalette.current.surface1
             }
             val label = ('A' + optIdx)
             Row(
@@ -1943,8 +1944,8 @@ private fun TimedPyqView(
             item {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = SlateSurface,
-                    modifier = Modifier.fillMaxWidth().border(1.dp, IndigoPrimary, RoundedCornerShape(14.dp))
+                    color = LocalLockedInPalette.current.surface1,
+                    modifier = Modifier.fillMaxWidth().border(1.dp, LocalLockedInPalette.current.primary, RoundedCornerShape(14.dp))
                 ) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(stringResource(R.string.pyq_test_summary), style = MaterialTheme.typography.titleMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
@@ -1968,7 +1969,7 @@ private fun TimedPyqView(
                 val isCorrect = chosen == q.ans
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = SlateSurface,
+                    color = LocalLockedInPalette.current.surface1,
                     modifier = Modifier
                         .fillMaxWidth()
                         .border(1.dp, if (isCorrect) EmeraldFocus else CrimsonAlert, RoundedCornerShape(12.dp))
@@ -2028,7 +2029,7 @@ private fun TimedPyqView(
                         .clip(RoundedCornerShape(8.dp))
                         .background(
                             when {
-                                isCurrent -> IndigoPrimary
+                                isCurrent -> LocalLockedInPalette.current.primary
                                 isAnswered -> EmeraldDim
                                 else -> SlateElevated
                             }
@@ -2043,7 +2044,7 @@ private fun TimedPyqView(
 
         Surface(
             shape = RoundedCornerShape(14.dp),
-            color = SlateSurface,
+            color = LocalLockedInPalette.current.surface1,
             modifier = Modifier.fillMaxWidth().border(1.dp, SlateBorder, RoundedCornerShape(14.dp))
         ) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -2058,8 +2059,8 @@ private fun TimedPyqView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (isSelected) IndigoDim.copy(alpha = 0.5f) else SlateSurface)
-                    .border(1.dp, if (isSelected) IndigoPrimary else SlateBorder, RoundedCornerShape(12.dp))
+                    .background(if (isSelected) IndigoDim.copy(alpha = 0.5f) else LocalLockedInPalette.current.surface1)
+                    .border(1.dp, if (isSelected) LocalLockedInPalette.current.primary else SlateBorder, RoundedCornerShape(12.dp))
                     .clickable {
                         answers[currentIdx] = optIdx
                         val shownAt = currentQuestionShownAtMs
@@ -2137,7 +2138,7 @@ private fun PyqAnalyticsView(
         item {
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = SlateSurface,
+                color = LocalLockedInPalette.current.surface1,
                 modifier = Modifier.fillMaxWidth().border(1.dp, SlateBorder, RoundedCornerShape(14.dp))
             ) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -2156,7 +2157,7 @@ private fun PyqAnalyticsView(
             item {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = SlateSurface,
+                    color = LocalLockedInPalette.current.surface1,
                     modifier = Modifier.fillMaxWidth().border(1.dp, AmberStreak.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
                 ) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2189,7 +2190,7 @@ private fun PyqAnalyticsView(
         items(accuracies, key = { "${it.subject}_${it.chapter}" }) { item ->
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = SlateSurface,
+                color = LocalLockedInPalette.current.surface1,
                 modifier = Modifier.fillMaxWidth().border(1.dp, SlateBorder, RoundedCornerShape(10.dp))
             ) {
                 Row(
@@ -2389,7 +2390,7 @@ private fun ChallengePyqView(
         }
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = SlateSurface,
+            color = LocalLockedInPalette.current.surface1,
             modifier = Modifier
                 .fillMaxWidth()
                 .border(1.dp, SlateBorder, RoundedCornerShape(12.dp))

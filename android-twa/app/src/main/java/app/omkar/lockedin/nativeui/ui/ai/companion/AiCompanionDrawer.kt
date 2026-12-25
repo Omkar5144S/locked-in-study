@@ -1269,25 +1269,50 @@ private fun SpatialTeachingOrb(
     isSpeaking: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val pulse = rememberInfiniteTransition(label = "orb_audio_halo")
-    val haloScale by pulse.animateFloat(
-        initialValue = 0.9f,
-        targetValue = 1.45f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1100),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "orb_halo_scale"
-    )
-    val haloAlpha by pulse.animateFloat(
-        initialValue = 0.65f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1100),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "orb_halo_alpha"
-    )
+    val motionScale = app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale()
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var isResumed by remember(lifecycleOwner) {
+        mutableStateOf(
+            lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+        )
+    }
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            isResumed = when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> true
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE, androidx.lifecycle.Lifecycle.Event.ON_STOP -> false
+                else -> isResumed
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val haloScale: Float
+    val haloAlpha: Float
+    if (isSpeaking && motionScale != 0f && isResumed) {
+        val pulse = rememberInfiniteTransition(label = "orb_audio_halo")
+        haloScale = pulse.animateFloat(
+            initialValue = 0.9f,
+            targetValue = 1.45f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1100),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "orb_halo_scale"
+        ).value
+        haloAlpha = pulse.animateFloat(
+            initialValue = 0.65f,
+            targetValue = 0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1100),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "orb_halo_alpha"
+        ).value
+    } else {
+        haloScale = 1f
+        haloAlpha = 0f
+    }
 
     Box(
         modifier = modifier

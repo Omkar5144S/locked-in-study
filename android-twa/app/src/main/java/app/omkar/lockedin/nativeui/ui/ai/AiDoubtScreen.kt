@@ -116,6 +116,7 @@ import app.omkar.lockedin.nativeui.ui.theme.GeometricFocusOrb
 import app.omkar.lockedin.nativeui.ui.theme.SubjectVectorGlyph
 import app.omkar.lockedin.nativeui.ui.theme.tabular
 import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import androidx.compose.runtime.rememberCoroutineScope
 import app.omkar.lockedin.nativeui.data.FlashcardItem
 import app.omkar.lockedin.nativeui.data.MistakeErrorClass
@@ -409,7 +410,7 @@ fun AiDoubtScreen(
                     Button(
                         onClick = onOpenByokSettings,
                         shape = RoundedCornerShape(Dimens.radiusSm),
-                        colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary),
+                        colors = ButtonDefaults.buttonColors(containerColor = LocalLockedInPalette.current.primary, contentColor = TextPrimary),
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(14.dp), tint = TextPrimary) // decorative
@@ -439,7 +440,7 @@ fun AiDoubtScreen(
                             modifier = Modifier
                                 .width(196.dp)
                                 .clip(RoundedCornerShape(Dimens.radiusMd))
-                                .background(SlateSurface)
+                                .background(LocalLockedInPalette.current.surface1)
                                 .border(1.dp, IndigoBright.copy(alpha = 0.35f), RoundedCornerShape(Dimens.radiusMd))
                                 .clickable { onOpenSampleDoubt(sample) }
                                 .padding(10.dp),
@@ -499,7 +500,7 @@ fun AiDoubtScreen(
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(if (selected) IndigoDim.copy(alpha = 0.65f) else SlateSurface)
+                                .background(if (selected) IndigoDim.copy(alpha = 0.65f) else LocalLockedInPalette.current.surface1)
                                 .border(
                                     1.dp,
                                     if (selected) IndigoBright else SlateBorder,
@@ -549,7 +550,7 @@ fun AiDoubtScreen(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(Dimens.radiusSm))
-                                .background(if (selected) modeAccent.copy(alpha = 0.22f) else SlateSurface)
+                                .background(if (selected) modeAccent.copy(alpha = 0.22f) else LocalLockedInPalette.current.surface1)
                                 .border(
                                     1.dp,
                                     if (selected) modeAccent else SlateBorder,
@@ -775,7 +776,7 @@ fun AiDoubtScreen(
                         enabled = uiState.questionInput.isNotBlank() && !uiState.isLoading,
                         shape = RoundedCornerShape(Dimens.radiusSm),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = IndigoPrimary,
+                            containerColor = LocalLockedInPalette.current.primary,
                             contentColor = TextPrimary
                         )
                     ) {
@@ -1026,7 +1027,7 @@ fun AiDoubtScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(Dimens.radiusSm))
-                        .background(if (isSelected) SlateElevated else SlateSurface)
+                        .background(if (isSelected) SlateElevated else LocalLockedInPalette.current.surface1)
                         .border(
                             1.dp,
                             if (isSelected) IndigoBright.copy(alpha = 0.55f) else SlateBorder,

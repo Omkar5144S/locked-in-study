@@ -85,6 +85,7 @@ import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -134,7 +135,7 @@ fun SoundscapesSheet(
                             .clip(RoundedCornerShape(Dimens.radiusMd))
                             .background(
                                 Brush.linearGradient(
-                                    listOf(IndigoPrimary.copy(alpha = 0.28f), IndigoDim.copy(alpha = 0.5f))
+                                    listOf(LocalLockedInPalette.current.primary.copy(alpha = 0.28f), IndigoDim.copy(alpha = 0.5f))
                                 )
                             )
                             .border(1.dp, IndigoBright.copy(alpha = 0.4f), RoundedCornerShape(Dimens.radiusMd)),
@@ -172,7 +173,7 @@ fun SoundscapesSheet(
                         .size(44.dp)
                         .clip(CircleShape)
                         .background(
-                            if (state.isPlaying) EmeraldFocus else IndigoPrimary
+                            if (state.isPlaying) EmeraldFocus else LocalLockedInPalette.current.primary
                         )
                         .clickable(onClick = onTogglePlayPause),
                     contentAlignment = Alignment.Center
@@ -197,7 +198,7 @@ fun SoundscapesSheet(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(if (allSelected) IndigoPrimary else SlateElevated)
+                        .background(if (allSelected) LocalLockedInPalette.current.primary else SlateElevated)
                         .border(1.dp, if (allSelected) IndigoBright else SlateBorder, RoundedCornerShape(50))
                         .clickable { selectedCategory = null }
                         .padding(horizontal = Dimens.space3, vertical = 6.dp)
@@ -215,7 +216,7 @@ fun SoundscapesSheet(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(if (active) IndigoPrimary else SlateElevated)
+                            .background(if (active) LocalLockedInPalette.current.primary else SlateElevated)
                             .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(50))
                             .clickable { selectedCategory = cat }
                             .padding(horizontal = Dimens.space3, vertical = 6.dp)
@@ -306,9 +307,9 @@ fun SoundscapesSheet(
                         onCheckedChange = onToggleSecondaryEnabled,
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = TextPrimary,
-                            checkedTrackColor = IndigoPrimary,
+                            checkedTrackColor = LocalLockedInPalette.current.primary,
                             uncheckedThumbColor = TextSecondary,
-                            uncheckedTrackColor = SlateSurface,
+                            uncheckedTrackColor = LocalLockedInPalette.current.surface1,
                             uncheckedBorderColor = SlateBorder
                         )
                     )
@@ -328,7 +329,7 @@ fun SoundscapesSheet(
                     valueRange = 0f..1f,
                     colors = SliderDefaults.colors(
                         thumbColor = IndigoBright,
-                        activeTrackColor = IndigoPrimary,
+                        activeTrackColor = LocalLockedInPalette.current.primary,
                         inactiveTrackColor = SlateBorder
                     )
                 )
@@ -350,7 +351,7 @@ fun SoundscapesSheet(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(50))
-                                    .background(if (active) EmeraldDim.copy(alpha = 0.6f) else SlateSurface)
+                                    .background(if (active) EmeraldDim.copy(alpha = 0.6f) else LocalLockedInPalette.current.surface1)
                                     .border(1.dp, if (active) EmeraldFocus else SlateBorder, RoundedCornerShape(50))
                                     .clickable { onSelectSecondaryTrack(candidate) }
                                     .padding(horizontal = 10.dp, vertical = 5.dp)
@@ -400,7 +401,7 @@ fun SoundscapesSheet(
                         valueRange = 0f..1f,
                         colors = SliderDefaults.colors(
                             thumbColor = IndigoBright,
-                            activeTrackColor = IndigoPrimary,
+                            activeTrackColor = LocalLockedInPalette.current.primary,
                             inactiveTrackColor = EmeraldFocus.copy(alpha = 0.4f)
                         )
                     )
@@ -451,7 +452,7 @@ fun SoundscapesSheet(
                     valueRange = 0f..1f,
                     colors = SliderDefaults.colors(
                         thumbColor = IndigoBright,
-                        activeTrackColor = IndigoPrimary,
+                        activeTrackColor = LocalLockedInPalette.current.primary,
                         inactiveTrackColor = SlateBorder
                     )
                 )
@@ -517,7 +518,7 @@ fun SoundscapesSheet(
                         checkedThumbColor = TextPrimary,
                         checkedTrackColor = EmeraldFocus,
                         uncheckedThumbColor = TextSecondary,
-                        uncheckedTrackColor = SlateSurface,
+                        uncheckedTrackColor = LocalLockedInPalette.current.surface1,
                         uncheckedBorderColor = SlateBorder
                     )
                 )
@@ -618,34 +619,61 @@ fun EqualizerPulse(
     modifier: Modifier = Modifier
 ) {
     val motionScale = app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale()
-    val transition = rememberInfiniteTransition(label = "eqPulse")
-    val bar1 = if (motionScale == 0f) 0.7f else transition.animateFloat(
-        initialValue = 0.3f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(app.omkar.lockedin.nativeui.ui.theme.LockedInMotion.duration(360, motionScale), easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "bar1"
-    ).value
-    val bar2 = if (motionScale == 0f) 0.5f else transition.animateFloat(
-        initialValue = 0.9f,
-        targetValue = 0.25f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(app.omkar.lockedin.nativeui.ui.theme.LockedInMotion.duration(400, motionScale), easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "bar2"
-    ).value
-    val bar3 = if (motionScale == 0f) 0.8f else transition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 0.95f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(app.omkar.lockedin.nativeui.ui.theme.LockedInMotion.duration(320, motionScale), easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "bar3"
-    ).value
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var isResumed by androidx.compose.runtime.remember(lifecycleOwner) {
+        androidx.compose.runtime.mutableStateOf(
+            lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+        )
+    }
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            isResumed = when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> true
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE, androidx.lifecycle.Lifecycle.Event.ON_STOP -> false
+                else -> isResumed
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val animate = motionScale != 0f && isResumed
+    val bar1: Float
+    val bar2: Float
+    val bar3: Float
+    if (animate) {
+        val transition = rememberInfiniteTransition(label = "eqPulse")
+        bar1 = transition.animateFloat(
+            initialValue = 0.3f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(app.omkar.lockedin.nativeui.ui.theme.LockedInMotion.duration(360, motionScale), easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "bar1"
+        ).value
+        bar2 = transition.animateFloat(
+            initialValue = 0.9f,
+            targetValue = 0.25f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(app.omkar.lockedin.nativeui.ui.theme.LockedInMotion.duration(400, motionScale), easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "bar2"
+        ).value
+        bar3 = transition.animateFloat(
+            initialValue = 0.45f,
+            targetValue = 0.95f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(app.omkar.lockedin.nativeui.ui.theme.LockedInMotion.duration(320, motionScale), easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "bar3"
+        ).value
+    } else {
+        bar1 = 0.7f
+        bar2 = 0.5f
+        bar3 = 0.8f
+    }
 
     Row(
         modifier = modifier.height(maxHeight),

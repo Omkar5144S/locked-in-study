@@ -557,7 +557,7 @@ fun CalendarScreen(
         }
         GlassAlertDialog(
             onDismissRequest = { previewPhotoPath = null },
-            containerColor = SlateSurface,
+            containerColor = LocalLockedInPalette.current.surface1,
             title = { Text(stringResource(R.string.cal_mistake_photo), color = TextPrimary) },
             text = {
                 if (bmp != null) {
@@ -1311,7 +1311,7 @@ fun MistakeLogCard(
                             .background(IndigoDim.copy(alpha = 0.45f))
                             .border(
                                 1.dp,
-                                IndigoPrimary.copy(alpha = 0.45f),
+                                LocalLockedInPalette.current.primary.copy(alpha = 0.45f),
                                 RoundedCornerShape(Dimens.radiusSm)
                             )
                             .padding(horizontal = 10.dp, vertical = 5.dp)
@@ -1340,7 +1340,7 @@ fun MistakeLogCard(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(Dimens.radiusSm))
-                        .background(if (active) IndigoPrimary else SlateElevated)
+                        .background(if (active) LocalLockedInPalette.current.primary else SlateElevated)
                         .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                         .clickable { onSelectSubject(subject) }
                         .padding(horizontal = Dimens.space3, vertical = 6.dp)
@@ -1539,7 +1539,7 @@ private fun MistakeNoteRow(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(Dimens.radiusXs))
-                        .background(SlateSurface)
+                        .background(LocalLockedInPalette.current.surface1)
                         .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusXs))
                         .clickable(onClick = onCaptureCameraPhoto)
                         .padding(horizontal = 7.dp, vertical = Dimens.space1)
@@ -1552,7 +1552,7 @@ private fun MistakeNoteRow(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(Dimens.radiusXs))
-                        .background(SlateSurface)
+                        .background(LocalLockedInPalette.current.surface1)
                         .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusXs))
                         .clickable(onClick = onPickGalleryPhoto)
                         .padding(horizontal = 7.dp, vertical = Dimens.space1)

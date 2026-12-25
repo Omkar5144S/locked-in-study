@@ -1398,18 +1398,41 @@ private fun JoiningRoomContent(
 
 @Composable
 private fun SkeletonRoomRow() {
-    val transition = rememberInfiniteTransition(label = "room_skeleton_shimmer")
-    val shift by transition.animateFloat(
-        initialValue = -300f,
-        targetValue = 900f,
-        animationSpec = infiniteRepeatable(animation = tween(1100), repeatMode = RepeatMode.Restart),
-        label = "room_skeleton_shift"
-    )
+    val palette = LocalLockedInPalette.current
+    val motionScale = app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale()
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var isResumed by remember(lifecycleOwner) {
+        mutableStateOf(
+            lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+        )
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            isResumed = when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> true
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE, androidx.lifecycle.Lifecycle.Event.ON_STOP -> false
+                else -> isResumed
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val shift = if (motionScale != 0f && isResumed) {
+        val transition = rememberInfiniteTransition(label = "room_skeleton_shimmer")
+        transition.animateFloat(
+            initialValue = -300f,
+            targetValue = 900f,
+            animationSpec = infiniteRepeatable(animation = tween(1100), repeatMode = RepeatMode.Restart),
+            label = "room_skeleton_shift"
+        ).value
+    } else {
+        0f
+    }
     val shimmerBrush = Brush.linearGradient(
         colors = listOf(
-            SlateSurface,
-            SlateElevated.copy(alpha = 0.85f),
-            SlateSurface
+            palette.surface1,
+            palette.surface2.copy(alpha = 0.85f),
+            palette.surface1
         ),
         start = androidx.compose.ui.geometry.Offset(shift, 0f),
         end = androidx.compose.ui.geometry.Offset(shift + 300f, 0f)
@@ -1420,7 +1443,7 @@ private fun SkeletonRoomRow() {
             .height(76.dp)
             .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(shimmerBrush)
-            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
+            .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
     )
 }
 

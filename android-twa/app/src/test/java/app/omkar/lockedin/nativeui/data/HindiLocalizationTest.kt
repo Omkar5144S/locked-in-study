@@ -136,4 +136,39 @@ class HindiLocalizationTest {
         AppLanguageManager.setLanguage(prefs, AppLanguageManager.LANG_ENGLISH)
         assertEquals(AppLanguageManager.LANG_ENGLISH, AppLanguageManager.getLanguage(prefs))
     }
+
+    @Test
+    fun newIconKeyLabelsExistInEnglishAndHindi() {
+        val appRoot = findAppRoot()
+        val enStrings = parseStringKeys(File(appRoot, "src/main/res/values/strings.xml"))
+        val hiStrings = parseStringKeys(File(appRoot, "src/main/res/values-hi/strings.xml"))
+        val expectedKeys = listOf(
+            "icon_cd_palette",
+            "icon_cd_expand_less",
+            "icon_cd_expand_more",
+            "icon_cd_logout",
+            "icon_cd_copy"
+        )
+        expectedKeys.forEach { key ->
+            assertTrue("Missing EN key: $key", enStrings.containsKey(key) && enStrings[key]!!.isNotBlank())
+            assertTrue("Missing HI key: $key", hiStrings.containsKey(key) && hiStrings[key]!!.isNotBlank())
+        }
+    }
+
+    @Test
+    fun newIconKeyHindiLabelsUseDevanagariScript() {
+        val appRoot = findAppRoot()
+        val hiStrings = parseStringKeys(File(appRoot, "src/main/res/values-hi/strings.xml"))
+        val devanagari = Regex("[\u0900-\u097F]")
+        listOf(
+            "icon_cd_palette",
+            "icon_cd_expand_less",
+            "icon_cd_expand_more",
+            "icon_cd_logout",
+            "icon_cd_copy"
+        ).forEach { key ->
+            val value = hiStrings[key].orEmpty()
+            assertTrue("Expected Devanagari Hindi text for $key, got '$value'", devanagari.containsMatchIn(value))
+        }
+    }
 }
