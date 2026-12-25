@@ -368,8 +368,8 @@ fun CalendarScreen(
                     val titleIndex = cursor.getColumnIndex(CalendarContract.Instances.TITLE)
                     val startIndex = cursor.getColumnIndex(CalendarContract.Instances.BEGIN)
                     val endIndex = cursor.getColumnIndex(CalendarContract.Instances.END)
-                    buildList {
-                        while (cursor.moveToNext() && size < 8) {
+                    val raw = buildList {
+                        while (cursor.moveToNext()) {
                             val start = cursor.getLong(startIndex)
                             add(
                                 DeviceCalendarEvent(
@@ -380,6 +380,11 @@ fun CalendarScreen(
                             )
                         }
                     }
+                    app.omkar.lockedin.nativeui.data.CalendarSyncLogic.dedupeByTitleAndStart(
+                        events = raw,
+                        titleSelector = { it.title },
+                        startSelector = { it.startMs }
+                    ).take(8)
                 }.orEmpty()
             }.getOrDefault(emptyList())
         }
@@ -420,11 +425,12 @@ fun CalendarScreen(
                         color = TextSecondary
                     )
                 }
+                val palette = LocalLockedInPalette.current
                 Button(
                     onClick = { showQuickLogDialog = true },
                     shape = RoundedCornerShape(Dimens.radiusSm),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary, contentColor = palette.textPrimary)
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp)) // decorative
                     Spacer(modifier = Modifier.width(4.dp))
@@ -449,11 +455,12 @@ fun CalendarScreen(
         }
 
         item(contentType = "calendar_export") {
+            val palette = LocalLockedInPalette.current
             Button(
                 onClick = { showCalendarExportDialog = true },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(Dimens.radiusSm),
-                colors = ButtonDefaults.buttonColors(containerColor = SlateElevated, contentColor = IndigoBright)
+                colors = ButtonDefaults.buttonColors(containerColor = palette.surface2, contentColor = palette.primary)
             ) {
                 Icon(Icons.Rounded.Schedule, contentDescription = null, modifier = Modifier.size(17.dp)) // decorative
                 Spacer(modifier = Modifier.width(7.dp))
@@ -659,9 +666,10 @@ private fun DeviceCalendarEventsCard(
     events: List<DeviceCalendarEvent>,
     onRequestPermission: () -> Unit
 ) {
+    val palette = LocalLockedInPalette.current
     Column(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Dimens.radiusMd))
-            .background(SlateSurface).border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd)).padding(14.dp),
+            .background(palette.surface).border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(Dimens.space2)
     ) {
         Text(stringResource(R.string.cal_device_optional), style = MaterialTheme.typography.titleSmall, color = TextPrimary, fontWeight = FontWeight.Bold)
@@ -701,6 +709,7 @@ private fun StreakStatsRow(
     total12WeekMinutes: Int,
     activeDays: Int
 ) {
+    val palette = LocalLockedInPalette.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
@@ -709,26 +718,26 @@ private fun StreakStatsRow(
             modifier = Modifier.weight(1f),
             label = "Streak",
             value = "${currentStreak}d",
-            accent = AmberStreak,
+            accent = palette.secondary,
             showFlame = currentStreak > 0
         )
         StatTile(
             modifier = Modifier.weight(1f),
             label = "Best",
             value = "${longestStreak}d",
-            accent = IndigoBright
+            accent = palette.primary
         )
         StatTile(
             modifier = Modifier.weight(1f),
             label = "12W Focus",
             value = formatCompactDuration(total12WeekMinutes),
-            accent = EmeraldFocus
+            accent = palette.primary
         )
         StatTile(
             modifier = Modifier.weight(1f),
             label = "Active",
             value = "${activeDays}d",
-            accent = TextPrimary
+            accent = palette.textSecondary
         )
     }
 }
@@ -741,11 +750,12 @@ private fun StatTile(
     modifier: Modifier = Modifier,
     showFlame: Boolean = false
 ) {
+    val palette = LocalLockedInPalette.current
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(Dimens.radiusMd))
-            .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
-            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
+            .background(palette.surface)
+            .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
             .padding(horizontal = 10.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -754,7 +764,7 @@ private fun StatTile(
                 Icon(
                     imageVector = Icons.Rounded.LocalFireDepartment,
                     contentDescription = null, // decorative
-                    tint = AmberStreak,
+                    tint = palette.secondary,
                     modifier = Modifier.size(15.dp)
                 )
                 Spacer(modifier = Modifier.width(2.dp))
@@ -770,7 +780,7 @@ private fun StatTile(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = TextSecondary
+            color = palette.textSecondary
         )
     }
 }
@@ -780,12 +790,13 @@ private fun ViewModeToggle(
     selectedMode: CalendarViewMode,
     onSelectMode: (CalendarViewMode) -> Unit
 ) {
+    val palette = LocalLockedInPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radiusSm))
-            .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
-            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusSm))
+            .background(palette.surface)
+            .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
             .padding(Dimens.space1),
         horizontalArrangement = Arrangement.spacedBy(Dimens.space1)
     ) {
@@ -796,7 +807,7 @@ private fun ViewModeToggle(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(Dimens.radiusSm))
-                    .background(if (selected) IndigoPrimary else Color.Transparent)
+                    .background(if (selected) palette.primary else Color.Transparent)
                     .clickable { onSelectMode(mode) }
                     .padding(vertical = Dimens.space2),
                 contentAlignment = Alignment.Center
@@ -804,7 +815,7 @@ private fun ViewModeToggle(
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelLarge,
-                    color = if (selected) TextPrimary else TextSecondary,
+                    color = if (selected) palette.textPrimary else palette.textSecondary,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                 )
             }
@@ -818,6 +829,7 @@ private fun TwelveWeekHeatmapCard(
     selectedDateKey: String,
     onSelectDate: (String) -> Unit
 ) {
+    val palette = LocalLockedInPalette.current
     val weeks = remember { build12WeekColumns() }
     val dayLabels = listOf("M", "T", "W", "T", "F", "S", "S")
     val today = remember { StudyHistoryStore.todayKey() }
@@ -826,8 +838,8 @@ private fun TwelveWeekHeatmapCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radiusLg))
-            .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
-            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
+            .background(palette.surface)
+            .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusLg))
             .padding(Dimens.space4)
     ) {
         Row(
@@ -885,13 +897,13 @@ private fun TwelveWeekHeatmapCard(
                                 modifier = Modifier
                                     .size(20.dp)
                                     .clip(RoundedCornerShape(4.dp))
-                                    .background(heatmapColorForMinutes(mins))
+                                    .background(heatmapColorForMinutes(mins, palette))
                                     .border(
                                         width = if (isSelected) 1.8.dp else if (isToday) 1.dp else 0.5.dp,
                                         color = when {
-                                            isSelected -> TextPrimary
-                                            isToday -> IndigoBright
-                                            else -> SlateBorder
+                                            isSelected -> palette.textPrimary
+                                            isToday -> palette.primary
+                                            else -> palette.border
                                         },
                                         shape = RoundedCornerShape(4.dp)
                                     )
@@ -917,8 +929,8 @@ private fun TwelveWeekHeatmapCard(
                     modifier = Modifier
                         .size(12.dp)
                         .clip(RoundedCornerShape(4.dp))
-                        .background(heatmapColorForMinutes(sampleMins))
-                        .border(0.5.dp, SlateBorder, RoundedCornerShape(4.dp))
+                        .background(heatmapColorForMinutes(sampleMins, palette))
+                        .border(0.5.dp, palette.border, RoundedCornerShape(4.dp))
                 )
                 Spacer(modifier = Modifier.width(4.dp))
             }
@@ -948,12 +960,13 @@ private fun MonthlyCalendarCard(
     val today = remember { StudyHistoryStore.todayKey() }
     val headers = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
+    val palette = LocalLockedInPalette.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radiusLg))
-            .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
-            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
+            .background(palette.surface)
+            .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusLg))
             .padding(14.dp)
     ) {
         Row(
@@ -1009,13 +1022,13 @@ private fun MonthlyCalendarCard(
                                 .weight(1f)
                                 .aspectRatio(1f)
                                 .clip(RoundedCornerShape(Dimens.radiusSm))
-                                .background(heatmapColorForMinutes(mins))
+                                .background(heatmapColorForMinutes(mins, palette))
                                 .border(
                                     width = if (isSelected) 1.8.dp else if (isToday) 1.dp else 0.5.dp,
                                     color = when {
-                                        isSelected -> TextPrimary
-                                        isToday -> IndigoBright
-                                        else -> SlateBorder
+                                        isSelected -> palette.textPrimary
+                                        isToday -> palette.primary
+                                        else -> palette.border
                                     },
                                     shape = RoundedCornerShape(Dimens.radiusSm)
                                 )
@@ -1042,12 +1055,13 @@ private fun SelectedDayDetailCard(
     summary: DayStudySummary,
     onOpenQuickLog: () -> Unit
 ) {
+    val palette = LocalLockedInPalette.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radiusLg))
-            .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
-            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
+            .background(palette.surface)
+            .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusLg))
             .padding(Dimens.space4)
     ) {
         Row(
@@ -1059,7 +1073,7 @@ private fun SelectedDayDetailCard(
                 Text(
                     text = formatReadableDate(summary.dateKey),
                     style = MaterialTheme.typography.titleMedium,
-                    color = TextPrimary,
+                    color = palette.textPrimary,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
@@ -1080,14 +1094,14 @@ private fun SelectedDayDetailCard(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(Dimens.radiusSm))
-                            .background(IndigoDim.copy(alpha = 0.45f))
-                            .border(1.dp, IndigoPrimary.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusSm))
+                            .background(palette.primaryDim.copy(alpha = 0.45f))
+                            .border(1.dp, palette.primary.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusSm))
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
                         Text(
                             text = "$subject · ${mins}m",
                             style = MaterialTheme.typography.labelMedium,
-                            color = IndigoBright,
+                            color = palette.primaryBright,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -1102,7 +1116,7 @@ private fun SelectedDayDetailCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusSm))
-                    .background(SlateElevated)
+                    .background(palette.surface2)
                     .padding(14.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -1128,11 +1142,12 @@ private fun SelectedDayDetailCard(
 
 @Composable
 private fun SessionRow(session: StudySessionRecord) {
+    val palette = LocalLockedInPalette.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radiusSm))
-            .background(SlateElevated)
+            .background(palette.surface2)
             .padding(horizontal = Dimens.space3, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -1172,14 +1187,14 @@ private fun SessionRow(session: StudySessionRecord) {
                 Icon(
                     imageVector = Icons.Rounded.Schedule,
                     contentDescription = null, // decorative
-                    tint = IndigoBright,
+                    tint = palette.primaryBright,
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = "${session.minutes}m",
                     style = MaterialTheme.typography.titleSmall,
-                    color = IndigoBright,
+                    color = palette.primaryBright,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -1346,7 +1361,7 @@ fun MistakeLogCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusSm))
-                    .background(SlateElevated)
+                    .background(palette.surface2)
                     .padding(14.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -1750,12 +1765,17 @@ private fun QuickLogSessionDialog(
     )
 }
 
-private fun heatmapColorForMinutes(minutes: Int): Color = when {
-    minutes <= 0 -> SlateElevated
-    minutes < 25 -> IndigoDim.copy(alpha = 0.65f)
-    minutes < 60 -> IndigoPrimary.copy(alpha = 0.65f)
-    minutes < 120 -> IndigoPrimary
-    else -> IndigoBright
+private fun heatmapColorForMinutes(minutes: Int, palette: app.omkar.lockedin.nativeui.ui.theme.LockedInPalette? = null): Color {
+    val empty = palette?.surface2 ?: SlateElevated
+    val p = palette?.primary ?: IndigoPrimary
+    val pBright = palette?.primaryBright ?: IndigoBright
+    return when {
+        minutes <= 0 -> empty
+        minutes < 25 -> p.copy(alpha = 0.28f)
+        minutes < 60 -> p.copy(alpha = 0.52f)
+        minutes < 120 -> p.copy(alpha = 0.80f)
+        else -> pBright
+    }
 }
 
 private fun build12WeekColumns(): List<List<String?>> {
@@ -1847,12 +1867,13 @@ private fun Timeline24HourCard(
     var inspectedBucket by remember(dateKey) { mutableStateOf<TimelineBucket?>(null) }
     val breakBucketsCount = remember(buckets) { buckets.count { it.kind == TimelineBucketKind.POWER_BREAK } }
 
+    val palette = LocalLockedInPalette.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radiusLg))
-            .background(SlateSurface)
-            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusLg))
+            .background(palette.surface)
+            .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusLg))
             .padding(Dimens.space4),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -1919,8 +1940,8 @@ private fun Timeline24HourCard(
                         val bucket = buckets.getOrNull(startSlot + offset)
                         val bgColor = when (bucket?.kind) {
                             TimelineBucketKind.STUDY -> Color(StudyHistoryStore.subjectVisualToken(bucket.subject).colorHex)
-                            TimelineBucketKind.POWER_BREAK -> LockedInColors.Teal500.copy(alpha = 0.72f)
-                            else -> SlateElevated
+                            TimelineBucketKind.POWER_BREAK -> palette.secondary.copy(alpha = 0.72f)
+                            else -> palette.surface2
                         }
                         val isSelected = inspectedBucket?.slotIndex == bucket?.slotIndex && bucket != null
                         Box(
