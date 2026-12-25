@@ -225,7 +225,7 @@ fun ConstellationScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Rounded.Star, contentDescription = null, tint = IndigoBright) // decorative
+                    Icon(Icons.Rounded.Star, contentDescription = null, tint = palette.secondary) // decorative
                     Column {
                         Text(
                             text = "Constellation Knowledge Map",
@@ -251,14 +251,22 @@ fun ConstellationScreen(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                val chipColors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = palette.primary,
+                    selectedLabelColor = palette.textPrimary,
+                    containerColor = palette.surface2,
+                    labelColor = palette.textSecondary
+                )
                 FilterChip(
                     selected = !listViewMode,
                     onClick = { listViewMode = false },
+                    colors = chipColors,
                     label = { Text("Stars", style = MaterialTheme.typography.labelSmall) }
                 )
                 FilterChip(
                     selected = listViewMode,
                     onClick = { listViewMode = true },
+                    colors = chipColors,
                     label = { Text("List view", style = MaterialTheme.typography.labelSmall) }
                 )
                 FilterChip(
@@ -268,11 +276,13 @@ fun ConstellationScreen(
                         showAllClasses = next
                         app.omkar.lockedin.nativeui.data.ClassLevelFilter.setShowAllClasses(context, next)
                     },
+                    colors = chipColors,
                     label = { Text("All classes", style = MaterialTheme.typography.labelSmall) }
                 )
                 FilterChip(
                     selected = selectedSubjectFilter == "All",
                     onClick = { selectedSubjectFilter = "All" },
+                    colors = chipColors,
                     label = { Text("All", style = MaterialTheme.typography.labelSmall) }
                 )
                 graph.subjects.forEach { subj ->
@@ -407,7 +417,7 @@ fun ConstellationScreen(
                     drawRect(brush = Brush.verticalGradient(listOf(bgTop, bgBottom)))
 
                     // Precomputed starfield with subtle drift (static when reduced motion)
-                    val starColor = if (palette.isLight) palette.textMuted.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.14f)
+                    val starColor = if (palette.isLight) palette.textMuted.copy(alpha = 0.28f) else palette.textSecondary.copy(alpha = 0.36f)
                     for (i in starfieldSeeds.indices) {
                         val (fx, fy, radius) = starfieldSeeds[i]
                         val sx = fx * size.width + (if (i % 2 == 0) driftOffset else -driftOffset)

@@ -1550,6 +1550,7 @@ private fun RoomsLobbyContent(
                             tint = TextSecondary
                         )
                     }
+                    val palette = LocalLockedInPalette.current
                     Button(
                         onClick = { showCreateDialog = true },
                         enabled = !uiState.isEnteringRoom,
@@ -1557,8 +1558,8 @@ private fun RoomsLobbyContent(
                         shape = RoundedCornerShape(Dimens.radiusSm),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = IndigoPrimary,
-                            contentColor = TextPrimary
+                            containerColor = palette.primary,
+                            contentColor = palette.textPrimary
                         )
                     ) {
                         if (uiState.isEnteringRoom) {
@@ -1817,20 +1818,21 @@ private fun RoomsLobbyContent(
 
         // Join by Code Card
         item {
+            val palette = LocalLockedInPalette.current
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .tactilePressResistance()
                     .clip(RoundedCornerShape(Dimens.radiusMd))
-                    .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.Neutral950)))
-                    .border(1.dp, AmberStreak.copy(alpha = 0.26f), RoundedCornerShape(Dimens.radiusMd))
+                    .background(palette.surface)
+                    .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
                     text = stringResource(R.string.rooms_join_by_code),
                     style = MaterialTheme.typography.titleMedium,
-                    color = TextPrimary,
+                    color = palette.textPrimary,
                     fontWeight = FontWeight.SemiBold
                 )
                 Row(
@@ -1853,8 +1855,8 @@ private fun RoomsLobbyContent(
                         shape = RoundedCornerShape(Dimens.radiusSm),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = IndigoPrimary,
-                            contentColor = TextPrimary
+                            containerColor = palette.primary,
+                            contentColor = palette.textPrimary
                         )
                     ) {
                         if (uiState.isEnteringRoom) {
@@ -2126,13 +2128,14 @@ private fun PublicRoomRow(
     onJoin: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val palette = LocalLockedInPalette.current
     Row(
         modifier = modifier
             .fillMaxWidth()
             .tactilePressResistance()
             .clip(RoundedCornerShape(Dimens.radiusMd))
-            .background(SlateSurface)
-            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
+            .background(palette.surface)
+            .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -2146,7 +2149,7 @@ private fun PublicRoomRow(
             Text(
                 text = room.name,
                 style = MaterialTheme.typography.titleMedium,
-                color = TextPrimary,
+                color = palette.textPrimary,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -2158,14 +2161,14 @@ private fun PublicRoomRow(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(IndigoDim.copy(alpha = 0.45f))
-                        .border(1.dp, IndigoPrimary.copy(alpha = 0.5f), RoundedCornerShape(50))
+                        .background(palette.surface2)
+                        .border(1.dp, palette.border, RoundedCornerShape(50))
                         .padding(horizontal = Dimens.space2, vertical = 2.dp)
                 ) {
                     Text(
                         text = room.subject,
                         style = MaterialTheme.typography.labelSmall,
-                        color = IndigoBright,
+                        color = palette.textSecondary,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis
@@ -2194,8 +2197,8 @@ private fun PublicRoomRow(
             shape = RoundedCornerShape(Dimens.radiusSm),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = IndigoPrimary,
-                contentColor = TextPrimary
+                containerColor = palette.primary,
+                contentColor = palette.textPrimary
             )
         ) {
             if (isEntering) {
@@ -2381,15 +2384,15 @@ private fun CreateRoomDialog(
 
 @Composable
 internal fun roomFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = TextPrimary,
-    unfocusedTextColor = TextPrimary,
-    focusedBorderColor = IndigoBright,
-    unfocusedBorderColor = SlateBorder,
-    focusedLabelColor = IndigoBright,
-    unfocusedLabelColor = TextSecondary,
-    cursorColor = IndigoBright,
-    focusedContainerColor = ObsidianBg.copy(alpha = 0.5f),
-    unfocusedContainerColor = ObsidianBg.copy(alpha = 0.35f)
+    focusedTextColor = LocalLockedInPalette.current.textPrimary,
+    unfocusedTextColor = LocalLockedInPalette.current.textPrimary,
+    focusedBorderColor = LocalLockedInPalette.current.primary,
+    unfocusedBorderColor = LocalLockedInPalette.current.border,
+    focusedLabelColor = LocalLockedInPalette.current.primary,
+    unfocusedLabelColor = LocalLockedInPalette.current.textSecondary,
+    cursorColor = LocalLockedInPalette.current.primary,
+    focusedContainerColor = LocalLockedInPalette.current.surface2,
+    unfocusedContainerColor = LocalLockedInPalette.current.surface2
 )
 
 private suspend fun exportWhiteboardPngToGallery(

@@ -191,11 +191,12 @@ fun UsageScreen(
                         color = TextSecondary
                     )
                 }
+                val palette = LocalLockedInPalette.current
                 IconButton(onClick = onRefresh) {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
                         contentDescription = "Refresh usage",
-                        tint = IndigoBright
+                        tint = palette.primary
                     )
                 }
             }
@@ -370,7 +371,8 @@ fun UsageScreen(
         } else {
             if (!uiState.showAllApps) item(contentType = "show_all_button") {
                 OutlinedButton(onClick = onToggleShowAllApps, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(Dimens.radiusSm)) {
-                    Text(stringResource(R.string.usage_show_all_apps, zeroUsageCount), color = IndigoBright)
+                    val palette = LocalLockedInPalette.current
+                    Text(stringResource(R.string.usage_show_all_apps, zeroUsageCount), color = palette.primary)
                 }
             }
             if (filteredApps.isEmpty()) {
@@ -452,8 +454,9 @@ fun UsageScreen(
 
 @Composable
 private fun FilterChipPill(label: String, selected: Boolean, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.clip(RoundedCornerShape(Dimens.radiusPill)).background(if (selected) IndigoDim else SlateSurface)) {
-        Text(label, color = if (selected) IndigoBright else TextSecondary, maxLines = 1)
+    val palette = LocalLockedInPalette.current
+    TextButton(onClick = onClick, modifier = Modifier.clip(RoundedCornerShape(Dimens.radiusPill)).background(if (selected) palette.primary else palette.surface2)) {
+        Text(label, color = if (selected) palette.textPrimary else palette.textSecondary, maxLines = 1, softWrap = false)
     }
 }
 
@@ -523,25 +526,26 @@ private fun ScreenTimeSummaryCard(
     val distFraction = (breakdown.distractingMinutes / denom).coerceIn(0f, 1f)
     val neutralFraction = (breakdown.neutralOtherMinutes / denom).coerceIn(0f, 1f)
 
+    val palette = LocalLockedInPalette.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radiusMd))
-            .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
-            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
+            .background(palette.surface)
+            .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
             .padding(Dimens.space4)
     ) {
         Text(
             text = "TODAY'S SCREEN TIME",
             style = MaterialTheme.typography.labelSmall,
-            color = TextMuted,
+            color = palette.textMuted,
             fontWeight = FontWeight.SemiBold
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = formatDuration(breakdown.totalMinutes),
             style = MaterialTheme.typography.headlineMedium.tabular(),
-            color = TextPrimary,
+            color = palette.textPrimary,
             fontWeight = FontWeight.Bold
         )
 
@@ -551,9 +555,9 @@ private fun ScreenTimeSummaryCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            BreakdownStat(label = "Productive", minutes = breakdown.productiveMinutes, color = EmeraldFocus, alignment = Alignment.Start)
-            BreakdownStat(label = "Distracting", minutes = breakdown.distractingMinutes, color = CrimsonAlert, alignment = Alignment.CenterHorizontally)
-            BreakdownStat(label = "Neutral / Other", minutes = breakdown.neutralOtherMinutes, color = IndigoBright, alignment = Alignment.End)
+            BreakdownStat(label = "Productive", minutes = breakdown.productiveMinutes, color = palette.success, alignment = Alignment.Start)
+            BreakdownStat(label = "Distracting", minutes = breakdown.distractingMinutes, color = palette.error, alignment = Alignment.CenterHorizontally)
+            BreakdownStat(label = "Neutral / Other", minutes = breakdown.neutralOtherMinutes, color = palette.textSecondary, alignment = Alignment.End)
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -563,7 +567,7 @@ private fun ScreenTimeSummaryCard(
                 .fillMaxWidth()
                 .height(8.dp)
                 .clip(RoundedCornerShape(Dimens.radiusXs))
-                .background(SlateElevated)
+                .background(palette.surface2)
         ) {
             if (breakdown.totalMinutes > 0) {
                 if (prodFraction > 0f) {
@@ -571,7 +575,7 @@ private fun ScreenTimeSummaryCard(
                         modifier = Modifier
                             .weight(prodFraction)
                             .height(8.dp)
-                            .background(EmeraldFocus)
+                            .background(palette.success)
                     )
                 }
                 if (distFraction > 0f) {
@@ -579,7 +583,7 @@ private fun ScreenTimeSummaryCard(
                         modifier = Modifier
                             .weight(distFraction)
                             .height(8.dp)
-                            .background(CrimsonAlert)
+                            .background(palette.error)
                     )
                 }
                 if (neutralFraction > 0f) {
@@ -587,7 +591,7 @@ private fun ScreenTimeSummaryCard(
                         modifier = Modifier
                             .weight(neutralFraction)
                             .height(8.dp)
-                            .background(IndigoBright.copy(alpha = 0.55f))
+                            .background(palette.textSecondary.copy(alpha = 0.6f))
                     )
                 }
             }
@@ -718,21 +722,22 @@ private fun AppUsageRowCard(
     onSetCategory: (AppProductivityCategory) -> Unit,
     onOpenCategoryPicker: () -> Unit
 ) {
+    val palette = LocalLockedInPalette.current
     val barFraction = (item.usageMs.toFloat() / maxUsageMs.toFloat()).coerceIn(0f, 1f)
     val barColor = when {
-        item.isOverLimit || item.isBlocked -> CrimsonAlert
-        item.isProductive -> EmeraldFocus
-        else -> IndigoPrimary
+        item.isOverLimit || item.isBlocked -> palette.error
+        item.isProductive -> palette.success
+        else -> palette.textSecondary
     }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radiusMd))
-            .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
+            .background(palette.surface)
             .border(
                 1.dp,
-                if (item.isBlocked) CrimsonAlert.copy(alpha = 0.55f) else SlateBorder,
+                if (item.isBlocked) palette.error.copy(alpha = 0.55f) else palette.border,
                 RoundedCornerShape(Dimens.radiusMd)
             )
             .padding(Dimens.space3)
@@ -971,16 +976,18 @@ private fun formatDuration(totalMinutes: Int): String {
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun UsageTimelineBarCard(buckets: List<TimelineBucket>, totalStudyMinutes: Int) {
     var inspected by remember { mutableStateOf<TimelineBucket?>(null) }
     val breakMins = remember(buckets) { buckets.count { it.kind == TimelineBucketKind.POWER_BREAK } * 10 }
+    val palette = LocalLockedInPalette.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radiusMd))
-            .background(SlateSurface)
-            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
+            .background(palette.surface)
+            .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(Dimens.space2)
     ) {
@@ -1008,8 +1015,8 @@ private fun UsageTimelineBarCard(buckets: List<TimelineBucket>, totalStudyMinute
             buckets.forEach { bucket ->
                 val color = when (bucket.kind) {
                     TimelineBucketKind.STUDY -> Color(StudyHistoryStore.subjectVisualToken(bucket.subject).colorHex)
-                    TimelineBucketKind.POWER_BREAK -> LockedInColors.Teal500.copy(alpha = 0.72f)
-                    TimelineBucketKind.EMPTY -> SlateElevated
+                    TimelineBucketKind.POWER_BREAK -> palette.secondary.copy(alpha = 0.72f)
+                    TimelineBucketKind.EMPTY -> palette.surface2
                 }
                 Box(
                     modifier = Modifier
@@ -1020,9 +1027,10 @@ private fun UsageTimelineBarCard(buckets: List<TimelineBucket>, totalStudyMinute
                 )
             }
         }
-        Row(
+        androidx.compose.foundation.layout.FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             listOf("Physics", "Chemistry", "Maths", "Biology", "Power Break").forEach { label ->
                 val token = StudyHistoryStore.subjectVisualToken(label)
@@ -1032,13 +1040,15 @@ private fun UsageTimelineBarCard(buckets: List<TimelineBucket>, totalStudyMinute
                 ) {
                     SubjectVectorGlyph(
                         subject = label,
-                        tint = Color(token.colorHex),
+                        tint = if (label == "Power Break") palette.secondary else Color(token.colorHex),
                         size = 11.dp
                     )
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color(token.colorHex)
+                        color = if (label == "Power Break") palette.secondary else Color(token.colorHex),
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
