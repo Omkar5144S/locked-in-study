@@ -1775,10 +1775,10 @@ private fun QuickLogSessionDialog(
     )
 }
 
-private fun heatmapColorForMinutes(minutes: Int, palette: app.omkar.lockedin.nativeui.ui.theme.LockedInPalette? = null): Color {
-    val empty = palette?.surface2 ?: SlateElevated
-    val p = palette?.primary ?: app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
-    val pBright = palette?.primaryBright ?: IndigoBright
+private fun heatmapColorForMinutes(minutes: Int, palette: app.omkar.lockedin.nativeui.ui.theme.LockedInPalette): Color {
+    val empty = palette.surface2
+    val p = palette.primary
+    val pBright = palette.primaryBright
     return when {
         minutes <= 0 -> empty
         minutes < 25 -> p.copy(alpha = 0.28f)
