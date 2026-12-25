@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.notebook
+import app.omkar.lockedin.nativeui.motion.Motion
 import app.omkar.lockedin.nativeui.ui.state.EmptyState
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
@@ -958,7 +959,7 @@ internal fun ProNotebookStudio(
             onDismissRequest = { showExportDialog = false },
             title = { Text(stringResource(R.string.nb_export_pdf)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Motion.SPACE_8)) {
                     listOf("Whole notebook", "Current page", "Page range").forEachIndexed { idx, label ->
                         val selected = exportScope == idx
                         Row(
@@ -968,7 +969,7 @@ internal fun ProNotebookStudio(
                                 .background(if (selected) IndigoDim.copy(alpha = 0.65f) else palette.surface)
                                 .border(1.dp, if (selected) IndigoBright.copy(alpha = 0.6f) else palette.border, RoundedCornerShape(Dimens.radiusSm))
                                 .clickable { exportScope = idx }
-                                .padding(horizontal = Dimens.space3, vertical = 10.dp),
+                                .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_8),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                         ) {
@@ -3032,7 +3033,7 @@ internal fun ProNotebookStudio(
                             onCommitText(suggestion.anchor.x, suggestion.anchor.y, "= ${suggestion.answer}")
                             equationSuggestion = null
                         }
-                        .padding(horizontal = Dimens.space3, vertical = 6.dp),
+                        .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_4),
                     contentAlignment = Alignment.Center
                 ) {
                     Text("= ${suggestion.answer}", color = palette.primaryBright, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
@@ -3060,7 +3061,7 @@ internal fun ProNotebookStudio(
                     onResetView = onResetZoom,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(end = 10.dp, bottom = if (isImmersiveFullscreen) 68.dp else 10.dp)
+                        .padding(end = Motion.SPACE_8, bottom = if (isImmersiveFullscreen) 68.dp else 10.dp)
                 )
             }
 
@@ -3135,7 +3136,7 @@ internal fun ProNotebookStudio(
                     .border(1.dp, SlateBorder, RoundedCornerShape(50))
                     .padding(horizontal = Dimens.space2, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
             ) {
                 val lecMin = lectureElapsedSec / 60
                 val lecSec = lectureElapsedSec % 60
@@ -3159,7 +3160,7 @@ internal fun ProNotebookStudio(
                             .clickable {
                                 annotationsDrawerCategory = if (drawerOpenForTag) null else tag
                             }
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                            .padding(horizontal = Motion.SPACE_4, vertical = 2.dp)
                     ) {
                         Text(
                             text = if (tagCount > 0) "$glyph $tag ($tagCount)" else "$glyph $tag",
@@ -3184,7 +3185,7 @@ internal fun ProNotebookStudio(
                 ) + fadeOut(),
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .padding(top = 44.dp, end = 6.dp, bottom = 6.dp)
+                    .padding(top = 44.dp, end = Motion.SPACE_4, bottom = Motion.SPACE_4)
             ) {
                 val activeCat = annotationsDrawerCategory ?: "Formula"
                 val activeGlyph = when (activeCat) {
@@ -3207,7 +3208,7 @@ internal fun ProNotebookStudio(
                         .clip(RoundedCornerShape(Dimens.radiusMd))
                         .background(palette.surface.copy(alpha = 0.97f))
                         .border(1.2.dp, IndigoBright.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusMd))
-                        .padding(10.dp),
+                        .padding(Motion.SPACE_8),
                     verticalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
                     Row(
@@ -3240,7 +3241,7 @@ internal fun ProNotebookStudio(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                     ) {
                         Box(
                             modifier = Modifier
@@ -3255,7 +3256,7 @@ internal fun ProNotebookStudio(
                                     pendingTextNorm = NormalizedPoint(0.10f, (0.18f + (wbState.personalStrokes.count { it.shape == "text" } % 6) * 0.11f).coerceAtMost(0.86f))
                                     showTextDialog = true
                                 }
-                                .padding(vertical = 7.dp),
+                                .padding(vertical = Motion.SPACE_8),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(stringResource(R.string.nb_add_category, activeCat), style = MaterialTheme.typography.labelSmall, color = IndigoBright, fontWeight = FontWeight.Bold)
@@ -3270,7 +3271,7 @@ internal fun ProNotebookStudio(
                                         val deckBuilt = RevisionDeckStore.createFlashcardsFromNotebookElements(context, uiState.selectedFolder, taggedItems)
                                         onLaunchFlashcards(deckBuilt)
                                     }
-                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                    .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_8),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(stringResource(R.string.nb_flashcards), style = MaterialTheme.typography.labelSmall, color = AmberStreak, fontWeight = FontWeight.Bold)
@@ -3292,7 +3293,7 @@ internal fun ProNotebookStudio(
                     } else {
                         LazyColumn(
                             modifier = Modifier.fillMaxWidth().weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                         ) {
                             items(taggedItems, key = { it.id }) { item ->
                                 Column(
@@ -3364,7 +3365,7 @@ internal fun ProNotebookStudio(
                             .background(palette.surface.copy(alpha = 0.94f))
                             .border(1.dp, EmeraldFocus.copy(alpha = 0.7f), RoundedCornerShape(50))
                             .clickable { attachedVm?.recognizeDppImageOcr(photo.imageUri) }
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                     ) {
                         Text(
                             text = "OCR Extract Text",
@@ -3383,14 +3384,14 @@ internal fun ProNotebookStudio(
                 exit = fadeOut() + scaleOut(targetScale = 0.9f),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(10.dp)
+                    .padding(Motion.SPACE_8)
             ) {
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .background(palette.surface.copy(alpha = 0.96f))
                         .border(1.2.dp, palette.primaryBright.copy(alpha = 0.75f), RoundedCornerShape(50))
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                        .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
@@ -3434,14 +3435,14 @@ internal fun ProNotebookStudio(
                 exit = fadeOut() + scaleOut(targetScale = 0.9f),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 10.dp)
+                    .padding(top = Motion.SPACE_8)
             ) {
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .background(LockedInColors.TranslucentBlue9006)
                         .border(1.dp, palette.primaryBright.copy(alpha = 0.65f), RoundedCornerShape(50))
-                        .padding(horizontal = Dimens.space3, vertical = 5.dp)
+                        .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_4)
                 ) {
                     Text(
                         text = gestureToastText.orEmpty(),
@@ -3463,7 +3464,7 @@ internal fun ProNotebookStudio(
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                 ) {
                     if (showLassoMistakePicker) {
                         Row(
@@ -3471,9 +3472,9 @@ internal fun ProNotebookStudio(
                                 .clip(RoundedCornerShape(50))
                                 .background(palette.surface.copy(alpha = 0.96f))
                                 .border(1.dp, AmberStreak.copy(alpha = 0.7f), RoundedCornerShape(50))
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                                .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                         ) {
                             listOf(
                                 MistakeErrorClass.CONCEPT,
@@ -3509,9 +3510,9 @@ internal fun ProNotebookStudio(
                             .clip(RoundedCornerShape(50))
                             .background(palette.surface.copy(alpha = 0.94f))
                             .border(1.dp, palette.primaryBright.copy(alpha = 0.6f), RoundedCornerShape(50))
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                            .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                     ) {
                         Text(
                             text = "${lassoSelectedIds.size} sel",
@@ -3809,7 +3810,7 @@ internal fun ProNotebookStudio(
                             .decoderFactory(coil.decode.SvgDecoder.Factory())
                             .build(),
                         contentDescription = "Inserted diagram",
-                        modifier = Modifier.fillMaxSize().padding(6.dp)
+                        modifier = Modifier.fillMaxSize().padding(Motion.SPACE_4)
                     )
                     Text(
                         text = "×",
@@ -3948,7 +3949,7 @@ internal fun ProNotebookStudio(
                 .clip(RoundedCornerShape(Dimens.radiusMd))
                 .background(palette.surface)
                 .border(1.dp, palette.primaryBright.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusMd))
-                .padding(6.dp),
+                .padding(Motion.SPACE_4),
             verticalArrangement = Arrangement.spacedBy(Dimens.space1)
         ) {
             Row(
@@ -3958,7 +3959,7 @@ internal fun ProNotebookStudio(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                 ) {
                     Text(
                         text = if (zoomDockScale == 2.5f) "Zoom Box 2.5×" else "Zoom Box ${String.format(Locale.US, "%.1f×", zoomDockScale)}",
@@ -3979,7 +3980,7 @@ internal fun ProNotebookStudio(
                                 val nextH = (0.40f / nextScale).coerceIn(0.10f, 0.25f)
                                 onUpdateZoomViewfinder(zoomViewfinder.copy(width = nextW, height = nextH))
                             }
-                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                            .padding(horizontal = Motion.SPACE_8, vertical = 2.dp)
                     )
                     Icon(
                         imageVector = Icons.Rounded.ChevronLeft,
@@ -4011,7 +4012,7 @@ internal fun ProNotebookStudio(
                     )
                 }
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
@@ -4020,7 +4021,7 @@ internal fun ProNotebookStudio(
                             .background(if (zoomAutoAdvance) palette.secondaryDim else palette.elevated)
                             .border(1.dp, if (zoomAutoAdvance) palette.secondary else palette.border, RoundedCornerShape(50))
                             .clickable { onToggleZoomAutoAdvance() }
-                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                            .padding(horizontal = Motion.SPACE_8, vertical = 2.dp)
                     ) {
                         Text(
                             text = if (zoomAutoAdvance) "Auto → ON" else "Auto →",
@@ -4441,16 +4442,16 @@ internal fun ProNotebookStudio(
                     .clip(RoundedCornerShape(Dimens.radiusSm))
                     .background(palette.surface.copy(alpha = 0.92f))
                     .border(1.dp, palette.border.copy(alpha = 0.75f), RoundedCornerShape(Dimens.radiusSm))
-                    .padding(horizontal = 6.dp, vertical = 3.dp),
+                    .padding(horizontal = Motion.SPACE_4, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
             ) {
                 Row(
                     modifier = Modifier
                         .weight(1f)
                         .horizontalScroll(rememberScrollState()),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                 ) {
                     tabItems.forEach { tabDeck ->
                         val isActive = tabDeck.id == currentActive?.id
@@ -4469,7 +4470,7 @@ internal fun ProNotebookStudio(
                                 }
                                 .padding(horizontal = Dimens.space2, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                         ) {
                             Box(
                                 modifier = Modifier
@@ -4654,7 +4655,7 @@ internal fun ProNotebookStudio(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(palette.bg)
-                        .padding(horizontal = 14.dp, vertical = Dimens.space3),
+                        .padding(horizontal = Motion.SPACE_12, vertical = Dimens.space3),
                     verticalArrangement = Arrangement.spacedBy(Dimens.space3)
                 ) {
                     Row(
@@ -4684,7 +4685,7 @@ internal fun ProNotebookStudio(
                                     .background(EmeraldDim.copy(alpha = 0.55f))
                                     .border(1.dp, EmeraldFocus.copy(alpha = 0.65f), RoundedCornerShape(50))
                                     .clickable { showNewFolderDialog = true }
-                                    .padding(horizontal = Dimens.space3, vertical = 7.dp)
+                                    .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_8)
                             ) {
                                 Text(stringResource(R.string.nb_new_folder_btn), style = MaterialTheme.typography.labelSmall, color = EmeraldFocus, fontWeight = FontWeight.Bold)
                             }
@@ -4725,12 +4726,12 @@ internal fun ProNotebookStudio(
                                             }
                                             onOpenNotebookDeck(target)
                                         }
-                                        .padding(horizontal = 14.dp, vertical = Dimens.space3),
+                                        .padding(horizontal = Motion.SPACE_12, vertical = Dimens.space3),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Row(
-                                        modifier = Modifier.weight(1f).padding(end = 10.dp),
+                                        modifier = Modifier.weight(1f).padding(end = Motion.SPACE_8),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(Dimens.space3)
                                     ) {
@@ -4766,7 +4767,7 @@ internal fun ProNotebookStudio(
                                             )
                                             Row(
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                                             ) {
                                                 Text(
                                                     text = resumeDeck.folderName,
@@ -4776,7 +4777,7 @@ internal fun ProNotebookStudio(
                                                     modifier = Modifier
                                                         .clip(RoundedCornerShape(50))
                                                         .background(accent.copy(alpha = 0.14f))
-                                                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                                                        .padding(horizontal = Motion.SPACE_8, vertical = 2.dp)
                                                 )
                                                 Text(
                                                     text = if (resumeDeck.isInfiniteCanvas) {
@@ -4803,7 +4804,7 @@ internal fun ProNotebookStudio(
                                             .clip(RoundedCornerShape(50))
                                             .background(accent.copy(alpha = 0.22f))
                                             .border(1.dp, accent.copy(alpha = 0.65f), RoundedCornerShape(50))
-                                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                                            .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(Dimens.space1)
                                     ) {
@@ -4837,8 +4838,8 @@ internal fun ProNotebookStudio(
                                     .background(palette.surface)
                                     .border(1.dp, folderAccent.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusLg))
                                     .clickable { onOpenFolderInShelf(summary.name) }
-                                    .padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    .padding(Motion.SPACE_12),
+                                verticalArrangement = Arrangement.spacedBy(Motion.SPACE_8)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -4926,7 +4927,7 @@ internal fun ProNotebookStudio(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(palette.bg)
-                        .padding(horizontal = 14.dp, vertical = Dimens.space3),
+                        .padding(horizontal = Motion.SPACE_12, vertical = Dimens.space3),
                     verticalArrangement = Arrangement.spacedBy(Dimens.space3)
                 ) {
                     Row(
@@ -5044,7 +5045,7 @@ internal fun ProNotebookStudio(
                     if (!librarySelectionMode && !showTrashView) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_8)
                         ) {
                             Row(
                                 modifier = Modifier
@@ -5058,7 +5059,7 @@ internal fun ProNotebookStudio(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(Icons.Rounded.Add, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(18.dp)) // decorative
-                                Spacer(Modifier.width(6.dp))
+                                Spacer(Modifier.width(Motion.SPACE_4))
                                 Text(stringResource(R.string.nb_new_notebook_btn), style = MaterialTheme.typography.labelMedium, color = IndigoBright, fontWeight = FontWeight.Bold)
                             }
                             Row(
@@ -5076,7 +5077,7 @@ internal fun ProNotebookStudio(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, tint = AmberStreak, modifier = Modifier.size(18.dp)) // decorative
-                                Spacer(Modifier.width(6.dp))
+                                Spacer(Modifier.width(Motion.SPACE_4))
                                 Text(stringResource(R.string.nb_import_dpp_pdf), style = MaterialTheme.typography.labelMedium, color = AmberStreak, fontWeight = FontWeight.Bold)
                             }
                         }
@@ -5126,7 +5127,7 @@ internal fun ProNotebookStudio(
                                 .background(palette.surface)
                                 .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
                                 .padding(horizontal = Dimens.space3, vertical = Dimens.space2),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
@@ -5268,7 +5269,7 @@ internal fun ProNotebookStudio(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .padding(Dimens.space3),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                                         ) {
                                             // R2 Step 2: generated page-1 cover (fallback: accent icon tile).
                                             Box(
@@ -5359,7 +5360,7 @@ internal fun ProNotebookStudio(
                                                     tint = accent,
                                                     modifier = Modifier.size(18.dp)
                                                 )
-                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)) {
                                                     Box(
                                                         modifier = Modifier
                                                             .clip(CircleShape)
@@ -5481,7 +5482,7 @@ internal fun ProNotebookStudio(
                                 Modifier
                                     .fillMaxWidth()
                                     .fillMaxHeight(0.28f)
-                                    .padding(horizontal = Dimens.space2, vertical = 6.dp)
+                                    .padding(horizontal = Dimens.space2, vertical = Motion.SPACE_4)
                             )
                         }
                     }
@@ -5492,7 +5493,7 @@ internal fun ProNotebookStudio(
                             .fillMaxSize()
                             .background(palette.bg)
                             .padding(horizontal = Dimens.space2, vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                     ) {
                         Row(
                             modifier = Modifier
@@ -5507,7 +5508,7 @@ internal fun ProNotebookStudio(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                             ) {
                                 TextButton(
                                     onClick = onNavigateBackInShelf,
@@ -5527,13 +5528,13 @@ internal fun ProNotebookStudio(
                                 } else {
                                     Text(
                                         text = "Page $pageNum/$pageCount",
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                         color = palette.textPrimary,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(Dimens.radiusXs))
                                             .clickable { showPageGridDialog = true }
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                            .padding(horizontal = Motion.SPACE_4, vertical = 2.dp)
                                     )
                                     IconButton(onClick = onPrevPage, enabled = pageNum > 1, modifier = Modifier.size(26.dp)) {
                                         Icon(Icons.Rounded.ChevronLeft, contentDescription = "Prev", tint = if (pageNum > 1) palette.textPrimary else TextMuted, modifier = Modifier.size(16.dp))
@@ -5541,7 +5542,7 @@ internal fun ProNotebookStudio(
                                     IconButton(onClick = onNextPage, enabled = pageNum < pageCount, modifier = Modifier.size(26.dp)) {
                                         Icon(Icons.Rounded.ChevronRight, contentDescription = "Next", tint = if (pageNum < pageCount) palette.textPrimary else TextMuted, modifier = Modifier.size(16.dp))
                                     }
-                                    TextButton(onClick = onAddPage, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+                                    TextButton(onClick = onAddPage, contentPadding = PaddingValues(horizontal = Motion.SPACE_4, vertical = 0.dp)) {
                                         Text(stringResource(R.string.nb_add_page), style = MaterialTheme.typography.labelSmall, color = EmeraldFocus, fontWeight = FontWeight.Bold)
                                     }
                                 }
@@ -5694,7 +5695,7 @@ internal fun ProNotebookStudio(
                                     .background(palette.surface)
                                     .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
                                     .verticalScroll(rememberScrollState())
-                                    .padding(vertical = Dimens.space2, horizontal = 6.dp),
+                                    .padding(vertical = Dimens.space2, horizontal = Motion.SPACE_4),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(Dimens.space2)
                             ) {
@@ -5729,7 +5730,7 @@ internal fun ProNotebookStudio(
                                             .background(if (active) IndigoDim else SlateElevated)
                                             .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(Dimens.radiusXs))
                                             .clickable { onSelectTool(tool) }
-                                            .padding(vertical = 5.dp),
+                                            .padding(vertical = Motion.SPACE_4),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(label, style = MaterialTheme.typography.labelSmall, color = if (active) IndigoBright else palette.textPrimary, maxLines = 1)
@@ -5744,7 +5745,7 @@ internal fun ProNotebookStudio(
                                         .clickable {
                                             if (attachedVm != null) showSizeSliderPopover = !showSizeSliderPopover else onCycleThickness()
                                         }
-                                        .padding(vertical = 5.dp),
+                                        .padding(vertical = Motion.SPACE_4),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(stringResource(R.string.nb_px_value, wbState.strokeThickness.roundToInt()), style = MaterialTheme.typography.labelSmall, color = AmberStreak, fontWeight = FontWeight.Bold)
@@ -5753,7 +5754,7 @@ internal fun ProNotebookStudio(
 
                             Column(
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                             ) {
                                 canvasComposable(Modifier.weight(1f).fillMaxWidth())
                                 AnimatedVisibility(
@@ -5782,8 +5783,8 @@ internal fun ProNotebookStudio(
             modifier = Modifier
                 .fillMaxSize()
                 .background(palette.bg)
-                .padding(horizontal = 6.dp, vertical = Dimens.space1),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .padding(horizontal = Motion.SPACE_4, vertical = Dimens.space1),
+            verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
         ) {
             // Row 1: Top Navigation Bar (Back to Shelf + Page/Infinite + Undo/Redo + Rough Sheet + Zoom 2.5x + Tools ⋮)
             Row(
@@ -5792,7 +5793,7 @@ internal fun ProNotebookStudio(
                     .clip(RoundedCornerShape(Dimens.radiusSm))
                     .background(palette.surface)
                     .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
-                    .padding(horizontal = Dimens.space2, vertical = 5.dp),
+                    .padding(horizontal = Dimens.space2, vertical = Motion.SPACE_4),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -5831,7 +5832,7 @@ internal fun ProNotebookStudio(
                         ) {
                             Text(
                                 text = "P$pageNum/$pageCount",
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                 color = palette.textPrimary,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -5843,7 +5844,7 @@ internal fun ProNotebookStudio(
                                 .clip(RoundedCornerShape(50))
                                 .background(SlateElevated)
                                 .clickable(enabled = pageNum > 1, onClick = onPrevPage)
-                                .padding(horizontal = 5.dp, vertical = Dimens.space1)
+                                .padding(horizontal = Motion.SPACE_4, vertical = Dimens.space1)
                         ) {
                             Icon(Icons.Rounded.ChevronLeft, contentDescription = "Previous page", tint = if (pageNum > 1) palette.textPrimary else TextMuted, modifier = Modifier.size(15.dp))
                         }
@@ -5852,7 +5853,7 @@ internal fun ProNotebookStudio(
                                 .clip(RoundedCornerShape(50))
                                 .background(SlateElevated)
                                 .clickable(enabled = pageNum < pageCount, onClick = onNextPage)
-                                .padding(horizontal = 5.dp, vertical = Dimens.space1)
+                                .padding(horizontal = Motion.SPACE_4, vertical = Dimens.space1)
                         ) {
                             Icon(Icons.Rounded.ChevronRight, contentDescription = "Next page", tint = if (pageNum < pageCount) palette.textPrimary else TextMuted, modifier = Modifier.size(15.dp))
                         }
@@ -5862,7 +5863,7 @@ internal fun ProNotebookStudio(
                                 .background(EmeraldDim.copy(alpha = 0.45f))
                                 .border(1.dp, EmeraldFocus.copy(alpha = 0.5f), RoundedCornerShape(50))
                                 .clickable(onClick = onAddPage)
-                                .padding(horizontal = 6.dp, vertical = Dimens.space1)
+                                .padding(horizontal = Motion.SPACE_4, vertical = Dimens.space1)
                         ) {
                             Text(
                                 text = "+Pg",
@@ -5911,7 +5912,7 @@ internal fun ProNotebookStudio(
                                 .clip(RoundedCornerShape(50))
                                 .background(IndigoDim)
                                 .clickable(onClick = onResetZoom)
-                                .padding(horizontal = 6.dp, vertical = Dimens.space1)
+                                .padding(horizontal = Motion.SPACE_4, vertical = Dimens.space1)
                         ) {
                             Text("100%", style = MaterialTheme.typography.labelSmall, color = IndigoBright, maxLines = 1, softWrap = false)
                         }
@@ -5931,7 +5932,7 @@ internal fun ProNotebookStudio(
                             .background(if (zoomWindowEnabled) palette.secondaryDim else SlateElevated)
                             .border(1.dp, if (zoomWindowEnabled) palette.secondary else SlateBorder, RoundedCornerShape(50))
                             .clickable { onToggleZoomWindow() }
-                            .padding(horizontal = 7.dp, vertical = Dimens.space1)
+                            .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
                     ) {
                         Text(
                             text = if (zoomWindowEnabled) "Zoom ON" else "Zoom 2.5×",
@@ -6103,8 +6104,8 @@ internal fun ProNotebookStudio(
                     .background(palette.surface)
                     .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = Dimens.space2, vertical = 5.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(horizontal = Dimens.space2, vertical = Motion.SPACE_4),
+                horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 (paletteColors + wbState.customColorSwatches).distinct().forEach { argb ->
@@ -6139,7 +6140,7 @@ internal fun ProNotebookStudio(
                             .clickable {
                                 if (active && attachedVm != null) penStyleMenuExpanded = true else onSelectTool(WhiteboardTool.PEN)
                             }
-                            .padding(horizontal = 9.dp, vertical = Dimens.space1)
+                            .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
                     ) {
                         Text(
                             text = if (active) "${wbState.penStyle.label} ▾" else "Pen",
@@ -6182,7 +6183,7 @@ internal fun ProNotebookStudio(
                             .background(if (active) IndigoDim else SlateElevated)
                             .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(50))
                             .clickable { onSelectTool(tool) }
-                            .padding(horizontal = 9.dp, vertical = Dimens.space1)
+                            .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
                     ) {
                         Text(
                             text = label,
@@ -6201,7 +6202,7 @@ internal fun ProNotebookStudio(
                             .background(if (isShapeTool) IndigoDim else SlateElevated)
                             .border(1.dp, if (isShapeTool) IndigoBright else SlateBorder, RoundedCornerShape(50))
                             .clickable { shapesMenuExpanded = true }
-                            .padding(horizontal = 9.dp, vertical = Dimens.space1)
+                            .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
                     ) {
                         Text(
                             text = "Shapes",
@@ -6252,7 +6253,7 @@ internal fun ProNotebookStudio(
                             .clickable {
                                 if (eraserActive && attachedVm != null) eraserModeMenuExpanded = true else onSelectTool(WhiteboardTool.ERASER)
                             }
-                            .padding(horizontal = 9.dp, vertical = Dimens.space1)
+                            .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
                     ) {
                         Text(
                             text = if (eraserActive) "Eraser (${if (wbState.eraserMode == EraserMode.PARTIAL_PIXEL) "Partial" else "Whole"}) ▾" else "Eraser",
@@ -6293,7 +6294,7 @@ internal fun ProNotebookStudio(
                         .clickable {
                             if (attachedVm != null) showSizeSliderPopover = !showSizeSliderPopover else onCycleThickness()
                         }
-                        .padding(horizontal = 9.dp, vertical = Dimens.space1)
+                        .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
                 ) {
                     Text(
                         text = strokeSizeLabel,
@@ -6310,7 +6311,7 @@ internal fun ProNotebookStudio(
                         .background(SlateElevated)
                         .border(1.dp, SlateBorder, RoundedCornerShape(50))
                         .clickable { showPaperGridDialog = true }
-                        .padding(horizontal = 9.dp, vertical = Dimens.space1)
+                        .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space1)) {
                         Box(
@@ -6336,7 +6337,7 @@ internal fun ProNotebookStudio(
                         .background(if (palmGuardEnabled) palette.secondaryDim else SlateElevated)
                         .border(1.dp, if (palmGuardEnabled) palette.secondary else SlateBorder, RoundedCornerShape(50))
                         .clickable(onClick = onTogglePalmGuard)
-                        .padding(horizontal = 9.dp, vertical = Dimens.space1)
+                        .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
                 ) {
                     Text(
                         text = if (palmGuardEnabled) "Palm Guard ON" else "Palm Guard",
@@ -6374,7 +6375,7 @@ internal fun ProNotebookStudio(
                     .border(1.dp, IndigoBright.copy(alpha = 0.28f), RoundedCornerShape(Dimens.radiusSm))
                     .animateContentSize(animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow))
                     .clickable { formulaStripExpanded = !formulaStripExpanded }
-                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                    .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -6384,7 +6385,7 @@ internal fun ProNotebookStudio(
                     Row(
                         modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                     ) {
                         Icon(Icons.Rounded.PushPin, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(13.dp)) // decorative
                         Text(
@@ -6405,7 +6406,7 @@ internal fun ProNotebookStudio(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .clickable { showEditPinnedFormulaDialog = true }
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                .padding(horizontal = Motion.SPACE_4, vertical = 2.dp)
                         )
                         Icon(
                             if (formulaStripExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
@@ -6454,12 +6455,12 @@ internal fun ProNotebookStudio(
                         modifier = Modifier
                             .fillMaxWidth(0.78f)
                             .fillMaxHeight()
-                            .padding(6.dp)
+                            .padding(Motion.SPACE_4)
                             .clip(RoundedCornerShape(Dimens.radiusMd))
                             .background(palette.surface.copy(alpha = 0.96f))
                             .border(1.5.dp, AmberStreak.copy(alpha = 0.65f), RoundedCornerShape(Dimens.radiusMd))
                             .padding(Dimens.space2),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -6472,7 +6473,7 @@ internal fun ProNotebookStudio(
                                 color = AmberStreak,
                                 fontWeight = FontWeight.Bold
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = "Clear",
                                     style = MaterialTheme.typography.labelSmall,
@@ -6484,7 +6485,7 @@ internal fun ProNotebookStudio(
                                             roughSheetStrokes.clear()
                                             roughSheetActivePts.clear()
                                         }
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        .padding(horizontal = Motion.SPACE_4, vertical = 2.dp)
                                 )
                                 IconButton(onClick = { showRoughSheetDrawer = false }, modifier = Modifier.size(24.dp)) {
                                     Icon(Icons.Rounded.Close, contentDescription = "Close Rough Sheet", tint = palette.textSecondary, modifier = Modifier.size(15.dp))
@@ -6599,7 +6600,7 @@ internal fun ProNotebookStudio(
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(Motion.SPACE_8)
                 ) {
                     OutlinedTextField(
                         value = nbTitle,
@@ -6624,7 +6625,7 @@ internal fun ProNotebookStudio(
                     }
                     Text(stringResource(R.string.nb_canvas_format), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     @OptIn(ExperimentalLayoutApi::class)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4), verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)) {
                         NotebookCanvasFormat.entries.forEach { fmt ->
                             val active = nbFormat == fmt
                             Box(
@@ -6633,7 +6634,7 @@ internal fun ProNotebookStudio(
                                     .background(if (active) IndigoDim else SlateElevated)
                                     .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(Dimens.radiusXs))
                                     .clickable { nbFormat = fmt }
-                                    .padding(horizontal = Dimens.space2, vertical = 5.dp)
+                                    .padding(horizontal = Dimens.space2, vertical = Motion.SPACE_4)
                             ) {
                                 Text(fmt.label, style = MaterialTheme.typography.labelSmall, color = if (active) IndigoBright else palette.textPrimary)
                             }
@@ -6641,7 +6642,7 @@ internal fun ProNotebookStudio(
                     }
                     Text(stringResource(R.string.nb_paper_template), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     @OptIn(ExperimentalLayoutApi::class)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4), verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)) {
                         WhiteboardGridMode.entries.forEach { gm ->
                             val active = nbGrid == gm
                             Box(
@@ -6650,7 +6651,7 @@ internal fun ProNotebookStudio(
                                     .background(if (active) EmeraldDim else SlateElevated)
                                     .border(1.dp, if (active) EmeraldFocus else SlateBorder, RoundedCornerShape(Dimens.radiusXs))
                                     .clickable { nbGrid = gm }
-                                    .padding(horizontal = Dimens.space2, vertical = 5.dp)
+                                    .padding(horizontal = Dimens.space2, vertical = Motion.SPACE_4)
                             ) {
                                 Text(gm.label, style = MaterialTheme.typography.labelSmall, color = if (active) EmeraldFocus else palette.textPrimary)
                             }
@@ -6703,7 +6704,7 @@ internal fun ProNotebookStudio(
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(Motion.SPACE_8)
                 ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.space1)) {
                         listOf("Paper", "Pen", "Export").forEach { section ->
@@ -6757,7 +6758,7 @@ internal fun ProNotebookStudio(
                     }
                     Text(stringResource(R.string.nb_stylus_primary), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     @OptIn(ExperimentalLayoutApi::class)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4), verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)) {
                         listOf("Eraser", "Lasso", "Laser", "Pen ↔ Eraser", "Undo").forEach { opt ->
                             val active = prefBarrelPrimary == opt
                             Box(
@@ -6765,7 +6766,7 @@ internal fun ProNotebookStudio(
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
                                     .background(if (active) IndigoDim else SlateElevated)
                                     .clickable { prefBarrelPrimary = opt }
-                                    .padding(horizontal = 9.dp, vertical = 5.dp)
+                                    .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                             ) {
                                 Text(opt, style = MaterialTheme.typography.labelSmall, color = if (active) IndigoBright else palette.textPrimary)
                             }
@@ -6773,7 +6774,7 @@ internal fun ProNotebookStudio(
                     }
                     Text(stringResource(R.string.nb_stylus_hold), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     @OptIn(ExperimentalLayoutApi::class)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4), verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)) {
                         listOf("Lasso", "Eraser", "Laser", "Snap Shape", "None").forEach { opt ->
                             val active = prefBarrelHold == opt
                             Box(
@@ -6781,7 +6782,7 @@ internal fun ProNotebookStudio(
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
                                     .background(if (active) IndigoDim else SlateElevated)
                                     .clickable { prefBarrelHold = opt }
-                                    .padding(horizontal = 9.dp, vertical = 5.dp)
+                                    .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                             ) {
                                 Text(opt, style = MaterialTheme.typography.labelSmall, color = if (active) IndigoBright else palette.textPrimary)
                             }
@@ -6789,7 +6790,7 @@ internal fun ProNotebookStudio(
                     }
                     Text(stringResource(R.string.nb_stylus_secondary), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     @OptIn(ExperimentalLayoutApi::class)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4), verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)) {
                         listOf("Pen ↔ Eraser", "Undo", "Redo", "Eraser", "Lasso").forEach { opt ->
                             val active = prefBarrelSecondary == opt
                             Box(
@@ -6797,7 +6798,7 @@ internal fun ProNotebookStudio(
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
                                     .background(if (active) IndigoDim else SlateElevated)
                                     .clickable { prefBarrelSecondary = opt }
-                                    .padding(horizontal = 9.dp, vertical = 5.dp)
+                                    .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                             ) {
                                 Text(opt, style = MaterialTheme.typography.labelSmall, color = if (active) IndigoBright else palette.textPrimary)
                             }
@@ -6805,7 +6806,7 @@ internal fun ProNotebookStudio(
                     }
                     Text(stringResource(R.string.nb_stylus_double_tap), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     @OptIn(ExperimentalLayoutApi::class)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4), verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)) {
                         listOf("Pen ↔ Eraser", "Undo", "Redo", "Eraser", "Lasso").forEach { opt ->
                             val active = prefBarrelDoubleTap == opt
                             Box(
@@ -6813,7 +6814,7 @@ internal fun ProNotebookStudio(
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
                                     .background(if (active) IndigoDim else SlateElevated)
                                     .clickable { prefBarrelDoubleTap = opt }
-                                    .padding(horizontal = 9.dp, vertical = 5.dp)
+                                    .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                             ) {
                                 Text(opt, style = MaterialTheme.typography.labelSmall, color = if (active) IndigoBright else palette.textPrimary)
                             }
@@ -6821,7 +6822,7 @@ internal fun ProNotebookStudio(
                     }
                     Text(stringResource(R.string.nb_stylus_extra), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     @OptIn(ExperimentalLayoutApi::class)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4), verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)) {
                         listOf("Undo", "Redo", "Zoom Window", "Ink → Text", "Pen ↔ Eraser").forEach { opt ->
                             val active = prefBarrelExtra == opt
                             Box(
@@ -6829,7 +6830,7 @@ internal fun ProNotebookStudio(
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
                                     .background(if (active) IndigoDim else SlateElevated)
                                     .clickable { prefBarrelExtra = opt }
-                                    .padding(horizontal = 9.dp, vertical = 5.dp)
+                                    .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                             ) {
                                 Text(opt, style = MaterialTheme.typography.labelSmall, color = if (active) IndigoBright else palette.textPrimary)
                             }
@@ -6841,7 +6842,7 @@ internal fun ProNotebookStudio(
                     if (settingsSection == "Paper") {
                     Text(stringResource(R.string.nb_curated_templates), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     @OptIn(ExperimentalLayoutApi::class)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4), verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)) {
                         listOf(
                             Triple("Dot Dark", WhiteboardGridMode.DOTS, 0xFF0B0E17L),
                             Triple("Cornell Ivory", WhiteboardGridMode.CORNELL, 0xFFFDF8ECL),
@@ -6858,7 +6859,7 @@ internal fun ProNotebookStudio(
                                         prefGrid = tmplGrid
                                         prefPaperBg = tmplColor
                                     }
-                                    .padding(horizontal = Dimens.space2, vertical = 5.dp)
+                                    .padding(horizontal = Dimens.space2, vertical = Motion.SPACE_4)
                             ) {
                                 Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (active) IndigoBright else palette.textPrimary)
                             }
@@ -6866,7 +6867,7 @@ internal fun ProNotebookStudio(
                     }
                     Text(stringResource(R.string.nb_default_grid_mode), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     @OptIn(ExperimentalLayoutApi::class)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4), verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)) {
                         WhiteboardGridMode.entries.forEach { gm ->
                             val active = prefGrid == gm
                             Box(
@@ -6874,7 +6875,7 @@ internal fun ProNotebookStudio(
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
                                     .background(if (active) EmeraldDim else SlateElevated)
                                     .clickable { prefGrid = gm }
-                                    .padding(horizontal = Dimens.space2, vertical = 5.dp)
+                                    .padding(horizontal = Dimens.space2, vertical = Motion.SPACE_4)
                             ) {
                                 Text(gm.label, style = MaterialTheme.typography.labelSmall, color = if (active) EmeraldFocus else palette.textPrimary)
                             }
@@ -6882,7 +6883,7 @@ internal fun ProNotebookStudio(
                     }
                     Text(stringResource(R.string.nb_default_paper_color), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     @OptIn(ExperimentalLayoutApi::class)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4), verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)) {
                         listOf(
                             0L to "Theme",
                             0xFF0B0E17L to "Obsidian",
@@ -6896,7 +6897,7 @@ internal fun ProNotebookStudio(
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
                                     .background(if (active) IndigoDim else SlateElevated)
                                     .clickable { prefPaperBg = argb }
-                                    .padding(horizontal = Dimens.space2, vertical = 5.dp)
+                                    .padding(horizontal = Dimens.space2, vertical = Motion.SPACE_4)
                             ) {
                                 Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (active) IndigoBright else palette.textPrimary)
                             }
@@ -7061,7 +7062,7 @@ internal fun ProNotebookStudio(
                                 .clip(RoundedCornerShape(Dimens.radiusXs))
                                 .background(SlateElevated)
                                 .clickable { formulaInput = preset }
-                                .padding(horizontal = Dimens.space2, vertical = 6.dp)
+                                .padding(horizontal = Dimens.space2, vertical = Motion.SPACE_4)
                         )
                     }
                 }
@@ -7142,8 +7143,8 @@ internal fun ProNotebookStudio(
                     .clip(RoundedCornerShape(Dimens.radiusLg))
                     .background(palette.surface)
                     .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusLg))
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(Motion.SPACE_12),
+                verticalArrangement = Arrangement.spacedBy(Motion.SPACE_8)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -7165,7 +7166,7 @@ internal fun ProNotebookStudio(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     uiState.folders.forEach { folder ->
@@ -7176,7 +7177,7 @@ internal fun ProNotebookStudio(
                                 .background(if (active) IndigoDim else SlateElevated)
                                 .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(50))
                                 .clickable { onSelectFolder(folder) }
-                                .padding(horizontal = 10.dp, vertical = Dimens.space1)
+                                .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
                         ) {
                             Text(
                                 text = folder,
@@ -7195,7 +7196,7 @@ internal fun ProNotebookStudio(
                                 showPageGridDialog = false
                                 showNewFolderDialog = true
                             }
-                            .padding(horizontal = 10.dp, vertical = Dimens.space1)
+                            .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
                     ) {
                         Text(stringResource(R.string.nb_plus_folder), style = MaterialTheme.typography.labelSmall, color = EmeraldFocus, fontWeight = FontWeight.Bold)
                     }
@@ -7203,8 +7204,8 @@ internal fun ProNotebookStudio(
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(if (isLandscape) 3 else 2),
                     modifier = Modifier.fillMaxWidth().weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_8),
+                    verticalArrangement = Arrangement.spacedBy(Motion.SPACE_8)
                 ) {
                     gridItemsIndexed(deck.pages, key = { _, p -> p.pageId }) { idx, page ->
                         val isCurrent = idx == deck.safePageIndex
@@ -7222,7 +7223,7 @@ internal fun ProNotebookStudio(
                                     showPageGridDialog = false
                                 }
                                 .padding(Dimens.space2),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                         ) {
                             Box(
                                 modifier = Modifier
@@ -7310,7 +7311,7 @@ internal fun ProNotebookStudio(
                                         .padding(Dimens.space1)
                                         .clip(RoundedCornerShape(Dimens.radiusXs))
                                         .background(palette.surface.copy(alpha = 0.88f))
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        .padding(horizontal = Motion.SPACE_4, vertical = 2.dp)
                                 )
                             }
                             Row(
@@ -7326,7 +7327,7 @@ internal fun ProNotebookStudio(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(Dimens.radiusXs))
                                         .clickable { onDuplicatePage(idx) }
-                                        .padding(horizontal = 5.dp, vertical = 3.dp)
+                                        .padding(horizontal = Motion.SPACE_4, vertical = 3.dp)
                                 )
                                 Text(
                                     text = "+After",
@@ -7336,7 +7337,7 @@ internal fun ProNotebookStudio(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(Dimens.radiusXs))
                                         .clickable { onInsertPageAfter(idx) }
-                                        .padding(horizontal = 5.dp, vertical = 3.dp)
+                                        .padding(horizontal = Motion.SPACE_4, vertical = 3.dp)
                                 )
                                 Text(
                                     text = "Del",
@@ -7346,7 +7347,7 @@ internal fun ProNotebookStudio(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(Dimens.radiusXs))
                                         .clickable(enabled = deck.pages.size > 1) { onDeletePage(idx) }
-                                        .padding(horizontal = 5.dp, vertical = 3.dp)
+                                        .padding(horizontal = Motion.SPACE_4, vertical = 3.dp)
                                 )
                             }
                         }
@@ -7463,7 +7464,7 @@ internal fun ProNotebookStudio(
             onDismissRequest = { pendingPdfUri = null },
             title = { Text(stringResource(R.string.nb_import_dpp_page)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Motion.SPACE_8)) {
                     Text(
                         text = "Select page (1 – $pendingPdfPageCount) to attach onto the current dot-grid slide:",
                         style = MaterialTheme.typography.bodySmall,

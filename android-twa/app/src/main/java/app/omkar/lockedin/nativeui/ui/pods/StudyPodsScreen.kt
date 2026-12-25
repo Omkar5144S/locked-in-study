@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.pods
+import app.omkar.lockedin.nativeui.motion.Motion
 
 import android.content.Intent
 import androidx.compose.animation.core.animateFloatAsState
@@ -109,7 +110,7 @@ fun StudyPodsDialogContent(onDismiss: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(Motion.SPACE_8)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -172,7 +173,7 @@ fun StudyPodsDialogContent(onDismiss: () -> Unit) {
             Text(text = it, style = MaterialTheme.typography.bodySmall)
         }
 
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(Motion.SPACE_8)) {
             items(pods, key = { it.pod.id }) { summary ->
                 val isOwner = summary.pod.createdByUserId == userId
                 val memberProfiles = summary.members.mapNotNull { profilesByUid[it.userId] }
@@ -232,7 +233,7 @@ fun StudyPodsDialogContent(onDismiss: () -> Unit) {
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 if (tickerLines.isEmpty()) {
@@ -285,7 +286,7 @@ fun StudyPodsDialogContent(onDismiss: () -> Unit) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {

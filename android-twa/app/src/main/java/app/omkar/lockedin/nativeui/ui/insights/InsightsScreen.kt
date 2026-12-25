@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.insights
+import app.omkar.lockedin.nativeui.motion.Motion
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -238,7 +239,7 @@ private fun InsightsSegmentedControl(
         modifier = modifier
             .fillMaxWidth()
             .then(if (applyLandscapeStatusBarPadding) Modifier.statusBarsPadding() else Modifier)
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = 12.dp, vertical = Motion.SPACE_4)
             .heightIn(max = 44.dp)
             .height(44.dp)
             .clip(RoundedCornerShape(Dimens.radiusMd))
@@ -276,7 +277,7 @@ private fun InsightsSegmentedControl(
                         .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(if (selected) primaryColor else Color.Transparent)
                         .clickable { onSelectTab(seg) }
-                        .padding(horizontal = 6.dp),
+                        .padding(horizontal = Motion.SPACE_4),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {

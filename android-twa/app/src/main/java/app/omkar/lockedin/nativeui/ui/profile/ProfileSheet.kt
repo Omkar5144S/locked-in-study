@@ -260,7 +260,7 @@ fun ProfileSheet(
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                         ) {
                             Text(
                                 text = displayName.ifBlank { stringResource(R.string.profile_default_name) },
@@ -313,7 +313,7 @@ fun ProfileSheet(
                             .clip(RoundedCornerShape(50))
                             .background(palette.surface2)
                             .border(1.dp, palette.border.copy(alpha = 0.2f), RoundedCornerShape(50))
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .padding(horizontal = Motion.SPACE_8, vertical = 4.dp)
                     ) {
                         Text(
                             text = coachingBatch,
@@ -409,7 +409,7 @@ fun ProfileSheet(
                     }
                     .padding(horizontal = Motion.spaceCardPaddingDp.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_8)
             ) {
                 app.omkar.lockedin.nativeui.ui.theme.LockedInIcon(
                     icon = app.omkar.lockedin.nativeui.ui.theme.IconKey.PALETTE,
@@ -475,7 +475,7 @@ fun ProfileSheet(
                                 .background(if (selected) palette.primary else palette.surface2)
                                 .border(1.dp, if (selected) palette.primary else palette.border, RoundedCornerShape(Dimens.radiusSm))
                                 .clickable { EconomyAndPetStore.purchaseOrSelectTheme(context, themeId) }
-                                .padding(horizontal = 10.dp, vertical = 7.dp)
+                                .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_8)
                         ) {
                             Text(
                                 text = themeId.displayName,
@@ -499,7 +499,7 @@ fun ProfileSheet(
                         Haptics.select(view)
                         editExpanded = !editExpanded
                     }
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = Motion.SPACE_12, vertical = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -535,7 +535,7 @@ fun ProfileSheet(
                             .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
                             .padding(Dimens.space3),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_8)
                     ) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.space1)) {
                             Text(
@@ -549,7 +549,7 @@ fun ProfileSheet(
                                 color = palette.textSecondary
                             )
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 OutlinedTextField(
@@ -575,7 +575,7 @@ fun ProfileSheet(
             // Editable Display Name + Initials
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_8)
             ) {
                 OutlinedTextField(
                     value = displayName,
@@ -630,7 +630,7 @@ fun ProfileSheet(
                                     examTarget = stream.targetPresets.first()
                                 }
                             }
-                            .padding(horizontal = Dimens.space3, vertical = 6.dp)
+                            .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_4)
                     ) {
                         Text(
                             text = stream.displayName,
@@ -652,7 +652,7 @@ fun ProfileSheet(
                             RoundedCornerShape(50)
                         )
                         .clickable { selectedStreamId = AcademicStreamId.CUSTOM.id }
-                        .padding(horizontal = Dimens.space3, vertical = 6.dp)
+                        .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_4)
                 ) {
                     Text(
                         text = AcademicStreamId.CUSTOM.displayName,
@@ -686,7 +686,7 @@ fun ProfileSheet(
             }
 
             // Milestone V: class level selector + optional coaching/batch.
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)) {
                 Text(
                     text = stringResource(R.string.profile_class_label),
                     style = MaterialTheme.typography.labelSmall,
@@ -769,7 +769,7 @@ fun ProfileSheet(
                                 RoundedCornerShape(50)
                             )
                             .clickable { examTarget = preset }
-                            .padding(horizontal = Dimens.space3, vertical = 6.dp)
+                            .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_4)
                     ) {
                         Text(
                             text = preset,
@@ -793,9 +793,9 @@ fun ProfileSheet(
                     .background(EmeraldDim.copy(alpha = 0.25f))
                     .border(1.dp, EmeraldFocus.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusMd))
                     .clickable { showAccountBackupSheet = true }
-                    .padding(horizontal = Dimens.space3, vertical = 10.dp),
+                    .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_8),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_8)
             ) {
                 Box(
                     modifier = Modifier
@@ -863,9 +863,9 @@ fun ProfileSheet(
                             }
                             Toast.makeText(context, context.getString(R.string.profile_signed_out_toast), Toast.LENGTH_SHORT).show()
                         }
-                        .padding(horizontal = Dimens.space3, vertical = 10.dp),
+                        .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_8),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_8)
                 ) {
                 Box(
                     modifier = Modifier
@@ -905,7 +905,7 @@ fun ProfileSheet(
                 AppThemeId.NORDIC_SLATE,
                 AppThemeId.AMBER_TERMINAL
             )
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)) {
                 Text(
                     text = stringResource(R.string.profile_theme_title),
                     style = MaterialTheme.typography.labelMedium,
@@ -931,7 +931,7 @@ fun ProfileSheet(
                                 .clickable {
                                     EconomyAndPetStore.purchaseOrSelectTheme(context, themeId)
                                 }
-                                .padding(horizontal = 10.dp, vertical = 7.dp)
+                                .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_8)
                         ) {
                             Text(
                                 text = themeId.displayName,
@@ -968,7 +968,7 @@ fun ProfileSheet(
                     .background(SlateElevated)
                     .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                     .padding(Dimens.space3),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1004,7 +1004,7 @@ fun ProfileSheet(
                         color = palette.textPrimary,
                         fontWeight = FontWeight.Bold
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)) {
                         OutlinedButton(
                             onClick = {
                                 clipboard.setText(AnnotatedString(inviteCode))
@@ -1076,7 +1076,7 @@ fun ProfileSheet(
             // Action Buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_8)
             ) {
                 OutlinedButton(
                     onClick = onDismiss,

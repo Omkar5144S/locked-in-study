@@ -683,7 +683,7 @@ fun FocusHomeScreen(
                         ZenLandscapePolicy.setEnabled(context, next)
                         activity?.requestedOrientation = ZenLandscapePolicy.requestedOrientationFor(next)
                     }
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .padding(horizontal = Motion.SPACE_8, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -709,7 +709,7 @@ fun FocusHomeScreen(
             .widthIn(max = metrics.maxContentWidthDp.dp)
             .verticalScroll(rememberScrollState())
             .animateContentSize(animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow))
-            .padding(horizontal = metrics.horizontalPaddingDp.dp, vertical = 10.dp),
+            .padding(horizontal = metrics.horizontalPaddingDp.dp, vertical = Motion.SPACE_8),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
 
@@ -747,7 +747,7 @@ fun FocusHomeScreen(
                             shape = RoundedCornerShape(50)
                         )
                         .clickable(enabled = !uiState.isRunning) { onSelectMode(FocusMode.Custom) }
-                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                        .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_8)
                 ) {
                     Text(
                         text = stringResource(R.string.focus_mode_custom, uiState.customMinutes),
@@ -765,7 +765,7 @@ fun FocusHomeScreen(
                         .background(palette.primaryDim.copy(alpha = 0.45f))
                         .border(1.dp, palette.primary.copy(alpha = 0.5f), RoundedCornerShape(50))
                         .clickable(onClick = onLaunchCbtMock)
-                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                        .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_8)
                 ) {
                     Text(
                         text = stringResource(R.string.focus_cbt_pill),
@@ -879,7 +879,7 @@ fun FocusHomeScreen(
                             val prefill = LastSessionResumeLogic.prefill(resumeChip)
                             onResumeFromChip(prefill.subject, prefill.minutes)
                         }
-                        .padding(vertical = 6.dp)
+                        .padding(vertical = Motion.SPACE_4)
                 )
                 TextButton(
                     onClick = {
@@ -903,7 +903,7 @@ fun FocusHomeScreen(
                     .background(VividTokens.Dark.elevation)
                     .border(1.dp, VividTokens.Dark.elevationBorder, RoundedCornerShape(Dimens.radiusSm))
                     .clickable { showParkingReview = true }
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                    .padding(horizontal = 12.dp, vertical = Motion.SPACE_8),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -1184,7 +1184,7 @@ fun FocusHomeScreen(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                 ) {
                     GeometricFocusOrb(
                         size = 20.dp,
@@ -1229,7 +1229,7 @@ fun FocusHomeScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
@@ -1237,7 +1237,7 @@ fun FocusHomeScreen(
                             .clip(RoundedCornerShape(50))
                             .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
                             .border(1.dp, SlateBorder, RoundedCornerShape(50))
-                            .padding(horizontal = 10.dp, vertical = Dimens.space1),
+                            .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -1259,7 +1259,7 @@ fun FocusHomeScreen(
                             .background(AmberDim.copy(alpha = 0.25f))
                             .border(1.dp, AmberStreak.copy(alpha = 0.45f), RoundedCornerShape(50))
                             .clickable(onClick = onOpenLeaderboard)
-                            .padding(horizontal = 9.dp, vertical = Dimens.space1),
+                            .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -1297,7 +1297,7 @@ fun FocusHomeScreen(
                     ZenLandscapePolicy.setEnabled(context, next)
                     activity?.requestedOrientation = ZenLandscapePolicy.requestedOrientationFor(next)
                 }
-                .padding(horizontal = 12.dp, vertical = 5.dp),
+                .padding(horizontal = 12.dp, vertical = Motion.SPACE_4),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -1326,7 +1326,7 @@ fun FocusHomeScreen(
                                 }
                             }
                         }
-                        .padding(horizontal = Dimens.space3, vertical = 5.dp)
+                        .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_4)
                 ) {
                     Text(
                         text = stringResource(R.string.focus_templates_chip),
@@ -1341,7 +1341,7 @@ fun FocusHomeScreen(
                         .background(palette.primaryDim.copy(alpha = 0.55f))
                         .border(1.dp, palette.primary.copy(alpha = 0.55f), RoundedCornerShape(50))
                         .clickable(onClick = openWhatNow)
-                        .padding(horizontal = Dimens.space3, vertical = 5.dp)
+                        .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_4)
                 ) {
                     Text(
                         text = stringResource(R.string.what_now_chip),
@@ -1470,7 +1470,7 @@ fun FocusHomeScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 10.dp)
+                    .padding(top = Motion.SPACE_8)
                     .clip(RoundedCornerShape(Dimens.radiusSm))
                     .background(VividTokens.Dark.recovery.copy(alpha = 0.14f))
                     .border(1.dp, VividTokens.Dark.recovery.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusSm))
@@ -1548,13 +1548,13 @@ fun FocusHomeScreen(
         AnimatedVisibility(visible = uiState.isPhoneDownActive) {
             Row(
                 modifier = Modifier
-                    .padding(top = 10.dp)
+                    .padding(top = Motion.SPACE_8)
                     .clip(RoundedCornerShape(50))
                     .background(EmeraldDim.copy(alpha = 0.45f))
                     .border(1.dp, EmeraldFocus.copy(alpha = 0.65f), RoundedCornerShape(50))
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                    .padding(horizontal = Motion.SPACE_12, vertical = Motion.SPACE_4),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
             ) {
                 Icon(
                     imageVector = Icons.Rounded.PhonelinkLock,
@@ -1583,7 +1583,7 @@ fun FocusHomeScreen(
                         .clip(RoundedCornerShape(Dimens.radiusMd))
                         .background(EmeraldDim.copy(alpha = 0.35f))
                         .border(1.dp, EmeraldFocus.copy(alpha = 0.5f), RoundedCornerShape(Dimens.radiusMd))
-                        .padding(14.dp),
+                        .padding(Motion.SPACE_12),
                     verticalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
                     Row(
@@ -1621,7 +1621,7 @@ fun FocusHomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 10.dp),
+                        .padding(bottom = Motion.SPACE_8),
                     horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1632,7 +1632,7 @@ fun FocusHomeScreen(
                             .background(if (uiState.isLectureSession) IndigoDim.copy(alpha = 0.55f) else LocalLockedInPalette.current.surface)
                             .border(1.dp, if (uiState.isLectureSession) IndigoBright else SlateBorder, RoundedCornerShape(50))
                             .clickable { onToggleLectureSession(!uiState.isLectureSession) }
-                            .padding(horizontal = Dimens.space3, vertical = 7.dp),
+                            .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_8),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1656,12 +1656,12 @@ fun FocusHomeScreen(
                             .clip(RoundedCornerShape(50))
                             .background(EmeraldDim.copy(alpha = 0.35f))
                             .border(1.dp, EmeraldFocus.copy(alpha = 0.45f), RoundedCornerShape(50))
-                            .padding(horizontal = 5.dp, vertical = 2.dp),
+                            .padding(horizontal = Motion.SPACE_4, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(Icons.Rounded.Coffee, contentDescription = stringResource(R.string.focus_cd_power_break), tint = EmeraldFocus, modifier = Modifier.size(15.dp))
                         listOf(5, 10, 15).forEach { minutes ->
-                            TextButton(onClick = { onStartPowerBreak(minutes) }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)) {
+                            TextButton(onClick = { onStartPowerBreak(minutes) }, contentPadding = PaddingValues(horizontal = Motion.SPACE_4, vertical = 2.dp)) {
                                 Text(stringResource(R.string.settings_duration_mins, minutes), style = MaterialTheme.typography.labelSmall, color = EmeraldFocus, fontWeight = FontWeight.SemiBold)
                             }
                         }
@@ -1675,7 +1675,7 @@ fun FocusHomeScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 10.dp)
+                    .padding(bottom = Motion.SPACE_8)
                     .tactilePressResistance()
                     .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(IndigoDim.copy(alpha = 0.45f))
@@ -1684,7 +1684,7 @@ fun FocusHomeScreen(
                         haptics.confirm()
                         onLogLectureCheckpoint()
                     }
-                    .padding(horizontal = Dimens.space3, vertical = 9.dp),
+                    .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_8),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1708,7 +1708,7 @@ fun FocusHomeScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = Dimens.space3),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_8),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
@@ -1729,7 +1729,7 @@ fun FocusHomeScreen(
                             haptics.confirm()
                             onLogQuestionLap()
                         }
-                        .padding(horizontal = Dimens.space3, vertical = 9.dp),
+                        .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_8),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1760,7 +1760,7 @@ fun FocusHomeScreen(
                             mistakeNoteInput = ""
                             showMistakeDialog = true
                         }
-                        .padding(horizontal = Dimens.space3, vertical = 9.dp),
+                        .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_8),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
@@ -1821,7 +1821,7 @@ fun FocusHomeScreen(
                     color = if (uiState.strictModeEnabled) EmeraldFocus.copy(alpha = 0.55f) else SlateBorder,
                     shape = RoundedCornerShape(Dimens.radiusMd)
                 )
-                .padding(horizontal = Dimens.space4, vertical = 14.dp),
+                .padding(horizontal = Dimens.space4, vertical = Motion.SPACE_12),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -1958,11 +1958,11 @@ fun FocusHomeScreen(
                         )
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)) {
                     OutlinedButton(
                         onClick = onFeedOrCheerPet,
                         shape = RoundedCornerShape(Dimens.radiusSm),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        contentPadding = PaddingValues(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.AutoAwesome,
@@ -1975,7 +1975,7 @@ fun FocusHomeScreen(
                     OutlinedButton(
                         onClick = onOpenStore,
                         shape = RoundedCornerShape(Dimens.radiusSm),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        contentPadding = PaddingValues(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Storefront,
@@ -2013,7 +2013,7 @@ fun FocusHomeScreen(
     Box(
         modifier = Modifier
             .align(Alignment.BottomEnd)
-            .padding(end = 12.dp, bottom = 14.dp)
+            .padding(end = 12.dp, bottom = Motion.SPACE_12)
     ) {
         if (pillExpanded) {
             Column(
@@ -2021,7 +2021,7 @@ fun FocusHomeScreen(
                     .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(LocalLockedInPalette.current.surface.copy(alpha = 0.97f))
                     .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
-                    .padding(6.dp),
+                    .padding(Motion.SPACE_4),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 horizontalAlignment = Alignment.End
             ) {
@@ -2043,7 +2043,7 @@ fun FocusHomeScreen(
                                 voicePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                             }
                         }
-                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                        .padding(horizontal = 12.dp, vertical = Motion.SPACE_8)
                 ) {
                     Text(
                         text = if (isVoiceRecording) "Stop Voice" else "Voice Note (5s)",
@@ -2137,7 +2137,7 @@ fun FocusHomeScreen(
                                     }
                                 }
                             }
-                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                            .padding(horizontal = 12.dp, vertical = Motion.SPACE_8)
                     ) {
                         Text(
                             text = action.label,
@@ -2156,7 +2156,7 @@ fun FocusHomeScreen(
                 .background(palette.primary)
                 .border(1.dp, palette.primaryBright.copy(alpha = 0.65f), RoundedCornerShape(50))
                 .clickable { pillExpanded = !pillExpanded }
-                .padding(horizontal = 14.dp, vertical = 9.dp)
+                .padding(horizontal = Motion.SPACE_12, vertical = Motion.SPACE_8)
         ) {
             Text(
                 text = if (pillExpanded) stringResource(R.string.focus_c_close) else stringResource(R.string.focus_c_actions),
@@ -2204,7 +2204,7 @@ fun FocusHomeScreen(
                                     if (delta != 0) onAdjustDurationMinutes(delta)
                                     showTemplatesSheet = false
                                 }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .padding(horizontal = 12.dp, vertical = Motion.SPACE_8),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -2377,7 +2377,7 @@ fun FocusHomeScreen(
                     )
                 )
                 .clickable(enabled = false) {}
-                .padding(horizontal = 28.dp),
+                .padding(horizontal = Motion.SPACE_24),
             contentAlignment = Alignment.Center
         ) {
             Column(
@@ -2416,7 +2416,7 @@ fun FocusHomeScreen(
                 Spacer(Modifier.height(4.dp))
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(Motion.SPACE_8)
                 ) {
                     app.omkar.lockedin.nativeui.ui.theme.PremiumGradientButton(
                         text = stringResource(R.string.focus_away_resume),
@@ -2537,7 +2537,7 @@ fun FocusHomeScreen(
             containerColor = LocalLockedInPalette.current.surface,
             title = { Text(stringResource(R.string.focus_c_parked_title), color = TextPrimary, style = MaterialTheme.typography.titleMedium) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)) {
                     parkingThoughts.forEach { thought ->
                         Text("• $thought", style = MaterialTheme.typography.bodySmall, color = TextPrimary)
                     }
@@ -2831,10 +2831,10 @@ fun FocusHomeScreen(
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Motion.SPACE_8)) {
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4),
+                        verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                     ) {
                         MistakeErrorClass.entries.forEach { errClass ->
                             val selected = selectedErrorClass == errClass
@@ -2844,7 +2844,7 @@ fun FocusHomeScreen(
                                     .background(if (selected) LocalLockedInPalette.current.primary else SlateElevated)
                                     .border(1.dp, if (selected) IndigoBright else SlateBorder, RoundedCornerShape(50))
                                     .clickable { selectedErrorClass = errClass }
-                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                                    .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                             ) {
                                 Text(
                                     text = errClass.label,
@@ -2916,8 +2916,8 @@ private fun StudyAppsWhitelistCard(
             .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(LocalLockedInPalette.current.surface)
             .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
-            .padding(horizontal = Dimens.space1, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(horizontal = Dimens.space1, vertical = Motion.SPACE_12),
+        verticalArrangement = Arrangement.spacedBy(Motion.SPACE_8)
     ) {
         Row(
             modifier = Modifier
@@ -2970,7 +2970,7 @@ private fun StudyAppsWhitelistCard(
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
         ) {
             AllowlistChipToggle(
                 label = stringResource(R.string.focus_chip_youtube_lectures),
@@ -3030,7 +3030,7 @@ private fun StudyAppsWhitelistCard(
             OutlinedButton(
                 onClick = onOpenAppPicker,
                 shape = RoundedCornerShape(Dimens.radiusSm),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                contentPadding = PaddingValues(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
             ) {
                 Icon(Icons.Rounded.Apps, contentDescription = null, modifier = Modifier.size(14.dp)) // decorative
                 Spacer(modifier = Modifier.width(4.dp))
@@ -3061,7 +3061,7 @@ private fun AllowlistChipToggle(
                 shape = RoundedCornerShape(50)
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -3206,7 +3206,7 @@ private fun PermissionStepRow(
             )
             .padding(Dimens.space3),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_8)
     ) {
         Box(
             modifier = Modifier
@@ -3389,7 +3389,7 @@ private fun ContinueLearningCard(
             .background(LocalLockedInPalette.current.surface)
             .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
             .clickable(onClick = onAction)
-            .padding(horizontal = Dimens.space3, vertical = 10.dp),
+            .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_8),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Dimens.space3)
     ) {
@@ -3423,7 +3423,7 @@ private fun ContinueLearningCard(
                 containerColor = LocalLockedInPalette.current.primary,
                 contentColor = TextPrimary
             ),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+            contentPadding = PaddingValues(horizontal = Motion.SPACE_12, vertical = Motion.SPACE_4),
             modifier = Modifier.height(34.dp)
         ) {
             Text(
@@ -3583,7 +3583,7 @@ private fun WeeklyReportCard(
                 textContentColor = TextSecondary,
                 title = { Text(stringResource(R.string.weekly_report_share_dialog_title)) },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Motion.SPACE_8)) {
                         Text(
                             text = stringResource(R.string.weekly_report_share_dialog_body),
                             style = MaterialTheme.typography.bodySmall
@@ -3676,7 +3676,7 @@ private fun CrashLogBanner(
             }
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
     ) {
         Text(
             text = stringResource(R.string.focus_crash_banner),

@@ -180,7 +180,7 @@ fun OnboardingV2Screen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)) {
                     repeat(slideCount) { idx ->
                         val active = idx == currentIndex
                         Box(

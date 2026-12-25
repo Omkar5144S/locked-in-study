@@ -15,7 +15,9 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 
 /**
  * Unified motion spec for LOCKED-IN Study (v3.3.0.8.1.4).
@@ -47,6 +49,13 @@ object Motion {
     const val spaceCardGapDp: Int = 12
     const val spaceCardPaddingDp: Int = 16
     const val spaceSectionDp: Int = 24
+
+    val SPACE_4: Dp = 4.dp
+    val SPACE_8: Dp = 8.dp
+    val SPACE_12: Dp = 12.dp
+    val SPACE_16: Dp = 16.dp
+    val SPACE_24: Dp = 24.dp
+    val SPACE_32: Dp = 32.dp
 
     val fast: FiniteAnimationSpec<Float> = tween(
         durationMillis = FAST_MS,

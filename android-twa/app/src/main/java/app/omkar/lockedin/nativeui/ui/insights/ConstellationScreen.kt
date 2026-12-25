@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.insights
+import app.omkar.lockedin.nativeui.motion.Motion
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -210,7 +211,7 @@ fun ConstellationScreen(
     Box(modifier = modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = Motion.SPACE_8),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item(key = "constellation_header") {
@@ -247,7 +248,7 @@ fun ConstellationScreen(
         item(key = "subject_filter_chips") {
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
             ) {
                 val chipColors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
                     selectedContainerColor = palette.primary,
@@ -312,7 +313,7 @@ fun ConstellationScreen(
                         .clip(RoundedCornerShape(Dimens.radiusMd))
                         .background(palette.surface1)
                         .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
-                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .padding(horizontal = 12.dp, vertical = Motion.SPACE_8)
                 ) {
                     Text(
                         text = "Complete a chapter to light its star",
@@ -500,7 +501,7 @@ fun ConstellationScreen(
                         .clip(RoundedCornerShape(Dimens.radiusLg))
                         .background(palette.surface1)
                         .border(1.dp, palette.primary.copy(alpha = 0.5f), RoundedCornerShape(Dimens.radiusLg))
-                        .padding(14.dp),
+                        .padding(Motion.SPACE_12),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
@@ -541,8 +542,8 @@ fun ConstellationScreen(
                     if (node.concepts.isNotEmpty()) {
                         @OptIn(ExperimentalLayoutApi::class)
                         FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4),
+                            verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                         ) {
                             node.concepts.forEach { concept ->
                                 val pct = if (concept.attempted > 0) "${(concept.masteryScore * 100).toInt()}%" else "new"

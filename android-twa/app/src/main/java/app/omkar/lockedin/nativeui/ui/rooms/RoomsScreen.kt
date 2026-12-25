@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.rooms
+import app.omkar.lockedin.nativeui.motion.Motion
 import app.omkar.lockedin.nativeui.ui.state.EmptyState
 import app.omkar.lockedin.nativeui.ui.state.ErrorState
 import app.omkar.lockedin.nativeui.ui.state.SkeletonShimmer
@@ -591,7 +592,7 @@ internal fun DualModeWhiteboardPanel(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(LockedInColors.TranslucentBlue90024)
-                    .padding(horizontal = Dimens.space2, vertical = 6.dp),
+                    .padding(horizontal = Dimens.space2, vertical = Motion.SPACE_4),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -611,7 +612,7 @@ internal fun DualModeWhiteboardPanel(
                                 .clip(RoundedCornerShape(Dimens.radiusXs))
                                 .background(if (active) LocalLockedInPalette.current.primary else Color.Transparent)
                                 .clickable { onSelectMode(mode) }
-                                .padding(vertical = 6.dp, horizontal = Dimens.space1),
+                                .padding(vertical = Motion.SPACE_4, horizontal = Dimens.space1),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -651,13 +652,13 @@ internal fun DualModeWhiteboardPanel(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = Dimens.space1),
+                        .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                     ) {
                         when {
                             wbState.mode == WhiteboardMode.PERSONAL -> Icon(
@@ -699,7 +700,7 @@ internal fun DualModeWhiteboardPanel(
                                         .clip(RoundedCornerShape(Dimens.radiusXs))
                                         .background(if (activeH) IndigoDim else SlateElevated)
                                         .clickable { onResizeHeight(h) }
-                                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                                        .padding(horizontal = Motion.SPACE_8, vertical = 2.dp)
                                 ) {
                                     Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (activeH) IndigoBright else TextMuted)
                                 }
@@ -715,7 +716,7 @@ internal fun DualModeWhiteboardPanel(
                         .horizontalScroll(rememberScrollState())
                         .padding(horizontal = Dimens.space2, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                 ) {
                     paletteColors.forEach { argb ->
                         val selected = wbState.tool == WhiteboardTool.PEN && wbState.selectedColorArgb == argb
@@ -1516,7 +1517,7 @@ private fun RoomsLobbyContent(
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(Motion.SPACE_12)
     ) {
         // Header
         item {
@@ -1530,7 +1531,7 @@ private fun RoomsLobbyContent(
                         text = category,
                         modifier = Modifier.clip(RoundedCornerShape(50)).background(if (selected) EmeraldDim else LocalLockedInPalette.current.surface)
                             .border(1.dp, if (selected) EmeraldFocus else SlateBorder, RoundedCornerShape(50))
-                            .clickable { selectedRoomCategory = category }.padding(horizontal = 14.dp, vertical = Dimens.space2),
+                            .clickable { selectedRoomCategory = category }.padding(horizontal = Motion.SPACE_12, vertical = Dimens.space2),
                         color = if (selected) EmeraldFocus else TextSecondary,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
@@ -1565,7 +1566,7 @@ private fun RoomsLobbyContent(
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                 ) {
                     IconButton(onClick = onRefreshDirectory) {
                         Icon(
@@ -1649,9 +1650,9 @@ private fun RoomsLobbyContent(
                             else EmeraldFocus.copy(alpha = 0.55f),
                             RoundedCornerShape(50)
                         )
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                        .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                 ) {
                     Box(
                         modifier = Modifier
@@ -1817,8 +1818,8 @@ private fun RoomsLobbyContent(
                     .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(palette.surface)
                     .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(Motion.SPACE_12),
+                verticalArrangement = Arrangement.spacedBy(Motion.SPACE_8)
             ) {
                 Text(
                     text = stringResource(R.string.rooms_join_by_code),
@@ -1829,7 +1830,7 @@ private fun RoomsLobbyContent(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_8)
                 ) {
                     OutlinedTextField(
                         value = uiState.joinCodeInput,
@@ -1844,7 +1845,7 @@ private fun RoomsLobbyContent(
                         enabled = !uiState.isEnteringRoom && uiState.joinCodeInput.isNotBlank(),
                         modifier = Modifier.tactilePressResistance(),
                         shape = RoundedCornerShape(Dimens.radiusSm),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = Motion.SPACE_12),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = palette.primary,
                             contentColor = palette.textPrimary
@@ -2099,15 +2100,15 @@ private fun PublicRoomRow(
             .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(palette.surface)
             .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
-            .padding(14.dp),
+            .padding(Motion.SPACE_12),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(end = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .padding(end = Motion.SPACE_8),
+            verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
         ) {
             Text(
                 text = room.name,
@@ -2119,7 +2120,7 @@ private fun PublicRoomRow(
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
             ) {
                 Box(
                     modifier = Modifier
@@ -2158,7 +2159,7 @@ private fun PublicRoomRow(
             enabled = !isEntering,
             modifier = Modifier.tactilePressResistance(),
             shape = RoundedCornerShape(Dimens.radiusSm),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(horizontal = Motion.SPACE_12, vertical = 8.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = palette.primary,
                 contentColor = palette.textPrimary
@@ -2233,7 +2234,7 @@ private fun CreateRoomDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                 ) {
                     effectiveStreams.forEach { stream ->
                         val selected = stream.id == activeStream.id
@@ -2249,7 +2250,7 @@ private fun CreateRoomDialog(
                                 .clickable {
                                     selectedStreamId = stream.id
                                 }
-                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                                .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                         ) {
                             Text(
                                 text = stream.shortLabel,
@@ -2274,7 +2275,7 @@ private fun CreateRoomDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                 ) {
                     listOf("JEE 2028", "NEET", "Boards", "Coding", "General").forEach { tag ->
                         val selected = subject.equals(tag, ignoreCase = true)
@@ -2288,7 +2289,7 @@ private fun CreateRoomDialog(
                                     RoundedCornerShape(50)
                                 )
                                 .clickable { subject = tag }
-                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                                .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                         ) {
                             Text(
                                 text = tag,

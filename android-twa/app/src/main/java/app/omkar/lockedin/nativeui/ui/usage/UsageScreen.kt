@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.usage
+import app.omkar.lockedin.nativeui.motion.Motion
 import app.omkar.lockedin.nativeui.ui.state.EmptyState
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 import androidx.compose.ui.res.stringResource
@@ -288,7 +289,7 @@ fun UsageScreen(
                         Text(stringResource(R.string.usage_all_time, uiState.allTimeFocusMinutes / 60, uiState.allTimeFocusMinutes % 60), color = TextSecondary, style = MaterialTheme.typography.bodySmall.tabular())
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4),
                             verticalAlignment = Alignment.Bottom
                         ) {
                             uiState.focusLastSevenDays.forEach { (day, minutes) ->
@@ -651,7 +652,7 @@ private fun StrictModeCard(
                 if (strictFocusMode) LocalLockedInPalette.current.primary.copy(alpha = 0.7f) else SlateBorder,
                 RoundedCornerShape(Dimens.radiusMd)
             )
-            .padding(14.dp)
+            .padding(Motion.SPACE_12)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -779,7 +780,7 @@ private fun AppUsageRowCard(
             Column(modifier = Modifier.weight(1f)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                 ) {
                     Text(
                         text = item.appName,
@@ -819,7 +820,7 @@ private fun AppUsageRowCard(
                                 .clip(RoundedCornerShape(Dimens.radiusXs))
                                 .background(SlateElevated)
                                 .clickable(onClick = onOpenLimitPicker)
-                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                                .padding(horizontal = Motion.SPACE_8, vertical = 2.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
@@ -897,7 +898,7 @@ private fun StatusChip(label: String, color: Color) {
             .clip(RoundedCornerShape(Dimens.radiusXs))
             .background(color.copy(alpha = 0.16f))
             .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusXs))
-            .padding(horizontal = 6.dp, vertical = 1.dp)
+            .padding(horizontal = Motion.SPACE_4, vertical = 1.dp)
     ) {
         Text(
             text = label,
@@ -947,7 +948,7 @@ private fun DailyLimitDialog(
                                 RoundedCornerShape(Dimens.radiusSm)
                             )
                             .clickable { onSelectLimit(mins) }
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                            .padding(horizontal = Motion.SPACE_12, vertical = Motion.SPACE_8),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -995,7 +996,7 @@ private fun UsageTimelineBarCard(buckets: List<TimelineBucket>, totalStudyMinute
             .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(palette.surface)
             .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
-            .padding(14.dp),
+            .padding(Motion.SPACE_12),
         verticalArrangement = Arrangement.spacedBy(Dimens.space2)
     ) {
         Row(
@@ -1036,7 +1037,7 @@ private fun UsageTimelineBarCard(buckets: List<TimelineBucket>, totalStudyMinute
         }
         androidx.compose.foundation.layout.FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_8),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             listOf("Physics", "Chemistry", "Maths", "Biology", "Power Break").forEach { label ->
