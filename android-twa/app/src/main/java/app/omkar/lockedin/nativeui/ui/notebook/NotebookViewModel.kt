@@ -340,12 +340,28 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             chapter = chapter?.takeIf { it.isNotBlank() }
         )
         mutatePageBlocks(pageId) { it + block }
+        app.omkar.lockedin.nativeui.ink.FormulaBlockChangeBus.notifyChanged()
         return block
     }
 
     fun updateBlock(pageId: String, block: ExtraBlock, recordUndo: Boolean = true) {
-        mutatePageBlocks(pageId, recordUndo = recordUndo) { list ->
+        val prev = _state.value.activeDeck?.pages
+            ?.firstOrNull { it.pageId == pageId }
+            ?.extraBlocks
+            ?.firstOrNull { it.id == block.id }
+        val updated = mutatePageBlocks(pageId, recordUndo = recordUndo) { list ->
             list.map { existing -> if (existing.id == block.id) block else existing }
+        }
+        if (updated != null && (block is ExtraBlock.FormulaBlock || prev is ExtraBlock.FormulaBlock)) {
+            val contentChanged = prev !is ExtraBlock.FormulaBlock ||
+                block !is ExtraBlock.FormulaBlock ||
+                prev.latex != block.latex ||
+                prev.displayLatex != block.displayLatex ||
+                prev.subject != block.subject ||
+                prev.chapter != block.chapter
+            if (contentChanged) {
+                app.omkar.lockedin.nativeui.ink.FormulaBlockChangeBus.notifyChanged()
+            }
         }
     }
 
@@ -362,6 +378,9 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         }
         mutatePageBlocks(pageId, recordUndo = true) { list ->
             list.filterNot { it.id == blockId }
+        }
+        if (removed is ExtraBlock.FormulaBlock) {
+            app.omkar.lockedin.nativeui.ink.FormulaBlockChangeBus.notifyChanged()
         }
     }
 
@@ -380,11 +399,16 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
                 app.omkar.lockedin.nativeui.ink.ImageOrphanCleanup.cancelPendingDelete(filesDir, block.id)
             }
         }
+        val prevFormulas = activePage.extraBlocks.filterIsInstance<ExtraBlock.FormulaBlock>()
+        val nextFormulas = top.second.filterIsInstance<ExtraBlock.FormulaBlock>()
         val updatedPages = deck.pages.toMutableList()
         updatedPages[idx] = activePage.copy(extraBlocks = top.second, updatedAtMs = System.currentTimeMillis())
         val updatedDeck = deck.copy(pages = updatedPages, updatedAtMs = System.currentTimeMillis())
         NotesStorage.saveDeck(getApplication(), updatedDeck)
         _state.update { it.copy(activeDeck = updatedDeck) }
+        if (prevFormulas != nextFormulas) {
+            app.omkar.lockedin.nativeui.ink.FormulaBlockChangeBus.notifyChanged()
+        }
         return true
     }
 

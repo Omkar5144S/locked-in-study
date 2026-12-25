@@ -1023,9 +1023,16 @@ fun FocusHomeScreen(
                 )
             }
         }
+        var formulaReloadTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        LaunchedEffect(Unit) {
+            app.omkar.lockedin.nativeui.ink.FormulaBlockChangeBus.events.collect {
+                formulaReloadTick++
+            }
+        }
         val noteFormulaBlocks by androidx.compose.runtime.produceState(
             initialValue = emptyList<app.omkar.lockedin.nativeui.ink.ExtraBlock.FormulaBlock>(),
-            key1 = context
+            key1 = context,
+            key2 = formulaReloadTick
         ) {
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching {
