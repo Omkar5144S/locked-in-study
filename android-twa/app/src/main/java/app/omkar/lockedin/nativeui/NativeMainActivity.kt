@@ -338,7 +338,40 @@ class NativeMainActivity : ComponentActivity() {
                                     com.google.firebase.firestore.FirebaseFirestore.getInstance()
                                         .document(path)
                                         .set(fields)
+                                        .addOnFailureListener { e ->
+                                            val user = runCatching {
+                                                com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+                                            }.getOrNull()
+                                            val uid = user?.uid ?: "null"
+                                            val isAnon = user?.isAnonymous?.toString() ?: "null"
+                                            val tokenPresent = runCatching {
+                                                user?.getIdToken(false)?.isSuccessful == true
+                                            }.getOrDefault(false)
+                                            val appCheckState = runCatching {
+                                                val ac = com.google.firebase.appcheck.FirebaseAppCheck.getInstance()
+                                                "initialized(${ac.javaClass.simpleName})"
+                                            }.getOrElse { "unknown(${it.javaClass.simpleName})" }
+                                            android.util.Log.e(
+                                                "SessionRetroSync",
+                                                "Write failed path=$path keys=${fields.keys.sorted()} " +
+                                                    "auth.uid=$uid auth.isAnonymous=$isAnon " +
+                                                    "tokenPresent=$tokenPresent appCheck=$appCheckState " +
+                                                    "error=${e.javaClass.simpleName}: ${e.message}",
+                                                e
+                                            )
+                                        }
+                                } else {
+                                    android.util.Log.e(
+                                        "SessionRetroSync",
+                                        "Skipped malformed path=$path keys=${fields.keys.sorted()}"
+                                    )
                                 }
+                            }.onFailure { e ->
+                                android.util.Log.e(
+                                    "SessionRetroSync",
+                                    "Write threw synchronously path=$path keys=${fields.keys.sorted()} error=${e.message}",
+                                    e
+                                )
                             }
                         },
                         onRecorded = { record ->
