@@ -2105,7 +2105,7 @@ fun FocusHomeScreen(
                 modifier = Modifier
                     .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(LocalLockedInPalette.current.surface.copy(alpha = 0.97f))
-                    .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
+                    .border(1.dp, LocalLockedInPalette.current.primary.copy(alpha = 0.20f), RoundedCornerShape(Dimens.radiusMd))
                     .padding(Motion.SPACE_4),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 horizontalAlignment = Alignment.End
@@ -3000,7 +3000,7 @@ private fun StudyAppsWhitelistCard(
             .tactilePressResistance()
             .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(LocalLockedInPalette.current.surface)
-            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
+            .border(1.dp, LocalLockedInPalette.current.border.copy(alpha = 0.85f), RoundedCornerShape(Dimens.radiusMd))
             .padding(horizontal = Dimens.space1, vertical = Motion.SPACE_12),
         verticalArrangement = Arrangement.spacedBy(Motion.SPACE_8)
     ) {
@@ -3458,7 +3458,7 @@ private fun ContinueLearningCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(LocalLockedInPalette.current.surface)
-            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
+            .border(1.dp, LocalLockedInPalette.current.border.copy(alpha = 0.85f), RoundedCornerShape(Dimens.radiusMd))
             .clickable(onClick = onAction)
             .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_8),
         verticalAlignment = Alignment.CenterVertically,

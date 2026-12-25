@@ -968,7 +968,7 @@ fun ProfileSheet(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusSm))
                     .background(SlateElevated)
-                    .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusSm))
+                    .border(1.dp, LocalLockedInPalette.current.primary.copy(alpha = 0.22f), RoundedCornerShape(Dimens.radiusSm))
                     .padding(Dimens.space3),
                 verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
             ) {

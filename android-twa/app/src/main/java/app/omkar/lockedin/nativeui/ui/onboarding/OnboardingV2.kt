@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -49,9 +50,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.EntryGateActivity
 import app.omkar.lockedin.R
+import app.omkar.lockedin.nativeui.data.PetMood
+import app.omkar.lockedin.nativeui.data.StudyPetId
 import app.omkar.lockedin.nativeui.haptics.Haptics
 import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
 import app.omkar.lockedin.nativeui.motion.Motion
+import app.omkar.lockedin.nativeui.ui.home.ArlunaCanvasPet
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTheme
 import java.io.File
@@ -168,6 +172,19 @@ fun OnboardingV2Screen(
         modifier = modifier.fillMaxSize(),
         containerColor = palette.bg
     ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            palette.primary.copy(alpha = 0.16f),
+                            palette.bg,
+                            palette.secondary.copy(alpha = 0.08f)
+                        )
+                    )
+                )
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -216,26 +233,48 @@ fun OnboardingV2Screen(
                 label = "onboarding_v2_slide"
             ) { idx ->
                 val slide = ONBOARDING_V2_SLIDES[idx]
+                val slideMood = when (idx) {
+                    0 -> PetMood.EXCITED
+                    1 -> PetMood.THINKING
+                    else -> PetMood.PROUD
+                }
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .size(92.dp)
+                            .clip(CircleShape)
+                            .background(palette.primary.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ArlunaCanvasPet(
+                            isFocusing = false,
+                            petId = StudyPetId.EMBER_FOX,
+                            petMood = slideMood,
+                            petLevel = idx + 1,
+                            collapsible = false,
+                            slotSizeDp = 76.dp
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
                     OnboardingV2Illustration(
                         kind = slide.illustrationKind,
                         primary = palette.primary,
                         accent = palette.secondary,
                         surface = palette.surface1,
-                        border = palette.border,
+                        border = palette.primary.copy(alpha = 0.28f),
                         modifier = Modifier
-                            .size(180.dp)
+                            .size(168.dp)
                             .graphicsLayer {
                                 translationX = if (reducedMotion) 0f else parallaxOffset
                             }
                     )
-                    Spacer(modifier = Modifier.height(32.dp))
+                    Spacer(modifier = Modifier.height(28.dp))
                     Text(
                         text = stringResource(slide.titleRes),
-                        style = MaterialTheme.typography.displayLarge,
+                        style = MaterialTheme.typography.headlineLarge,
                         color = palette.textPrimary,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
@@ -280,6 +319,7 @@ fun OnboardingV2Screen(
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))
+        }
         }
     }
 }
