@@ -22,13 +22,19 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
+import app.omkar.lockedin.nativeui.haptics.Haptics
+import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
+import app.omkar.lockedin.nativeui.motion.Motion
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -295,7 +301,25 @@ fun FocusHomeScreen(
     // R2: Study Lens over today's recent notebook pages.
     var showStudyLens by remember { mutableStateOf(false) }
     var currentStudyLensNote by remember { mutableStateOf<TodaySnapshot.RecentNote?>(null) }
-    val reducedMotion = rememberReducedMotionFlag()
+    val reducedMotion = rememberReducedMotionFlag() || LocalReducedMotion.current
+    val focusView = androidx.compose.ui.platform.LocalView.current
+    val focusLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var isFocusResumed by remember(focusLifecycleOwner) {
+        mutableStateOf(
+            focusLifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+        )
+    }
+    DisposableEffect(focusLifecycleOwner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            isFocusResumed = when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> true
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE, androidx.lifecycle.Lifecycle.Event.ON_STOP -> false
+                else -> isFocusResumed
+            }
+        }
+        focusLifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { focusLifecycleOwner.lifecycle.removeObserver(obs) }
+    }
 
     // S1: keep Activity window screen on while focus session is active (not paused),
     // honoring `keep_screen_on_during_focus` (default true) and 30s background grace period (C7).
@@ -570,9 +594,38 @@ fun FocusHomeScreen(
     var crashLogDismissed by remember { mutableStateOf(false) }
 
     // Smooth GPU ring interpolation across 1Hz ViewModel ticks (read in Draw phase)
+    var lastPowerBreak by remember { mutableStateOf(uiState.isPowerBreak) }
+    val phaseChanged = lastPowerBreak != uiState.isPowerBreak
+    LaunchedEffect(uiState.isPowerBreak) {
+        if (lastPowerBreak != uiState.isPowerBreak) {
+            Haptics.confirm(focusView)
+            lastPowerBreak = uiState.isPowerBreak
+        }
+    }
+    // Minute-boundary haptic tick (only while timer running & screen resumed)
+    val currentMinuteBucket = (uiState.elapsedMs / 60_000L).toInt()
+    var lastTickMinute by remember { mutableIntStateOf(currentMinuteBucket) }
+    LaunchedEffect(currentMinuteBucket, uiState.isRunning, isFocusResumed) {
+        if (uiState.isRunning && isFocusResumed && currentMinuteBucket > lastTickMinute && currentMinuteBucket > 0) {
+            Haptics.select(focusView)
+        }
+        lastTickMinute = currentMinuteBucket
+    }
+    // Session complete celebration haptic
+    var lastCompleteFlag by remember { mutableStateOf(uiState.sessionJustCompleted) }
+    LaunchedEffect(uiState.sessionJustCompleted) {
+        if (uiState.sessionJustCompleted && !lastCompleteFlag) {
+            Haptics.celebrate(focusView)
+        }
+        lastCompleteFlag = uiState.sessionJustCompleted
+    }
     val animatedProgressState = animateFloatAsState(
         targetValue = uiState.progress,
-        animationSpec = if (reducedMotion) snap() else tween(durationMillis = if (uiState.isRunning) 900 else 300, easing = LinearEasing),
+        animationSpec = when {
+            reducedMotion -> snap()
+            phaseChanged -> Motion.springSnappy
+            else -> Motion.springGentle
+        },
         label = "focus_ring_progress"
     )
     val config = LocalConfiguration.current
@@ -1039,10 +1092,20 @@ fun FocusHomeScreen(
         )
 
         val timerRingSize = if (isLandscape) (screenHeightDp * 0.48f).coerceIn(164f, 220f).dp else 252.dp
+        val ringScaleState = animateFloatAsState(
+            targetValue = if (uiState.isRunning) 1f else 0.97f,
+            animationSpec = if (effectiveReducedMotion) snap() else Motion.springSnappy,
+            label = "focus_ring_scale_in"
+        )
         Box(
             modifier = Modifier
                 .padding(top = if (isLandscape) 12.dp else 0.dp)
-                .size(timerRingSize),
+                .size(timerRingSize)
+                .graphicsLayer {
+                    val s = if (effectiveReducedMotion) 1f else ringScaleState.value
+                    scaleX = s
+                    scaleY = s
+                },
             contentAlignment = Alignment.Center
         ) {
             val activeAccent = momentumColor
@@ -1130,6 +1193,16 @@ fun FocusHomeScreen(
                         active = uiState.isRunning,
                         reducedMotion = reducedMotion
                     )
+                    val completeScale by animateFloatAsState(
+                        targetValue = if (uiState.sessionJustCompleted) 1f else 0.92f,
+                        animationSpec = if (effectiveReducedMotion) snap() else Motion.springBouncy,
+                        label = "session_complete_scale"
+                    )
+                    val completeAlpha by animateFloatAsState(
+                        targetValue = if (uiState.sessionJustCompleted) 1f else 0.9f,
+                        animationSpec = if (effectiveReducedMotion) snap() else Motion.fast,
+                        label = "session_complete_alpha"
+                    )
                     Text(
                         text = when {
                             uiState.isRunning -> momentumState.momentum.label
@@ -1139,7 +1212,14 @@ fun FocusHomeScreen(
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = if (uiState.isRunning) momentumColor else TextSecondary,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = if (uiState.sessionJustCompleted) {
+                            Modifier.graphicsLayer {
+                                scaleX = completeScale
+                                scaleY = completeScale
+                                alpha = completeAlpha
+                            }
+                        } else Modifier
                     )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
@@ -1281,8 +1361,16 @@ fun FocusHomeScreen(
             horizontalArrangement = Arrangement.spacedBy(Dimens.space3),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val primaryInteraction = remember { MutableInteractionSource() }
+            val primaryPressed by primaryInteraction.collectIsPressedAsState()
+            val primaryScale by animateFloatAsState(
+                targetValue = if (primaryPressed && !effectiveReducedMotion) Motion.pressScale else 1f,
+                animationSpec = if (effectiveReducedMotion) snap() else Motion.springSnappy,
+                label = "focus_primary_btn_scale"
+            )
             Button(
                 onClick = {
+                    Haptics.confirm(focusView)
                     when {
                         uiState.isRunning && !uiState.strictLockActive -> onPause()
                         uiState.isRunning && uiState.strictLockActive -> showEmergencyExitDialog = true
@@ -1291,25 +1379,40 @@ fun FocusHomeScreen(
                         else -> startWithNotificationPermission()
                     }
                 },
+                interactionSource = primaryInteraction,
                 modifier = Modifier
                     .weight(1f)
                     .height(54.dp)
-                    .tactilePressResistance(),
+                    .graphicsLayer {
+                        scaleX = primaryScale
+                        scaleY = primaryScale
+                    },
                 shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (uiState.isRunning) SlateElevated else palette.primary,
                     contentColor = Color.White
                 )
             ) {
-                Icon(
-                    imageVector = when {
-                        uiState.isRunning && uiState.strictLockActive -> Icons.Rounded.Lock
-                        uiState.isRunning -> Icons.Rounded.Pause
-                        else -> Icons.Rounded.PlayArrow
-                    },
-                    contentDescription = null, // decorative
-                    modifier = Modifier.size(22.dp)
-                )
+                val iconState = when {
+                    uiState.isRunning && uiState.strictLockActive -> 2
+                    uiState.isRunning -> 1
+                    else -> 0
+                }
+                Crossfade(
+                    targetState = iconState,
+                    animationSpec = if (effectiveReducedMotion) snap() else tween(Motion.FAST_MS),
+                    label = "focus_pause_resume_icon"
+                ) { stateIdx ->
+                    Icon(
+                        imageVector = when (stateIdx) {
+                            2 -> Icons.Rounded.Lock
+                            1 -> Icons.Rounded.Pause
+                            else -> Icons.Rounded.PlayArrow
+                        },
+                        contentDescription = null, // decorative
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = when {
@@ -1326,13 +1429,25 @@ fun FocusHomeScreen(
             }
 
             if (uiState.isRunning || uiState.isPaused) {
+                val resetInteraction = remember { MutableInteractionSource() }
+                val resetPressed by resetInteraction.collectIsPressedAsState()
+                val resetScale by animateFloatAsState(
+                    targetValue = if (resetPressed && !effectiveReducedMotion) Motion.pressScale else 1f,
+                    animationSpec = if (effectiveReducedMotion) snap() else Motion.springSnappy,
+                    label = "focus_reset_btn_scale"
+                )
                 OutlinedButton(
                     onClick = {
+                        Haptics.confirm(focusView)
                         if (uiState.strictLockActive) showEmergencyExitDialog = true else onReset()
                     },
+                    interactionSource = resetInteraction,
                     modifier = Modifier
                         .height(54.dp)
-                        .tactilePressResistance(),
+                        .graphicsLayer {
+                            scaleX = resetScale
+                            scaleY = resetScale
+                        },
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.outlinedButtonColors(
                         containerColor = SlateSurface,
