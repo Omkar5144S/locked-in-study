@@ -1,0 +1,284 @@
+package app.omkar.lockedin.nativeui.ink
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Canvas as ComposeCanvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
+import java.util.UUID
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Raw sampled pointer coordinate for [InkRenderer].
+ */
+data class InkPointSample(
+    val x: Float,
+    val y: Float,
+    val pressure: Float = 1f,
+    val timeMs: Long = 0L
+)
+
+/**
+ * Completed or in-flight stroke rendered by [InkRenderer].
+ */
+data class InkStrokeData(
+    val id: String = UUID.randomUUID().toString(),
+    val points: List<InkPointSample>,
+    val color: Color,
+    val baseWidthDp: Float,
+    val pressureScale: Float = 0f,
+    val opacity: Float = 1f,
+    val jitterPx: Float = 0f,
+    val isHighlighter: Boolean = false,
+    val isFountain: Boolean = false,
+    val isSnappedShape: Boolean = false
+)
+
+/**
+ * Pure-Kotlin geometry helpers for Bezier path smoothing and pointer math.
+ * Safe to unit-test on JVM without Robolectric.
+ */
+object InkGeometry {
+    /**
+     * Generates smooth quadratic Bezier segments through midpoints.
+     * Each segment is represented as (controlX, controlY, endX, endY).
+     */
+    data class QuadSegment(
+        val controlX: Float,
+        val controlY: Float,
+        val endX: Float,
+        val endY: Float
+    )
+
+    fun buildMidpointBezierSegments(points: List<InkPointSample>): List<QuadSegment> {
+        if (points.size < 2) return emptyList()
+        if (points.size == 2) {
+            val p1 = points[1]
+            return listOf(QuadSegment(p1.x, p1.y, p1.x, p1.y))
+        }
+        val segments = ArrayList<QuadSegment>(points.size - 1)
+        for (i in 1 until points.size - 1) {
+            val curr = points[i]
+            val next = points[i + 1]
+            val midX = (curr.x + next.x) * 0.5f
+            val midY = (curr.y + next.y) * 0.5f
+            segments.add(QuadSegment(curr.x, curr.y, midX, midY))
+        }
+        val last = points.last()
+        segments.add(QuadSegment(last.x, last.y, last.x, last.y))
+        return segments
+    }
+
+    /**
+     * Builds a Compose [Path] using quadratic Bezier interpolation between midpoints.
+     */
+    fun buildSmoothPath(points: List<InkPointSample>): Path {
+        val path = Path()
+        if (points.isEmpty()) return path
+        path.moveTo(points[0].x, points[0].y)
+        if (points.size == 1) {
+            path.lineTo(points[0].x + 0.01f, points[0].y + 0.01f)
+            return path
+        }
+        val segments = buildMidpointBezierSegments(points)
+        for (seg in segments) {
+            path.quadraticTo(seg.controlX, seg.controlY, seg.endX, seg.endY)
+        }
+        return path
+    }
+
+    /**
+     * Computes effective stroke width in px from base dp, density, pressure, and scale.
+     */
+    fun computeStrokeWidthPx(
+        baseWidthDp: Float,
+        density: Float,
+        pressure: Float,
+        pressureScale: Float
+    ): Float {
+        val clampedPressure = min(1f, max(0f, pressure))
+        val effectiveDp = (baseWidthDp + pressureScale * clampedPressure).coerceAtLeast(0.5f)
+        return effectiveDp * density
+    }
+
+    /**
+     * Averages pointer pressure across a stroke for uniform-path rendering.
+     */
+    fun averagePressure(points: List<InkPointSample>): Float {
+        if (points.isEmpty()) return 1f
+        var sum = 0f
+        for (pt in points) sum += pt.pressure
+        return (sum / points.size).coerceIn(0f, 1f)
+    }
+}
+
+/**
+ * Two-layer ink renderer:
+ * - Baked layer: all completed strokes cached in a single [ImageBitmap], regenerated
+ *   only when [strokes] or canvas size changes.
+ * - Wet layer: active in-flight stroke rendered as a smooth quadratic Bezier [Path].
+ *
+ * Uses batched pointer input reading both `event.historical` and `event.changes`.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun InkRenderer(
+    strokes: List<InkStrokeData>,
+    color: Color,
+    baseWidthDp: Float,
+    pressureScale: Float = 0f,
+    opacity: Float = 1f,
+    onStrokeComplete: (InkStrokeData) -> Unit,
+    modifier: Modifier = Modifier,
+    isEnabled: Boolean = true
+) {
+    if (!isEnabled) {
+        Box(modifier = modifier)
+        return
+    }
+
+    val density = LocalDensity.current.density
+    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+    var bakedBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+
+    val activePoints = remember { mutableStateListOf<InkPointSample>() }
+    var activeTick by remember { mutableIntStateOf(0) }
+
+    val latestColor by rememberUpdatedState(color)
+    val latestBaseWidthDp by rememberUpdatedState(baseWidthDp)
+    val latestPressureScale by rememberUpdatedState(pressureScale)
+    val latestOpacity by rememberUpdatedState(opacity)
+    val latestOnStrokeComplete by rememberUpdatedState(onStrokeComplete)
+
+    // Regenerate baked layer ONLY when completed strokes list or canvas size changes.
+    LaunchedEffect(strokes, canvasSize, density) {
+        if (canvasSize.width <= 0 || canvasSize.height <= 0) return@LaunchedEffect
+        val bitmap = ImageBitmap(canvasSize.width, canvasSize.height)
+        val canvas = ComposeCanvas(bitmap)
+        val paint = androidx.compose.ui.graphics.Paint().apply {
+            isAntiAlias = true
+            style = androidx.compose.ui.graphics.PaintingStyle.Stroke
+            strokeCap = StrokeCap.Round
+            strokeJoin = StrokeJoin.Round
+        }
+        for (stroke in strokes) {
+            if (stroke.points.isEmpty()) continue
+            val avgPressure = InkGeometry.averagePressure(stroke.points)
+            val widthPx = InkGeometry.computeStrokeWidthPx(
+                baseWidthDp = stroke.baseWidthDp,
+                density = density,
+                pressure = avgPressure,
+                pressureScale = stroke.pressureScale
+            )
+            paint.color = stroke.color.copy(alpha = (stroke.color.alpha * stroke.opacity).coerceIn(0f, 1f))
+            paint.strokeWidth = widthPx
+            val path = InkGeometry.buildSmoothPath(stroke.points)
+            canvas.drawPath(path, paint)
+        }
+        bakedBitmap = bitmap
+    }
+
+    Canvas(
+        modifier = modifier
+            .fillMaxSize()
+            .onSizeChanged { newSize ->
+                if (newSize.width > 0 && newSize.height > 0 && newSize != canvasSize) {
+                    canvasSize = newSize
+                }
+            }
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Main)
+                        val changes = event.changes
+                        if (changes.isEmpty()) continue
+                        val primary = changes.firstOrNull() ?: continue
+
+                        if (primary.pressed) {
+                            // Read batched historical samples first (zero extra latency).
+                            for (hist in primary.historical) {
+                                activePoints.add(
+                                    InkPointSample(
+                                        x = hist.position.x,
+                                        y = hist.position.y,
+                                        pressure = primary.pressure,
+                                        timeMs = hist.uptimeMillis
+                                    )
+                                )
+                            }
+                            activePoints.add(
+                                InkPointSample(
+                                    x = primary.position.x,
+                                    y = primary.position.y,
+                                    pressure = primary.pressure,
+                                    timeMs = primary.uptimeMillis
+                                )
+                            )
+                            activeTick++
+                            primary.consume()
+                        } else if (activePoints.isNotEmpty()) {
+                            val completed = InkStrokeData(
+                                points = activePoints.toList(),
+                                color = latestColor,
+                                baseWidthDp = latestBaseWidthDp,
+                                pressureScale = latestPressureScale,
+                                opacity = latestOpacity
+                            )
+                            activePoints.clear()
+                            activeTick++
+                            latestOnStrokeComplete(completed)
+                            primary.consume()
+                        }
+                    }
+                }
+            }
+    ) {
+        // Layer 1: cached baked bitmap of all completed strokes.
+        bakedBitmap?.let { bmp ->
+            drawImage(bmp)
+        }
+
+        // Layer 2: wet in-flight stroke drawn per frame while pointer is down.
+        if (activeTick >= 0 && activePoints.isNotEmpty()) {
+            val wetPath = InkGeometry.buildSmoothPath(activePoints)
+            val avgPressure = InkGeometry.averagePressure(activePoints)
+            val wetWidthPx = InkGeometry.computeStrokeWidthPx(
+                baseWidthDp = latestBaseWidthDp,
+                density = density,
+                pressure = avgPressure,
+                pressureScale = latestPressureScale
+            )
+            drawPath(
+                path = wetPath,
+                color = latestColor.copy(alpha = (latestColor.alpha * latestOpacity).coerceIn(0f, 1f)),
+                style = Stroke(
+                    width = wetWidthPx,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round
+                )
+            )
+        }
+    }
+}
