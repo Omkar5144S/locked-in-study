@@ -130,6 +130,15 @@ sealed class ExtraBlock {
             is TextBlock, is ImageBlock, is FormulaBlock -> null
         }
 
+        /** Human-readable entity label for snackbar confirmation after cross-link navigation. */
+        fun resolveCrossLinkLabel(block: ExtraBlock): String? = when (block) {
+            is CheckpointBlock -> "checkpoint ${formatCheckpointTimestamp(block.timestampSeconds)} — ${block.label}".trim()
+            is PyqBlock -> "PYQ — ${block.label}".trim()
+            is ErrorTagBlock -> "error tag — ${block.label}".trim()
+            is RetroBlock -> "retro — ${block.label}".trim()
+            is TextBlock, is ImageBlock, is FormulaBlock -> null
+        }
+
         /** Produces a lightweight readable representation for v1 FormulaBlock cards and Sprint. */
         fun formatDisplayLatex(raw: String): String {
             var s = raw.trim()

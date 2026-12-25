@@ -38,13 +38,21 @@ object ImageOrphanCleanup {
         return markerFile(filesDir, blockId).exists()
     }
 
-    fun sweepPendingDeletes(filesDir: File): Int {
+    fun sweepPendingDeletes(filesDir: File): Int =
+        sweepPendingDeletes(filesDir, emptySet())
+
+    /**
+     * Sweeps markers whose [blockId] is not in [liveBlockIds]. This closes the crash-window gap
+     * on ViewModel init without deleting images that are still referenced by loaded note pages.
+     */
+    fun sweepPendingDeletes(filesDir: File, liveBlockIds: Set<String>): Int {
         val dir = markerDir(filesDir)
         val markers = dir.listFiles() ?: return 0
         var deletedCount = 0
         for (marker in markers) {
             if (!marker.isFile) continue
             val blockId = marker.name
+            if (blockId in liveBlockIds) continue
             val webp = imageFile(filesDir, blockId)
             if (webp.exists() && webp.delete()) {
                 deletedCount++

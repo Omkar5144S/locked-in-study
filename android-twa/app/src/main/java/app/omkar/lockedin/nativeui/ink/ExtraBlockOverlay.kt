@@ -6,9 +6,11 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +44,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -428,6 +432,18 @@ fun computeBlockScreenRect(
  * v3.4.1.2 G2-G5 / v3.4.1.3 G1: Renders typed [ExtraBlock] overlays ABOVE the ink canvas using
  * normalized coordinates transformed by the active ink canvas zoom/pan matrix.
  */
+/**
+ * v3.4.1.4 G1: Actions exposed by the long-press popup menu on a masked [ExtraBlock.TextBlock].
+ */
+object MaskMenuLogic {
+    enum class Action { UNMASK, EDIT, OPEN_CARD }
+
+    fun availableActions(masks: List<ExtraBlock.MaskRange>): List<Action> =
+        if (masks.isEmpty()) emptyList()
+        else listOf(Action.UNMASK, Action.EDIT, Action.OPEN_CARD)
+}
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ExtraBlocksOverlay(
     blocks: List<ExtraBlock>,
@@ -438,6 +454,7 @@ fun ExtraBlocksOverlay(
     onEditFormula: (ExtraBlock.FormulaBlock) -> Unit,
     onOpenCrossLink: (ExtraBlock) -> Unit = {},
     onCreateClozeCard: (ExtraBlock.TextBlock, ExtraBlock.MaskRange) -> Unit = { _, _ -> },
+    onOpenClozeCard: (ExtraBlock.TextBlock, ExtraBlock.MaskRange) -> Unit = { _, _ -> },
     zoomScale: Float = 1f,
     panOffsetX: Float = 0f,
     panOffsetY: Float = 0f,
@@ -526,6 +543,7 @@ fun ExtraBlocksOverlay(
                         var draftSize by remember(block.id, block.fontSizeSp) { mutableFloatStateOf(block.fontSizeSp) }
                         var draftColor by remember(block.id, block.colorHex) { mutableStateOf(block.colorHex) }
                         var maskRevealed by remember(block.id) { mutableStateOf(false) }
+                        var showMaskMenu by remember(block.id) { mutableStateOf(false) }
                         LaunchedEffect(maskRevealed) {
                             if (maskRevealed) {
                                 delay(3000L)
@@ -546,15 +564,51 @@ fun ExtraBlocksOverlay(
                                     color = if (isSelected) palette.primary else Color.Transparent,
                                     shape = RoundedCornerShape(8.dp)
                                 )
-                                .clickable {
-                                    if (!isSelected && block.masks.isNotEmpty() && !maskRevealed) {
-                                        maskRevealed = true
-                                    } else {
-                                        onSelectBlock(block.id)
+                                .combinedClickable(
+                                    onClick = {
+                                        if (!isSelected && block.masks.isNotEmpty() && !maskRevealed) {
+                                            maskRevealed = true
+                                        } else {
+                                            onSelectBlock(block.id)
+                                        }
+                                    },
+                                    onLongClick = {
+                                        if (!isSelected && block.masks.isNotEmpty()) {
+                                            showMaskMenu = true
+                                        }
                                     }
-                                }
+                                )
                                 .padding(8.dp)
                         ) {
+                            DropdownMenu(
+                                expanded = showMaskMenu,
+                                onDismissRequest = { showMaskMenu = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.block_unmask_action)) },
+                                    onClick = {
+                                        showMaskMenu = false
+                                        onUpdateBlock(block.copy(masks = emptyList()), true)
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.block_edit_text)) },
+                                    onClick = {
+                                        showMaskMenu = false
+                                        onSelectBlock(block.id)
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.block_mask_open_card)) },
+                                    onClick = {
+                                        showMaskMenu = false
+                                        val firstMask = block.masks.firstOrNull()
+                                        if (firstMask != null) {
+                                            onOpenClozeCard(block, firstMask)
+                                        }
+                                    }
+                                )
+                            }
                             if (isSelected) {
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     BasicTextField(

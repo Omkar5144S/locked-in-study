@@ -533,6 +533,7 @@ internal fun ProNotebookStudio(
     onCreateCustomNotebook: (String, String, Long, NotebookCanvasFormat, WhiteboardGridMode, Boolean) -> Unit = { _, _, _, _, _, _ -> },
     onUpdateNotebookPreferences: (NotebookUserPreferences) -> Unit = {},
     onSetPinnedFormula: (String?) -> Unit = {},
+    onNavigateRoute: (String, String?) -> Unit = { _, _ -> },
     laserPulses: List<LaserPointerPulse> = emptyList(),
     isImmersiveFullscreen: Boolean = false,
     onToggleImmersiveFullscreen: (Boolean) -> Unit = {},
@@ -3039,13 +3040,13 @@ internal fun ProNotebookStudio(
                     },
                     onOpenCrossLink = { linkBlock ->
                         val route = app.omkar.lockedin.nativeui.ink.ExtraBlock.resolveCrossLinkRoute(linkBlock)
+                        val label = app.omkar.lockedin.nativeui.ink.ExtraBlock.resolveCrossLinkLabel(linkBlock)
                         if (route != null) {
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.block_open_route_hint, route.replaceFirstChar { it.uppercase() }),
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            onNavigateRoute(route, label)
                         }
+                    },
+                    onOpenClozeCard = { textBlock, _ ->
+                        onNavigateRoute("study", textBlock.content.take(40))
                     },
                     onCreateClozeCard = { textBlock, mask ->
                         val wire = app.omkar.lockedin.nativeui.ink.ClozeMaskLogic.toRevisionDeckClozeWire(textBlock.content, mask)

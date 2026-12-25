@@ -468,6 +468,21 @@ class NativeMainActivity : ComponentActivity() {
                         currentDestination = dest
                     }
                 }
+                val crossLinkSnackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
+                val crossLinkScope = rememberCoroutineScope()
+                val onNavigateRoute: (String, String?) -> Unit = { route, label ->
+                    val dest = LockedInDestination.entries.firstOrNull { it.route == route }
+                    if (dest != null) {
+                        navigateTo(dest)
+                        if (!label.isNullOrBlank()) {
+                            crossLinkScope.launch {
+                                crossLinkSnackbarHostState.showSnackbar(
+                                    getString(R.string.block_opened_entity_hint, label)
+                                )
+                            }
+                        }
+                    }
+                }
                 LaunchedEffect(examModeActive, currentDestination) {
                     if (ExamModeLogic.isRouteHidden(currentDestination.route, examModeActive)) {
                         currentDestination = LockedInDestination.Focus
@@ -785,6 +800,7 @@ class NativeMainActivity : ComponentActivity() {
                 ) {
                     Scaffold(
                         containerColor = Color.Transparent,
+                        snackbarHost = { androidx.compose.material3.SnackbarHost(crossLinkSnackbarHostState) },
                         topBar = {
                             if (activeStudyVideo != null) {
                                 // Full-screen player hides status line & top bar
@@ -1214,7 +1230,8 @@ class NativeMainActivity : ComponentActivity() {
                                     onNavigateBackInShelf = notebookViewModel::navigateBackInShelf,
                                     onCreateCustomNotebook = notebookViewModel::createCustomNotebook,
                                     onUpdateNotebookPreferences = notebookViewModel::updateNotebookPreferences,
-                                    onSetPinnedFormula = notebookViewModel::setPinnedFormula
+                                    onSetPinnedFormula = notebookViewModel::setPinnedFormula,
+                                    onNavigateRoute = onNavigateRoute
                                 )
                                 }
                                 LockedInDestination.Study -> {

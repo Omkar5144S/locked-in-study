@@ -1193,4 +1193,6 @@
   <string name="block_mask_action">Mask</string>
   <string name="block_unmask_action">Unmask</string>
   <string name="block_reveal_action">Reveal</string>
+  <string name="block_mask_open_card">Open card</string>
+  <string name="block_opened_entity_hint">Opened %1$s</string>
 </resources>

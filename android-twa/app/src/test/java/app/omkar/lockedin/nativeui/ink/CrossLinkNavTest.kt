@@ -20,4 +20,21 @@ class CrossLinkNavTest {
         assertEquals("focus", ExtraBlock.resolveCrossLinkRoute(ret))
         assertNull(ExtraBlock.resolveCrossLinkRoute(txt))
     }
+
+    @Test
+    fun resolveCrossLinkCallback_invokesWithExpectedRouteAndLabel() {
+        val invoked = mutableListOf<Pair<String, String?>>()
+        val onNavigateRoute: (String, String?) -> Unit = { route, label ->
+            invoked.add(route to label)
+        }
+        val cp = ExtraBlock.CheckpointBlock(checkpointId = "c1", label = "Angular momentum", timestampSeconds = 4360)
+        val route = ExtraBlock.resolveCrossLinkRoute(cp)
+        val label = ExtraBlock.resolveCrossLinkLabel(cp)
+        if (route != null) {
+            onNavigateRoute(route, label)
+        }
+        assertEquals(1, invoked.size)
+        assertEquals("insights", invoked[0].first)
+        assertEquals("checkpoint 1:12:40 — Angular momentum", invoked[0].second)
+    }
 }

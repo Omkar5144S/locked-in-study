@@ -900,6 +900,16 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
     }
 
     // ---- Native Notes & Pro Whiteboard Studio (Subject Folders, Multi-Page Decks, ML Kit) ----
+    /**
+     * v3.4.1.4 G1: Closes the crash-window gap if the process died after deleting an ImageBlock
+     * and before onDispose ran. Only removes orphaned files whose blockId is absent from loaded decks.
+     */
+    internal fun sweepPendingDeletes(liveBlockIds: Set<String>): Int =
+        app.omkar.lockedin.nativeui.ink.ImageOrphanCleanup.sweepPendingDeletes(
+            getApplication<Application>().filesDir,
+            liveBlockIds
+        )
+
     private fun loadNotebooksState() {
         val ctx = getApplication<Application>()
         viewModelScope.launch(Dispatchers.IO) {
@@ -910,6 +920,11 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             val decks = NotesStorage.loadDecksForFolder(ctx, folder)
             val trashed = NotesStorage.loadTrashedDecksForFolder(ctx, folder)
             val deck = decks.firstOrNull()?.let { NotesStorage.hydrateDeckPage(it, it.safePageIndex) }
+            val liveImageIds = buildSet {
+                decks.forEach { d -> d.pages.forEach { p -> p.extraBlocks.forEach { if (it is ExtraBlock.ImageBlock) add(it.id) } } }
+                deck?.pages?.forEach { p -> p.extraBlocks.forEach { if (it is ExtraBlock.ImageBlock) add(it.id) } }
+            }
+            sweepPendingDeletes(liveImageIds)
             _state.update {
                 it.copy(
                     folders = folders,

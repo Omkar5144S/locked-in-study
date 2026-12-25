@@ -1153,4 +1153,6 @@
   <string name="block_mask_action">छुपाएँ</string>
   <string name="block_unmask_action">दिखाएँ</string>
   <string name="block_reveal_action">प्रकट करें</string>
+  <string name="block_mask_open_card">कार्ड खोलें</string>
+  <string name="block_opened_entity_hint">%1$s खोला गया</string>
 </resources>
