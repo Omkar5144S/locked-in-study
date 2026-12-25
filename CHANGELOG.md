@@ -327,6 +327,13 @@ Main-phone ready: lock-screen timer · widget · lock-screen resume · quick cap
 
 # Changelog
 
+## v3.3.0.9.1 (versionCode 327)
+- **Study**: Wired `ChapterStageToggle` (backed by `ChapterStageStore`) and `LectureCheckpointResumeCard` (backed by `StudyHistoryStore` / `lecture_checkpoints`) into `StudyTabComponents.kt`.
+- **Revision**: Wired `ErrorReasonTagChips` into `RevisionScreen.kt` wrong-answer grading flow backed by `ErrorTagSpacedReview`.
+- **Home**: Wired 1-tap `FormulaSprintCardView` into `FocusHomeScreen.kt` and surfaced `ErrorTagSpacedReview.dueTaggedCards()` count in `AiMentorLogic` Home nudges.
+- **Tests**: Added `EducationWiringVerificationTest` verifying all live call sites and `AiMentorLogic` due-error nudge priority.
+
+
 ## v3.2.2 — Milestone N: Critical Bug Fixes (2026-12-20)
 
 ### P0 — Critical Fixes (N1–N5)

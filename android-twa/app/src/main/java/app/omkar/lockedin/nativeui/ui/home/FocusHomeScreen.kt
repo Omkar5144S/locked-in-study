@@ -958,7 +958,7 @@ fun FocusHomeScreen(
             }
             val dueErrorTaggedCount = remember(context) {
                 val allCards = app.omkar.lockedin.nativeui.data.RevisionDeckStore
-                    .loadDecks(context)
+                    .loadAllDecks(context)
                     .flatMap { it.cards }
                 app.omkar.lockedin.nativeui.data.ErrorTagSpacedReview
                     .dueTaggedCards(allCards)
@@ -1019,7 +1019,7 @@ fun FocusHomeScreen(
         }
         val sprintCards = remember(context) {
             val allCards = app.omkar.lockedin.nativeui.data.RevisionDeckStore
-                .loadDecks(context)
+                .loadAllDecks(context)
                 .flatMap { it.cards }
             app.omkar.lockedin.nativeui.data.FormulaSprintLogic.buildSprintCards(
                 formulaEntries = emptyList(),
