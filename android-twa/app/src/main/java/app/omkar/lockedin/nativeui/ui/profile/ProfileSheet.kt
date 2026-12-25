@@ -21,11 +21,6 @@ import androidx.compose.ui.unit.IntSize
 import app.omkar.lockedin.nativeui.haptics.Haptics
 import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
 import app.omkar.lockedin.nativeui.motion.Motion
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import app.omkar.lockedin.nativeui.data.ExamCountdownLogic
@@ -55,14 +50,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.CloudSync
-import androidx.compose.material.icons.rounded.ExitToApp
-import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -106,12 +93,8 @@ import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
-import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
-import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
-import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
-import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import app.omkar.lockedin.nativeui.ui.theme.tactileSheetEntrance
@@ -722,7 +705,7 @@ fun ProfileSheet(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(50))
-                                .background(if (selected) IndigoPrimary else SlateElevated)
+                                .background(if (selected) LocalLockedInPalette.current.primary else SlateElevated)
                                 .border(
                                     1.dp,
                                     if (selected) IndigoBright else SlateBorder,
@@ -939,7 +922,7 @@ fun ProfileSheet(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(Dimens.radiusSm))
-                                .background(if (selected) IndigoPrimary else SlateElevated)
+                                .background(if (selected) LocalLockedInPalette.current.primary else SlateElevated)
                                 .border(
                                     1.dp,
                                     if (selected) IndigoBright else SlateBorder,

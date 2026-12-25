@@ -94,12 +94,10 @@ import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
-import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInRaised
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
-import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.SubjectVectorGlyph
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
@@ -303,7 +301,7 @@ fun UsageScreen(
                                             .width(24.dp)
                                             .height((12 + minutes.coerceAtMost(240) * 0.22f).dp)
                                             .clip(RoundedCornerShape(Dimens.radiusXs))
-                                            .background(Brush.verticalGradient(listOf(EmeraldFocus, IndigoPrimary.copy(alpha = .45f))))
+                                            .background(Brush.verticalGradient(listOf(EmeraldFocus, LocalLockedInPalette.current.primary.copy(alpha = .45f))))
                                     )
                                     Text(
                                         text = UsageInsightsCalculator.shortWeekdayLabel(day),
@@ -356,9 +354,9 @@ fun UsageScreen(
                 singleLine = true,
                 shape = RoundedCornerShape(Dimens.radiusMd),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = SlateSurface,
-                    unfocusedContainerColor = SlateSurface,
-                    focusedBorderColor = IndigoPrimary,
+                    focusedContainerColor = LocalLockedInPalette.current.surface,
+                    unfocusedContainerColor = LocalLockedInPalette.current.surface,
+                    focusedBorderColor = LocalLockedInPalette.current.primary,
                     unfocusedBorderColor = SlateBorder,
                     focusedTextColor = TextPrimary,
                     unfocusedTextColor = TextPrimary
@@ -415,7 +413,7 @@ fun UsageScreen(
         )
     }
     categoryTarget?.let { target ->
-        GlassAlertDialog(onDismissRequest = { categoryTarget = null }, containerColor = SlateSurface,
+        GlassAlertDialog(onDismissRequest = { categoryTarget = null }, containerColor = LocalLockedInPalette.current.surface,
             title = { Text(stringResource(R.string.usage_classify_app, target.appName), color = TextPrimary) },
             text = { Column { AppProductivityCategory.entries.forEach { category ->
                 TextButton(onClick = { onSetAppCategory(target.packageName, category); categoryTarget = null }) {
@@ -473,7 +471,7 @@ private fun PermissionCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(IndigoDim.copy(alpha = 0.28f))
-            .border(1.dp, IndigoPrimary.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusMd))
+            .border(1.dp, LocalLockedInPalette.current.primary.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusMd))
             .padding(Dimens.space4)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -481,7 +479,7 @@ private fun PermissionCard(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(IndigoPrimary.copy(alpha = 0.22f)),
+                    .background(LocalLockedInPalette.current.primary.copy(alpha = 0.22f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(imageVector = icon, contentDescription = null, tint = IndigoBright) // decorative
@@ -505,7 +503,7 @@ private fun PermissionCard(
             onClick = onClick,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(Dimens.radiusSm),
-            colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
+            colors = ButtonDefaults.buttonColors(containerColor = LocalLockedInPalette.current.primary, contentColor = TextPrimary)
         ) {
             Text(text = buttonLabel, fontWeight = FontWeight.SemiBold)
         }
@@ -641,7 +639,7 @@ private fun StrictModeCard(
             .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
             .border(
                 1.dp,
-                if (strictFocusMode) IndigoPrimary.copy(alpha = 0.7f) else SlateBorder,
+                if (strictFocusMode) LocalLockedInPalette.current.primary.copy(alpha = 0.7f) else SlateBorder,
                 RoundedCornerShape(Dimens.radiusMd)
             )
             .padding(14.dp)
@@ -659,7 +657,7 @@ private fun StrictModeCard(
                     modifier = Modifier
                         .size(38.dp)
                         .clip(RoundedCornerShape(Dimens.radiusSm))
-                        .background(if (strictFocusMode) IndigoPrimary.copy(alpha = 0.22f) else SlateElevated),
+                        .background(if (strictFocusMode) LocalLockedInPalette.current.primary.copy(alpha = 0.22f) else SlateElevated),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -692,7 +690,7 @@ private fun StrictModeCard(
                 onCheckedChange = onToggleStrictMode,
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = TextPrimary,
-                    checkedTrackColor = IndigoPrimary,
+                    checkedTrackColor = LocalLockedInPalette.current.primary,
                     uncheckedThumbColor = TextSecondary,
                     uncheckedTrackColor = SlateElevated
                 )
@@ -910,7 +908,7 @@ private fun DailyLimitDialog(
     val options = listOf(0, 15, 30, 45, 60, 90, 120)
     GlassAlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = SlateSurface,
+        containerColor = LocalLockedInPalette.current.surface,
         titleContentColor = TextPrimary,
         textContentColor = TextPrimary,
         title = {
@@ -933,10 +931,10 @@ private fun DailyLimitDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(Dimens.radiusSm))
-                            .background(if (selected) IndigoPrimary.copy(alpha = 0.22f) else SlateElevated)
+                            .background(if (selected) LocalLockedInPalette.current.primary.copy(alpha = 0.22f) else SlateElevated)
                             .border(
                                 1.dp,
-                                if (selected) IndigoPrimary else SlateBorder,
+                                if (selected) LocalLockedInPalette.current.primary else SlateBorder,
                                 RoundedCornerShape(Dimens.radiusSm)
                             )
                             .clickable { onSelectLimit(mins) }
@@ -1106,7 +1104,7 @@ private fun UsageExportCard(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(Dimens.radiusSm),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = IndigoPrimary,
+                        containerColor = LocalLockedInPalette.current.primary,
                         contentColor = Color.White
                     )
                 ) {

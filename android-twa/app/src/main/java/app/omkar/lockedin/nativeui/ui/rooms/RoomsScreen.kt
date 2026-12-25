@@ -283,11 +283,9 @@ import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
-import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
-import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
@@ -608,7 +606,7 @@ internal fun DualModeWhiteboardPanel(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(Dimens.radiusXs))
-                                .background(if (active) IndigoPrimary else Color.Transparent)
+                                .background(if (active) LocalLockedInPalette.current.primary else Color.Transparent)
                                 .clickable { onSelectMode(mode) }
                                 .padding(vertical = 6.dp, horizontal = Dimens.space1),
                             contentAlignment = Alignment.Center
@@ -1527,7 +1525,7 @@ private fun RoomsLobbyContent(
                     val selected = selectedRoomCategory == category
                     Text(
                         text = category,
-                        modifier = Modifier.clip(RoundedCornerShape(50)).background(if (selected) EmeraldDim else SlateSurface)
+                        modifier = Modifier.clip(RoundedCornerShape(50)).background(if (selected) EmeraldDim else LocalLockedInPalette.current.surface)
                             .border(1.dp, if (selected) EmeraldFocus else SlateBorder, RoundedCornerShape(50))
                             .clickable { selectedRoomCategory = category }.padding(horizontal = 14.dp, vertical = Dimens.space2),
                         color = if (selected) EmeraldFocus else TextSecondary,
@@ -1753,7 +1751,7 @@ private fun RoomsLobbyContent(
                             onClick = { showRulesSetupDialog = true },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(Dimens.radiusSm),
-                            colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
+                            colors = ButtonDefaults.buttonColors(containerColor = LocalLockedInPalette.current.primary)
                         ) {
                             Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = null, modifier = Modifier.size(15.dp)) // decorative
                             Spacer(modifier = Modifier.width(6.dp))
@@ -1812,7 +1810,7 @@ private fun RoomsLobbyContent(
                             onClick = onRetryJoin,
                             modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                             shape = RoundedCornerShape(Dimens.radiusSm),
-                            colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
+                            colors = ButtonDefaults.buttonColors(containerColor = LocalLockedInPalette.current.primary, contentColor = TextPrimary)
                         ) {
                             Text(stringResource(R.string.rooms_retry), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -1936,7 +1934,7 @@ private fun RoomsLobbyContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(Dimens.radiusMd))
-                        .background(SlateSurface)
+                        .background(LocalLockedInPalette.current.surface)
                         .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
                         .padding(Dimens.space6),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -1971,7 +1969,7 @@ private fun RoomsLobbyContent(
                             enabled = !uiState.isEnteringRoom,
                             modifier = Modifier.heightIn(min = 44.dp),
                             shape = RoundedCornerShape(Dimens.radiusSm),
-                            colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
+                            colors = ButtonDefaults.buttonColors(containerColor = LocalLockedInPalette.current.primary, contentColor = TextPrimary)
                         ) {
                             Text(stringResource(R.string.rooms_create_cta), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -2007,7 +2005,7 @@ private fun RoomsLobbyContent(
                 showJoinPermissionsDialog = false
                 pendingJoinAction = null
             },
-            containerColor = SlateSurface,
+            containerColor = LocalLockedInPalette.current.surface,
             shape = RoundedCornerShape(Dimens.radiusLg),
             title = {
                 Text(
@@ -2044,7 +2042,7 @@ private fun RoomsLobbyContent(
                 Button(
                     onClick = { joinPermissionLauncher.launch(pendingJoinPermissions.toTypedArray()) },
                     shape = RoundedCornerShape(Dimens.radiusSm),
-                    colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
+                    colors = ButtonDefaults.buttonColors(containerColor = LocalLockedInPalette.current.primary, contentColor = TextPrimary)
                 ) {
                     Text(if (permanentlyDenied) stringResource(R.string.rooms_try_again) else stringResource(R.string.rooms_allow_and_join))
                 }
@@ -2086,7 +2084,7 @@ private fun RoomsLobbyContent(
     if (showRulesSetupDialog) {
         GlassAlertDialog(
             onDismissRequest = { showRulesSetupDialog = false },
-            containerColor = SlateSurface,
+            containerColor = LocalLockedInPalette.current.surface,
             titleContentColor = TextPrimary,
             textContentColor = TextSecondary,
             title = {
@@ -2129,7 +2127,7 @@ private fun RoomsLobbyContent(
                             Toast.makeText(context, context.getString(R.string.rooms_rules_copied), Toast.LENGTH_SHORT).show()
                             showRulesSetupDialog = false
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary)
+                        colors = ButtonDefaults.buttonColors(containerColor = LocalLockedInPalette.current.primary)
                     ) {
                         Text(stringResource(R.string.rooms_copy_rules))
                     }
@@ -2269,7 +2267,7 @@ private fun CreateRoomDialog(
 
     GlassAlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = SlateSurface,
+        containerColor = LocalLockedInPalette.current.surface,
         titleContentColor = TextPrimary,
         textContentColor = TextPrimary,
         title = { Text(stringResource(R.string.rooms_create_dialog_title), fontWeight = FontWeight.Bold) },
@@ -2341,7 +2339,7 @@ private fun CreateRoomDialog(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(if (selected) IndigoPrimary else SlateElevated)
+                                .background(if (selected) LocalLockedInPalette.current.primary else SlateElevated)
                                 .border(
                                     1.dp,
                                     if (selected) IndigoBright else SlateBorder,
@@ -2382,7 +2380,7 @@ private fun CreateRoomDialog(
                         onCheckedChange = { isPrivate = it },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = ObsidianBg,
-                            checkedTrackColor = IndigoPrimary
+                            checkedTrackColor = LocalLockedInPalette.current.primary
                         )
                     )
                 }
@@ -2392,7 +2390,7 @@ private fun CreateRoomDialog(
             Button(
                 onClick = { onCreate(roomName, subject, isPrivate) },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = IndigoPrimary,
+                    containerColor = LocalLockedInPalette.current.primary,
                     contentColor = TextPrimary
                 )
             ) {

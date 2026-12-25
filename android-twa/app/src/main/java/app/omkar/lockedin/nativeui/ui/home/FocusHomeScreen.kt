@@ -195,12 +195,10 @@ import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
-import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
-import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
@@ -1450,7 +1448,7 @@ fun FocusHomeScreen(
                         },
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = SlateSurface,
+                        containerColor = LocalLockedInPalette.current.surface,
                         contentColor = if (uiState.strictLockActive) AmberStreak else TextSecondary
                     )
                 ) {
@@ -1511,7 +1509,7 @@ fun FocusHomeScreen(
                     .fillMaxWidth()
                     .padding(top = 8.dp)
                     .clip(RoundedCornerShape(Dimens.radiusSm))
-                    .background(SlateSurface)
+                    .background(LocalLockedInPalette.current.surface)
                     .border(1.dp, SlateElevated, RoundedCornerShape(Dimens.radiusSm))
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1631,7 +1629,7 @@ fun FocusHomeScreen(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(50))
-                            .background(if (uiState.isLectureSession) IndigoDim.copy(alpha = 0.55f) else SlateSurface)
+                            .background(if (uiState.isLectureSession) IndigoDim.copy(alpha = 0.55f) else LocalLockedInPalette.current.surface)
                             .border(1.dp, if (uiState.isLectureSession) IndigoBright else SlateBorder, RoundedCornerShape(50))
                             .clickable { onToggleLectureSession(!uiState.isLectureSession) }
                             .padding(horizontal = Dimens.space3, vertical = 7.dp),
@@ -2021,7 +2019,7 @@ fun FocusHomeScreen(
             Column(
                 modifier = Modifier
                     .clip(RoundedCornerShape(Dimens.radiusMd))
-                    .background(SlateSurface.copy(alpha = 0.97f))
+                    .background(LocalLockedInPalette.current.surface.copy(alpha = 0.97f))
                     .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
                     .padding(6.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -2034,7 +2032,7 @@ fun FocusHomeScreen(
                         .background(if (isVoiceRecording) MaterialTheme.colorScheme.error.copy(alpha = 0.25f) else SlateElevated)
                         .border(
                             1.dp,
-                            if (isVoiceRecording) MaterialTheme.colorScheme.error else IndigoPrimary.copy(alpha = 0.4f),
+                            if (isVoiceRecording) MaterialTheme.colorScheme.error else LocalLockedInPalette.current.primary.copy(alpha = 0.4f),
                             RoundedCornerShape(50)
                         )
                         .clickable {
@@ -2059,7 +2057,7 @@ fun FocusHomeScreen(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(SlateElevated)
-                            .border(1.dp, IndigoPrimary.copy(alpha = 0.4f), RoundedCornerShape(50))
+                            .border(1.dp, LocalLockedInPalette.current.primary.copy(alpha = 0.4f), RoundedCornerShape(50))
                             .clickable {
                                 pillExpanded = false
                                 when (action) {
@@ -2199,7 +2197,7 @@ fun FocusHomeScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(Dimens.radiusSm))
-                                .background(SlateSurface)
+                                .background(LocalLockedInPalette.current.surface)
                                 .clickable {
                                     onSubjectChange(tpl.subject)
                                     val delta = tpl.workMin - (uiState.totalDurationMs / 60_000L).toInt()
@@ -2452,7 +2450,7 @@ fun FocusHomeScreen(
                 explainChapterBody = null
                 explainChapterLoading = false
             },
-            containerColor = SlateSurface,
+            containerColor = LocalLockedInPalette.current.surface,
             title = {
                 Text(
                     text = stringResource(R.string.explain_chapter_title, explainChapterTitle!!),
@@ -2495,7 +2493,7 @@ fun FocusHomeScreen(
                 parkingDraft = ""
                 showParkingSheet = false
             },
-            containerColor = SlateSurface,
+            containerColor = LocalLockedInPalette.current.surface,
             title = { Text(stringResource(R.string.focus_c_park_title), color = TextPrimary, style = MaterialTheme.typography.titleMedium) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2512,7 +2510,7 @@ fun FocusHomeScreen(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = TextPrimary,
                             unfocusedTextColor = TextPrimary,
-                            focusedBorderColor = IndigoPrimary,
+                            focusedBorderColor = LocalLockedInPalette.current.primary,
                             unfocusedBorderColor = SlateBorder
                         ),
                         modifier = Modifier.fillMaxWidth()
@@ -2536,7 +2534,7 @@ fun FocusHomeScreen(
     if (showParkingReview) {
         GlassAlertDialog(
             onDismissRequest = { showParkingReview = false },
-            containerColor = SlateSurface,
+            containerColor = LocalLockedInPalette.current.surface,
             title = { Text(stringResource(R.string.focus_c_parked_title), color = TextPrimary, style = MaterialTheme.typography.titleMedium) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -2560,7 +2558,7 @@ fun FocusHomeScreen(
     if (uiState.showStreakRecoveryPrompt) {
         GlassAlertDialog(
             onDismissRequest = onDismissStreakRecovery,
-            containerColor = SlateSurface,
+            containerColor = LocalLockedInPalette.current.surface,
             title = {
                 Text(
                     text = stringResource(R.string.streak_recovery_title),
@@ -2605,7 +2603,7 @@ fun FocusHomeScreen(
     if (showStrictCommitmentDialog) {
         GlassAlertDialog(
             onDismissRequest = { showStrictCommitmentDialog = false },
-            containerColor = SlateSurface,
+            containerColor = LocalLockedInPalette.current.surface,
             title = {
                 Text(
                     text = stringResource(R.string.focus_strict_dialog_title),
@@ -2661,7 +2659,7 @@ fun FocusHomeScreen(
     if (showEmergencyExitDialog) {
         GlassAlertDialog(
             onDismissRequest = { showEmergencyExitDialog = false },
-            containerColor = SlateSurface,
+            containerColor = LocalLockedInPalette.current.surface,
             title = {
                 Text(
                     text = stringResource(R.string.focus_emergency_dialog_title),
@@ -2723,7 +2721,7 @@ fun FocusHomeScreen(
                     pillResultText = null
                 }
             },
-            containerColor = SlateSurface,
+            containerColor = LocalLockedInPalette.current.surface,
             title = { Text(pillDialogTitle ?: "", color = TextPrimary, style = MaterialTheme.typography.titleMedium) },
             text = {
                 Text(
@@ -2753,7 +2751,7 @@ fun FocusHomeScreen(
                 showPillDumpDialog = false
                 pillDumpDraft = ""
             },
-            containerColor = SlateSurface,
+            containerColor = LocalLockedInPalette.current.surface,
             title = { Text(stringResource(R.string.focus_c_dump_title), color = TextPrimary, style = MaterialTheme.typography.titleMedium) },
             text = {
                 OutlinedTextField(
@@ -2764,7 +2762,7 @@ fun FocusHomeScreen(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary,
-                        focusedBorderColor = IndigoPrimary,
+                        focusedBorderColor = LocalLockedInPalette.current.primary,
                         unfocusedBorderColor = SlateBorder
                     ),
                     modifier = Modifier.fillMaxWidth()
@@ -2792,7 +2790,7 @@ fun FocusHomeScreen(
     if (showVoicePermissionDialog) {
         GlassAlertDialog(
             onDismissRequest = { showVoicePermissionDialog = false },
-            containerColor = SlateSurface,
+            containerColor = LocalLockedInPalette.current.surface,
             title = {
                 Text(
                     text = stringResource(R.string.focus_mic_needed_title),
@@ -2824,7 +2822,7 @@ fun FocusHomeScreen(
     if (showMistakeDialog) {
         GlassAlertDialog(
             onDismissRequest = { showMistakeDialog = false },
-            containerColor = SlateSurface,
+            containerColor = LocalLockedInPalette.current.surface,
             title = {
                 Text(
                     text = stringResource(R.string.focus_flag_mistake_title),
@@ -2843,7 +2841,7 @@ fun FocusHomeScreen(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(50))
-                                    .background(if (selected) IndigoPrimary else SlateElevated)
+                                    .background(if (selected) LocalLockedInPalette.current.primary else SlateElevated)
                                     .border(1.dp, if (selected) IndigoBright else SlateBorder, RoundedCornerShape(50))
                                     .clickable { selectedErrorClass = errClass }
                                     .padding(horizontal = 10.dp, vertical = 5.dp)
@@ -2869,7 +2867,7 @@ fun FocusHomeScreen(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = TextPrimary,
                             unfocusedTextColor = TextPrimary,
-                            focusedBorderColor = IndigoPrimary,
+                            focusedBorderColor = LocalLockedInPalette.current.primary,
                             unfocusedBorderColor = SlateBorder
                         ),
                         modifier = Modifier.fillMaxWidth()
@@ -2916,7 +2914,7 @@ private fun StudyAppsWhitelistCard(
             .tactileStaggeredEntrance(1)
             .tactilePressResistance()
             .clip(RoundedCornerShape(Dimens.radiusMd))
-            .background(SlateSurface)
+            .background(LocalLockedInPalette.current.surface)
             .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
             .padding(horizontal = Dimens.space1, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -3178,7 +3176,7 @@ private fun StudyAppsPermissionsSetupSheet(
                 },
                 modifier = Modifier.fillMaxWidth().padding(top = Dimens.space1, bottom = 16.dp),
                 shape = RoundedCornerShape(Dimens.radiusSm),
-                colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
+                colors = ButtonDefaults.buttonColors(containerColor = LocalLockedInPalette.current.primary, contentColor = TextPrimary)
             ) {
                 Text(stringResource(R.string.focus_done))
             }
@@ -3388,7 +3386,7 @@ private fun ContinueLearningCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radiusMd))
-            .background(SlateSurface)
+            .background(LocalLockedInPalette.current.surface)
             .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
             .clickable(onClick = onAction)
             .padding(horizontal = Dimens.space3, vertical = 10.dp),
@@ -3422,7 +3420,7 @@ private fun ContinueLearningCard(
             onClick = onAction,
             shape = RoundedCornerShape(50),
             colors = ButtonDefaults.buttonColors(
-                containerColor = IndigoPrimary,
+                containerColor = LocalLockedInPalette.current.primary,
                 contentColor = TextPrimary
             ),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
@@ -3580,7 +3578,7 @@ private fun WeeklyReportCard(
             }
             GlassAlertDialog(
                 onDismissRequest = { showShareSheetDialog = false },
-                containerColor = SlateSurface,
+                containerColor = LocalLockedInPalette.current.surface,
                 titleContentColor = TextPrimary,
                 textContentColor = TextSecondary,
                 title = { Text(stringResource(R.string.weekly_report_share_dialog_title)) },

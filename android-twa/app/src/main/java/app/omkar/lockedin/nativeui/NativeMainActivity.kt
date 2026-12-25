@@ -171,7 +171,10 @@ import app.omkar.lockedin.nativeui.ui.settings.AppearanceScreen
 import app.omkar.lockedin.nativeui.ui.theme.AmbientBackground
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInMotion
+import androidx.compose.runtime.CompositionLocalProvider
+import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTheme
+import app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale
 import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
 import app.omkar.lockedin.nativeui.ui.theme.resolveAmbientFocusState
 import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
@@ -287,6 +290,9 @@ class NativeMainActivity : ComponentActivity() {
 
             val economyState by EconomyAndPetStore.state.collectAsStateWithLifecycle()
             LockedInTheme(activeTheme = economyState.activeTheme) {
+                CompositionLocalProvider(
+                    LocalReducedMotion provides (rememberMotionDurationScale() == 0f)
+                ) {
                 val palette = LocalLockedInPalette.current
                 // Milestone C2: root collects a non-ticking projection; timer consumers isolate ticks.
                 val uiState by focusViewModel.rootUiState.collectAsStateWithLifecycle()
@@ -345,7 +351,7 @@ class NativeMainActivity : ComponentActivity() {
                             currentDestination = LockedInDestination.Focus
                         }
                     )
-                    return@LockedInTheme
+                    return@CompositionLocalProvider
                 }
                 if (pendingMicroRetroSessionId != null) {
                     val retroSessionId = pendingMicroRetroSessionId.orEmpty()
@@ -2236,6 +2242,7 @@ class NativeMainActivity : ComponentActivity() {
                             showSettings = true
                         }
                     )
+                }
                 }
             }
         }

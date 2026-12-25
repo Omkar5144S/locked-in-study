@@ -117,12 +117,10 @@ import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
-import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
-import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.SubjectVectorGlyph
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
@@ -1565,7 +1563,7 @@ private fun MistakeNoteRow(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(Dimens.radiusXs))
-                        .background(if (isRecording) CrimsonAlert.copy(alpha = 0.2f) else SlateSurface)
+                        .background(if (isRecording) CrimsonAlert.copy(alpha = 0.2f) else LocalLockedInPalette.current.surface)
                         .border(1.dp, if (isRecording) CrimsonAlert else SlateBorder, RoundedCornerShape(Dimens.radiusXs))
                         .clickable(onClick = onToggleRecordVoice)
                         .padding(horizontal = 7.dp, vertical = Dimens.space1)
@@ -1590,7 +1588,7 @@ private fun MistakeNoteRow(
                         modifier = Modifier
                             .clip(RoundedCornerShape(Dimens.radiusXs))
                             .background(if (isPlaying) EmeraldFocus.copy(alpha = 0.2f) else IndigoDim.copy(alpha = 0.55f))
-                            .border(1.dp, if (isPlaying) EmeraldFocus else IndigoPrimary.copy(alpha = 0.6f), RoundedCornerShape(Dimens.radiusXs))
+                            .border(1.dp, if (isPlaying) EmeraldFocus else LocalLockedInPalette.current.primary.copy(alpha = 0.6f), RoundedCornerShape(Dimens.radiusXs))
                             .clickable(onClick = onTogglePlayVoice)
                             .padding(horizontal = 7.dp, vertical = Dimens.space1)
                     ) {
@@ -1638,7 +1636,7 @@ private fun QuickLogSessionDialog(
 
     GlassAlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = SlateSurface,
+        containerColor = LocalLockedInPalette.current.surface,
         titleContentColor = TextPrimary,
         textContentColor = TextPrimary,
         title = { Text(stringResource(R.string.cal_quick_log_title)) },
@@ -1665,7 +1663,7 @@ private fun QuickLogSessionDialog(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(Dimens.radiusSm))
-                                .background(if (active) IndigoPrimary else SlateElevated)
+                                .background(if (active) LocalLockedInPalette.current.primary else SlateElevated)
                                 .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                                 .clickable {
                                     selectedMinutes = mins
@@ -1695,7 +1693,7 @@ private fun QuickLogSessionDialog(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = ObsidianBg,
                         unfocusedContainerColor = ObsidianBg,
-                        focusedBorderColor = IndigoPrimary,
+                        focusedBorderColor = LocalLockedInPalette.current.primary,
                         unfocusedBorderColor = SlateBorder,
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary
@@ -1717,7 +1715,7 @@ private fun QuickLogSessionDialog(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(Dimens.radiusSm))
-                                .background(if (active) IndigoPrimary else SlateElevated)
+                                .background(if (active) LocalLockedInPalette.current.primary else SlateElevated)
                                 .border(1.dp, if (active) IndigoBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                                 .clickable { subjectText = tag }
                                 .padding(horizontal = 10.dp, vertical = 5.dp)
@@ -1739,7 +1737,7 @@ private fun QuickLogSessionDialog(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = ObsidianBg,
                         unfocusedContainerColor = ObsidianBg,
-                        focusedBorderColor = IndigoPrimary,
+                        focusedBorderColor = LocalLockedInPalette.current.primary,
                         unfocusedBorderColor = SlateBorder,
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary
@@ -1755,7 +1753,7 @@ private fun QuickLogSessionDialog(
                         onConfirm(mins, subjectText.ifBlank { "General" })
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = IndigoPrimary, contentColor = TextPrimary)
+                colors = ButtonDefaults.buttonColors(containerColor = LocalLockedInPalette.current.primary, contentColor = TextPrimary)
             ) {
                 Text(stringResource(R.string.cal_save_session))
             }
@@ -1768,7 +1766,7 @@ private fun QuickLogSessionDialog(
 
 private fun heatmapColorForMinutes(minutes: Int, palette: app.omkar.lockedin.nativeui.ui.theme.LockedInPalette? = null): Color {
     val empty = palette?.surface2 ?: SlateElevated
-    val p = palette?.primary ?: IndigoPrimary
+    val p = palette?.primary ?: app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
     val pBright = palette?.primaryBright ?: IndigoBright
     return when {
         minutes <= 0 -> empty

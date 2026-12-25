@@ -292,11 +292,9 @@ import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
-import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
-import app.omkar.lockedin.nativeui.ui.theme.SlateSurface
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
@@ -3156,7 +3154,7 @@ internal fun ProNotebookStudio(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(if (drawerOpenForTag) IndigoPrimary else IndigoDim.copy(alpha = 0.55f))
+                            .background(if (drawerOpenForTag) LocalLockedInPalette.current.primary else IndigoDim.copy(alpha = 0.55f))
                             .clickable {
                                 annotationsDrawerCategory = if (drawerOpenForTag) null else tag
                             }
@@ -3222,7 +3220,7 @@ internal fun ProNotebookStudio(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(50))
-                                        .background(if (selected) IndigoPrimary else SlateElevated)
+                                        .background(if (selected) LocalLockedInPalette.current.primary else SlateElevated)
                                         .clickable { annotationsDrawerCategory = cat }
                                         .padding(horizontal = Dimens.space2, vertical = 4.dp)
                                 ) {
@@ -5093,7 +5091,7 @@ internal fun ProNotebookStudio(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(Dimens.radiusPill))
-                                        .background(if (active) IndigoPrimary else palette.surface)
+                                        .background(if (active) LocalLockedInPalette.current.primary else palette.surface)
                                         .border(1.dp, if (active) IndigoBright else palette.border, RoundedCornerShape(Dimens.radiusPill))
                                         .clickable { attachedVm?.setLibrarySortMode(mode) }
                                         .padding(horizontal = Dimens.space3, vertical = Dimens.space1)
@@ -5348,7 +5346,7 @@ internal fun ProNotebookStudio(
                                                             .padding(Dimens.space1)
                                                             .size(20.dp)
                                                             .clip(CircleShape)
-                                                            .background(IndigoPrimary),
+                                                            .background(LocalLockedInPalette.current.primary),
                                                         contentAlignment = Alignment.Center
                                                     ) {
                                                         Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = Color.White, modifier = Modifier.size(14.dp))
