@@ -38,6 +38,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +53,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.R
+import app.omkar.lockedin.nativeui.data.ChapterStage
+import app.omkar.lockedin.nativeui.data.ChapterStageStore
+import app.omkar.lockedin.nativeui.data.LectureCheckpointBookmarkLogic
+import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 
@@ -154,31 +163,17 @@ fun StudyDoubtsHistoryPane(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
-    if (history.isEmpty()) {
-        Box(modifier = modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(
-                    imageVector = Icons.Rounded.History,
-                    contentDescription = null, // decorative
-                    tint = palette.textSecondary,
-                    modifier = Modifier.size(36.dp)
-                )
-                Text(
-                    text = "No saved doubts yet",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = palette.textPrimary
-                )
-                Text(
-                    text = "Ask a question in AI Tutor to save explanations here for revision.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.textSecondary
-                )
-                Button(onClick = onAskNewDoubt) {
-                    Text(stringResource(R.string.study_ask_ai_tutor))
-                }
-            }
-        }
-        return
+    val context = LocalContext.current
+    val activeChapterKey = remember(history) {
+        history.firstOrNull()?.subject?.trim()?.takeIf { it.isNotEmpty() } ?: "General"
+    }
+    var chapterStage by remember(activeChapterKey) {
+        mutableStateOf(ChapterStageStore.getStage(context, activeChapterKey))
+    }
+    var latestCheckpoint by remember {
+        mutableStateOf(
+            StudyHistoryStore.getLectureCheckpointsForDate(context).firstOrNull()
+        )
     }
 
     LazyColumn(
@@ -186,6 +181,63 @@ fun StudyDoubtsHistoryPane(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        item(key = "chapter_stage_toggle") {
+            ChapterStageToggle(
+                chapterTitle = activeChapterKey,
+                stage = chapterStage,
+                onSelectStage = { newStage: ChapterStage ->
+                    chapterStage = newStage
+                    ChapterStageStore.setStage(context, activeChapterKey, newStage)
+                }
+            )
+        }
+        item(key = "lecture_checkpoint_resume") {
+            LectureCheckpointResumeCard(
+                latest = latestCheckpoint,
+                onSaveBookmark = { ts, topic, doubt ->
+                    val prompt = LectureCheckpointBookmarkLogic.buildCheckpointNote(ts, topic, doubt)
+                    latestCheckpoint = StudyHistoryStore.recordLectureCheckpoint(
+                        ctx = context,
+                        subject = topic.ifBlank { activeChapterKey },
+                        elapsedLabel = ts,
+                        prompt = prompt
+                    )
+                }
+            )
+        }
+        if (history.isEmpty()) {
+            item(key = "empty_doubts") {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.History,
+                            contentDescription = null, // decorative
+                            tint = palette.textSecondary,
+                            modifier = Modifier.size(36.dp)
+                        )
+                        Text(
+                            text = "No saved doubts yet",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = palette.textPrimary
+                        )
+                        Text(
+                            text = "Ask a question in AI Tutor to save explanations here for revision.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textSecondary
+                        )
+                        Button(onClick = onAskNewDoubt) {
+                            Text(stringResource(R.string.study_ask_ai_tutor))
+                        }
+                    }
+                }
+            }
+        } else {
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -242,6 +294,7 @@ fun StudyDoubtsHistoryPane(
                     }
                 }
             }
+        }
         }
     }
 }
