@@ -21,6 +21,7 @@ import androidx.compose.ui.text.AnnotatedString
 import app.omkar.lockedin.nativeui.data.ExamCountdownLogic
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.theme.toImageVector
 import app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.core.content.FileProvider

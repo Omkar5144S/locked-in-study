@@ -118,6 +118,7 @@ import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
 import app.omkar.lockedin.nativeui.ui.theme.IndigoPrimary
+import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
@@ -1116,7 +1117,7 @@ private fun SelectedDayDetailCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusSm))
-                    .background(palette.surface2)
+                    .background(LocalLockedInPalette.current.surface2)
                     .padding(14.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -1361,7 +1362,7 @@ fun MistakeLogCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusSm))
-                    .background(palette.surface2)
+                    .background(LocalLockedInPalette.current.surface2)
                     .padding(14.dp),
                 contentAlignment = Alignment.Center
             ) {
