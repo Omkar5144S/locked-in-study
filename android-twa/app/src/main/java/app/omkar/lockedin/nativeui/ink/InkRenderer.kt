@@ -364,6 +364,125 @@ fun InkRenderer(
 }
 
 /**
+ * Pure-Kotlin viewport culling, stroke LOD, and incremental bitmap decision helpers
+ * for [InkRenderer] (v3.4.1.1 G3).
+ */
+data class InkBounds(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+    fun intersects(other: InkBounds): Boolean =
+        right >= other.left && left <= other.right && bottom >= other.top && top <= other.bottom
+}
+
+object InkViewportCulling {
+    const val BUFFER_DP = 100f
+    const val LOD_COARSE_ZOOM = 0.5f
+    const val LOD_MEDIUM_ZOOM = 0.75f
+
+    /** Computes stroke bounding box in canvas px. */
+    fun computeBounds(points: List<InkPointSample>): InkBounds? {
+        if (points.isEmpty()) return null
+        var minX = points[0].x
+        var minY = points[0].y
+        var maxX = points[0].x
+        var maxY = points[0].y
+        for (i in 1 until points.size) {
+            val p = points[i]
+            if (p.x < minX) minX = p.x
+            if (p.y < minY) minY = p.y
+            if (p.x > maxX) maxX = p.x
+            if (p.y > maxY) maxY = p.y
+        }
+        return InkBounds(minX, minY, maxX, maxY)
+    }
+
+    /** Computes visible world-space rect from screen size and pan/zoom transform. */
+    fun computeVisibleRect(
+        canvasWidthPx: Float,
+        canvasHeightPx: Float,
+        zoomScale: Float,
+        panOffsetX: Float,
+        panOffsetY: Float
+    ): InkBounds {
+        val z = zoomScale.coerceAtLeast(0.1f)
+        val cx = canvasWidthPx * 0.5f
+        val cy = canvasHeightPx * 0.5f
+        val left = ((0f - panOffsetX - cx) / z) + cx
+        val top = ((0f - panOffsetY - cy) / z) + cy
+        val right = ((canvasWidthPx - panOffsetX - cx) / z) + cx
+        val bottom = ((canvasHeightPx - panOffsetY - cy) / z) + cy
+        return InkBounds(left, top, right, bottom)
+    }
+
+    /** Filters strokes whose cached bounding box intersects [viewport] expanded by [bufferPx]. */
+    fun filterVisibleStrokes(
+        strokes: List<InkStrokeData>,
+        viewport: InkBounds,
+        bufferPx: Float,
+        boundsCache: MutableMap<String, InkBounds>
+    ): List<InkStrokeData> {
+        val expanded = InkBounds(
+            left = viewport.left - bufferPx,
+            top = viewport.top - bufferPx,
+            right = viewport.right + bufferPx,
+            bottom = viewport.bottom + bufferPx
+        )
+        val result = ArrayList<InkStrokeData>(strokes.size)
+        for (stroke in strokes) {
+            val bounds = boundsCache.getOrPut(stroke.id) {
+                computeBounds(stroke.points) ?: continue
+            }
+            if (bounds.intersects(expanded)) {
+                result.add(stroke)
+            }
+        }
+        return result
+    }
+
+    /** Returns point sampling stride for stroke LOD based on zoom level. */
+    fun lodStepForZoom(zoomScale: Float): Int = when {
+        zoomScale < LOD_COARSE_ZOOM -> 4
+        zoomScale < LOD_MEDIUM_ZOOM -> 2
+        else -> 1
+    }
+
+    /** Downsamples points according to [lodStepForZoom], preserving first and last point. */
+    fun applyLod(points: List<InkPointSample>, zoomScale: Float): List<InkPointSample> {
+        val step = lodStepForZoom(zoomScale)
+        if (step <= 1 || points.size <= 2) return points
+        val out = ArrayList<InkPointSample>((points.size / step) + 2)
+        var i = 0
+        while (i < points.size) {
+            out.add(points[i])
+            i += step
+        }
+        val last = points.last()
+        if (out.last() !== last) {
+            out.add(last)
+        }
+        return out
+    }
+
+    /**
+     * Returns true when we can incrementally draw ONLY the newly appended stroke
+     * onto the existing baked bitmap without reallocating.
+     */
+    fun canIncrementalAppend(
+        previousCount: Int,
+        previousLastId: String?,
+        previousViewportKey: String,
+        currentViewportKey: String,
+        currentStrokes: List<InkStrokeData>,
+        hasExistingBitmap: Boolean
+    ): Boolean {
+        if (!hasExistingBitmap) return false
+        if (previousViewportKey != currentViewportKey) return false
+        if (currentStrokes.size != previousCount + 1) return false
+        if (previousCount > 0 && currentStrokes.getOrNull(previousCount - 1)?.id != previousLastId) return false
+        val added = currentStrokes.lastOrNull() ?: return false
+        return !added.isHighlighter
+    }
+}
+
+/**
  * Bidirectional adapter between [SharedStroke] (normalized 0..1 coordinates)
  * and [InkStrokeData] (pixel-space samples used by [InkRenderer]).
  * Does NOT modify [SharedStroke], [InkPoint], or [NormalizedPoint].
@@ -474,6 +593,11 @@ fun InkRenderer(
     val density = LocalDensity.current.density
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var bakedBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+    val boundsCache = remember { HashMap<String, InkBounds>() }
+    var lastBakedCount by remember { mutableIntStateOf(0) }
+    var lastBakedStrokeId by remember { mutableStateOf<String?>(null) }
+    var lastViewportKey by remember { mutableStateOf("") }
+    var bakedVersion by remember { mutableIntStateOf(0) }
 
     val activePoints = remember { mutableStateListOf<InkPointSample>() }
     var activeTick by remember { mutableIntStateOf(0) }
@@ -485,49 +609,104 @@ fun InkRenderer(
     val latestOnStrokeComplete by rememberUpdatedState(onStrokeComplete)
     val latestOnEraseStroke by rememberUpdatedState(onEraseStroke)
 
-    LaunchedEffect(strokes, canvasSize, density) {
+    val lodBucket = InkViewportCulling.lodStepForZoom(zoomScale)
+    val viewportKey = "$canvasSize:$pageTemplate:$lodBucket:${(panOffsetX / 32f).toInt()}:${(panOffsetY / 32f).toInt()}:${(zoomScale * 10f).toInt()}"
+
+    LaunchedEffect(strokes, canvasSize, density, viewportKey) {
         if (canvasSize.width <= 0 || canvasSize.height <= 0) return@LaunchedEffect
-        val bitmap = ImageBitmap(canvasSize.width, canvasSize.height)
-        val canvas = ComposeCanvas(bitmap)
+
+        // Drop stale entries from bounds cache when strokes shrink (undo/clear).
+        if (strokes.size < lastBakedCount) {
+            val activeIds = strokes.mapTo(HashSet(strokes.size)) { it.id }
+            boundsCache.keys.retainAll(activeIds)
+        }
+
+        val viewportRect = InkViewportCulling.computeVisibleRect(
+            canvasWidthPx = canvasSize.width.toFloat(),
+            canvasHeightPx = canvasSize.height.toFloat(),
+            zoomScale = zoomScale,
+            panOffsetX = panOffsetX,
+            panOffsetY = panOffsetY
+        )
+        val bufferPx = InkViewportCulling.BUFFER_DP * density
+        val existing = bakedBitmap
+        val incremental = InkViewportCulling.canIncrementalAppend(
+            previousCount = lastBakedCount,
+            previousLastId = lastBakedStrokeId,
+            previousViewportKey = lastViewportKey,
+            currentViewportKey = viewportKey,
+            currentStrokes = strokes,
+            hasExistingBitmap = existing != null &&
+                existing.width == canvasSize.width &&
+                existing.height == canvasSize.height
+        )
+
         val paint = androidx.compose.ui.graphics.Paint().apply {
             isAntiAlias = true
             style = androidx.compose.ui.graphics.PaintingStyle.Stroke
             strokeCap = StrokeCap.Round
             strokeJoin = StrokeJoin.Round
         }
-        // Highlighters paint beneath standard ink for readability.
-        val (highlighters, normalStrokes) = strokes.partition { it.isHighlighter }
-        for (pass in listOf(highlighters, normalStrokes)) {
-            for (stroke in pass) {
-                if (stroke.points.isEmpty()) continue
-                val avgPressure = InkGeometry.averagePressure(stroke.points)
-                val widthPx = InkGeometry.computeStrokeWidthPx(
-                    baseWidthDp = stroke.baseWidthDp,
-                    density = density,
-                    pressure = avgPressure,
-                    pressureScale = stroke.pressureScale
-                )
-                paint.color = stroke.color.copy(alpha = (stroke.color.alpha * stroke.opacity).coerceIn(0f, 1f))
-                if (stroke.isFountain && stroke.points.size >= 3) {
-                    // Draw fountain segments with velocity modulation + start/end taper.
-                    val total = stroke.points.size
-                    val fountainPreset = PenStyle.fountain(stroke.color).copy(baseWidthDp = stroke.baseWidthDp)
-                    for (i in 1 until total) {
-                        val prev = stroke.points[i - 1]
-                        val curr = stroke.points[i]
-                        val vel = fountainPreset.computeVelocity(prev, curr)
-                        val baseMod = fountainPreset.computeFountainWidth(stroke.baseWidthDp, vel)
-                        val tapered = fountainPreset.applyFountainTaper(baseMod, i, total)
-                        paint.strokeWidth = (tapered * density).coerceAtLeast(0.8f)
-                        canvas.drawLine(Offset(prev.x, prev.y), Offset(curr.x, curr.y), paint)
-                    }
-                } else {
-                    paint.strokeWidth = widthPx
-                    canvas.drawPath(InkGeometry.buildSmoothPath(stroke.points), paint)
+
+        fun drawStrokeToCanvas(canvas: ComposeCanvas, stroke: InkStrokeData) {
+            if (stroke.points.isEmpty()) return
+            val renderPoints = InkViewportCulling.applyLod(stroke.points, zoomScale)
+            val avgPressure = InkGeometry.averagePressure(renderPoints)
+            val widthPx = InkGeometry.computeStrokeWidthPx(
+                baseWidthDp = stroke.baseWidthDp,
+                density = density,
+                pressure = avgPressure,
+                pressureScale = stroke.pressureScale
+            )
+            paint.color = stroke.color.copy(alpha = (stroke.color.alpha * stroke.opacity).coerceIn(0f, 1f))
+            if (stroke.isFountain && renderPoints.size >= 3) {
+                val total = renderPoints.size
+                val fountainPreset = PenStyle.fountain(stroke.color).copy(baseWidthDp = stroke.baseWidthDp)
+                for (i in 1 until total) {
+                    val prev = renderPoints[i - 1]
+                    val curr = renderPoints[i]
+                    val vel = fountainPreset.computeVelocity(prev, curr)
+                    val baseMod = fountainPreset.computeFountainWidth(stroke.baseWidthDp, vel)
+                    val tapered = fountainPreset.applyFountainTaper(baseMod, i, total)
+                    paint.strokeWidth = (tapered * density).coerceAtLeast(0.8f)
+                    canvas.drawLine(Offset(prev.x, prev.y), Offset(curr.x, curr.y), paint)
                 }
+            } else {
+                paint.strokeWidth = widthPx
+                canvas.drawPath(InkGeometry.buildSmoothPath(renderPoints), paint)
             }
         }
-        bakedBitmap = bitmap
+
+        if (incremental && existing != null) {
+            // Fast path: draw ONLY the newly added stroke onto the existing bakedBitmap (zero allocation).
+            val added = strokes.last()
+            boundsCache[added.id] = InkViewportCulling.computeBounds(added.points)
+                ?: InkBounds(0f, 0f, 0f, 0f)
+            val canvas = ComposeCanvas(existing)
+            drawStrokeToCanvas(canvas, added)
+        } else {
+            val visibleStrokes = InkViewportCulling.filterVisibleStrokes(
+                strokes = strokes,
+                viewport = viewportRect,
+                bufferPx = bufferPx,
+                boundsCache = boundsCache
+            )
+            val bitmap = ImageBitmap(canvasSize.width, canvasSize.height)
+            val canvas = ComposeCanvas(bitmap)
+            // Highlighters paint beneath standard ink for readability.
+            val (highlighters, normalStrokes) = visibleStrokes.partition { it.isHighlighter }
+            for (pass in listOf(highlighters, normalStrokes)) {
+                for (stroke in pass) {
+                    drawStrokeToCanvas(canvas, stroke)
+                }
+            }
+            bakedBitmap = bitmap
+        }
+
+        lastBakedCount = strokes.size
+        lastBakedStrokeId = strokes.lastOrNull()?.id
+        lastViewportKey = viewportKey
+        bakedVersion++
     }
 
     val inputModifier = if (handleInput) {
@@ -606,6 +785,8 @@ fun InkRenderer(
             if (pageTemplate != PageTemplate.BLANK) {
                 drawPageTemplate(pageTemplate, templateLineColor, density)
             }
+            @Suppress("UNUSED_VARIABLE")
+            val versionRead = bakedVersion
             bakedBitmap?.let { bmp -> drawImage(bmp) }
         }
 
