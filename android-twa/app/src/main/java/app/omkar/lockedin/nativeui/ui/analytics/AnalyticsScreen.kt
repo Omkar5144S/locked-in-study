@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -102,14 +103,17 @@ fun AnalyticsScreen(
         }
     }
 
-    val screenWidthDp = LocalConfiguration.current.screenWidthDp
-    val isLandscapeDeck = applyLandscapeStatusBarPadding &&
+    val config = LocalConfiguration.current
+    val screenWidthDp = config.screenWidthDp
+    val isLandscape = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE ||
         windowWidthTier(screenWidthDp) == WindowWidthTier.STUDY_DECK_720
+    val isLandscapeDeck = applyLandscapeStatusBarPadding && isLandscape
     val metrics = adaptiveLayoutMetrics(screenWidthDp)
 
     Box(
         modifier = modifier
             .fillMaxSize()
+            .then(if (isLandscape) Modifier.displayCutoutPadding() else Modifier)
             .then(if (isLandscapeDeck) Modifier.statusBarsPadding() else Modifier),
         contentAlignment = Alignment.TopCenter
     ) {
