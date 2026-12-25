@@ -559,6 +559,15 @@ internal fun ProNotebookStudio(
     var showVersionHistoryDialog by remember { mutableStateOf(false) }
     var versionHistorySnapshots by remember { mutableStateOf<List<app.omkar.lockedin.nativeui.ink.PageSnapshot>>(emptyList()) }
     var previewSnapshot by remember { mutableStateOf<app.omkar.lockedin.nativeui.ink.PageSnapshot?>(null) }
+    var showNoteSearchDialog by remember { mutableStateOf(false) }
+    var noteSearchQuery by remember { mutableStateOf("") }
+    var noteSearchResults by remember { mutableStateOf<List<app.omkar.lockedin.nativeui.ink.NoteSearchResult>>(emptyList()) }
+    LaunchedEffect(showNoteSearchDialog, noteSearchQuery) {
+        if (showNoteSearchDialog) {
+            if (noteSearchQuery.isNotBlank()) delay(200L)
+            noteSearchResults = app.omkar.lockedin.nativeui.ink.NoteSearchIndex.search(noteSearchQuery)
+        }
+    }
     var localNotebookSettingsDialog by remember { mutableStateOf(false) }
     val showNotebookSettingsDialog = localNotebookSettingsDialog || uiState.isNotebookSettingsOpen
     val setNotebookSettingsVisible: (Boolean) -> Unit = { open ->
@@ -6447,6 +6456,15 @@ internal fun ProNotebookStudio(
                                 }
                             )
                             androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.notes_search_title)) },
+                                onClick = {
+                                    toolsMenuExpanded = false
+                                    noteSearchQuery = ""
+                                    noteSearchResults = app.omkar.lockedin.nativeui.ink.NoteSearchIndex.search("")
+                                    showNoteSearchDialog = true
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
                                 text = { Text(stringResource(R.string.nb_import_pdf), color = AmberStreak) },
                                 onClick = {
                                     toolsMenuExpanded = false
@@ -7065,6 +7083,77 @@ internal fun ProNotebookStudio(
     }
             }
         }
+    }
+
+    if (showNoteSearchDialog) {
+        AlertDialog(
+            onDismissRequest = { showNoteSearchDialog = false },
+            title = { Text(stringResource(R.string.notes_search_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = noteSearchQuery,
+                        onValueChange = { noteSearchQuery = it },
+                        placeholder = { Text(stringResource(R.string.notes_search_placeholder)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (noteSearchResults.isEmpty()) {
+                        Text(
+                            text = if (noteSearchQuery.isBlank()) {
+                                stringResource(R.string.notes_search_placeholder)
+                            } else {
+                                stringResource(R.string.notes_search_no_results, noteSearchQuery)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textSecondary
+                        )
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            noteSearchResults.take(8).forEach { result ->
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = palette.surface1,
+                                    border = BorderStroke(1.dp, palette.border),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            showNoteSearchDialog = false
+                                            val matchingDeck = uiState.decks.firstOrNull { it.id == result.deckId }
+                                            if (matchingDeck != null && matchingDeck.id != uiState.activeDeck?.id) {
+                                                onOpenNotebookDeck(matchingDeck)
+                                            }
+                                            onJumpToPage(result.pageIndex)
+                                        }
+                                ) {
+                                    Column(modifier = Modifier.padding(8.dp)) {
+                                        Text(
+                                            text = result.title.ifBlank { "Untitled" },
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = palette.textPrimary
+                                        )
+                                        if (result.snippet.isNotBlank()) {
+                                            Text(
+                                                text = result.snippet,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = palette.textSecondary,
+                                                maxLines = 2
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showNoteSearchDialog = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
     }
 
     if (showVersionHistoryDialog) {

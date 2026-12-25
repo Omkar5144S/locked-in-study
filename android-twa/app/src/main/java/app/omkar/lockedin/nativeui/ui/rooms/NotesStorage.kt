@@ -476,6 +476,7 @@ object NotesStorage {
         writeGzipText(file, json)
         runCatching { NotesPowerStore.updateIndexForDeck(context, updated) }
         runCatching { NotesPowerStore.snapshotDeck(context, updated, json) }
+        runCatching { app.omkar.lockedin.nativeui.ink.NoteSearchIndex.indexDeck(updated) }
     }
 
     /**

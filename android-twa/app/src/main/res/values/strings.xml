@@ -1205,4 +1205,7 @@
   <string name="notes_select_lasso">Lasso</string>
   <string name="notes_select_rect">Rect</string>
   <string name="notes_select_delete">Delete</string>
+  <string name="notes_search_title">Search notes</string>
+  <string name="notes_search_placeholder">Search text, formulas, OCR…</string>
+  <string name="notes_search_no_results">No notes match \'%1$s\'</string>
 </resources>

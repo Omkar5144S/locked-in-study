@@ -1165,4 +1165,7 @@
   <string name="notes_select_lasso">लैसो</string>
   <string name="notes_select_rect">आयत</string>
   <string name="notes_select_delete">हटाएँ</string>
+  <string name="notes_search_title">नोट्स खोजें</string>
+  <string name="notes_search_placeholder">टेक्स्ट, सूत्र, OCR खोजें…</string>
+  <string name="notes_search_no_results">\'%1$s\' से कोई नोट नहीं मिला</string>
 </resources>

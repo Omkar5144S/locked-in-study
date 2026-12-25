@@ -1018,6 +1018,8 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             val decks = NotesStorage.loadDecksForFolder(ctx, folder)
             val trashed = NotesStorage.loadTrashedDecksForFolder(ctx, folder)
             val deck = decks.firstOrNull()?.let { NotesStorage.hydrateDeckPage(it, it.safePageIndex) }
+            decks.forEach { runCatching { app.omkar.lockedin.nativeui.ink.NoteSearchIndex.indexDeck(it) } }
+            deck?.let { runCatching { app.omkar.lockedin.nativeui.ink.NoteSearchIndex.indexDeck(it) } }
             val liveImageIds = buildSet {
                 decks.forEach { d -> d.pages.forEach { p -> p.extraBlocks.forEach { if (it is ExtraBlock.ImageBlock) add(it.id) } } }
                 deck?.pages?.forEach { p -> p.extraBlocks.forEach { if (it is ExtraBlock.ImageBlock) add(it.id) } }
@@ -1091,6 +1093,8 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             val trashed = NotesStorage.loadTrashedDecksForFolder(ctx, folder)
             val summaries = NotesStorage.loadFolderSummaries(ctx)
             val deck = decks.firstOrNull()?.let { NotesStorage.hydrateDeckPage(it, it.safePageIndex) }
+            decks.forEach { runCatching { app.omkar.lockedin.nativeui.ink.NoteSearchIndex.indexDeck(it) } }
+            deck?.let { runCatching { app.omkar.lockedin.nativeui.ink.NoteSearchIndex.indexDeck(it) } }
             _state.update {
                 it.copy(
                     selectedFolder = folder,
