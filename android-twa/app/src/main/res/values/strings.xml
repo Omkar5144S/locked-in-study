@@ -1079,4 +1079,14 @@
   <string name="icon_cd_expand_more">Expand</string>
   <string name="icon_cd_logout">Sign out</string>
   <string name="icon_cd_copy">Copy</string>
+  <!-- Welcome onboarding v2 (v3.3.0.8.1.4 G4) -->
+  <string name="onboarding_v2_skip">Skip</string>
+  <string name="onboarding_v2_continue">Continue</string>
+  <string name="onboarding_v2_start_studying">Start studying</string>
+  <string name="onboarding_v2_s1_title">Capture anything</string>
+  <string name="onboarding_v2_s1_body">Ink, text, photo, or voice in one place.</string>
+  <string name="onboarding_v2_s2_title">Organize by chapter</string>
+  <string name="onboarding_v2_s2_body">Keep every note mirrored to your syllabus.</string>
+  <string name="onboarding_v2_s3_title">Review what you forget</string>
+  <string name="onboarding_v2_s3_body">Flashcards and spaced review keep concepts sharp.</string>
 </resources>

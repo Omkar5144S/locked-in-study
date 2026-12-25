@@ -1039,4 +1039,14 @@
   <string name="icon_cd_expand_more">फैलाएं</string>
   <string name="icon_cd_logout">साइन आउट</string>
   <string name="icon_cd_copy">कॉपी करें</string>
+  <!-- Welcome onboarding v2 (v3.3.0.8.1.4 G4) -->
+  <string name="onboarding_v2_skip">छोड़ें</string>
+  <string name="onboarding_v2_continue">जारी रखें</string>
+  <string name="onboarding_v2_start_studying">पढ़ाई शुरू करें</string>
+  <string name="onboarding_v2_s1_title">कुछ भी कैप्चर करें</string>
+  <string name="onboarding_v2_s1_body">स्याही, टेक्स्ट, फ़ोटो या आवाज़ एक ही जगह।</string>
+  <string name="onboarding_v2_s2_title">अध्याय के अनुसार सहेजें</string>
+  <string name="onboarding_v2_s2_body">हर नोट को अपने सिलेबस के अनुसार रखें।</string>
+  <string name="onboarding_v2_s3_title">जो भूलें उसका दोहराव</string>
+  <string name="onboarding_v2_s3_body">फ़्लैशकार्ड और स्पेस्ड रिवीज़न से कॉन्सेप्ट पक्के रखें।</string>
 </resources>
