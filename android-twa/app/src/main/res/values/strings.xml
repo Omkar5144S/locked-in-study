@@ -1137,4 +1137,19 @@
   <string name="checkpoint_pending_doubt_prefix">Doubt: %1$s</string>
   <string name="sync_status_not_signed_in">Not signed in</string>
   <string name="sync_status_waiting_to_sync">Waiting to sync</string>
+  <string name="ink_pen_ballpoint">Ballpoint</string>
+  <string name="ink_pen_fountain">Fountain</string>
+  <string name="ink_pen_pencil">Pencil</string>
+  <string name="ink_pen_highlighter">Highlighter</string>
+  <string name="ink_pen_marker">Marker</string>
+  <string name="ink_pen_eraser">Eraser</string>
+  <string name="ink_color_label">Color</string>
+  <string name="ink_width_label">Width</string>
+  <string name="ink_warm_ember_label">Warm Ember</string>
+  <string name="ink_snapped_to_line">Snapped to line</string>
+  <string name="ink_snapped_to_circle">Snapped to circle</string>
+  <string name="ink_snapped_to_rectangle">Snapped to rectangle</string>
+  <string name="ink_undo_action">Undo</string>
+  <string name="ink_math_answer_label">Answer</string>
+  <string name="ink_math_tap_to_insert">Tap to insert</string>
 </resources>

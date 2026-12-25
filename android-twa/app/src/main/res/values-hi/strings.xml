@@ -1097,4 +1097,19 @@
   <string name="checkpoint_pending_doubt_prefix">शंका: %1$s</string>
   <string name="sync_status_not_signed_in">साइन इन नहीं है</string>
   <string name="sync_status_waiting_to_sync">सिंक की प्रतीक्षा में</string>
+  <string name="ink_pen_ballpoint">बॉलपॉइंट</string>
+  <string name="ink_pen_fountain">फाउंटेन</string>
+  <string name="ink_pen_pencil">पेंसिल</string>
+  <string name="ink_pen_highlighter">हाइलाइटर</string>
+  <string name="ink_pen_marker">मार्कर</string>
+  <string name="ink_pen_eraser">इरेज़र</string>
+  <string name="ink_color_label">रंग</string>
+  <string name="ink_width_label">मोटाई</string>
+  <string name="ink_warm_ember_label">वॉर्म एम्बर</string>
+  <string name="ink_snapped_to_line">रेखा में बदला गया</string>
+  <string name="ink_snapped_to_circle">वृत्त में बदला गया</string>
+  <string name="ink_snapped_to_rectangle">आयत में बदला गया</string>
+  <string name="ink_undo_action">पूर्ववत करें</string>
+  <string name="ink_math_answer_label">उत्तर</string>
+  <string name="ink_math_tap_to_insert">डालने के लिए टैप करें</string>
 </resources>

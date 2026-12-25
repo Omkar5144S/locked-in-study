@@ -6586,12 +6586,21 @@ internal fun ProNotebookStudio(
     }
 
     if (showCreateNotebookDialog) {
+        val defaultPrimaryArgb = palette.primary.toArgb().toLong() and 0xFFFFFFFFL
+        val defaultBrightArgb = palette.primaryBright.toArgb().toLong() and 0xFFFFFFFFL
+        val defaultDimArgb = palette.primaryDim.toArgb().toLong() and 0xFFFFFFFFL
         var nbTitle by remember { mutableStateOf("") }
-        var nbAccent by remember { mutableLongStateOf(0xFF6366F1L) }
+        var nbAccent by remember { mutableLongStateOf(defaultPrimaryArgb) }
         var nbFormat by remember { mutableStateOf(NotebookCanvasFormat.A4_PORTRAIT) }
         var nbGrid by remember { mutableStateOf(uiState.notebookPreferences.defaultGridMode) }
         var nbSmartInk by remember { mutableStateOf(uiState.notebookPreferences.smartInkRefinement) }
-        val accentChoices = listOf(0xFF6366F1L, 0xFF00F5D4L, 0xFFFACC15L, 0xFFFF5C72L, 0xFF34D399L, 0xFFA855F7L)
+        val accentChoices = remember(defaultPrimaryArgb, defaultBrightArgb, defaultDimArgb) {
+            app.omkar.lockedin.nativeui.ink.AccentChoices.defaultsFromPalette(
+                primaryArgb = defaultPrimaryArgb,
+                primaryBrightArgb = defaultBrightArgb,
+                primaryDimArgb = defaultDimArgb
+            )
+        }
         GlassAlertDialog(
             onDismissRequest = { showCreateNotebookDialog = false },
             containerColor = palette.surface,
