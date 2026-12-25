@@ -1,3 +1,11 @@
+## [3.3.0.8.3] — 2026-12-25 (versionCode 325) — Remaining color sweep + reduced-motion dedupe
+
+- Color cleanup: finished remaining IndigoPrimary/SlateSurface sweep outside top-10 and CalendarScreen heatmap fallback · Motion cleanup: deduped rememberReducedMotionFlag to root LocalReducedMotion
+- **G1 Color Sweep (21 files)**: Swept remaining `IndigoPrimary` and `SlateSurface` references outside top-10 screens to `LocalLockedInPalette.current` (composables) and `VividTokens.current.accentPrimary` (non-composable `statusColor`, `subjectColor`, `NotebookCanvasHelpers.kt`); removed unused imports from `RoomsWhiteboardDialogs.kt`, `AiDoubtScreen.kt`, `PyqBankScreen.kt`, `SoundscapesSheet.kt`, and `PlaceholderScreens.kt`.
+- **G2 Calendar Heatmap (`CalendarScreen.kt`)**: Made `palette: LockedInPalette` required in `heatmapColorForMinutes`, removing the last `IndigoPrimary` / `IndigoBright` / `SlateElevated` fallbacks.
+- **G3 Motion Dedupe (`RadialFocusHud.kt`, `FocusHomeScreen.kt`, `ArlunaCanvasPet.kt`)**: Removed all 3 private `rememberReducedMotionFlag()` copies and switched call sites to `LocalReducedMotion.current`.
+- **G4 Guard Test & Version Bump**: Added `LegacyColorTokenGuardTest` asserting zero `IndigoPrimary`/`SlateSurface` outside theme definitions and zero `rememberReducedMotionFlag` duplicates; bumped `versionCode` 324 → 325 (`versionName "3.3.0.8.3"`).
+
 ## [3.3.0.8.2] — 2026-12-25 (versionCode 324) — Feeling Checklist + Premium Pass + .8.1.4 Follow-Ups
 
 - **G1 Follow-ups (`NativeMainActivity.kt`, `ProfileSheet.kt`, top-10 screens, `HindiLocalizationTest.kt`)**: Added root `CompositionLocalProvider(LocalReducedMotion provides (rememberMotionDurationScale() == 0f))` inside `LockedInTheme`; removed unused `Icons.Rounded.*` and orphan color imports in `ProfileSheet.kt`; swept 48 `IndigoPrimary` and 36 `SlateSurface` occurrences in top-10 screens to `LocalLockedInPalette.current`; extended `HindiLocalizationTest` for `.8.1.4` onboarding/profile keys. Left `13.json` untracked (`7.json`/`11.json`/`12.json` untracked). Stray pointer artifact not found in `StudyPodsScreen.kt`/`PodsSection.kt`.
