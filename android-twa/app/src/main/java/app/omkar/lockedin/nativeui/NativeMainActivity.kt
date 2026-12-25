@@ -1455,6 +1455,7 @@ class NativeMainActivity : ComponentActivity() {
                     if (!hideMascotOverlay && !uiState.isPhoneDownActive) {
                         ArlunaCanvasPet(
                             isFocusing = uiState.isRunning,
+                            isPaused = uiState.isPaused,
                             petId = economyState.activePet,
                             petMood = economyState.petMood,
                             petLevel = economyState.petLevel,

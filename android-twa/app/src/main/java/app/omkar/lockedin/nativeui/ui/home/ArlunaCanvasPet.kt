@@ -57,6 +57,10 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalView
+import app.omkar.lockedin.nativeui.haptics.Haptics
+import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
+import app.omkar.lockedin.nativeui.motion.Motion
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -465,8 +469,11 @@ fun ArlunaCanvasPet(
     collapsible: Boolean = true,
     /** Optional slot-aware size override so callers never wrap the mascot in Modifier.size/clip/border. */
     slotSizeDp: Dp? = null,
+    isPaused: Boolean = false,
     onDoubleTap: () -> Unit = {}
 ) {
+    val mascotView = LocalView.current
+    val localReducedMotion = LocalReducedMotion.current
     val density = LocalDensity.current
     val configuration = LocalConfiguration.current
     val preferredPetSizeDp = slotSizeDp ?: CompanionAnimationPolicy.petSizeDp(
@@ -478,8 +485,8 @@ fun ArlunaCanvasPet(
         isStandby = isStandby,
         petMood = petMood,
         isLocked = isLocked
-    )
-    val reducedMotion = rememberReducedMotionFlag()
+    ) && !localReducedMotion
+    val reducedMotion = rememberReducedMotionFlag() || localReducedMotion
     val accentColor = CompanionAnimationPolicy.speciesAccentColor(petId)
     val moodEnergy by animateFloatAsState(
         targetValue = when (petMood) {
@@ -522,7 +529,7 @@ fun ArlunaCanvasPet(
             initialValue = 0f,
             targetValue = (2f * PI).toFloat(),
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 2600, easing = LinearEasing),
+                animation = tween(durationMillis = Motion.BREATH_MS, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "breath"
@@ -533,7 +540,7 @@ fun ArlunaCanvasPet(
                 targetValue = (2f * PI).toFloat(),
                 animationSpec = infiniteRepeatable(
                     animation = tween(
-                        durationMillis = MascotReactionLogic.IDLE_BOB_LOOP_MS,
+                        durationMillis = Motion.SWAY_MS,
                         easing = LinearEasing
                     ),
                     repeatMode = RepeatMode.Restart
@@ -1015,20 +1022,56 @@ fun ArlunaCanvasPet(
             }
         }
 
+        val focusTiltDeg by animateFloatAsState(
+            targetValue = when {
+                reducedMotion -> 0f
+                isFocusing -> 2f
+                isPaused -> -2f
+                else -> 0f
+            },
+            animationSpec = Motion.springGentle,
+            label = "mascot_focus_tilt"
+        )
+        val tapPressScale = remember { Animatable(1f) }
+        val celebrateHopScale = remember { Animatable(1f) }
+        LaunchedEffect(petMood) {
+            if (petMood == PetMood.CELEBRATING) {
+                Haptics.celebrate(mascotView)
+                if (!reducedMotion) {
+                    celebrateHopScale.animateTo(1.06f, animationSpec = Motion.springBouncy)
+                    celebrateHopScale.animateTo(1f, animationSpec = Motion.springBouncy)
+                }
+            }
+        }
+        var lastTapPulse by remember { mutableStateOf(0) }
+        LaunchedEffect(lastTapPulse) {
+            if (lastTapPulse > 0 && !reducedMotion) {
+                tapPressScale.animateTo(Motion.pressScale, animationSpec = Motion.springSnappy)
+                tapPressScale.animateTo(1f, animationSpec = Motion.springSnappy)
+            }
+        }
+
         Canvas(
             modifier = Modifier
                 .offset { IntOffset(safeOffsetX, safeOffsetY) }
                 .size(mascotSizeDp)
                 .graphicsLayer {
                     val bobWave = if (petMood == PetMood.IDLE && shouldAnimate) sin(bobPhase) else 0f
+                    val breathScale = if (shouldAnimate) 1.01f + 0.01f * sin(breathPhase) else 1f
+                    translationX = bobWave * 2.5f
                     translationY = bobWave * 2.dp.toPx()
-                    scaleX = affectionScale.value * squashScaleX * (1f + bobWave * 0.01f)
-                    scaleY = affectionScale.value * squashScaleY * (1f + bobWave * 0.01f)
+                    rotationZ = focusTiltDeg
+                    scaleX = affectionScale.value * squashScaleX * breathScale * tapPressScale.value * celebrateHopScale.value
+                    scaleY = affectionScale.value * squashScaleY * breathScale * tapPressScale.value * celebrateHopScale.value
                     transformOrigin = TransformOrigin(0.5f, 0.92f)
                 }
                 .pointerInput(onDoubleTap) {
                     detectTapGestures(
-                        onTap = { triggerAffection() },
+                        onTap = {
+                            Haptics.select(mascotView)
+                            lastTapPulse += 1
+                            triggerAffection()
+                        },
                         onDoubleTap = { onDoubleTap() }
                     )
                 }
