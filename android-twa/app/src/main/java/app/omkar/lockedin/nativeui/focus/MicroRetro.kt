@@ -1,5 +1,6 @@
 package app.omkar.lockedin.nativeui.focus
 
+import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Post-Session Micro-Retro (v3.3.0.8 G4).
@@ -53,9 +56,88 @@ fun interface MicroRetroWriter {
     fun write(path: String, fields: Map<String, Any>)
 }
 
+/**
+ * Lightweight local ring buffer for the latest 3 [MicroRetroRecord]s (v3.4.0).
+ * Backed by SharedPreferences JSON — no Room migration, works offline.
+ */
+object MicroRetroRingBuffer {
+    const val PREFS_NAME = "locked_in_micro_retros"
+    const val KEY_RETROS_JSON = "recent_retros_json"
+    const val MAX_ENTRIES = 3
+
+    fun append(
+        existing: List<MicroRetroRecord>,
+        record: MicroRetroRecord,
+        maxEntries: Int = MAX_ENTRIES
+    ): List<MicroRetroRecord> {
+        if (maxEntries <= 0) return emptyList()
+        return (existing.filterNot { it.sessionId == record.sessionId } + record)
+            .sortedByDescending { it.timestampMs }
+            .take(maxEntries)
+    }
+
+    fun serialize(records: List<MicroRetroRecord>): String {
+        val arr = JSONArray()
+        records
+            .sortedByDescending { it.timestampMs }
+            .take(MAX_ENTRIES)
+            .forEach { rec ->
+                arr.put(
+                    JSONObject()
+                        .put("sessionId", rec.sessionId)
+                        .put("rating", rec.rating.wireValue)
+                        .put("note", rec.note.trim().take(MicroRetroRecord.MAX_NOTE_CHARS))
+                        .put("timestamp", rec.timestampMs)
+                )
+            }
+        return arr.toString()
+    }
+
+    fun deserialize(rawJson: String?): List<MicroRetroRecord> {
+        if (rawJson.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val arr = JSONArray(rawJson)
+            val result = mutableListOf<MicroRetroRecord>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val sessionId = obj.optString("sessionId", "").trim()
+                if (sessionId.isEmpty()) continue
+                val ratingWire = obj.optString("rating", "")
+                val rating = MicroRetroRating.entries.firstOrNull {
+                    it.wireValue.equals(ratingWire, ignoreCase = true)
+                } ?: continue
+                val note = obj.optString("note", "").trim().take(MicroRetroRecord.MAX_NOTE_CHARS)
+                val ts = obj.optLong("timestamp", 0L)
+                result.add(MicroRetroRecord(sessionId, rating, note, ts))
+            }
+            result.sortedByDescending { it.timestampMs }.take(MAX_ENTRIES)
+        }.getOrDefault(emptyList())
+    }
+}
+
+object MicroRetroRingBufferStore {
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(MicroRetroRingBuffer.PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun load(context: Context): List<MicroRetroRecord> =
+        MicroRetroRingBuffer.deserialize(prefs(context).getString(MicroRetroRingBuffer.KEY_RETROS_JSON, null))
+
+    fun record(context: Context, record: MicroRetroRecord) {
+        val updated = MicroRetroRingBuffer.append(load(context), record)
+        prefs(context).edit()
+            .putString(MicroRetroRingBuffer.KEY_RETROS_JSON, MicroRetroRingBuffer.serialize(updated))
+            .apply()
+    }
+
+    fun clear(context: Context) {
+        prefs(context).edit().remove(MicroRetroRingBuffer.KEY_RETROS_JSON).apply()
+    }
+}
+
 class MicroRetroController(
     private val writer: MicroRetroWriter,
-    private val nowMs: () -> Long = { System.currentTimeMillis() }
+    private val nowMs: () -> Long = { System.currentTimeMillis() },
+    private val onRecorded: (MicroRetroRecord) -> Unit = {}
 ) {
     private val dismissedSessionIds = mutableSetOf<String>()
 
@@ -82,6 +164,7 @@ class MicroRetroController(
             path = "users/$uid/${MicroRetroRecord.COLLECTION}/$sessionId",
             fields = record.toFirestoreMap()
         )
+        onRecorded(record)
         dismissedSessionIds.add(sessionId)
         return record
     }

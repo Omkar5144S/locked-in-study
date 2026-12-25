@@ -11,21 +11,26 @@ import app.omkar.lockedin.nativeui.ai.AiRestClient
 import app.omkar.lockedin.nativeui.ai.ByokConfig
 import app.omkar.lockedin.nativeui.ai.ByokVault
 import app.omkar.lockedin.nativeui.ai.ChatTurn
+import app.omkar.lockedin.nativeui.ai.SenseiContextAssembler
 import app.omkar.lockedin.nativeui.ai.SenseiPrompts
 import app.omkar.lockedin.nativeui.ai.TutorMode
 import app.omkar.lockedin.nativeui.data.AcademicStreams
+import app.omkar.lockedin.nativeui.data.ChapterStageStore
 import app.omkar.lockedin.nativeui.data.EconomyAndPetStore
 import app.omkar.lockedin.nativeui.data.FlashcardItem
 import app.omkar.lockedin.nativeui.data.RevisionDeck
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
+import app.omkar.lockedin.nativeui.focus.MicroRetroRingBufferStore
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
@@ -465,12 +470,28 @@ HAVING SUM(minutes) >= 120;
                     (appContext as? app.omkar.lockedin.Application)
                         ?.container?.database?.studentContextDao()?.get()?.json
                 }.getOrNull()
-                val systemPrompt = SenseiPrompts.buildSystemPrompt(
+                val baseSystemPrompt = SenseiPrompts.buildSystemPrompt(
                     streamName = state.streamName,
                     subject = state.selectedSubject,
                     task = task,
                     studentContextSummary = studentCtx?.take(400)
                 )
+                // v3.4.0 Slice 1: offline live context wiring (chapters, due error tags, latest 3 retros).
+                val contextBlock = withContext(Dispatchers.IO) {
+                    val chapterStages = runCatching { ChapterStageStore.getAllStages(appContext) }
+                        .getOrDefault(emptyMap())
+                    val cards = runCatching { RevisionDeckStore.loadAllDecks(appContext).flatMap { it.cards } }
+                        .getOrDefault(emptyList())
+                    val retros = runCatching { MicroRetroRingBufferStore.load(appContext) }
+                        .getOrDefault(emptyList())
+                    val snapshot = SenseiContextAssembler.snapshot(
+                        chapterStages = chapterStages,
+                        cards = cards,
+                        retros = retros
+                    )
+                    SenseiContextAssembler.formatBlock(snapshot)
+                }
+                val systemPrompt = SenseiContextAssembler.appendToSystemPrompt(baseSystemPrompt, contextBlock)
                 // M7: pass last 3 prior Q/A pairs (6 messages) from the same subject as conversation memory.
                 val priorTurns = state.history
                     .filter { it.subject.equals(state.selectedSubject, ignoreCase = true) }

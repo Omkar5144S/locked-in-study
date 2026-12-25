@@ -340,6 +340,12 @@ class NativeMainActivity : ComponentActivity() {
                                         .set(fields)
                                 }
                             }
+                        },
+                        onRecorded = { record ->
+                            app.omkar.lockedin.nativeui.focus.MicroRetroRingBufferStore.record(
+                                this@NativeMainActivity,
+                                record
+                            )
                         }
                     )
                 }
