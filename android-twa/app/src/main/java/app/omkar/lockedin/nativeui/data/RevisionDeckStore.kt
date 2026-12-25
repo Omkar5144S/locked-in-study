@@ -275,6 +275,8 @@ object RevisionDeckStore {
                 put("lastReviewedAtMs", c.lastReviewedAtMs)
                 if (c.sourceId != null) put("sourceId", c.sourceId)
                 if (c.sourceType != null) put("sourceType", c.sourceType)
+                if (c.errorTag != null) put("errorTag", c.errorTag)
+                if (c.errorRetryStage > 0) put("errorRetryStage", c.errorRetryStage)
             })
         }
         return JSONObject().apply {
@@ -307,7 +309,9 @@ object RevisionDeckStore {
                         dueAtMs = c.optLong("dueAtMs", 0L),
                         lastReviewedAtMs = c.optLong("lastReviewedAtMs", 0L),
                         sourceId = c.optString("sourceId", "").ifBlank { null },
-                        sourceType = c.optString("sourceType", "").ifBlank { null }
+                        sourceType = c.optString("sourceType", "").ifBlank { null },
+                        errorTag = c.optString("errorTag", "").ifBlank { null },
+                        errorRetryStage = c.optInt("errorRetryStage", 0).coerceAtLeast(0)
                     )
                 )
             }

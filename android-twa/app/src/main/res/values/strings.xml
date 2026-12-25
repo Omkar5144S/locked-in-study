@@ -1117,4 +1117,9 @@
   <string name="chapter_stage_nudge_practice">Lectures done! Jump straight into Practice, PYQs, or Error Bank.</string>
   <string name="chapter_stage_nudge_revision">Locked in — schedule a quick revision check.</string>
   <string name="chapter_stage_progress_cd">%1$s progress %2$d percent</string>
+  <string name="error_tag_concept_gap">Concept Gap</string>
+  <string name="error_tag_silly_error">Silly Error</string>
+  <string name="error_tag_time_pressure">Time Pressure</string>
+  <string name="error_tag_forgot_formula">Forgot Formula</string>
+  <string name="error_tag_retry_schedule">Retry in %1$dd</string>
 </resources>

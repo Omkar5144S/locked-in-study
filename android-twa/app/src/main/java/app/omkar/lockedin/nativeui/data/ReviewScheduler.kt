@@ -27,7 +27,10 @@ data class FlashcardItem(
     val sourceType: String? = null,
     // Milestone E12: FSRS-4.5 memory state (0f = unmigrated legacy SM-2 card).
     val stability: Float = 0f,
-    val difficulty: Float = 0f
+    val difficulty: Float = 0f,
+    // v3.3.0.9: optional error-reason tag & 3d->7d->21d retry stage (backward-compatible).
+    val errorTag: String? = null,
+    val errorRetryStage: Int = 0
 )
 
 data class RevisionDeck(
