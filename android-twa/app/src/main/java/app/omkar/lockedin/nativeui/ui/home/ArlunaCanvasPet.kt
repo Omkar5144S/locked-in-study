@@ -302,39 +302,6 @@ internal object CompanionAnimationPolicy {
 }
 
 @Composable
-private fun rememberReducedMotionFlag(): Boolean {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var reduceMotion by remember {
-        mutableStateOf(
-            CompanionAnimationPolicy.isReduceMotion(
-                Settings.Global.getFloat(
-                    context.contentResolver,
-                    Settings.Global.ANIMATOR_DURATION_SCALE,
-                    1f
-                )
-            )
-        )
-    }
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                reduceMotion = CompanionAnimationPolicy.isReduceMotion(
-                    Settings.Global.getFloat(
-                        context.contentResolver,
-                        Settings.Global.ANIMATOR_DURATION_SCALE,
-                        1f
-                    )
-                )
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-    return reduceMotion
-}
-
-@Composable
 private fun rememberCompanionAnimationActive(
     isStandby: Boolean,
     petMood: PetMood,
@@ -342,7 +309,7 @@ private fun rememberCompanionAnimationActive(
 ): Boolean {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val reduceMotion = rememberReducedMotionFlag()
+    val reduceMotion = LocalReducedMotion.current
     var isResumed by remember {
         mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
     }
@@ -486,7 +453,7 @@ fun ArlunaCanvasPet(
         petMood = petMood,
         isLocked = isLocked
     ) && !localReducedMotion
-    val reducedMotion = rememberReducedMotionFlag() || localReducedMotion
+    val reducedMotion = localReducedMotion
     val accentColor = CompanionAnimationPolicy.speciesAccentColor(petId)
     val moodEnergy by animateFloatAsState(
         targetValue = when (petMood) {

@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.focus
+import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import android.view.HapticFeedbackConstants
@@ -102,20 +103,6 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
-
-@Composable
-private fun rememberReducedMotionFlag(): Boolean {
-    val context = LocalContext.current
-    return remember(context) {
-        runCatching {
-            Settings.Global.getFloat(
-                context.contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f
-            ) == 0f
-        }.getOrDefault(false)
-    }
-}
 
 // Cyberpunk Tactical HUD palette
 // K11: Intentional per-feature Radial Focus HUD high-contrast dark palette.
@@ -307,7 +294,7 @@ fun DockedFocusOrb(
     val density = LocalDensity.current
     val touchSlopPx = with(density) { 8.dp.toPx() }
     val subjectColor = subjectColorForTag(snapshot.subjectTag)
-    val reducedMotion = rememberReducedMotionFlag()
+    val reducedMotion = LocalReducedMotion.current
 
     var breathScale: Float
     var breathAlpha: Float
@@ -482,7 +469,7 @@ fun FloatingQuickControlCard(
     onDismiss: () -> Unit
 ) {
     val density = LocalDensity.current
-    val reducedMotion = rememberReducedMotionFlag()
+    val reducedMotion = LocalReducedMotion.current
     val subjectColor = subjectColorForTag(snapshot.subjectTag)
     val cardW = 246.dp
     val cardWPx = with(density) { cardW.toPx() }
@@ -633,7 +620,7 @@ fun CenterFocusRingOverlay(
 ) {
     val scope = rememberCoroutineScope()
     val subjectColor = subjectColorForTag(snapshot.subjectTag)
-    val reducedMotion = rememberReducedMotionFlag()
+    val reducedMotion = LocalReducedMotion.current
     val ringOffsetX = remember { Animatable(if (reducedMotion) 0f else startOffsetX) }
     val ringOffsetY = remember { Animatable(if (reducedMotion) 0f else startOffsetY) }
     val ringScale = remember { Animatable(if (reducedMotion) 1f else 0.55f) }
@@ -789,7 +776,7 @@ fun ExpandedRadialFocusHud(
 ) {
     val view = LocalView.current
     val density = LocalDensity.current
-    val reducedMotion = rememberReducedMotionFlag()
+    val reducedMotion = LocalReducedMotion.current
     val nodes = remember(snapshot.isRunning, isSoundscapePlaying) {
         buildRadialNodes(snapshot.isRunning, isSoundscapePlaying)
     }

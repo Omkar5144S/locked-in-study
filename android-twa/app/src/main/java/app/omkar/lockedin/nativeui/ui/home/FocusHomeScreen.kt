@@ -299,7 +299,7 @@ fun FocusHomeScreen(
     // R2: Study Lens over today's recent notebook pages.
     var showStudyLens by remember { mutableStateOf(false) }
     var currentStudyLensNote by remember { mutableStateOf<TodaySnapshot.RecentNote?>(null) }
-    val reducedMotion = rememberReducedMotionFlag() || LocalReducedMotion.current
+    val reducedMotion = LocalReducedMotion.current
     val focusView = androidx.compose.ui.platform.LocalView.current
     val focusLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     var isFocusResumed by remember(focusLifecycleOwner) {
@@ -1225,7 +1225,7 @@ fun FocusHomeScreen(
                     formattedTime = uiState.formattedTime,
                     style = DisplayTimerStyle,
                     color = TextPrimary,
-                    reducedMotion = rememberReducedMotionFlag()
+                    reducedMotion = LocalReducedMotion.current
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
@@ -3241,20 +3241,6 @@ private fun PermissionStepRow(
         ) {
             Text(buttonLabel, style = MaterialTheme.typography.labelSmall)
         }
-    }
-}
-
-@Composable
-private fun rememberReducedMotionFlag(): Boolean {
-    val context = LocalContext.current
-    return remember(context) {
-        runCatching {
-            Settings.Global.getFloat(
-                context.contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f
-            ) == 0f
-        }.getOrDefault(false)
     }
 }
 
