@@ -66,6 +66,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.text.input.TextFieldValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -434,6 +437,7 @@ fun ExtraBlocksOverlay(
     onDeleteBlock: (String) -> Unit,
     onEditFormula: (ExtraBlock.FormulaBlock) -> Unit,
     onOpenCrossLink: (ExtraBlock) -> Unit = {},
+    onCreateClozeCard: (ExtraBlock.TextBlock, ExtraBlock.MaskRange) -> Unit = { _, _ -> },
     zoomScale: Float = 1f,
     panOffsetX: Float = 0f,
     panOffsetY: Float = 0f,
@@ -515,9 +519,19 @@ fun ExtraBlocksOverlay(
             ) {
                 when (block) {
                     is ExtraBlock.TextBlock -> {
-                        var draftText by remember(block.id, block.content) { mutableStateOf(block.content) }
+                        var draftValue by remember(block.id, block.content) {
+                            mutableStateOf(TextFieldValue(block.content))
+                        }
+                        var draftMasks by remember(block.id, block.masks) { mutableStateOf(block.masks) }
                         var draftSize by remember(block.id, block.fontSizeSp) { mutableFloatStateOf(block.fontSizeSp) }
                         var draftColor by remember(block.id, block.colorHex) { mutableStateOf(block.colorHex) }
+                        var maskRevealed by remember(block.id) { mutableStateOf(false) }
+                        LaunchedEffect(maskRevealed) {
+                            if (maskRevealed) {
+                                delay(3000L)
+                                maskRevealed = false
+                            }
+                        }
 
                         Box(
                             modifier = Modifier
@@ -532,14 +546,20 @@ fun ExtraBlocksOverlay(
                                     color = if (isSelected) palette.primary else Color.Transparent,
                                     shape = RoundedCornerShape(8.dp)
                                 )
-                                .clickable { onSelectBlock(block.id) }
+                                .clickable {
+                                    if (!isSelected && block.masks.isNotEmpty() && !maskRevealed) {
+                                        maskRevealed = true
+                                    } else {
+                                        onSelectBlock(block.id)
+                                    }
+                                }
                                 .padding(8.dp)
                         ) {
                             if (isSelected) {
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     BasicTextField(
-                                        value = draftText,
-                                        onValueChange = { draftText = it },
+                                        value = draftValue,
+                                        onValueChange = { draftValue = it },
                                         textStyle = TextStyle(
                                             color = Color(draftColor),
                                             fontSize = draftSize.sp
@@ -557,13 +577,40 @@ fun ExtraBlocksOverlay(
                                             style = MaterialTheme.typography.labelSmall,
                                             color = palette.textSecondary
                                         )
+                                        val sel = draftValue.selection
+                                        if (!sel.collapsed && sel.max <= draftValue.text.length) {
+                                            TextButton(
+                                                onClick = {
+                                                    val nextMasks = ClozeMaskLogic.addMaskRange(
+                                                        draftMasks, sel.min, sel.max, draftValue.text.length
+                                                    )
+                                                    val addedMask = ExtraBlock.MaskRange(sel.min, sel.max)
+                                                    draftMasks = nextMasks
+                                                    val updatedBlock = block.copy(
+                                                        content = draftValue.text,
+                                                        fontSizeSp = draftSize,
+                                                        colorHex = draftColor,
+                                                        masks = nextMasks
+                                                    )
+                                                    onUpdateBlock(updatedBlock, true)
+                                                    onCreateClozeCard(updatedBlock, addedMask)
+                                                }
+                                            ) {
+                                                Text(stringResource(R.string.block_mask_action), style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        } else if (draftMasks.isNotEmpty()) {
+                                            TextButton(onClick = { draftMasks = emptyList() }) {
+                                                Text(stringResource(R.string.block_unmask_action), style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
                                         TextButton(
                                             onClick = {
                                                 onUpdateBlock(
                                                     block.copy(
-                                                        content = draftText,
+                                                        content = draftValue.text,
                                                         fontSizeSp = draftSize,
-                                                        colorHex = draftColor
+                                                        colorHex = draftColor,
+                                                        masks = draftMasks
                                                     ),
                                                     true
                                                 )
@@ -609,8 +656,14 @@ fun ExtraBlocksOverlay(
                                     }
                                 }
                             } else {
+                                val displayText = when {
+                                    block.content.isBlank() -> stringResource(R.string.block_edit_text)
+                                    block.masks.isNotEmpty() && !maskRevealed ->
+                                        ClozeMaskLogic.formatMaskedDisplay(block.content, block.masks)
+                                    else -> block.content
+                                }
                                 Text(
-                                    text = block.content.ifBlank { stringResource(R.string.block_edit_text) },
+                                    text = displayText,
                                     style = MaterialTheme.typography.bodyLarge.copy(
                                         fontSize = block.fontSizeSp.sp,
                                         color = Color(block.colorHex)

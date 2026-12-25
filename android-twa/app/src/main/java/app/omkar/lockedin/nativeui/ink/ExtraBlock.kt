@@ -15,6 +15,12 @@ sealed class ExtraBlock {
     abstract val width: Float
     abstract val height: Float
 
+    /** v3.4.1.3 G5: Character range inside [TextBlock.content] that is cloze-masked. */
+    data class MaskRange(
+        val start: Int,
+        val end: Int
+    )
+
     data class TextBlock(
         override val id: String = UUID.randomUUID().toString(),
         override val x: Float = 0.2f,
@@ -23,7 +29,8 @@ sealed class ExtraBlock {
         override val height: Float = 0.14f,
         val content: String = "",
         val fontSizeSp: Float = 16f,
-        val colorHex: Long = 0xFFE5E7EBL
+        val colorHex: Long = 0xFFE5E7EBL,
+        val masks: List<MaskRange> = emptyList()
     ) : ExtraBlock()
 
     data class ImageBlock(
@@ -158,6 +165,13 @@ sealed class ExtraBlock {
                     put("content", block.content)
                     put("fontSizeSp", block.fontSizeSp.toDouble())
                     put("colorHex", block.colorHex)
+                    if (block.masks.isNotEmpty()) {
+                        val masksArr = JSONArray()
+                        block.masks.forEach { m ->
+                            masksArr.put(JSONObject().put("start", m.start).put("end", m.end))
+                        }
+                        put("masks", masksArr)
+                    }
                 }
                 is ImageBlock -> {
                     put("type", TYPE_IMAGE)
@@ -207,16 +221,35 @@ sealed class ExtraBlock {
             val width = obj.optDouble("width", 0.4f.toDouble()).toFloat().coerceIn(0.05f, 1f)
             val height = obj.optDouble("height", 0.14f.toDouble()).toFloat().coerceIn(0.04f, 1f)
             return when (type) {
-                TYPE_TEXT -> TextBlock(
-                    id = id,
-                    x = x,
-                    y = y,
-                    width = width,
-                    height = height,
-                    content = obj.optString("content", ""),
-                    fontSizeSp = obj.optDouble("fontSizeSp", 16.0).toFloat().coerceIn(12f, 32f),
-                    colorHex = obj.optLong("colorHex", 0xFFE5E7EBL)
-                )
+                TYPE_TEXT -> {
+                    val content = obj.optString("content", "")
+                    val masksArr = obj.optJSONArray("masks")
+                    val masks = if (masksArr != null && masksArr.length() > 0) {
+                        buildList {
+                            for (i in 0 until masksArr.length()) {
+                                val mo = masksArr.optJSONObject(i) ?: continue
+                                val s = mo.optInt("start", -1)
+                                val e = mo.optInt("end", -1)
+                                if (s >= 0 && e > s && e <= content.length) {
+                                    add(MaskRange(s, e))
+                                }
+                            }
+                        }
+                    } else {
+                        emptyList()
+                    }
+                    TextBlock(
+                        id = id,
+                        x = x,
+                        y = y,
+                        width = width,
+                        height = height,
+                        content = content,
+                        fontSizeSp = obj.optDouble("fontSizeSp", 16.0).toFloat().coerceIn(12f, 32f),
+                        colorHex = obj.optLong("colorHex", 0xFFE5E7EBL),
+                        masks = masks
+                    )
+                }
                 TYPE_IMAGE -> {
                     val uri = obj.optString("uri", "")
                     if (uri.isBlank()) return null

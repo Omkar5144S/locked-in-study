@@ -3047,6 +3047,22 @@ internal fun ProNotebookStudio(
                             ).show()
                         }
                     },
+                    onCreateClozeCard = { textBlock, mask ->
+                        val wire = app.omkar.lockedin.nativeui.ink.ClozeMaskLogic.toRevisionDeckClozeWire(textBlock.content, mask)
+                        if (wire != null) {
+                            val subject = uiState.activeDeck?.folderName?.ifBlank { "Notes" } ?: "Notes"
+                            val clozeStroke = SharedStroke(
+                                id = "cloze_${textBlock.id}_${mask.start}_${mask.end}",
+                                shape = "cloze",
+                                text = wire
+                            )
+                            app.omkar.lockedin.nativeui.data.RevisionDeckStore.createFlashcardsFromNotebookElements(
+                                context = context,
+                                subject = subject,
+                                elements = listOf(clozeStroke)
+                            )
+                        }
+                    },
                     zoomScale = wbState.zoomScale,
                     panOffsetX = wbState.panOffsetX,
                     panOffsetY = wbState.panOffsetY,
