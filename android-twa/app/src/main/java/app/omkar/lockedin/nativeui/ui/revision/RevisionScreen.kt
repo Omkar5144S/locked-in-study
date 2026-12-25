@@ -113,16 +113,13 @@ fun RevisionScreen(
     val onGrade: (ReviewGrade) -> Unit = { grade ->
         val card = activeCard
         if (card != null) {
-            if (grade == ReviewGrade.AGAIN && selectedErrorTag != null) {
-                val scheduled = app.omkar.lockedin.nativeui.data.ErrorTagSpacedReview.scheduleWrongCard(
-                    card = card,
-                    errorTag = selectedErrorTag
-                )
-                deck = deck.copy(
-                    cards = deck.cards.map { if (it.id == card.id) scheduled else it }
-                )
-            }
-            val updated = RevisionDeckStore.gradeCard(context, deck.deckId, card.id, grade)
+            val updated = RevisionDeckStore.gradeCard(
+                context = context,
+                deckId = deck.deckId,
+                cardId = card.id,
+                grade = grade,
+                errorTag = selectedErrorTag
+            )
             if (updated != null) {
                 deck = updated
             }

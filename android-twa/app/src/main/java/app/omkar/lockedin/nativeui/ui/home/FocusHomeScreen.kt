@@ -950,18 +950,20 @@ fun FocusHomeScreen(
         var mentorDismissed by remember(todayDateKey) {
             mutableStateOf(AiMentorLogic.isDismissedToday(context, todayDateKey))
         }
+        val cachedAllCards = remember(context) {
+            app.omkar.lockedin.nativeui.data.RevisionDeckStore
+                .loadAllDecks(context)
+                .flatMap { it.cards }
+        }
         if (!mentorDismissed) {
             val weakLabel = today.weakChapterLabels.firstOrNull()?.substringAfter(": ")
             // H1: use the real weakest chapter accuracy, never readiness as a stand-in.
             val weakAcc = weakLabel?.let { label ->
                 today.weakChapterStats.firstOrNull { it.chapter.equals(label, ignoreCase = true) }?.accuracyPercent
             }
-            val dueErrorTaggedCount = remember(context) {
-                val allCards = app.omkar.lockedin.nativeui.data.RevisionDeckStore
-                    .loadAllDecks(context)
-                    .flatMap { it.cards }
+            val dueErrorTaggedCount = remember(cachedAllCards) {
                 app.omkar.lockedin.nativeui.data.ErrorTagSpacedReview
-                    .dueTaggedCards(allCards)
+                    .dueTaggedCards(cachedAllCards)
                     .size
             }
             val strategyLine = remember(
@@ -1017,13 +1019,10 @@ fun FocusHomeScreen(
                 )
             }
         }
-        val sprintCards = remember(context) {
-            val allCards = app.omkar.lockedin.nativeui.data.RevisionDeckStore
-                .loadAllDecks(context)
-                .flatMap { it.cards }
+        val sprintCards = remember(cachedAllCards) {
             app.omkar.lockedin.nativeui.data.FormulaSprintLogic.buildSprintCards(
                 formulaEntries = emptyList(),
-                fallbackCards = allCards
+                fallbackCards = cachedAllCards
             )
         }
         if (sprintCards.isNotEmpty()) {

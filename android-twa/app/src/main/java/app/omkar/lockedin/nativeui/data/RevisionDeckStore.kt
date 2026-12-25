@@ -212,11 +212,22 @@ object RevisionDeckStore {
         deckId: String,
         cardId: String,
         grade: ReviewGrade,
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        errorTag: ErrorReasonTag? = null
     ): RevisionDeck? {
         val deck = loadDeck(context, deckId) ?: return null
         val updatedCards = deck.cards.map { card ->
-            if (card.id == cardId) ReviewScheduler.grade(card, grade, nowMs) else card
+            if (card.id == cardId) {
+                if (grade == ReviewGrade.AGAIN && errorTag != null) {
+                    val tagged = ErrorTagSpacedReview.scheduleWrongCard(card, errorTag, nowMs)
+                    ReviewScheduler.grade(tagged, grade, nowMs).copy(
+                        errorTag = tagged.errorTag,
+                        errorRetryStage = tagged.errorRetryStage
+                    )
+                } else {
+                    ReviewScheduler.grade(card, grade, nowMs)
+                }
+            } else card
         }
         val updatedDeck = deck.copy(cards = updatedCards, updatedAtMs = nowMs)
         saveDeck(context, updatedDeck)
