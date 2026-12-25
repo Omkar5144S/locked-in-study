@@ -1003,7 +1003,10 @@ fun ProfileSheet(
                         text = stringResource(R.string.referral_your_code, inviteCode),
                         style = MaterialTheme.typography.titleSmall,
                         color = palette.textPrimary,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)) {
                         OutlinedButton(
@@ -1011,6 +1014,7 @@ fun ProfileSheet(
                                 clipboard.setText(AnnotatedString(inviteCode))
                                 Toast.makeText(context, "Invite code copied", Toast.LENGTH_SHORT).show()
                             },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                             shape = RoundedCornerShape(Dimens.radiusXs)
                         ) {
                             app.omkar.lockedin.nativeui.ui.theme.LockedInIcon(
@@ -1021,6 +1025,7 @@ fun ProfileSheet(
                         }
                         OutlinedButton(
                             onClick = { ReferralRepository.shareInviteCode(context) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                             shape = RoundedCornerShape(Dimens.radiusXs)
                         ) {
                             app.omkar.lockedin.nativeui.ui.theme.LockedInIcon(
@@ -1029,11 +1034,11 @@ fun ProfileSheet(
                                 size = 16.dp
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.referral_share_cta), maxLines = 1)
+                            Text(stringResource(R.string.referral_share_cta), maxLines = 1, softWrap = false)
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1041,24 +1046,27 @@ fun ProfileSheet(
                     OutlinedButton(
                         onClick = { showFriendsSheet = true },
                         modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         shape = RoundedCornerShape(Dimens.radiusXs)
                     ) {
-                        Text(stringResource(R.string.friends_add_cta), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(R.string.friends_add_cta), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                     OutlinedButton(
                         onClick = { showGuildSheet = true },
                         modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         shape = RoundedCornerShape(Dimens.radiusXs)
                     ) {
-                        Text(stringResource(R.string.guild_entry_cta), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(R.string.guild_entry_cta), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 OutlinedButton(
                     onClick = { showBodyDetailSheet = true },
                     modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     shape = RoundedCornerShape(Dimens.radiusXs)
                 ) {
-                    Text(stringResource(R.string.body_tile_title), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(R.string.body_tile_title), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (showFriendsSheet) {

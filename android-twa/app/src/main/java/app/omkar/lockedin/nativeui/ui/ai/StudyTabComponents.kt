@@ -42,6 +42,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import android.content.res.Configuration
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -176,10 +179,16 @@ fun StudyDoubtsHistoryPane(
         )
     }
 
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        modifier = modifier
+            .fillMaxSize()
+            .then(if (isLandscape) Modifier.displayCutoutPadding() else Modifier),
+        contentPadding = PaddingValues(
+            horizontal = if (isLandscape) 24.dp else 16.dp,
+            vertical = if (isLandscape) 8.dp else 12.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(if (isLandscape) 8.dp else 10.dp)
     ) {
         item(key = "chapter_stage_toggle") {
             ChapterStageToggle(
