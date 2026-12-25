@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.usage
+import app.omkar.lockedin.nativeui.ui.state.EmptyState
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 import androidx.compose.ui.res.stringResource
 import app.omkar.lockedin.R
@@ -375,10 +376,18 @@ fun UsageScreen(
             }
             if (filteredApps.isEmpty()) {
                 item(contentType = "empty_usage_state") {
-                    LockedInEmptyState(
-                        icon = Icons.Rounded.QueryStats,
-                        message = "No app usage matches this filter yet.",
-                        actionLabel = "Clear filter",
+                    EmptyState(
+                        illustration = {
+                            Icon(
+                                Icons.Rounded.QueryStats,
+                                contentDescription = null, // decorative
+                                tint = LocalLockedInPalette.current.textSecondary,
+                                modifier = Modifier.size(40.dp)
+                            )
+                        },
+                        title = stringResource(R.string.usage_empty_title),
+                        body = stringResource(R.string.usage_empty_body),
+                        actionLabel = stringResource(R.string.usage_empty_cta),
                         onAction = { onSetCategoryFilter(null) }
                     )
                 }

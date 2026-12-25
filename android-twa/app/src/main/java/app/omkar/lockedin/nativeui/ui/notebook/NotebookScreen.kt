@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.notebook
+import app.omkar.lockedin.nativeui.ui.state.EmptyState
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
 import app.omkar.lockedin.R
@@ -5180,38 +5181,32 @@ internal fun ProNotebookStudio(
                             contentAlignment = Alignment.Center
                         ) {
                             LockedInCard(radius = Dimens.radiusLg) {
-                                Column(
-                                    modifier = Modifier.padding(Dimens.space6),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(Dimens.space3)
-                                ) {
-                                    Icon(
-                                        Icons.AutoMirrored.Rounded.MenuBook,
-                                        contentDescription = null, // decorative
-                                        tint = IndigoBright,
-                                        modifier = Modifier.size(40.dp)
-                                    )
-                                    Text(
-                                        text = if (showTrashView) "Trash is empty" else "Create your first notebook",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = palette.textPrimary,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = if (showTrashView) {
-                                            "Deleted notebooks land here and can be restored for 30 days."
-                                        } else {
-                                            "A notebook per chapter keeps Physics, Chemistry and Maths tidy — and works fully offline."
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = palette.textSecondary
-                                    )
-                                    if (!showTrashView) {
-                                        Button(onClick = { showCreateNotebookDialog = true }) {
-                                            Text(stringResource(R.string.nb_create_notebook))
-                                        }
+                                EmptyState(
+                                    illustration = {
+                                        Icon(
+                                            Icons.AutoMirrored.Rounded.MenuBook,
+                                            contentDescription = null, // decorative
+                                            tint = IndigoBright,
+                                            modifier = Modifier.size(40.dp)
+                                        )
+                                    },
+                                    title = stringResource(
+                                        if (showTrashView) R.string.nb_trash_empty_title
+                                        else R.string.nb_library_empty_title
+                                    ),
+                                    body = stringResource(
+                                        if (showTrashView) R.string.nb_trash_empty_body
+                                        else R.string.nb_library_empty_body
+                                    ),
+                                    actionLabel = stringResource(
+                                        if (showTrashView) R.string.nb_trash_empty_cta
+                                        else R.string.nb_create_notebook
+                                    ),
+                                    onAction = {
+                                        if (showTrashView) showTrashView = false
+                                        else showCreateNotebookDialog = true
                                     }
-                                }
+                                )
                             }
                         }
                     } else {

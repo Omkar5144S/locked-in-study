@@ -1,4 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.rooms
+import app.omkar.lockedin.nativeui.ui.state.EmptyState
+import app.omkar.lockedin.nativeui.ui.state.ErrorState
+import app.omkar.lockedin.nativeui.ui.state.SkeletonShimmer
 import app.omkar.lockedin.BuildConfig
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
@@ -1782,47 +1785,14 @@ private fun RoomsLobbyContent(
         // R2 Step 3: Failed state — real reason + retry, never a dead end.
         if (uiState.joinPhase == JoinPhase.FAILED && !uiState.joinFailureReason.isNullOrBlank()) {
             item {
-                Column(
+                ErrorState(
+                    message = stringResource(R.string.state_error_join_room) + "\n" + uiState.joinFailureReason.orEmpty(),
+                    onRetry = onRetryJoin,
                     modifier = Modifier
-                        .fillMaxWidth()
                         .clip(RoundedCornerShape(Dimens.radiusMd))
                         .background(CrimsonAlert.copy(alpha = 0.14f))
                         .border(1.dp, CrimsonAlert.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusMd))
-                        .padding(Dimens.space4),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.space2)
-                ) {
-                    Text(
-                        text = stringResource(R.string.rooms_join_error_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = CrimsonAlert,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = uiState.joinFailureReason.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
-                    ) {
-                        Button(
-                            onClick = onRetryJoin,
-                            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                            shape = RoundedCornerShape(Dimens.radiusSm),
-                            colors = ButtonDefaults.buttonColors(containerColor = LocalLockedInPalette.current.primary, contentColor = TextPrimary)
-                        ) {
-                            Text(stringResource(R.string.rooms_retry), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        OutlinedButton(
-                            onClick = onDismissJoinFailure,
-                            modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                            shape = RoundedCornerShape(Dimens.radiusSm)
-                        ) {
-                            Text(stringResource(R.string.rooms_dismiss), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
+                )
             }
         }
 
@@ -1908,10 +1878,9 @@ private fun RoomsLobbyContent(
                     fontWeight = FontWeight.SemiBold
                 )
                 if (uiState.isLoadingDirectory) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
-                        color = IndigoBright
+                    SkeletonShimmer(
+                        modifier = Modifier.width(64.dp).height(16.dp),
+                        cornerRadius = 8.dp
                     )
                 } else {
                     Text(
@@ -1930,51 +1899,24 @@ private fun RoomsLobbyContent(
             }
         } else if (visibleRooms.isEmpty()) {
             item {
-                Column(
+                EmptyState(
+                    illustration = {
+                        Icon(
+                            imageVector = Icons.Rounded.Groups,
+                            contentDescription = null, // decorative
+                            tint = IndigoBright,
+                            modifier = Modifier.size(36.dp)
+                        )
+                    },
+                    title = stringResource(R.string.rooms_empty_title),
+                    body = stringResource(R.string.rooms_empty_sub),
+                    actionLabel = stringResource(R.string.rooms_create_cta),
+                    onAction = { showCreateDialog = true },
                     modifier = Modifier
-                        .fillMaxWidth()
                         .clip(RoundedCornerShape(Dimens.radiusMd))
                         .background(LocalLockedInPalette.current.surface)
                         .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusMd))
-                        .padding(Dimens.space6),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(Dimens.space2)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Groups,
-                        contentDescription = null, // decorative
-                        tint = IndigoBright,
-                        modifier = Modifier.size(32.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.rooms_empty_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = TextPrimary
-                    )
-                    Text(
-                        text = stringResource(R.string.rooms_empty_sub),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
-                        OutlinedButton(
-                            onClick = onRefreshDirectory,
-                            modifier = Modifier.heightIn(min = 44.dp),
-                            shape = RoundedCornerShape(Dimens.radiusSm)
-                        ) {
-                            Text("Retry", fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        }
-                        Button(
-                            onClick = { showCreateDialog = true },
-                            enabled = !uiState.isEnteringRoom,
-                            modifier = Modifier.heightIn(min = 44.dp),
-                            shape = RoundedCornerShape(Dimens.radiusSm),
-                            colors = ButtonDefaults.buttonColors(containerColor = LocalLockedInPalette.current.primary, contentColor = TextPrimary)
-                        ) {
-                            Text(stringResource(R.string.rooms_create_cta), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
+                )
             }
         } else {
             itemsIndexed(

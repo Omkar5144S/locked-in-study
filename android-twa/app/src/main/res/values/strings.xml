@@ -1092,4 +1092,22 @@
   <!-- Profile redesign section headers (v3.3.0.8.1.4 G5) -->
   <string name="profile_section_overview">Overview</string>
   <string name="profile_section_appearance">Appearance &amp; Account</string>
+  <!-- Shared three-state screens (v3.3.0.8.2 G2) -->
+  <string name="state_retry">Tap to retry</string>
+  <string name="state_error_join_room">Couldn\'t join room — tap to retry</string>
+  <string name="pods_empty_title">No Study Pod yet</string>
+  <string name="pods_empty_body">Create a private pod with 2–5 friends, pick a 7-day goal, and check in after each session.</string>
+  <string name="pods_empty_cta">Create private pod</string>
+  <string name="nb_trash_empty_title">Trash cleared</string>
+  <string name="nb_trash_empty_body">Deleted notebooks stay here for 30 days before permanent removal.</string>
+  <string name="nb_trash_empty_cta">Back to library</string>
+  <string name="nb_library_empty_title">Create your first notebook</string>
+  <string name="nb_library_empty_body">Keep Physics, Chemistry, and Maths tidy by chapter — 100% offline.</string>
+  <string name="usage_empty_title">No matching apps</string>
+  <string name="usage_empty_body">Adjust or clear the filter to see your daily app usage breakdown.</string>
+  <string name="usage_empty_cta">Clear filter</string>
+  <string name="cal_events_empty_title">Clear week ahead</string>
+  <string name="cal_events_empty_body">No device events scheduled in the next 7 days.</string>
+  <string name="cal_events_allow_cta">Allow calendar access</string>
+  <string name="cal_events_add_cta">Log session</string>
 </resources>

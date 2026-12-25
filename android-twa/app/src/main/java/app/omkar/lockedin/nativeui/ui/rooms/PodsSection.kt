@@ -1,5 +1,8 @@
 package app.omkar.lockedin.nativeui.ui.rooms
+import app.omkar.lockedin.R
+import app.omkar.lockedin.nativeui.ui.state.EmptyState
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
+import androidx.compose.ui.res.stringResource
 
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
@@ -163,28 +166,12 @@ fun PodsLobbySection(
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = "No Study Pod yet — start small",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Create a private pod with 2–5 friends, pick a 7-day target (e.g. 900m), and check in async after every session.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    OutlinedButton(
-                        onClick = { showCreateDialog = true },
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text("Create private pod")
-                    }
-                }
+                EmptyState(
+                    title = stringResource(R.string.pods_empty_title),
+                    body = stringResource(R.string.pods_empty_body),
+                    actionLabel = stringResource(R.string.pods_empty_cta),
+                    onAction = { showCreateDialog = true }
+                )
             }
         } else {
             savedPods.take(5).forEach { pod ->

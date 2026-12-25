@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.calendar
+import app.omkar.lockedin.nativeui.ui.state.EmptyState
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 import androidx.compose.ui.res.stringResource
 import app.omkar.lockedin.R
@@ -687,11 +688,19 @@ private fun DeviceCalendarEventsCard(
                     Text(if (permissionDenied) "Open App Settings" else "Allow calendar access")
                 }
             }
-            events.isEmpty() -> LockedInEmptyState(
-                icon = Icons.Rounded.Schedule,
-                message = "No device events in the next 7 days.",
-                actionLabel = if (!hasPermission) "Allow calendar access" else null,
-                onAction = if (!hasPermission) onRequestPermission else null
+            events.isEmpty() -> EmptyState(
+                illustration = {
+                    Icon(
+                        Icons.Rounded.Schedule,
+                        contentDescription = null, // decorative
+                        tint = LocalLockedInPalette.current.textSecondary,
+                        modifier = Modifier.size(40.dp)
+                    )
+                },
+                title = stringResource(R.string.cal_events_empty_title),
+                body = stringResource(R.string.cal_events_empty_body),
+                actionLabel = stringResource(if (!hasPermission) R.string.cal_events_allow_cta else R.string.cal_events_add_cta),
+                onAction = onRequestPermission
             )
             else -> events.forEach { event ->
                 val start = SimpleDateFormat("EEE, h:mm a", Locale.getDefault()).format(java.util.Date(event.startMs))

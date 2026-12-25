@@ -1052,4 +1052,22 @@
   <!-- Profile redesign section headers (v3.3.0.8.1.4 G5) -->
   <string name="profile_section_overview">सारांश</string>
   <string name="profile_section_appearance">रूप और खाता</string>
+  <!-- Shared three-state screens (v3.3.0.8.2 G2) -->
+  <string name="state_retry">पुनः प्रयास करें</string>
+  <string name="state_error_join_room">रूम में शामिल नहीं हो सके — पुनः प्रयास के लिए टैप करें</string>
+  <string name="pods_empty_title">अभी कोई स्टडी पॉड नहीं</string>
+  <string name="pods_empty_body">2–5 दोस्तों के साथ एक निजी पॉड बनाएं, 7-दिन का लक्ष्य चुनें, और हर सत्र के बाद चेक-इन करें।</string>
+  <string name="pods_empty_cta">निजी पॉड बनाएं</string>
+  <string name="nb_trash_empty_title">ट्रैश साफ़ है</string>
+  <string name="nb_trash_empty_body">हटाए गए नोटबुक स्थायी रूप से हटने से पहले 30 दिनों तक यहाँ रहते हैं।</string>
+  <string name="nb_trash_empty_cta">लाइब्रेरी पर वापस जाएं</string>
+  <string name="nb_library_empty_title">अपनी पहली नोटबुक बनाएं</string>
+  <string name="nb_library_empty_body">भौतिकी, रसायन और गणित को अध्याय के अनुसार व्यवस्थित रखें — पूरी तरह ऑफ़लाइन।</string>
+  <string name="usage_empty_title">कोई मेल खाने वाला ऐप नहीं</string>
+  <string name="usage_empty_body">अपना दैनिक ऐप उपयोग देखने के लिए फ़िल्टर बदलें या साफ़ करें।</string>
+  <string name="usage_empty_cta">फ़िल्टर साफ़ करें</string>
+  <string name="cal_events_empty_title">इस सप्ताह कोई इवेंट नहीं</string>
+  <string name="cal_events_empty_body">अगले 7 दिनों में डिवाइस पर कोई इवेंट निर्धारित नहीं है।</string>
+  <string name="cal_events_allow_cta">कैलेंडर अनुमति दें</string>
+  <string name="cal_events_add_cta">सत्र दर्ज करें</string>
 </resources>
