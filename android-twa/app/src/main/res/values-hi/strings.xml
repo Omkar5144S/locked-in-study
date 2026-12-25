@@ -1095,4 +1095,6 @@
   <string name="checkpoint_doubt_hint">वैकल्पिक 1-लाइन लंबित शंका</string>
   <string name="checkpoint_save_cta">बुकमार्क सहेजें</string>
   <string name="checkpoint_pending_doubt_prefix">शंका: %1$s</string>
+  <string name="sync_status_not_signed_in">साइन इन नहीं है</string>
+  <string name="sync_status_waiting_to_sync">सिंक की प्रतीक्षा में</string>
 </resources>
