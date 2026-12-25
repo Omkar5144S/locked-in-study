@@ -1,3 +1,9 @@
+## [3.3.0.9.3] — 2026-12-25 (versionCode 329) — Multi-Area Slice: .9.2 Follow-ups + Profile/Study Polish + Blaze-Ready Prep
+
+- **G1 .9.2 Follow-ups (`EducationWiringVerificationTest.kt`, `ErrorTagPersistenceTest.kt`, `FocusHomeScreen.kt`)**: Updated `EducationWiringVerificationTest` assertion to match `RevisionDeckStore.gradeCard` wiring after `.9.2`; added Robolectric `ErrorTagPersistenceTest` covering `errorTag`/`errorRetryStage` round-trip and legacy null-safe cards; added `statusBarsPadding()` and `displayCutoutPadding()` on the landscape `Zen: On` pill.
+- **G2 UI Polish (`ProfileSheet.kt`, `StudyTabComponents.kt`)**: Verified `Icons.Rounded` count is `0` in `ProfileSheet.kt`; tightened invite code row and `Friends`/`Guilds`/`Body` buttons (`weight`, `softWrap = false`, compact padding) for `360dp`; added landscape `displayCutoutPadding()` and horizontal breathing room in `StudyTabComponents.kt`.
+- **G3 Blaze-Ready Prep (`functions/index.js`, `docs/BLAZE_DEPLOY_CHECKLIST.md`)**: Aligned `senseiProxy` with `gemini-3.5-flash-lite` default and optional `tier: "capable"` routing to `gemini-helium` matching `ModelTierRouting.kt`; added 3-command manual deploy checklist (no deploy performed).
+
 ## [3.3.0.9.2] — 2026-12-25 (versionCode 328) — Hotfix: Zen Landscape + Error-Tag Persistence + Home Deck Dedupe
 
 - **G1 Zen Landscape Fix (`ZenLandscapePolicy.kt`, `FocusHomeScreen.kt`, `ZenLandscapeFixTest.kt`)**: Added `ZenLandscapePolicy.findActivity(context)` to unwrap `ContextWrapper` (replacing `context as? Activity` which silently returned `null` on wrapped contexts) and `ZenLandscapePolicy.shouldShowLandscapeDashboard(isLandscape, widthDp, zenLandscapeEnabled)` so enabling Zen Landscape enters `LandscapeDashboard` even on phones whose landscape width is slightly below `720dp`.

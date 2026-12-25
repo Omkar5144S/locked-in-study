@@ -51,14 +51,14 @@ class ErrorTagPersistenceTest {
             cardId = cardId,
             grade = ReviewGrade.AGAIN,
             nowMs = nowMs,
-            errorTag = ErrorReasonTag.CONCEPT
+            errorTag = ErrorReasonTag.CONCEPT_GAP
         )
         assertNotNull(updated)
 
         val reloaded = RevisionDeckStore.loadDeck(ctx, deckId)
         assertNotNull(reloaded)
         val card = reloaded!!.cards.first { it.id == cardId }
-        assertEquals(ErrorReasonTag.CONCEPT.name, card.errorTag)
+        assertEquals(ErrorReasonTag.CONCEPT_GAP.wire, card.errorTag)
         assertTrue("Expected errorRetryStage > 0", card.errorRetryStage > 0)
     }
 
