@@ -1202,4 +1202,7 @@
   <string name="notes_restore_confirm_body">Current page will be saved as a new snapshot first. You can undo after restoring.</string>
   <string name="notes_restore_action">Restore</string>
   <string name="notes_version_restored">Snapshot restored</string>
+  <string name="notes_select_lasso">Lasso</string>
+  <string name="notes_select_rect">Rect</string>
+  <string name="notes_select_delete">Delete</string>
 </resources>

@@ -554,6 +554,8 @@ internal fun ProNotebookStudio(
         }
     }
     var showCreateNotebookDialog by remember { mutableStateOf(false) }
+    val skeletonCache = remember { app.omkar.lockedin.nativeui.ink.StrokeSkeletonCache() }
+    var selectionMode by remember { mutableStateOf(app.omkar.lockedin.nativeui.ink.SelectionMode.LASSO) }
     var showVersionHistoryDialog by remember { mutableStateOf(false) }
     var versionHistorySnapshots by remember { mutableStateOf<List<app.omkar.lockedin.nativeui.ink.PageSnapshot>>(emptyList()) }
     var previewSnapshot by remember { mutableStateOf<app.omkar.lockedin.nativeui.ink.PageSnapshot?>(null) }
@@ -1779,8 +1781,23 @@ internal fun ProNotebookStudio(
                 } else if (livePointsBuffer.isNotEmpty() && pointerState.effectiveTool != WhiteboardTool.LASER) {
                     val snapped = holdSnapPreview
                     if (pointerState.effectiveTool == WhiteboardTool.LASSO || pointerState.barrelLasso) {
-                        val hits = if (livePointsBuffer.size >= 3) {
-                            WhiteboardModel.selectStrokesByLasso(latestStrokes, livePointsBuffer.toList())
+                        val hits = if (selectionMode == app.omkar.lockedin.nativeui.ink.SelectionMode.RECTANGLE && livePointsBuffer.size >= 2) {
+                            val start = livePointsBuffer.first()
+                            val end = livePointsBuffer.last()
+                            app.omkar.lockedin.nativeui.ink.SelectionGeometry.selectStrokesByRectangle(
+                                strokes = latestStrokes,
+                                x1 = start.x,
+                                y1 = start.y,
+                                x2 = end.x,
+                                y2 = end.y,
+                                cache = skeletonCache
+                            )
+                        } else if (livePointsBuffer.size >= 3) {
+                            app.omkar.lockedin.nativeui.ink.SelectionGeometry.selectStrokesByLassoCached(
+                                strokes = latestStrokes,
+                                lassoPolygon = livePointsBuffer.toList(),
+                                cache = skeletonCache
+                            )
                         } else emptyList()
                         lassoSelectedIds = hits.map { it.id }.toSet()
                         showLassoMistakePicker = false
@@ -3915,6 +3932,48 @@ internal fun ProNotebookStudio(
                             color = palette.textPrimary,
                             fontWeight = FontWeight.Bold
                         )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(palette.surface1)
+                                .border(1.dp, palette.border, RoundedCornerShape(50))
+                                .clickable {
+                                    selectionMode = if (selectionMode == app.omkar.lockedin.nativeui.ink.SelectionMode.LASSO) {
+                                        app.omkar.lockedin.nativeui.ink.SelectionMode.RECTANGLE
+                                    } else {
+                                        app.omkar.lockedin.nativeui.ink.SelectionMode.LASSO
+                                    }
+                                }
+                                .padding(horizontal = Dimens.space2, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (selectionMode == app.omkar.lockedin.nativeui.ink.SelectionMode.LASSO) R.string.notes_select_lasso
+                                    else R.string.notes_select_rect
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textPrimary
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(MaterialTheme.colorScheme.error.copy(alpha = 0.16f))
+                                .border(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f), RoundedCornerShape(50))
+                                .clickable {
+                                    attachedVm?.deleteWhiteboardStrokeGroup(lassoSelectedIds)
+                                    lassoSelectedIds = emptySet()
+                                    lassoPreviewColorArgb = null
+                                }
+                                .padding(horizontal = Dimens.space2, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.notes_select_delete),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                         paletteColors.forEach { argb ->
                             val swatchSelected = lassoPreviewColorArgb == argb
                             Box(
