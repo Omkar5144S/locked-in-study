@@ -138,7 +138,8 @@ object MicroRetroRingBufferStore {
 class MicroRetroController(
     private val writer: MicroRetroWriter,
     private val nowMs: () -> Long = { System.currentTimeMillis() },
-    private val onRecorded: (MicroRetroRecord) -> Unit = {}
+    private val onRecorded: (MicroRetroRecord) -> Unit = {},
+    private val onLocalOnly: () -> Unit = {}
 ) {
     private val dismissedSessionIds = mutableSetOf<String>()
 
@@ -148,12 +149,12 @@ class MicroRetroController(
     }
 
     fun submit(
-        uid: String,
+        uid: String?,
         sessionId: String,
         rating: MicroRetroRating,
         note: String
     ): MicroRetroRecord? {
-        if (uid.isBlank() || sessionId.isBlank()) return null
+        if (sessionId.isBlank()) return null
         val sanitizedNote = note.trim().take(MicroRetroRecord.MAX_NOTE_CHARS)
         val record = MicroRetroRecord(
             sessionId = sessionId,
@@ -161,10 +162,15 @@ class MicroRetroController(
             note = sanitizedNote,
             timestampMs = nowMs()
         )
-        writer.write(
-            path = "users/$uid/${MicroRetroRecord.COLLECTION}/$sessionId",
-            fields = record.toFirestoreMap()
-        )
+        val cleanUid = uid?.trim().orEmpty()
+        if (cleanUid.isNotEmpty() && !cleanUid.equals("local", ignoreCase = true)) {
+            writer.write(
+                path = "users/$cleanUid/${MicroRetroRecord.COLLECTION}/$sessionId",
+                fields = record.toFirestoreMap()
+            )
+        } else {
+            onLocalOnly()
+        }
         onRecorded(record)
         dismissedSessionIds.add(sessionId)
         return record

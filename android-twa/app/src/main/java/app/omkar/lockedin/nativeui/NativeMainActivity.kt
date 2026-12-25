@@ -332,6 +332,13 @@ class NativeMainActivity : ComponentActivity() {
                 val microRetroController = remember {
                     app.omkar.lockedin.nativeui.focus.MicroRetroController(
                         writer = { path, fields ->
+                            if (path.contains("/local/", ignoreCase = true)) {
+                                android.util.Log.d(
+                                    "SessionRetroSync",
+                                    "user not authenticated — local save only"
+                                )
+                                return@MicroRetroController
+                            }
                             runCatching {
                                 val parts = path.split("/")
                                 if (parts.size >= 4) {
@@ -379,6 +386,12 @@ class NativeMainActivity : ComponentActivity() {
                                 this@NativeMainActivity,
                                 record
                             )
+                        },
+                        onLocalOnly = {
+                            android.util.Log.d(
+                                "SessionRetroSync",
+                                "user not authenticated — local save only"
+                            )
                         }
                     )
                 }
@@ -408,7 +421,7 @@ class NativeMainActivity : ComponentActivity() {
                                     onSubmit = { rating, note ->
                                         val uid = runCatching {
                                             com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
-                                        }.getOrNull().orEmpty().ifBlank { "local" }
+                                        }.getOrNull()
                                         microRetroController.submit(uid, retroSessionId, rating, note)
                                         focusViewModel.dismissMicroRetro()
                                     },
