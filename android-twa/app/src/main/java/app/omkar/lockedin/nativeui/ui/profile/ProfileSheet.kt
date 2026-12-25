@@ -332,7 +332,7 @@ fun ProfileSheet(
             ) {
                 StatCard(
                     modifier = Modifier.weight(1f),
-                    icon = Icons.Rounded.Timer,
+                    icon = app.omkar.lockedin.nativeui.ui.theme.IconKey.FOCUS_TIMER.toImageVector(),
                     iconTint = palette.primary,
                     badgeBg = palette.primaryDim,
                     label = "FOCUS",
@@ -343,7 +343,7 @@ fun ProfileSheet(
                 )
                 StatCard(
                     modifier = Modifier.weight(1f),
-                    icon = Icons.Rounded.LocalFireDepartment,
+                    icon = app.omkar.lockedin.nativeui.ui.theme.IconKey.STREAK.toImageVector(),
                     iconTint = palette.accent,
                     badgeBg = palette.accent.copy(alpha = 0.16f),
                     label = "STREAK",
@@ -354,7 +354,7 @@ fun ProfileSheet(
                 )
                 StatCard(
                     modifier = Modifier.weight(1f),
-                    icon = Icons.Rounded.CalendarMonth,
+                    icon = app.omkar.lockedin.nativeui.ui.theme.IconKey.CALENDAR.toImageVector(),
                     iconTint = palette.success,
                     badgeBg = palette.secondaryDim,
                     label = "EXAM",
@@ -377,7 +377,12 @@ fun ProfileSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(Icons.Rounded.Palette, contentDescription = null, tint = palette.primary, modifier = Modifier.size(18.dp))
+                app.omkar.lockedin.nativeui.ui.theme.LockedInIcon(
+                    icon = app.omkar.lockedin.nativeui.ui.theme.IconKey.PALETTE,
+                    contentDescription = null,
+                    tint = palette.primary,
+                    size = 18.dp
+                )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.profile_theme_overline),
@@ -463,8 +468,8 @@ fun ProfileSheet(
                     fontWeight = FontWeight.SemiBold,
                     color = palette.textPrimary
                 )
-                Icon(
-                    imageVector = if (editExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                app.omkar.lockedin.nativeui.ui.theme.LockedInIcon(
+                    icon = if (editExpanded) app.omkar.lockedin.nativeui.ui.theme.IconKey.EXPAND_LESS else app.omkar.lockedin.nativeui.ui.theme.IconKey.EXPAND_MORE,
                     contentDescription = if (editExpanded) "Collapse" else "Expand",
                     tint = palette.textSecondary
                 )
@@ -754,11 +759,11 @@ fun ProfileSheet(
                         .background(EmeraldFocus.copy(alpha = 0.18f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Person,
+                    app.omkar.lockedin.nativeui.ui.theme.LockedInIcon(
+                        icon = app.omkar.lockedin.nativeui.ui.theme.IconKey.PROFILE,
                         contentDescription = stringResource(R.string.profile_cd_drive_backup),
                         tint = EmeraldFocus,
-                        modifier = Modifier.size(18.dp)
+                        size = 18.dp
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
@@ -824,11 +829,11 @@ fun ProfileSheet(
                         .background(AmberDim.copy(alpha = 0.18f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ExitToApp,
+                    app.omkar.lockedin.nativeui.ui.theme.LockedInIcon(
+                        icon = app.omkar.lockedin.nativeui.ui.theme.IconKey.LOGOUT,
                         contentDescription = stringResource(R.string.profile_sign_out),
                         tint = AmberStreak,
-                        modifier = Modifier.size(18.dp)
+                        size = 18.dp
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
@@ -962,20 +967,20 @@ fun ProfileSheet(
                             },
                             shape = RoundedCornerShape(Dimens.radiusXs)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.ContentCopy,
+                            app.omkar.lockedin.nativeui.ui.theme.LockedInIcon(
+                                icon = app.omkar.lockedin.nativeui.ui.theme.IconKey.COPY,
                                 contentDescription = "Copy invite code",
-                                modifier = Modifier.size(16.dp)
+                                size = 16.dp
                             )
                         }
                         OutlinedButton(
                             onClick = { ReferralRepository.shareInviteCode(context) },
                             shape = RoundedCornerShape(Dimens.radiusXs)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Share,
+                            app.omkar.lockedin.nativeui.ui.theme.LockedInIcon(
+                                icon = app.omkar.lockedin.nativeui.ui.theme.IconKey.SHARE,
                                 contentDescription = null, // decorative
-                                modifier = Modifier.size(16.dp)
+                                size = 16.dp
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(stringResource(R.string.referral_share_cta), maxLines = 1)

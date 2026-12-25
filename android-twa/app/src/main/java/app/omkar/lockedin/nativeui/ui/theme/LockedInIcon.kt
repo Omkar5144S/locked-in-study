@@ -9,7 +9,11 @@ import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.ExitToApp
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Headphones
@@ -17,6 +21,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Quiz
@@ -64,7 +69,12 @@ enum class IconKey {
     GUILDS,
     FRIENDS,
     ADD,
-    HEADPHONES
+    HEADPHONES,
+    PALETTE,
+    EXPAND_LESS,
+    EXPAND_MORE,
+    LOGOUT,
+    COPY
 }
 
 fun IconKey.toImageVector(): ImageVector = when (this) {
@@ -93,6 +103,11 @@ fun IconKey.toImageVector(): ImageVector = when (this) {
     IconKey.FRIENDS -> Icons.Rounded.Person
     IconKey.ADD -> Icons.Rounded.Add
     IconKey.HEADPHONES -> Icons.Rounded.Headphones
+    IconKey.PALETTE -> Icons.Rounded.Palette
+    IconKey.EXPAND_LESS -> Icons.Rounded.ExpandLess
+    IconKey.EXPAND_MORE -> Icons.Rounded.ExpandMore
+    IconKey.LOGOUT -> Icons.Rounded.ExitToApp
+    IconKey.COPY -> Icons.Rounded.ContentCopy
 }
 
 @Composable
