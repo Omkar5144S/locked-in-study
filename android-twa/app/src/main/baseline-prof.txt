@@ -13,3 +13,11 @@ HSPLapp/omkar/lockedin/feature/copilot/CopilotOverlayKt;->**(**)**
 HSPLapp/omkar/lockedin/core/design/AuroraThemeTokens;->**(**)**
 HSPLapp/omkar/lockedin/core/model/AdaptiveShellResolver;->**(**)**
 HSPLapp/omkar/lockedin/core/model/CopilotStateLogic;->**(**)**
+HSPLapp/omkar/lockedin/nativeui/ui/today/TodayCommandCenterKt;->**(**)**
+HSPLapp/omkar/lockedin/nativeui/ui/ai/StudySplitPaneKt;->**(**)**
+HSPLapp/omkar/lockedin/nativeui/ui/ai/PyqBankScreenKt;->**(**)**
+HSPLapp/omkar/lockedin/nativeui/ui/calendar/CalendarScreenKt;->**(**)**
+HSPLapp/omkar/lockedin/nativeui/ui/insights/ConstellationScreenKt;->**(**)**
+HSPLapp/omkar/lockedin/nativeui/ui/notebook/NotebookScreenKt;->**(**)**
+HSPLapp/omkar/lockedin/nativeui/ui/usage/UsageScreenKt;->**(**)**
+HSPLapp/omkar/lockedin/nativeui/ui/rooms/RoomsScreenKt;->**(**)**
