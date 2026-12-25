@@ -198,4 +198,37 @@ class HindiLocalizationTest {
             assertTrue("Expected Devanagari Hindi text for $key, got '$hi'", devanagari.containsMatchIn(hi))
         }
     }
+
+    @Test
+    fun g2ThreeStateLabelsExistInEnglishAndHindiDevanagari() {
+        val appRoot = findAppRoot()
+        val enStrings = parseStringKeys(File(appRoot, "src/main/res/values/strings.xml"))
+        val hiStrings = parseStringKeys(File(appRoot, "src/main/res/values-hi/strings.xml"))
+        val devanagari = Regex("[\u0900-\u097F]")
+        val keys = listOf(
+            "state_retry",
+            "state_error_join_room",
+            "pods_empty_title",
+            "pods_empty_body",
+            "pods_empty_cta",
+            "nb_trash_empty_title",
+            "nb_trash_empty_body",
+            "nb_trash_empty_cta",
+            "nb_library_empty_title",
+            "nb_library_empty_body",
+            "usage_empty_title",
+            "usage_empty_body",
+            "usage_empty_cta",
+            "cal_events_empty_title",
+            "cal_events_empty_body",
+            "cal_events_allow_cta",
+            "cal_events_add_cta"
+        )
+        keys.forEach { key ->
+            assertTrue("Missing EN key: $key", enStrings[key].orEmpty().isNotBlank())
+            val hi = hiStrings[key].orEmpty()
+            assertTrue("Missing HI key: $key", hi.isNotBlank())
+            assertTrue("Expected Devanagari Hindi text for $key, got '$hi'", devanagari.containsMatchIn(hi))
+        }
+    }
 }
