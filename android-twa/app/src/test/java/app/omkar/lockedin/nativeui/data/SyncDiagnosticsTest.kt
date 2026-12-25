@@ -19,8 +19,9 @@ class SyncDiagnosticsTest {
         )
         val status = SyncDiagnostics.formatStatus(failed)
         assertFalse(status.startsWith("Synced"))
-        assertTrue(status.contains("PERMISSION_DENIED"))
-        assertTrue(status.contains("App Check"))
+        assertTrue(status.contains("Sync paused"))
+        assertTrue(status.contains("saved locally"))
+        assertFalse(status.contains("App Check"))
     }
 
     @Test
