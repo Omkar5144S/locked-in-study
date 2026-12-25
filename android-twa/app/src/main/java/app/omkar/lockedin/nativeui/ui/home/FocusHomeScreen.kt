@@ -637,15 +637,15 @@ fun FocusHomeScreen(
                 .shouldUseLandscapeCommandCenter(screenWidthDp, screenHeightDp)
     val useSplitView = ZenLandscapePolicy.shouldUseSplitView(screenWidthDp)
     val effectiveReducedMotion = reducedMotion || ZenLandscapePolicy.shouldReduceEffectsInLandscape(isLandscape)
-    val activity = remember(context) { context as? android.app.Activity }
+    val activity = remember(context) { ZenLandscapePolicy.findActivity(context) }
     var zenLandscapeEnabled by remember {
         mutableStateOf(ZenLandscapePolicy.isEnabled(context))
     }
-    LaunchedEffect(zenLandscapeEnabled) {
+    LaunchedEffect(zenLandscapeEnabled, activity) {
         activity?.requestedOrientation = ZenLandscapePolicy.requestedOrientationFor(zenLandscapeEnabled)
     }
 
-    if (isLandscape && useSplitView) {
+    if (ZenLandscapePolicy.shouldShowLandscapeDashboard(isLandscape, screenWidthDp, zenLandscapeEnabled)) {
         Box(modifier = modifier.fillMaxSize()) {
             LandscapeDashboard(
                 uiState = uiState,

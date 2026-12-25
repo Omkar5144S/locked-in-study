@@ -1,6 +1,8 @@
 package app.omkar.lockedin.nativeui.ui.home
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import androidx.core.content.edit
 
@@ -11,6 +13,21 @@ import androidx.core.content.edit
 object ZenLandscapePolicy {
     const val PREFS_NAME = "locked_in_focus_prefs"
     const val KEY_ZEN_LANDSCAPE_ENABLED = "zen_landscape_enabled"
+
+    fun findActivity(context: Context): Activity? {
+        var current: Context? = context
+        while (current is ContextWrapper) {
+            if (current is Activity) return current
+            current = current.baseContext
+        }
+        return null
+    }
+
+    fun shouldShowLandscapeDashboard(
+        isLandscape: Boolean,
+        widthDp: Int,
+        zenLandscapeEnabled: Boolean
+    ): Boolean = isLandscape && (shouldUseSplitView(widthDp) || zenLandscapeEnabled)
 
     fun requestedOrientationFor(enabled: Boolean): Int =
         if (enabled) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
