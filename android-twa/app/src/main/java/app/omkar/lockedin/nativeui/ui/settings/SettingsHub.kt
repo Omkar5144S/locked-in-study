@@ -1487,7 +1487,14 @@ private fun AccountSummary(): String {
     }
     return if (!isGuest || signedInEmail.isNotBlank() || syncStatus.state != AccountSyncState.GUEST) {
         val label = signedInEmail.ifBlank { "Account" }
-        "${stringResource(R.string.summary_account, label)} · ${syncStatus.message}"
+        val statusMsg = syncStatus.message.let { raw ->
+            if (signedInEmail.isNotBlank() && raw.contains("Guest mode", ignoreCase = true)) {
+                "Waiting to sync"
+            } else {
+                raw
+            }
+        }
+        "${stringResource(R.string.summary_account, label)} · $statusMsg"
     } else {
         stringResource(R.string.summary_guest)
     }

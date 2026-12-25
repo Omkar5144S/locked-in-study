@@ -43,7 +43,7 @@ object SyncDiagnostics {
     private const val KEY_FINISHED_AT = "last_finished_at"
 
     const val HINT_PERMISSION_DENIED =
-        "Sync permission denied — check Console → App Check"
+        "Cloud sync is temporarily unavailable — your data is saved locally"
 
     const val HINT_PERMISSION_DENIED_DETAIL =
         "Sync permission denied. Most common cause: Firebase App Check is enforced but the app is not registered for App Check. Fix: Console → App Check → register this app, then either turn enforcement OFF or set up App Check init (deferred to a later patch)."
@@ -69,7 +69,11 @@ object SyncDiagnostics {
         result.failed > 0 -> {
             val code = result.lastErrorCode.ifBlank { "ERROR" }
             val hint = hintForError(code, result.lastErrorMessage)
-            "Sync failed: $code — $hint"
+            if (code.contains("PERMISSION_DENIED", ignoreCase = true)) {
+                "Sync paused · $hint"
+            } else {
+                "Sync paused: $hint"
+            }
         }
         result.attempted == 0 -> "Nothing to sync · just now"
         else -> "Synced · ${result.succeeded} docs · just now"
