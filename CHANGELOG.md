@@ -1,3 +1,8 @@
+## [3.3.0.9.2] — 2026-12-25 (versionCode 328) — Hotfix: Zen Landscape + Error-Tag Persistence + Home Deck Dedupe
+
+- **G1 Zen Landscape Fix (`ZenLandscapePolicy.kt`, `FocusHomeScreen.kt`, `ZenLandscapeFixTest.kt`)**: Added `ZenLandscapePolicy.findActivity(context)` to unwrap `ContextWrapper` (replacing `context as? Activity` which silently returned `null` on wrapped contexts) and `ZenLandscapePolicy.shouldShowLandscapeDashboard(isLandscape, widthDp, zenLandscapeEnabled)` so enabling Zen Landscape enters `LandscapeDashboard` even on phones whose landscape width is slightly below `720dp`.
+- **G2 Persistence & Perf (`RevisionDeckStore.kt`, `RevisionScreen.kt`, `FocusHomeScreen.kt`)**: Added optional `errorTag: ErrorReasonTag?` parameter to `RevisionDeckStore.gradeCard(...)` so `errorTag` and `errorRetryStage` persist cleanly to disk on `AGAIN`; hoisted `RevisionDeckStore.loadAllDecks(context)` into a single `remember(context)` block on Home to eliminate duplicate disk reads.
+
 ## [3.3.0.9] — 2026-12-25 (versionCode 326) — Education Batch (3-State Chapters, Error-Tag Spaced Review, Formula Sprint, 2x Resume)
 
 - **G1 3-State Chapter Toggle (`ChapterStageStore.kt`, `ChapterStageToggle.kt`, `StudentContext.kt`, EN+HI strings)**: Added `NOT_STARTED`, `LECTURES_DONE_PRACTICE_LEFT` (0.5 progress credit, skips "watch Lecture 1" nudges in favor of Practice/PYQs/Error Bank), and `REVISED` persisted in local prefs and merged into `student_context` JSON without schema changes.
