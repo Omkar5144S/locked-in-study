@@ -55,12 +55,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
@@ -669,6 +671,8 @@ fun FocusHomeScreen(
             Row(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .displayCutoutPadding()
                     .padding(top = 8.dp, end = 12.dp)
                     .clip(RoundedCornerShape(50))
                     .background(if (zenLandscapeEnabled) palette.primary.copy(alpha = 0.22f) else palette.surface.copy(alpha = 0.92f))

@@ -33,9 +33,11 @@ class EducationWiringVerificationTest {
 
     @Test
     fun `ErrorReasonTagChips is wired in RevisionScreen`() {
-        val src = readSource("src/main/java/app/omkar/lockedin/nativeui/ui/revision/RevisionScreen.kt")
-        assertTrue("ErrorReasonTagChips missing from RevisionScreen", src.contains("ErrorReasonTagChips("))
-        assertTrue("ErrorTagSpacedReview missing from RevisionScreen", src.contains("ErrorTagSpacedReview.scheduleWrongCard"))
+        val screenSrc = readSource("src/main/java/app/omkar/lockedin/nativeui/ui/revision/RevisionScreen.kt")
+        val storeSrc = readSource("src/main/java/app/omkar/lockedin/nativeui/data/RevisionDeckStore.kt")
+        assertTrue("ErrorReasonTagChips missing from RevisionScreen", screenSrc.contains("ErrorReasonTagChips("))
+        assertTrue("errorTag not forwarded to gradeCard in RevisionScreen", screenSrc.contains("errorTag ="))
+        assertTrue("ErrorTagSpacedReview missing from RevisionDeckStore", storeSrc.contains("ErrorTagSpacedReview.scheduleWrongCard"))
     }
 
     @Test
