@@ -77,7 +77,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
@@ -111,6 +110,7 @@ import app.omkar.lockedin.nativeui.ui.theme.adaptiveLayoutMetrics
 import app.omkar.lockedin.nativeui.ui.theme.GeometricFocusOrb
 import app.omkar.lockedin.nativeui.ui.theme.SubjectVectorGlyph
 import app.omkar.lockedin.nativeui.ui.theme.tabular
+import app.omkar.lockedin.nativeui.adaptive.LocalWindowSize
 import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import androidx.compose.runtime.rememberCoroutineScope
@@ -230,8 +230,9 @@ fun AiDoubtScreen(
 
     // In landscape the app hides LockedInTopBar, so the system status bar sits directly on top
     // of this pane. Inset the header so "AI Doubt Solver" and the BYOK chip stay clear of it.
-    val screenWidthDp = LocalConfiguration.current.screenWidthDp
-    val isLandscapeDeck = windowWidthTier(screenWidthDp) == WindowWidthTier.STUDY_DECK_720
+    val windowSize = LocalWindowSize.current
+    val screenWidthDp = windowSize.widthDp
+    val isLandscapeDeck = windowSize.useNavRail || windowWidthTier(screenWidthDp) == WindowWidthTier.STUDY_DECK_720
     val metrics = adaptiveLayoutMetrics(screenWidthDp)
     val uriHandler = LocalUriHandler.current
     val inputFocusRequester = remember { FocusRequester() }

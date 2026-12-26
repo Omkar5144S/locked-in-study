@@ -188,6 +188,7 @@ import android.widget.Toast
 import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
 import app.omkar.lockedin.nativeui.ui.theme.adaptiveLayoutMetrics
 import app.omkar.lockedin.nativeui.ui.theme.tabular
+import app.omkar.lockedin.nativeui.adaptive.LocalWindowSize
 import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
 import app.omkar.lockedin.nativeui.ui.theme.GeometricFocusOrb
 import app.omkar.lockedin.nativeui.ui.focus.FocusReplayDialog
@@ -628,15 +629,14 @@ fun FocusHomeScreen(
         },
         label = "focus_ring_progress"
     )
-    val config = LocalConfiguration.current
-    val screenWidthDp = config.screenWidthDp
-    val screenHeightDp = config.screenHeightDp
+    val windowSize = LocalWindowSize.current
+    val screenWidthDp = windowSize.widthDp
+    val screenHeightDp = windowSize.heightDp
     val widthTier = windowWidthTier(screenWidthDp)
     val metrics = adaptiveLayoutMetrics(screenWidthDp)
-    val isLandscape =
-        config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE ||
-            app.omkar.lockedin.nativeui.ui.shell.WorkspaceLayoutPolicy
-                .shouldUseLandscapeCommandCenter(screenWidthDp, screenHeightDp)
+    val isLandscape = windowSize.useNavRail ||
+        app.omkar.lockedin.nativeui.ui.shell.WorkspaceLayoutPolicy
+            .shouldUseLandscapeCommandCenter(screenWidthDp, screenHeightDp)
     val useSplitView = ZenLandscapePolicy.shouldUseSplitView(screenWidthDp)
     val effectiveReducedMotion = reducedMotion || ZenLandscapePolicy.shouldReduceEffectsInLandscape(isLandscape)
     val activity = remember(context) { ZenLandscapePolicy.findActivity(context) }

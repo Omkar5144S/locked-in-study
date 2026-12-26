@@ -79,7 +79,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.platform.LocalConfiguration
+import app.omkar.lockedin.nativeui.adaptive.LocalWindowSize
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -149,10 +149,9 @@ fun UsageScreen(
 
     // In landscape the app hides LockedInTopBar, so the system status bar sits directly on top
     // of this pane. Inset the header so the title never slips under the clock/battery icons.
-    val config = LocalConfiguration.current
-    val screenWidthDp = config.screenWidthDp
-    val isLandscape = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE ||
-        windowWidthTier(screenWidthDp) == WindowWidthTier.STUDY_DECK_720
+    val windowSize = LocalWindowSize.current
+    val screenWidthDp = windowSize.widthDp
+    val isLandscape = windowSize.useNavRail
     val isLandscapeDeck = applyLandscapeStatusBarPadding && isLandscape
     val metrics = adaptiveLayoutMetrics(screenWidthDp)
 

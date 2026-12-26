@@ -44,7 +44,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.displayCutoutPadding
-import androidx.compose.ui.platform.LocalConfiguration
+import app.omkar.lockedin.nativeui.adaptive.AdaptiveTwoPane
+import app.omkar.lockedin.nativeui.adaptive.LocalWindowSize
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -179,14 +180,20 @@ fun StudyDoubtsHistoryPane(
         )
     }
 
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val windowSize = LocalWindowSize.current
+    val isLandscape = windowSize.useNavRail
+    var selectedEntryId by remember(history) { mutableStateOf(history.firstOrNull()?.id) }
+    val selectedEntry = remember(history, selectedEntryId) {
+        history.firstOrNull { it.id == selectedEntryId } ?: history.firstOrNull()
+    }
+    val listPane: @Composable (Modifier) -> Unit = { listMod ->
     LazyColumn(
-        modifier = modifier
+        modifier = listMod
             .fillMaxSize()
             .then(if (isLandscape) Modifier.displayCutoutPadding() else Modifier),
         contentPadding = PaddingValues(
             start = if (isLandscape) 24.dp else 16.dp,
-            end = if (isLandscape) 24.dp else 16.dp,
+            end = if (isLandscape) 16.dp else 16.dp,
             top = if (isLandscape) 8.dp else 12.dp,
             bottom = if (isLandscape) 96.dp else 120.dp
         ),
@@ -270,13 +277,24 @@ fun StudyDoubtsHistoryPane(
             }
         }
         items(history, key = { it.id }) { entry ->
+            val isSelected = windowSize.supportsTwoPane && selectedEntry?.id == entry.id
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusMd))
-                    .background(palette.surface)
-                    .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
-                    .clickable { onOpenEntry(entry) }
+                    .background(if (isSelected) palette.primary.copy(alpha = 0.10f) else palette.surface)
+                    .border(
+                        width = 1.dp,
+                        color = if (isSelected) palette.primary.copy(alpha = 0.6f) else palette.border,
+                        shape = RoundedCornerShape(Dimens.radiusMd)
+                    )
+                    .clickable {
+                        if (windowSize.supportsTwoPane) {
+                            selectedEntryId = entry.id
+                        } else {
+                            onOpenEntry(entry)
+                        }
+                    }
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -310,5 +328,61 @@ fun StudyDoubtsHistoryPane(
             }
         }
         }
+    }
+    }
+    if (windowSize.supportsTwoPane && history.isNotEmpty()) {
+        AdaptiveTwoPane(
+            windowSize = windowSize,
+            dividerColor = palette.border,
+            listWeight = 0.44f,
+            detailWeight = 0.56f,
+            modifier = modifier,
+            listPane = listPane,
+            detailPane = { detailMod ->
+                val detail = selectedEntry
+                Column(
+                    modifier = detailMod
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (detail == null) {
+                        Text(
+                            text = "Select a saved doubt to preview.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.textSecondary
+                        )
+                    } else {
+                        Text(
+                            text = "${detail.subject} · ${MarkdownLatexParser.formatTutorModeLabel(detail.mode)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = palette.primary
+                        )
+                        Text(
+                            text = MarkdownLatexParser.stripMarkdownForPreview(detail.question),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = palette.textPrimary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = MarkdownLatexParser.stripMarkdownForPreview(detail.answer),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.textSecondary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { onOpenEntry(detail) }) {
+                                Text(stringResource(R.string.study_open))
+                            }
+                            OutlinedButton(onClick = { onSaveToRevision(detail) }) {
+                                Text(stringResource(R.string.study_save_card))
+                            }
+                        }
+                    }
+                }
+            }
+        )
+    } else {
+        listPane(modifier)
     }
 }

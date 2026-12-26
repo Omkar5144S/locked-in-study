@@ -66,9 +66,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import app.omkar.lockedin.nativeui.adaptive.LocalWindowSize
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -151,7 +151,7 @@ fun LockedInNavBar(
         label = "floating_glass_dock_scrub_scale"
     )
 
-    val widthTier = windowWidthTier(LocalConfiguration.current.screenWidthDp)
+    val widthTier = windowWidthTier(LocalWindowSize.current.widthDp)
     val compactDock = widthTier == WindowWidthTier.COMPACT_360
     val dockOuterHorizontalPadding = if (compactDock) 6.dp else 12.dp
 

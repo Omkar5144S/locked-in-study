@@ -3,6 +3,7 @@ import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 import app.omkar.lockedin.BuildConfig
 import app.omkar.lockedin.PresenceAuth
 import app.omkar.lockedin.nativeui.data.AdminGate
+import app.omkar.lockedin.nativeui.adaptive.LocalWindowSize
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import android.app.Activity
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -241,12 +243,15 @@ fun NativeSettingsSheet(
     var versionTapCount by remember { mutableIntStateOf(0) }
     var showHiddenDiagnostics by remember { mutableStateOf(false) }
 
+    val windowSize = LocalWindowSize.current
+    val settingsMaxWidth = windowSize.maxContentWidthDp?.let { Modifier.widthIn(max = it.dp) } ?: Modifier
     GlassModalBottomSheet(
         onDismissRequest = onDismiss
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(settingsMaxWidth)
                 .tactileSheetEntrance()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Dimens.space5, vertical = 8.dp),

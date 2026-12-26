@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -54,6 +55,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.omkar.lockedin.R
+import app.omkar.lockedin.nativeui.adaptive.LocalWindowSize
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import kotlinx.coroutines.Dispatchers
@@ -114,11 +116,14 @@ fun TodayHubScreen(
         }
     }
 
+    val windowSize = LocalWindowSize.current
+    val maxWidthModifier = windowSize.maxContentWidthDp?.let { Modifier.widthIn(max = it.dp) } ?: Modifier
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = Dimens.space4, vertical = Dimens.space3),
+            .then(maxWidthModifier)
+            .padding(horizontal = windowSize.contentHorizontalPaddingDp.dp, vertical = Dimens.space3),
         verticalArrangement = Arrangement.spacedBy(Dimens.space3)
     ) {
         if (loaded && !snapshot.hasAnyHistory) {

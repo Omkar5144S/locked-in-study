@@ -326,6 +326,7 @@ import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
 import app.omkar.lockedin.nativeui.ui.theme.tactilePressResistance
 import app.omkar.lockedin.nativeui.ui.theme.tactileStaggeredEntrance
+import app.omkar.lockedin.nativeui.adaptive.LocalWindowSize
 import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
 
 /**
@@ -540,10 +541,9 @@ internal fun ProNotebookStudio(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
-    val config = LocalConfiguration.current
-    val showTabletOnlyTools = windowWidthTier(config.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
-    val isLandscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE ||
-        windowWidthTier(config.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
+    val windowSize = LocalWindowSize.current
+    val showTabletOnlyTools = windowWidthTier(windowSize.widthDp) == WindowWidthTier.STUDY_DECK_720
+    val isLandscape = windowSize.useNavRail
     val isInfiniteBoard = uiState.activeDeck?.isInfiniteCanvas == true
     val minZoom = if (isInfiniteBoard) 0.25f else 0.5f
     val maxZoom = if (isInfiniteBoard) 5.0f else 4.0f

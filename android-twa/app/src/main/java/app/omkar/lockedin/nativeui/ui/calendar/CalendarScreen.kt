@@ -96,7 +96,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
+import app.omkar.lockedin.nativeui.adaptive.LocalWindowSize
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -393,9 +393,8 @@ fun CalendarScreen(
 
     // In landscape the app hides LockedInTopBar, so the system status bar sits directly on top
     // of this pane. Inset the title row / Quick Log button so they never slip under it.
-    val config = LocalConfiguration.current
-    val isLandscape = config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE ||
-        windowWidthTier(config.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
+    val windowSize = LocalWindowSize.current
+    val isLandscape = windowSize.useNavRail
     val isLandscapeDeck = applyLandscapeStatusBarPadding && isLandscape
 
     LazyColumn(

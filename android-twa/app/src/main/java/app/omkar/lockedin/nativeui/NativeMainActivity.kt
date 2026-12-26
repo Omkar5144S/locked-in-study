@@ -172,6 +172,9 @@ import app.omkar.lockedin.nativeui.ui.theme.AmbientBackground
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInMotion
 import androidx.compose.runtime.CompositionLocalProvider
+import app.omkar.lockedin.nativeui.adaptive.AdaptiveScaffold
+import app.omkar.lockedin.nativeui.adaptive.LocalWindowSize
+import app.omkar.lockedin.nativeui.adaptive.rememberWindowSize
 import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
 import app.omkar.lockedin.nativeui.motion.Motion
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTheme
@@ -303,8 +306,10 @@ class NativeMainActivity : ComponentActivity() {
 
             val economyState by EconomyAndPetStore.state.collectAsStateWithLifecycle()
             LockedInTheme(activeTheme = economyState.activeTheme) {
+                val windowSize = rememberWindowSize()
                 CompositionLocalProvider(
-                    LocalReducedMotion provides (rememberMotionDurationScale() == 0f)
+                    LocalReducedMotion provides (rememberMotionDurationScale() == 0f),
+                    LocalWindowSize provides windowSize
                 ) {
                 val palette = LocalLockedInPalette.current
                 // Milestone C2: root collects a non-ticking projection; timer consumers isolate ticks.
@@ -563,18 +568,13 @@ class NativeMainActivity : ComponentActivity() {
                         currentDestination = LockedInDestination.Focus
                     }
                 }
-                val config = LocalConfiguration.current
-                val isLandscape =
-                    config.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE ||
-                        WorkspaceLayoutPolicy.shouldUseLandscapeCommandCenter(
-                            config.screenWidthDp,
-                            config.screenHeightDp
-                        )
+                val activeWindowSize = LocalWindowSize.current
+                val isLandscape = activeWindowSize.useNavRail
                 val motionScale = app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale()
-                LaunchedEffect(config.screenWidthDp, config.screenHeightDp, motionScale) {
+                LaunchedEffect(activeWindowSize.widthDp, activeWindowSize.heightDp, motionScale) {
                     workspaceController.updateViewport(
-                        widthDp = config.screenWidthDp,
-                        heightDp = config.screenHeightDp,
+                        widthDp = activeWindowSize.widthDp,
+                        heightDp = activeWindowSize.heightDp,
                         reducedMotion = motionScale == 0f
                     )
                 }
@@ -716,8 +716,8 @@ class NativeMainActivity : ComponentActivity() {
                 val copilotController = remember { CopilotController(this@NativeMainActivity, copilotScope) }
                 val copilotState by copilotController.state.collectAsStateWithLifecycle()
                 val adaptiveShell = AdaptiveShellResolver.resolve(
-                    widthDp = LocalConfiguration.current.screenWidthDp,
-                    heightDp = LocalConfiguration.current.screenHeightDp
+                    widthDp = activeWindowSize.widthDp,
+                    heightDp = activeWindowSize.heightDp
                 )
                 val currentCopilotContext = CopilotContext(
                     destinationRoute = currentDestination.route,
@@ -882,9 +882,14 @@ class NativeMainActivity : ComponentActivity() {
                             )
                         }
                 ) {
-                    Scaffold(
+                    AdaptiveScaffold(
+                        windowSize = activeWindowSize,
                         containerColor = Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.onBackground,
                         snackbarHost = { androidx.compose.material3.SnackbarHost(crossLinkSnackbarHostState) },
+                        showBottomBar = activeStudyVideo == null,
+                        showNavigationRail = activeStudyVideo == null,
+                        isImmersive = isNotesImmersive,
                         topBar = {
                             if (activeStudyVideo != null) {
                                 // Full-screen player hides status line & top bar
@@ -949,16 +954,29 @@ class NativeMainActivity : ComponentActivity() {
                             }
                         },
                         bottomBar = {
-                            if (activeStudyVideo == null && !isLandscape && !isNotesImmersive) {
-                                LockedInNavBar(
-                                    currentRoute = if (showTodayHub) "" else currentRoute,
-                                    onOpenCapture = { showCaptureSheet = true },
-                                    hiddenDestinations = hiddenDestinations,
-                                    onNavigate = navigateTo
-                                )
-                            }
+                            LockedInNavBar(
+                                currentRoute = if (showTodayHub) "" else currentRoute,
+                                onOpenCapture = { showCaptureSheet = true },
+                                hiddenDestinations = hiddenDestinations,
+                                onNavigate = navigateTo
+                            )
+                        },
+                        navigationRail = {
+                            LockedInLandscapeRail(
+                                initials = uiState.studentInitials,
+                                streakDays = uiState.streakDays,
+                                coins = economyState.coins,
+                                currentRoute = if (showTodayHub) "" else currentRoute,
+                                isSoundscapePlaying = soundscapeState.isPlaying,
+                                onNavigate = navigateTo,
+                                onAvatarClick = openProfileAction,
+                                onCoinsClick = { showStoreSheet = true },
+                                onSoundscapesClick = { showSoundscapesSheet = true },
+                                onSettingsClick = { showSettings = true },
+                                hiddenDestinations = hiddenDestinations
+                            )
                         }
-                    ) { innerPadding ->
+                    ) { paneModifier, _ ->
                         val saveableStateHolder = rememberSaveableStateHolder()
                         val contentPane: @Composable (Modifier) -> Unit = { paneModifier ->
                         val motionScale = remember {
@@ -1463,43 +1481,7 @@ class NativeMainActivity : ComponentActivity() {
                         }
                         }
                         }
-                        if (isLandscape) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(innerPadding)
-                                    .consumeWindowInsets(innerPadding)
-                                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                            ) {
-                                if (!isNotesImmersive && activeStudyVideo == null) {
-                                    LockedInLandscapeRail(
-                                        initials = uiState.studentInitials,
-                                        streakDays = uiState.streakDays,
-                                        coins = economyState.coins,
-                                        currentRoute = currentRoute,
-                                        isSoundscapePlaying = soundscapeState.isPlaying,
-                                        onNavigate = navigateTo,
-                                        onAvatarClick = openProfileAction,
-                                        onCoinsClick = { showStoreSheet = true },
-                                        onSoundscapesClick = { showSoundscapesSheet = true },
-                                        onSettingsClick = { showSettings = true },
-                                        hiddenDestinations = hiddenDestinations
-                                    )
-                                }
-                                contentPane(Modifier.weight(1f).fillMaxHeight())
-                            }
-                        } else {
-                            contentPane(
-                                if (isNotesImmersive) {
-                                    Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
-                                } else {
-                                    Modifier
-                                        .padding(innerPadding)
-                                        .consumeWindowInsets(innerPadding)
-                                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                                }
-                            )
-                        }
+                        contentPane(paneModifier)
                     }
 
                     val globalRoomsState by roomsViewModel.uiState.collectAsStateWithLifecycle()

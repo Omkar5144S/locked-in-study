@@ -38,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,6 +53,8 @@ import app.omkar.lockedin.nativeui.ui.mock.MockHistorySection
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
+import app.omkar.lockedin.nativeui.adaptive.AdaptiveTwoPane
+import app.omkar.lockedin.nativeui.adaptive.LocalWindowSize
 import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
 import app.omkar.lockedin.nativeui.ui.usage.AppProductivityCategory
 import app.omkar.lockedin.nativeui.ui.usage.BestTimeRange
@@ -134,23 +135,10 @@ fun InsightsScreen(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
-    val isLandscapeDeck =
-        !hasPinnedTopBar &&
-            windowWidthTier(LocalConfiguration.current.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
-
-    Column(modifier = modifier.fillMaxSize()) {
-        InsightsSegmentedControl(
-            selectedTab = selectedTab,
-            onSelectTab = onSelectTab,
-            primaryColor = palette.primary,
-            surfaceColor = palette.surface,
-            borderColor = palette.border,
-            textPrimary = palette.textPrimary,
-            textSecondary = palette.textSecondary,
-            applyLandscapeStatusBarPadding = isLandscapeDeck
-        )
-
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+    val windowSize = LocalWindowSize.current
+    val isLandscapeDeck = !hasPinnedTopBar && windowSize.useNavRail
+    val detailContent: @Composable (Modifier) -> Unit = { detailMod ->
+        Box(modifier = detailMod.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxSize()) {
         when (selectedTab) {
             InsightsSubTab.OVERVIEW -> AnalyticsScreen(
@@ -221,6 +209,74 @@ fun InsightsScreen(
             isTop = false,
             modifier = Modifier.align(Alignment.BottomCenter)
         )
+        }
+    }
+
+    if (windowSize.supportsTwoPane) {
+        AdaptiveTwoPane(
+            windowSize = windowSize,
+            dividerColor = palette.border,
+            listWeight = 0.28f,
+            detailWeight = 0.72f,
+            modifier = modifier.fillMaxSize(),
+            listPane = { listMod ->
+                Column(
+                    modifier = listMod
+                        .fillMaxSize()
+                        .then(if (isLandscapeDeck) Modifier.statusBarsPadding() else Modifier)
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    InsightsSubTab.entries.forEach { seg ->
+                        val selected = selectedTab == seg
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(Dimens.radiusMd))
+                                .background(if (selected) palette.primary else palette.surface)
+                                .border(
+                                    width = 1.dp,
+                                    color = if (selected) palette.primary else palette.border,
+                                    shape = RoundedCornerShape(Dimens.radiusMd)
+                                )
+                                .clickable { onSelectTab(seg) }
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = seg.icon,
+                                contentDescription = stringResource(seg.labelRes),
+                                tint = if (selected) palette.textPrimary else palette.textSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = stringResource(seg.labelRes),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (selected) palette.textPrimary else palette.textSecondary,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            },
+            detailPane = detailContent
+        )
+    } else {
+        Column(modifier = modifier.fillMaxSize()) {
+            InsightsSegmentedControl(
+                selectedTab = selectedTab,
+                onSelectTab = onSelectTab,
+                primaryColor = palette.primary,
+                surfaceColor = palette.surface,
+                borderColor = palette.border,
+                textPrimary = palette.textPrimary,
+                textSecondary = palette.textSecondary,
+                applyLandscapeStatusBarPadding = isLandscapeDeck
+            )
+            detailContent(Modifier.weight(1f))
         }
     }
 }
