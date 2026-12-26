@@ -28,7 +28,7 @@ class TodayHubContentTest {
             nextChapter = inProgressChapter
         )
         assertEquals(SuggestedFocusAction.REVIEW_CARDS, focus.action)
-        assertEquals("Review 6 cards (~3 min)", focus.label)
+        assertEquals("Focus on: Review 6 cards (~3 min)", focus.label)
     }
 
     @Test
@@ -39,7 +39,7 @@ class TodayHubContentTest {
             nextChapter = inProgressChapter
         )
         assertEquals(SuggestedFocusAction.WORK_ON_ERROR, focus.action)
-        assertEquals("Work on Rotational Motion", focus.label)
+        assertEquals("Focus on: Rotational Motion — Concept Gap", focus.label)
     }
 
     @Test
@@ -50,7 +50,7 @@ class TodayHubContentTest {
             nextChapter = inProgressChapter
         )
         assertEquals(SuggestedFocusAction.CONTINUE_CHAPTER, focus.action)
-        assertEquals("Continue Electrostatics", focus.label)
+        assertEquals("Focus on: Electrostatics — Lectures done, practice left", focus.label)
     }
 
     @Test

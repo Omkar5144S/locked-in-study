@@ -1,0 +1,120 @@
+package app.omkar.lockedin.nativeui.stability
+
+import app.omkar.lockedin.nativeui.ai.AiDiagnostics
+import app.omkar.lockedin.nativeui.ai.AiProvider
+import app.omkar.lockedin.nativeui.ai.ModelTier
+import app.omkar.lockedin.nativeui.data.FlashcardItem
+import app.omkar.lockedin.nativeui.habits.HabitNotificationPolicy
+import app.omkar.lockedin.nativeui.ui.habits.RecentErrorChip
+import app.omkar.lockedin.nativeui.ui.habits.TodayHubLogic
+import app.omkar.lockedin.nativeui.ui.habits.WelcomeBackLogic
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class StabilityTailLoopTest {
+
+    @Test
+    fun proguardRulesContainRequiredComposeKeepsAndNoDontOptimize() {
+        val candidates = listOf(
+            File("proguard-rules.pro"),
+            File("app/proguard-rules.pro"),
+            File("android-twa/app/proguard-rules.pro")
+        )
+        val file = candidates.firstOrNull { it.exists() }
+            ?: error("Could not locate proguard-rules.pro from ${File(".").absolutePath}")
+        val text = file.readText()
+        val required = listOf(
+            "-keep class androidx.compose.ui.window.** { *; }",
+            "-keep interface androidx.compose.ui.window.** { *; }",
+            "-keep class androidx.compose.material3.** { *; }",
+            "-keep interface androidx.compose.material3.** { *; }",
+            "-keep class androidx.compose.foundation.** { *; }",
+            "-keep interface androidx.compose.foundation.** { *; }",
+            "-keepclassmembers class ** { <init>(...); }",
+            "-keepattributes InnerClasses,EnclosingMethod,Signature,RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault",
+            "-keep,allowoptimization class * implements androidx.compose.ui.window.** { *; }",
+            "-keep,allowoptimization class * implements androidx.compose.material3.** { *; }"
+        )
+        required.forEach { rule ->
+            assertTrue("Missing R8 keep rule: $rule", text.contains(rule))
+        }
+        assertFalse("Must not disable optimization", text.contains("-dontoptimize"))
+        assertFalse("Must not disable obfuscation", text.contains("-dontobfuscate"))
+    }
+
+    @Test
+    fun firestoreRulesAllowSessionRetrosForOwner() {
+        val candidates = listOf(
+            File("../firestore.rules"),
+            File("../../firestore.rules"),
+            File("firestore.rules")
+        )
+        val file = candidates.firstOrNull { it.exists() }
+            ?: error("Could not locate firestore.rules from ${File(".").absolutePath}")
+        val text = file.readText()
+        assertTrue(text.contains("'session_retros'"))
+    }
+
+    @Test
+    fun byokInvalidKeyDetectionAndBannerStateLifecycle() {
+        AiDiagnostics.clear()
+        assertFalse(AiDiagnostics.invalidKeyBannerVisible.value)
+
+        assertTrue(AiDiagnostics.isInvalidKeyError(401, "Unauthorized"))
+        assertTrue(AiDiagnostics.isInvalidKeyError(400, """{"error":{"reason":"API_KEY_INVALID"}}"""))
+        assertFalse(AiDiagnostics.isInvalidKeyError(400, "Bad request payload"))
+        assertFalse(AiDiagnostics.isInvalidKeyError(500, "Internal error"))
+
+        AiDiagnostics.recordTierError(AiProvider.GEMINI, ModelTier.CHEAP, "gemini-3.5-flash-lite", 401, "Invalid key")
+        assertTrue(AiDiagnostics.invalidKeyBannerVisible.value)
+
+        AiDiagnostics.dismissInvalidKey()
+        assertFalse(AiDiagnostics.invalidKeyBannerVisible.value)
+
+        AiDiagnostics.recordTierError(AiProvider.GEMINI, ModelTier.CHEAP, "gemini-3.5-flash-lite", 400, "API key not valid")
+        assertTrue(AiDiagnostics.invalidKeyBannerVisible.value)
+
+        AiDiagnostics.recordTierOk(AiProvider.GEMINI, ModelTier.CHEAP, "gemini-3.5-flash-lite", 200)
+        assertFalse(AiDiagnostics.invalidKeyBannerVisible.value)
+        AiDiagnostics.clear()
+    }
+
+    @Test
+    fun todayHubNextDueHoursAndExplicitErrorReason() {
+        val now = 10_000_000_000L
+        val cards = listOf(
+            FlashcardItem(id = "c1", deckId = "d", subject = "Physics", front = "q", back = "a", dueAtMs = now + 5 * 3_600_000L),
+            FlashcardItem(id = "c2", deckId = "d", subject = "Math", front = "q", back = "a", dueAtMs = now + 12 * 3_600_000L)
+        )
+        assertEquals(5, TodayHubLogic.computeNextDueHours(cards, nowMs = now))
+
+        val error = RecentErrorChip(
+            cardId = "e1",
+            reason = "Concept Gap",
+            chapter = "Physics",
+            label = "Concept Gap — Physics",
+            lastReviewedAtMs = now - 3 * 86_400_000L
+        )
+        val focus = TodayHubLogic.resolveSuggestedFocus(0, listOf(error), null, nowMs = now)
+        assertEquals("Focus on: Physics — Error tags from 3 days ago", focus.label)
+    }
+
+    @Test
+    fun eveningNudgeSuppressedWhenNoStreakAndWelcomeBackShowsActualGap() {
+        assertNull(HabitNotificationPolicy.buildEveningCopy(studiedToday = false, streakDays = 0))
+        assertNull(HabitNotificationPolicy.buildEveningCopy(studiedToday = true, streakDays = 5))
+
+        val now = 100 * 86_400_000L
+        assertEquals(3, WelcomeBackLogic.computeDaysAway(now - 3 * 86_400_000L, now))
+        assertEquals(
+            3,
+            WelcomeBackLogic.computeLastRunStreak(
+                mapOf("2026-12-01" to 20, "2026-12-02" to 15, "2026-12-03" to 30, "2026-11-28" to 10)
+            )
+        )
+    }
+}

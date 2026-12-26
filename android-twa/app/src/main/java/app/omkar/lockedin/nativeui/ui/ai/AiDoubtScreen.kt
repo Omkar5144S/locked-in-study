@@ -346,9 +346,9 @@ fun AiDoubtScreen(
         StudyCoachCard()
     }
 
-    val showInvalidKeyBanner by app.omkar.lockedin.nativeui.ai.AiDiagnostics.invalidKeyBannerVisible.collectAsState()
-    if (showInvalidKeyBanner) {
-        item {
+    item(key = "invalid_byok_banner") {
+        val showInvalidKeyBanner by app.omkar.lockedin.nativeui.ai.AiDiagnostics.invalidKeyBannerVisible.collectAsState()
+        if (showInvalidKeyBanner) {
             InvalidByokKeyBanner(
                 onOpenSettings = onOpenByokSettings,
                 onDismiss = { app.omkar.lockedin.nativeui.ai.AiDiagnostics.dismissInvalidKey() }

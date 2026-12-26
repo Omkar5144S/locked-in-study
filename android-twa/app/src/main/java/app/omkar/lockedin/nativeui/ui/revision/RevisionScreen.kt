@@ -5,6 +5,7 @@ import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import androidx.compose.ui.res.stringResource
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
+import app.omkar.lockedin.nativeui.ui.theme.LocalSpacing
 
 import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
 

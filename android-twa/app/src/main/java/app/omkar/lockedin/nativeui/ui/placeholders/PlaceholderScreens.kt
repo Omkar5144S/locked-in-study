@@ -1435,7 +1435,7 @@ fun NativeSettingsSheet(
                             Text("Use gemini-4-hydrogen (Debug)", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(LocalSpacing.current.s)) {
                         OutlinedButton(
                             onClick = {
                                 EconomyAndPetStore.unlockEverything(context)
@@ -1451,7 +1451,7 @@ fun NativeSettingsSheet(
                             modifier = Modifier.weight(1f)
                         ) { Text(stringResource(R.string.admin_reset_default), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(LocalSpacing.current.s)) {
                         Button(
                             onClick = { showAdminPyqEditor = true },
                             modifier = Modifier.weight(1f)

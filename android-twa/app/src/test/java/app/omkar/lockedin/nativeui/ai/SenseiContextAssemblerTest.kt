@@ -51,8 +51,8 @@ class SenseiContextAssemblerTest {
         assertTrue(block.contains("skip L1"))
         assertTrue(block.contains("Electrostatics"))
         assertTrue(block.contains("Optics"))
+        assertTrue(block.contains("Revised chapters: Thermodynamics"))
         assertFalse(block.contains("Rotational Motion"))
-        assertFalse(block.contains("Thermodynamics"))
     }
 
     @Test
@@ -111,5 +111,58 @@ class SenseiContextAssemblerTest {
         assertTrue(merged.contains("Modern Physics"))
         assertTrue(merged.contains("FORGOT_FORMULA=1"))
         assertTrue(merged.contains("PARTIAL: missed photoelectric cutoff"))
+    }
+
+    @Test
+    fun includesDeepenedStreakOverdueErrorsAndPyqMetrics() {
+        val dayMs = 86_400_000L
+        val cards = listOf(
+            FlashcardItem(
+                id = "o1",
+                deckId = "d",
+                subject = "Physics",
+                front = "Q",
+                back = "A",
+                dueAtMs = now - (2 * dayMs),
+                errorTag = ErrorReasonTag.CONCEPT_GAP.wire,
+                lastReviewedAtMs = now - dayMs
+            ),
+            FlashcardItem(
+                id = "d1",
+                deckId = "d",
+                subject = "Chemistry",
+                front = "Q2",
+                back = "A2",
+                dueAtMs = now - 1000L,
+                errorTag = ErrorReasonTag.SILLY_ERROR.wire,
+                lastReviewedAtMs = now - (2 * dayMs)
+            )
+        )
+        val snap = SenseiContextAssembler.snapshot(
+            chapterStages = mapOf(
+                "Electrostatics" to ChapterStage.LECTURES_DONE_PRACTICE_LEFT,
+                "Kinematics" to ChapterStage.REVISED
+            ),
+            cards = cards,
+            nowMs = now,
+            currentStreak = 5,
+            longestStreak = 12,
+            todayStudyMinutes = 45,
+            pyqAttempted = 20,
+            pyqAccuracyPercent = 75
+        )
+        assertEquals(2, snap.totalDueCards)
+        assertEquals(1, snap.overdueCardCount)
+        assertEquals(5, snap.currentStreak)
+        assertEquals(12, snap.longestStreak)
+        assertEquals(45, snap.todayStudyMinutes)
+        assertEquals(20, snap.pyqAttempted)
+        assertEquals(75, snap.pyqAccuracyPercent)
+        val block = snap.toPromptBlock()
+        assertTrue(block.contains("Revised chapters: Kinematics"))
+        assertTrue(block.contains("Revision cards due: 2 (overdue: 1)"))
+        assertTrue(block.contains("Recent errors (7d):"))
+        assertTrue(block.contains("Streak: 5d (longest 12d); today: 45m"))
+        assertTrue(block.contains("PYQs attempted: 20 (75% accuracy)"))
     }
 }

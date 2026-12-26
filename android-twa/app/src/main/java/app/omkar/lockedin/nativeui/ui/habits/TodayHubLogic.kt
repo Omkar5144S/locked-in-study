@@ -198,7 +198,7 @@ object TodayHubLogic {
         }.getOrDefault(emptyList())
         val hasNotes = noteDecks.isNotEmpty()
         val hasCheatSheet = runCatching {
-            app.omkar.lockedin.nativeui.ui.insights.CheatSheetLogic.collectCheatSheetEntries(noteDecks).isNotEmpty()
+            app.omkar.lockedin.nativeui.ink.CheatSheetLogic.collectCheatSheetEntries(noteDecks).isNotEmpty()
         }.getOrDefault(false)
 
         val hasAnyHistory = dailyMap.values.any { it > 0 } ||
