@@ -1,3 +1,10 @@
+## [3.4.1.11] — 2026-12-27 (versionCode 347) — Closeout
+
+- **G0 Narrow R8 Keep Rules (`android-twa/app/proguard-rules.pro`)**: Scoped broad `-keep,allowoptimization class **$* { *; }` to `app.omkar.lockedin.**$*`, `androidx.compose.**$*`, and `androidx.lifecycle.**$*`; removed the two optional Tink `-dontwarn` lines (`com.google.api.client.http.**`, `org.joda.time.**`) to eliminate the +3.10 MiB bloat from `v3.4.1.10` (`34 → 34` directives).
+- **G1 `AiDiagnostics` Consolidation (`AiRestClient.kt`)**: Removed duplicate `AiDiagnostics.recordTierOk`/`recordTierError` calls in `solveDoubt` (option b); added `formatDiagnosticError` and `recordAttemptOutcome` so `callGeminiParts`/`callOpenAiCompatible` record once per attempt with formatted `shortError` (preserving long-400 invalid-key detection) and SSE error paths record formatted messages.
+- **G2 `snapshotOverride` & `record` Guard (`TodayHubLogic.kt`, `TodayHubScreen.kt`, `.github/workflows/screenshot-tests.yml`)**: Added `shouldObserveTodayHubLifecycle(snapshotOverride)` to skip `DisposableEffect(lifecycleOwner)` when `snapshotOverride != null`; bound `github.event_name` and `inputs.record` through `env:` in `screenshot-tests.yml` and restricted `recordRoborazziDebug` explicitly to `workflow_dispatch`.
+- **G3 Tests & Bump (`StabilityTailLoopTest.kt`, `ModelTierRoutingTest.kt`, `TodayHubContentTest.kt`, `app/build.gradle`)**: Added regression tests for narrowed R8 keep rules + removed Tink `-dontwarn`, consolidated single-record `AiDiagnostics` + `shortError` formatting, and `snapshotOverride` lifecycle skip; bumped `versionCode` 346 → 347 (`versionName "3.4.1.11"`).
+
 ## [3.4.1.10] — 2026-12-26 (versionCode 346) — R8 Closeout
 
 - **G0 P0 R8 Keep Rules (`android-twa/app/proguard-rules.pro`)**: Added missing Compose (`runtime`, `ui`, `animation`), `ViewModel`/`AndroidViewModel`/`ViewModelProvider`/`ViewModelStore`, `ui.notebook.**`, `NativeMainActivity`/`NativeMainActivity$*`, synthetic lambda (`**$*`), and `Synthetic` attribute keeps to fix Release `ClassCastException` in `ProNotebookStudio` without `-dontoptimize`/`-dontobfuscate` (`17 → 32` rules).
