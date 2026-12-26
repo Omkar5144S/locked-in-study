@@ -22,19 +22,21 @@ class CrossLinkNavTest {
     }
 
     @Test
-    fun resolveCrossLinkCallback_invokesWithExpectedRouteAndLabel() {
-        val invoked = mutableListOf<Pair<String, String?>>()
-        val onNavigateRoute: (String, String?) -> Unit = { route, label ->
-            invoked.add(route to label)
+    fun resolveCrossLinkCallback_invokesWithExpectedRouteLabelAndEntityId() {
+        val invoked = mutableListOf<Triple<String, String?, String?>>()
+        val onNavigateRoute: (String, String?, String?) -> Unit = { route, label, entityId ->
+            invoked.add(Triple(route, label, entityId))
         }
         val cp = ExtraBlock.CheckpointBlock(checkpointId = "c1", label = "Angular momentum", timestampSec = 4360)
         val route = ExtraBlock.resolveCrossLinkRoute(cp)
         val label = ExtraBlock.resolveCrossLinkLabel(cp)
+        val entityId = ExtraBlock.resolveCrossLinkEntityId(cp)
         if (route != null) {
-            onNavigateRoute(route, label)
+            onNavigateRoute(route, label, entityId)
         }
         assertEquals(1, invoked.size)
         assertEquals("insights", invoked[0].first)
         assertEquals("checkpoint 1:12:40 — Angular momentum", invoked[0].second)
+        assertEquals("c1", invoked[0].third)
     }
 }

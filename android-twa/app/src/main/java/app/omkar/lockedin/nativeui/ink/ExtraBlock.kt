@@ -139,6 +139,15 @@ sealed class ExtraBlock {
             is TextBlock, is ImageBlock, is FormulaBlock -> null
         }
 
+        /** Target entity identifier for cross-link deep-linking (v3.4.1.5 G1). */
+        fun resolveCrossLinkEntityId(block: ExtraBlock): String? = when (block) {
+            is CheckpointBlock -> block.checkpointId.takeIf { it.isNotBlank() }
+            is PyqBlock -> block.pyqId.takeIf { it.isNotBlank() }
+            is ErrorTagBlock -> block.errorTagId.takeIf { it.isNotBlank() }
+            is RetroBlock -> block.retroId.takeIf { it.isNotBlank() }
+            is TextBlock, is ImageBlock, is FormulaBlock -> null
+        }
+
         /** Produces a lightweight readable representation for v1 FormulaBlock cards and Sprint. */
         fun formatDisplayLatex(raw: String): String {
             var s = raw.trim()

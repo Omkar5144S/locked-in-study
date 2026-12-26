@@ -480,6 +480,25 @@ object NotesStorage {
     }
 
     /**
+     * Read-only loader returning all non-trashed decks across every folder without creating
+     * starter decks for empty folders. Used by lazy [NoteSearchIndex] and cheat-sheet scans.
+     */
+    fun loadAllExistingDecks(context: Context, hydrateAllPages: Boolean = false): List<NoteDeck> {
+        val dir = notebooksDir(context)
+        val files = dir.listFiles { f -> f.isFile && f.name.endsWith(".json.gz") }
+            ?.sortedByDescending { it.lastModified() }
+            .orEmpty()
+        val nowMs = System.currentTimeMillis()
+        return files.mapNotNull { file ->
+            runCatching {
+                val raw = readGzipText(file)
+                val deck = if (hydrateAllPages) deserializeDeck(raw) else deserializeDeckActivePageOnly(raw)
+                deck?.takeIf { !it.isTrashed && !isTrashExpired(it, nowMs) }
+            }.getOrNull()
+        }
+    }
+
+    /**
      * Deletes every local notebook (deck files, folders meta, media contents) and resets the
      * search index. Used only by account deletion's explicit local-data tick.
      */
@@ -492,6 +511,7 @@ object NotesStorage {
             }
         }
         runCatching { NotesPowerStore.saveIndex(context, emptyList()) }
+        runCatching { app.omkar.lockedin.nativeui.ink.NoteSearchIndex.clear() }
         runCatching {
             val versionsDir = File(context.filesDir, "versions")
             if (versionsDir.exists()) versionsDir.deleteRecursively()

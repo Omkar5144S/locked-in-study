@@ -1020,6 +1020,12 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             val deck = decks.firstOrNull()?.let { NotesStorage.hydrateDeckPage(it, it.safePageIndex) }
             decks.forEach { runCatching { app.omkar.lockedin.nativeui.ink.NoteSearchIndex.indexDeck(it) } }
             deck?.let { runCatching { app.omkar.lockedin.nativeui.ink.NoteSearchIndex.indexDeck(it) } }
+            // v3.4.1.5 G1: lazily index every existing folder on IO without creating starter decks.
+            viewModelScope.launch(Dispatchers.IO) {
+                app.omkar.lockedin.nativeui.ink.NoteSearchIndex.ensureAllFoldersIndexedLazy {
+                    NotesStorage.loadAllExistingDecks(ctx, hydrateAllPages = true)
+                }
+            }
             val liveImageIds = buildSet {
                 decks.forEach { d -> d.pages.forEach { p -> p.extraBlocks.forEach { if (it is ExtraBlock.ImageBlock) add(it.id) } } }
                 deck?.pages?.forEach { p -> p.extraBlocks.forEach { if (it is ExtraBlock.ImageBlock) add(it.id) } }
@@ -1095,6 +1101,12 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             val deck = decks.firstOrNull()?.let { NotesStorage.hydrateDeckPage(it, it.safePageIndex) }
             decks.forEach { runCatching { app.omkar.lockedin.nativeui.ink.NoteSearchIndex.indexDeck(it) } }
             deck?.let { runCatching { app.omkar.lockedin.nativeui.ink.NoteSearchIndex.indexDeck(it) } }
+            // v3.4.1.5 G1: lazily index every existing folder on IO without creating starter decks.
+            viewModelScope.launch(Dispatchers.IO) {
+                app.omkar.lockedin.nativeui.ink.NoteSearchIndex.ensureAllFoldersIndexedLazy {
+                    NotesStorage.loadAllExistingDecks(ctx, hydrateAllPages = true)
+                }
+            }
             _state.update {
                 it.copy(
                     selectedFolder = folder,

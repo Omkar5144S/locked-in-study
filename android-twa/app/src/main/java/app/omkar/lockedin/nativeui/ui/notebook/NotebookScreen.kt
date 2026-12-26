@@ -533,7 +533,7 @@ internal fun ProNotebookStudio(
     onCreateCustomNotebook: (String, String, Long, NotebookCanvasFormat, WhiteboardGridMode, Boolean) -> Unit = { _, _, _, _, _, _ -> },
     onUpdateNotebookPreferences: (NotebookUserPreferences) -> Unit = {},
     onSetPinnedFormula: (String?) -> Unit = {},
-    onNavigateRoute: (String, String?) -> Unit = { _, _ -> },
+    onNavigateRoute: (String, String?, String?) -> Unit = { _, _, _ -> },
     laserPulses: List<LaserPointerPulse> = emptyList(),
     isImmersiveFullscreen: Boolean = false,
     onToggleImmersiveFullscreen: (Boolean) -> Unit = {},
@@ -2835,6 +2835,7 @@ internal fun ProNotebookStudio(
                         } else if (livePointsBuffer.isNotEmpty() && !frontBufferInUse) {
                             // R2 Step 1b: PEN/HIGHLIGHTER live ink is drawn by the front-buffer SurfaceView.
                             val isLasso = wbState.tool == WhiteboardTool.LASSO || pointerState.barrelLasso
+                            val isRectMarquee = isLasso && selectionMode == app.omkar.lockedin.nativeui.ink.SelectionMode.RECTANGLE
                             val isHi = !isLasso && wbState.tool == WhiteboardTool.HIGHLIGHTER
                             val isEr = !isLasso && wbState.tool == WhiteboardTool.ERASER
                             val previewColor = when {
@@ -2859,23 +2860,45 @@ internal fun ProNotebookStudio(
                                 WhiteboardTool.TAPE -> "tape"
                                 else -> "freehand"
                             }
-                            drawLiveStrokeZeroAlloc(
-                                pts = livePointsBuffer,
-                                widths = if (!isLasso && wbState.tool == WhiteboardTool.PEN) liveWidthsBuffer else emptyList(),
-                                color = previewColor,
-                                width = previewWidth,
-                                shape = activeShape,
-                                isDashed = wbState.tool == WhiteboardTool.DASHED_LINE,
-                                penStyleId = wbState.penStyle.id,
-                                isLasso = isLasso,
-                                canvasW = w,
-                                canvasH = h,
-                                nativePath = liveNativePath,
-                                nativePaint = liveNativePaint,
-                                haloPaint = liveHaloPaint,
-                                lassoDashEffect = liveLassoDashEffect,
-                                strokeDashEffect = liveStrokeDashEffect
-                            )
+                            if (isRectMarquee && livePointsBuffer.size >= 2) {
+                                // v3.4.1.5 G1: Instant marquee rectangle preview (no fade; respects LocalReducedMotion).
+                                val p0 = livePointsBuffer.first()
+                                val p1 = livePointsBuffer.last()
+                                val left = minOf(p0.x, p1.x) * w
+                                val top = minOf(p0.y, p1.y) * h
+                                val rectW = (maxOf(p0.x, p1.x) - minOf(p0.x, p1.x)) * w
+                                val rectH = (maxOf(p0.y, p1.y) - minOf(p0.y, p1.y)) * h
+                                val borderW = (1.5.dp.toPx() / wbState.zoomScale.coerceIn(0.5f, 4f)).coerceAtLeast(1f)
+                                drawRect(
+                                    color = palette.primary.copy(alpha = 0.15f),
+                                    topLeft = Offset(left, top),
+                                    size = Size(rectW, rectH)
+                                )
+                                drawRect(
+                                    color = palette.primary,
+                                    topLeft = Offset(left, top),
+                                    size = Size(rectW, rectH),
+                                    style = Stroke(width = borderW)
+                                )
+                            } else {
+                                drawLiveStrokeZeroAlloc(
+                                    pts = livePointsBuffer,
+                                    widths = if (!isLasso && wbState.tool == WhiteboardTool.PEN) liveWidthsBuffer else emptyList(),
+                                    color = previewColor,
+                                    width = previewWidth,
+                                    shape = activeShape,
+                                    isDashed = wbState.tool == WhiteboardTool.DASHED_LINE,
+                                    penStyleId = wbState.penStyle.id,
+                                    isLasso = isLasso,
+                                    canvasW = w,
+                                    canvasH = h,
+                                    nativePath = liveNativePath,
+                                    nativePaint = liveNativePaint,
+                                    haloPaint = liveHaloPaint,
+                                    lassoDashEffect = liveLassoDashEffect,
+                                    strokeDashEffect = liveStrokeDashEffect
+                                )
+                            }
                             // R2 Step 1a: predicted segment in a separate draw call (render-only).
                             if (activeShape == "freehand" && !isLasso) {
                                 val predicted = WhiteboardModel.predictStrokePoints(
@@ -3083,12 +3106,13 @@ internal fun ProNotebookStudio(
                     onOpenCrossLink = { linkBlock ->
                         val route = app.omkar.lockedin.nativeui.ink.ExtraBlock.resolveCrossLinkRoute(linkBlock)
                         val label = app.omkar.lockedin.nativeui.ink.ExtraBlock.resolveCrossLinkLabel(linkBlock)
+                        val entityId = app.omkar.lockedin.nativeui.ink.ExtraBlock.resolveCrossLinkEntityId(linkBlock)
                         if (route != null) {
-                            onNavigateRoute(route, label)
+                            onNavigateRoute(route, label, entityId)
                         }
                     },
                     onOpenClozeCard = { textBlock, _ ->
-                        onNavigateRoute("study", textBlock.content.take(40))
+                        onNavigateRoute("study", textBlock.content.take(40), null)
                     },
                     onCreateClozeCard = { textBlock, mask ->
                         val wire = app.omkar.lockedin.nativeui.ink.ClozeMaskLogic.toRevisionDeckClozeWire(textBlock.content, mask)

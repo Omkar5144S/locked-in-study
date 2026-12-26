@@ -135,6 +135,8 @@ fun PyqBankScreen(
     openDailyTrigger: Int = 0,
     initialSubject: String? = null,
     initialChapter: String? = null,
+    initialQuestionId: String? = null,
+    onInitialQuestionHandled: () -> Unit = {},
     initialShareImageUri: String? = null,
     onInitialShareImageHandled: () -> Unit = {},
     initialSharePdfUri: String? = null,
@@ -236,6 +238,25 @@ fun PyqBankScreen(
     var practiceStreak by remember { mutableIntStateOf(0) }
     var selectedOpt by remember { mutableStateOf<Int?>(null) }
     var showSolution by remember { mutableStateOf(false) }
+
+    LaunchedEffect(initialQuestionId, questions) {
+        val targetId = initialQuestionId?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        if (questions.isEmpty()) return@LaunchedEffect
+        val matchIdx = questions.indexOfFirst { it.id == targetId }
+        if (matchIdx >= 0) {
+            val match = questions[matchIdx]
+            selectedSubject = match.subject
+            selectedChapter = match.chapter
+            val sameChapter = questions.filter { it.subject == match.subject && it.chapter == match.chapter }
+                .ifEmpty { questions }
+            practiceQueue = sameChapter
+            practiceIndex = sameChapter.indexOfFirst { it.id == targetId }.coerceAtLeast(0)
+            selectedOpt = null
+            showSolution = false
+            mode = PyqMode.PRACTICE
+        }
+        onInitialQuestionHandled()
+    }
     // Phase 2: per-question timing (in-memory only, no visible timer).
     // null => elapsed not measured (e.g. process death); recorded as timeMs = -1.
     var practiceQuestionShownAtMs by remember { mutableStateOf<Long?>(null) }

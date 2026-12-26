@@ -1155,6 +1155,7 @@
   <string name="block_reveal_action">प्रकट करें</string>
   <string name="block_mask_open_card">कार्ड खोलें</string>
   <string name="block_opened_entity_hint">%1$s खोला गया</string>
+  <string name="crosslink_retro_opened">रेट्रो खोला गया</string>
   <string name="notes_reverted_to_last_save">अंतिम सहेजे गए संस्करण पर लौटा (%1$d बदलाव)</string>
   <string name="notes_version_history">संस्करण इतिहास</string>
   <string name="notes_version_history_empty">अभी कोई स्नैपशॉट सहेजा नहीं गया</string>

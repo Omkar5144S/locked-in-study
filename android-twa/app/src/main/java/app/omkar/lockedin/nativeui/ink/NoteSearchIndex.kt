@@ -3,6 +3,7 @@ package app.omkar.lockedin.nativeui.ink
 import app.omkar.lockedin.nativeui.ui.rooms.NoteDeck
 import app.omkar.lockedin.nativeui.ui.rooms.NotePage
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class SearchableNoteContent(
     val pageId: String,
@@ -29,6 +30,31 @@ data class NoteSearchResult(
  */
 object NoteSearchIndex {
     private val index = ConcurrentHashMap<String, SearchableNoteContent>()
+    private val allFoldersIndexed = AtomicBoolean(false)
+    private val lazyIndexInProgress = AtomicBoolean(false)
+
+    /**
+     * v3.4.1.5 G1: Concurrency-safe one-shot lazy indexing across all existing folders.
+     * Keeps the in-memory [ConcurrentHashMap] (Room FTS4 remains deferred until 13.json cleanup).
+     */
+    fun ensureAllFoldersIndexedLazy(deckLoader: () -> List<NoteDeck>): Boolean {
+        if (allFoldersIndexed.get()) return false
+        if (!lazyIndexInProgress.compareAndSet(false, true)) return false
+        return try {
+            val decks = deckLoader()
+            for (deck in decks) {
+                indexDeck(deck)
+            }
+            allFoldersIndexed.set(true)
+            true
+        } catch (_: Throwable) {
+            false
+        } finally {
+            lazyIndexInProgress.set(false)
+        }
+    }
+
+    fun isAllFoldersIndexed(): Boolean = allFoldersIndexed.get()
 
     fun indexPage(deckId: String, title: String, pageIndex: Int, page: NotePage) {
         val textContent = page.extraBlocks
@@ -114,5 +140,7 @@ object NoteSearchIndex {
 
     fun clear() {
         index.clear()
+        allFoldersIndexed.set(false)
+        lazyIndexInProgress.set(false)
     }
 }

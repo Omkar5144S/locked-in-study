@@ -470,15 +470,41 @@ class NativeMainActivity : ComponentActivity() {
                 }
                 val crossLinkSnackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
                 val crossLinkScope = rememberCoroutineScope()
-                val onNavigateRoute: (String, String?) -> Unit = { route, label ->
+                var pendingPyqQuestionId by rememberSaveable { mutableStateOf<String?>(null) }
+                val onNavigateRoute: (String, String?, String?) -> Unit = { route, label, entityId ->
                     val dest = LockedInDestination.entries.firstOrNull { it.route == route }
                     if (dest != null) {
-                        navigateTo(dest)
-                        if (!label.isNullOrBlank()) {
-                            crossLinkScope.launch {
-                                crossLinkSnackbarHostState.showSnackbar(
-                                    getString(R.string.block_opened_entity_hint, label)
-                                )
+                        val isPyqDeepLink = dest == LockedInDestination.Study &&
+                            !entityId.isNullOrBlank() &&
+                            label?.startsWith("PYQ", ignoreCase = true) == true
+                        val isErrorTag = dest == LockedInDestination.Study &&
+                            !entityId.isNullOrBlank() &&
+                            label?.startsWith("error tag", ignoreCase = true) == true
+                        val isRetro = dest == LockedInDestination.Focus &&
+                            !entityId.isNullOrBlank() &&
+                            label?.startsWith("retro", ignoreCase = true) == true
+                        if (isPyqDeepLink) {
+                            pendingPyqQuestionId = entityId
+                            pendingStudySubTab = "pyq"
+                            navigateTo(dest)
+                        } else {
+                            if (isErrorTag) {
+                                android.util.Log.i("CrossLinkNav", "deep-link not available for study errorTagId=$entityId")
+                            } else if (dest == LockedInDestination.Insights && !entityId.isNullOrBlank()) {
+                                android.util.Log.i("CrossLinkNav", "deep-link not available for insights checkpointId=$entityId")
+                            } else if (isRetro) {
+                                android.util.Log.i("CrossLinkNav", "deep-link not available for focus retroId=$entityId")
+                            }
+                            navigateTo(dest)
+                            val msg = when {
+                                isRetro -> getString(R.string.crosslink_retro_opened)
+                                !label.isNullOrBlank() -> getString(R.string.block_opened_entity_hint, label)
+                                else -> null
+                            }
+                            if (!msg.isNullOrBlank()) {
+                                crossLinkScope.launch {
+                                    crossLinkSnackbarHostState.showSnackbar(msg)
+                                }
                             }
                         }
                     }
@@ -1278,6 +1304,8 @@ class NativeMainActivity : ComponentActivity() {
                                             openDailyTrigger = openPyqDailyTrigger,
                                             initialSubject = pyqInitialSubject,
                                             initialChapter = pyqInitialChapter,
+                                            initialQuestionId = pendingPyqQuestionId,
+                                            onInitialQuestionHandled = { pendingPyqQuestionId = null },
                                             initialShareImageUri = pendingShareImageUri,
                                             onInitialShareImageHandled = { pendingShareImageUri = null },
                                             initialSharePdfUri = pendingSharePdfUri,
