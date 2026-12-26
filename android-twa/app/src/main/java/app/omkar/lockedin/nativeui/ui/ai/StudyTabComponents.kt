@@ -61,8 +61,9 @@ import app.omkar.lockedin.nativeui.data.ChapterStage
 import app.omkar.lockedin.nativeui.data.ChapterStageStore
 import app.omkar.lockedin.nativeui.data.LectureCheckpointBookmarkLogic
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
-import app.omkar.lockedin.nativeui.ui.theme.Dimens
-import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles
+import app.omkar.lockedin.nativeui.ui.theme.LocalRadius
+import app.omkar.lockedin.nativeui.ui.theme.LocalSpacing
 
 private data class StudySegment(
     val key: String,
@@ -89,16 +90,18 @@ fun StudySegmentedControl(
     textSecondary: Color,
     modifier: Modifier = Modifier
 ) {
+    val spacing = LocalSpacing.current
+    val radius = LocalRadius.current
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = spacing.m, vertical = 6.dp)
             .heightIn(max = 44.dp)
             .height(44.dp)
-            .clip(RoundedCornerShape(Dimens.radiusMd))
+            .clip(RoundedCornerShape(radius.l))
             .background(surfaceColor)
-            .border(1.dp, borderColor, RoundedCornerShape(Dimens.radiusMd))
+            .border(1.dp, borderColor, RoundedCornerShape(radius.l))
             .padding(3.dp)
     ) {
         val useScroll = maxWidth < 430.dp
@@ -128,7 +131,7 @@ fun StudySegmentedControl(
                 }
                 Row(
                     modifier = itemModifier
-                        .clip(RoundedCornerShape(Dimens.radiusSm))
+                        .clip(RoundedCornerShape(radius.m))
                         .background(if (selected) primaryColor else Color.Transparent)
                         .clickable { onSelectTab(seg.key) }
                         .padding(horizontal = 6.dp),
@@ -141,7 +144,7 @@ fun StudySegmentedControl(
                         tint = contentColor,
                         modifier = Modifier.size(15.dp)
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(spacing.xs))
                     Text(
                         text = stringResource(seg.labelRes),
                         style = MaterialTheme.typography.labelSmall,
@@ -166,7 +169,9 @@ fun StudyDoubtsHistoryPane(
     onAskNewDoubt: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalLockedInPalette.current
+    val roles = LocalColorRoles.current
+    val spacing = LocalSpacing.current
+    val radius = LocalRadius.current
     val context = LocalContext.current
     val activeChapterKey = remember(history) {
         history.firstOrNull()?.subject?.trim()?.takeIf { it.isNotEmpty() } ?: "General"
@@ -192,12 +197,12 @@ fun StudyDoubtsHistoryPane(
             .fillMaxSize()
             .then(if (isLandscape) Modifier.displayCutoutPadding() else Modifier),
         contentPadding = PaddingValues(
-            start = if (isLandscape) 24.dp else 16.dp,
-            end = if (isLandscape) 16.dp else 16.dp,
-            top = if (isLandscape) 8.dp else 12.dp,
+            start = if (isLandscape) spacing.xl else spacing.l,
+            end = spacing.l,
+            top = if (isLandscape) spacing.s else spacing.m,
             bottom = if (isLandscape) 96.dp else 120.dp
         ),
-        verticalArrangement = Arrangement.spacedBy(if (isLandscape) 8.dp else 10.dp)
+        verticalArrangement = Arrangement.spacedBy(if (isLandscape) spacing.s else 10.dp)
     ) {
         item(key = "chapter_stage_toggle") {
             ChapterStageToggle(
@@ -239,18 +244,18 @@ fun StudyDoubtsHistoryPane(
                         Icon(
                             imageVector = Icons.Rounded.History,
                             contentDescription = null, // decorative
-                            tint = palette.textSecondary,
+                            tint = roles.onSurfaceVariant,
                             modifier = Modifier.size(36.dp)
                         )
                         Text(
                             text = "No saved doubts yet",
                             style = MaterialTheme.typography.titleMedium,
-                            color = palette.textPrimary
+                            color = roles.onSurface
                         )
                         Text(
                             text = "Ask a question in AI Tutor to save explanations here for revision.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = palette.textSecondary
+                            color = roles.onSurfaceVariant
                         )
                         Button(onClick = onAskNewDoubt) {
                             Text(stringResource(R.string.study_ask_ai_tutor))
@@ -268,11 +273,11 @@ fun StudyDoubtsHistoryPane(
                 Text(
                     text = "Recent Doubts (${history.size})",
                     style = MaterialTheme.typography.titleMedium,
-                    color = palette.textPrimary,
+                    color = roles.onSurface,
                     fontWeight = FontWeight.SemiBold
                 )
                 TextButton(onClick = onClearHistory) {
-                    Text(stringResource(R.string.ai_clear), color = palette.textSecondary)
+                    Text(stringResource(R.string.ai_clear), color = roles.onSurfaceVariant)
                 }
             }
         }
@@ -281,12 +286,12 @@ fun StudyDoubtsHistoryPane(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(Dimens.radiusMd))
-                    .background(if (isSelected) palette.primary.copy(alpha = 0.10f) else palette.surface)
+                    .clip(RoundedCornerShape(radius.l))
+                    .background(if (isSelected) roles.primary.copy(alpha = 0.10f) else roles.surface)
                     .border(
                         width = 1.dp,
-                        color = if (isSelected) palette.primary.copy(alpha = 0.6f) else palette.border,
-                        shape = RoundedCornerShape(Dimens.radiusMd)
+                        color = if (isSelected) roles.primary.copy(alpha = 0.6f) else roles.outline,
+                        shape = RoundedCornerShape(radius.l)
                     )
                     .clickable {
                         if (windowSize.supportsTwoPane) {
@@ -301,23 +306,23 @@ fun StudyDoubtsHistoryPane(
                 Text(
                     text = "${entry.subject} · ${MarkdownLatexParser.formatTutorModeLabel(entry.mode)}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = palette.primary
+                    color = roles.primary
                 )
                 Text(
                     text = MarkdownLatexParser.stripMarkdownForPreview(entry.question),
                     style = MaterialTheme.typography.titleSmall,
-                    color = palette.textPrimary,
+                    color = roles.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = MarkdownLatexParser.stripMarkdownForPreview(entry.answer),
                     style = MaterialTheme.typography.bodySmall,
-                    color = palette.textSecondary,
+                    color = roles.onSurfaceVariant,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
                     OutlinedButton(onClick = { onOpenEntry(entry) }) {
                         Text(stringResource(R.string.study_open))
                     }
@@ -333,7 +338,7 @@ fun StudyDoubtsHistoryPane(
     if (windowSize.supportsTwoPane && history.isNotEmpty()) {
         AdaptiveTwoPane(
             windowSize = windowSize,
-            dividerColor = palette.border,
+            dividerColor = roles.outline,
             listWeight = 0.44f,
             detailWeight = 0.56f,
             modifier = modifier,
@@ -343,34 +348,34 @@ fun StudyDoubtsHistoryPane(
                 Column(
                     modifier = detailMod
                         .fillMaxSize()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                        .padding(horizontal = 20.dp, vertical = spacing.m),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (detail == null) {
                         Text(
                             text = "Select a saved doubt to preview.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = palette.textSecondary
+                            color = roles.onSurfaceVariant
                         )
                     } else {
                         Text(
                             text = "${detail.subject} · ${MarkdownLatexParser.formatTutorModeLabel(detail.mode)}",
                             style = MaterialTheme.typography.labelMedium,
-                            color = palette.primary
+                            color = roles.primary
                         )
                         Text(
                             text = MarkdownLatexParser.stripMarkdownForPreview(detail.question),
                             style = MaterialTheme.typography.titleMedium,
-                            color = palette.textPrimary,
+                            color = roles.onSurface,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = MarkdownLatexParser.stripMarkdownForPreview(detail.answer),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = palette.textSecondary,
+                            color = roles.onSurfaceVariant,
                             modifier = Modifier.weight(1f)
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
                             Button(onClick = { onOpenEntry(detail) }) {
                                 Text(stringResource(R.string.study_open))
                             }

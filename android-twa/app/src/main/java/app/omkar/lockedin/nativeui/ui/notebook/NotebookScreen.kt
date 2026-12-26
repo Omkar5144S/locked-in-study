@@ -6520,6 +6520,94 @@ internal fun ProNotebookStudio(
                                 }
                             }
 
+                            // v3.4.1.8 G4: Landscape 2-pane page thumbnail rail (Medium/Expanded >=600dp).
+                            // Renders beside the existing InkRenderer canvas without repositioning wet-ink or culling.
+                            val activeDeckPages = uiState.activeDeck?.pages.orEmpty()
+                            val activePageIdx = uiState.activeDeck?.safePageIndex ?: 0
+                            if (windowSize.supportsTwoPane && activeDeckPages.isNotEmpty()) {
+                                val nbRoles = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current
+                                val nbSpacing = app.omkar.lockedin.nativeui.ui.theme.LocalSpacing.current
+                                val nbRadius = app.omkar.lockedin.nativeui.ui.theme.LocalRadius.current
+                                val railView = LocalView.current
+                                val thumbRailWidth = if (windowSize.isExpanded) 104.dp else 76.dp
+                                LazyColumn(
+                                    modifier = Modifier
+                                        .width(thumbRailWidth)
+                                        .fillMaxHeight()
+                                        .padding(end = nbSpacing.xs)
+                                        .clip(RoundedCornerShape(nbRadius.m))
+                                        .background(nbRoles.surfaceVariant)
+                                        .border(1.dp, nbRoles.outlineVariant, RoundedCornerShape(nbRadius.m))
+                                        .padding(nbSpacing.xs),
+                                    verticalArrangement = Arrangement.spacedBy(nbSpacing.xs)
+                                ) {
+                                    items(activeDeckPages.size) { idx ->
+                                        val pg = activeDeckPages[idx]
+                                        val isCurrent = idx == activePageIdx
+                                        val itemShape = RoundedCornerShape(nbRadius.s)
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(if (windowSize.isExpanded) 68.dp else 54.dp)
+                                                .clip(itemShape)
+                                                .background(if (isCurrent) nbRoles.primaryDim else nbRoles.surface)
+                                                .border(
+                                                    width = if (isCurrent) 1.5.dp else 1.dp,
+                                                    color = if (isCurrent) nbRoles.primary else nbRoles.outline,
+                                                    shape = itemShape
+                                                )
+                                                .clickable {
+                                                    runCatching { app.omkar.lockedin.nativeui.haptics.Haptics.select(railView) }
+                                                    onJumpToPage(idx)
+                                                }
+                                                .padding(nbSpacing.xs)
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.fillMaxSize(),
+                                                verticalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(
+                                                    text = "P${idx + 1}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (isCurrent) nbRoles.primary else nbRoles.onSurface
+                                                )
+                                                val itemCount = pg.strokes.size + pg.extraBlocks.size
+                                                Text(
+                                                    text = if (itemCount == 0) "Blank" else "$itemCount",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = nbRoles.onSurfaceMuted,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                    }
+                                    item(key = "rail_add_page") {
+                                        val addShape = RoundedCornerShape(nbRadius.s)
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(34.dp)
+                                                .clip(addShape)
+                                                .background(nbRoles.surface)
+                                                .border(1.dp, nbRoles.outline, addShape)
+                                                .clickable {
+                                                    runCatching { app.omkar.lockedin.nativeui.haptics.Haptics.select(railView) }
+                                                    onInsertPageAfter(activePageIdx)
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Add,
+                                                contentDescription = "Add page",
+                                                tint = nbRoles.primary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
                             Column(
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
                                 verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)

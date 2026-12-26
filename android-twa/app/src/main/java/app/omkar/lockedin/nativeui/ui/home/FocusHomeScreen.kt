@@ -1271,6 +1271,20 @@ fun FocusHomeScreen(
                     }
             )
 
+            // Subtle noise grain overlay on focus ring hero container (gated by LocalReducedMotion).
+            val heroRoles = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current
+            app.omkar.lockedin.nativeui.ui.theme.NoiseOverlay(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(heroRoles.surface.copy(alpha = 0.08f), Color.Transparent)
+                        )
+                    ),
+                alpha = 0.04f
+            )
+
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val strokeWidth = 14.dp.toPx()
                 val inset = strokeWidth / 2f + 8.dp.toPx()

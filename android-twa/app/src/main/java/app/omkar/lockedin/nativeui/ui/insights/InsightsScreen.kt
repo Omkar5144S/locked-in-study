@@ -52,8 +52,9 @@ import app.omkar.lockedin.nativeui.ui.calendar.CalendarScreen
 import app.omkar.lockedin.nativeui.ui.calendar.CalendarUiState
 import app.omkar.lockedin.nativeui.ui.calendar.CalendarViewMode
 import app.omkar.lockedin.nativeui.ui.mock.MockHistorySection
-import app.omkar.lockedin.nativeui.ui.theme.Dimens
-import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles
+import app.omkar.lockedin.nativeui.ui.theme.LocalRadius
+import app.omkar.lockedin.nativeui.ui.theme.LocalSpacing
 import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
 import app.omkar.lockedin.nativeui.adaptive.AdaptiveTwoPane
 import app.omkar.lockedin.nativeui.adaptive.LocalWindowSize
@@ -136,7 +137,9 @@ fun InsightsScreen(
     onOpenMockResult: (mockTestId: String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalLockedInPalette.current
+    val roles = LocalColorRoles.current
+    val spacing = LocalSpacing.current
+    val radius = LocalRadius.current
     val windowSize = LocalWindowSize.current
     val isLandscapeDeck = !hasPinnedTopBar && windowSize.useNavRail
     val detailContent: @Composable (Modifier) -> Unit = { detailMod ->
@@ -202,12 +205,12 @@ fun InsightsScreen(
         }
         }
         app.omkar.lockedin.nativeui.ui.theme.EdgeGradientScrim(
-            backgroundColor = palette.bg,
+            backgroundColor = roles.background,
             isTop = true,
             modifier = Modifier.align(Alignment.TopCenter)
         )
         app.omkar.lockedin.nativeui.ui.theme.EdgeGradientScrim(
-            backgroundColor = palette.bg,
+            backgroundColor = roles.background,
             isTop = false,
             modifier = Modifier.align(Alignment.BottomCenter)
         )
@@ -217,7 +220,7 @@ fun InsightsScreen(
     if (windowSize.supportsTwoPane) {
         AdaptiveTwoPane(
             windowSize = windowSize,
-            dividerColor = palette.border,
+            dividerColor = roles.outline,
             listWeight = 0.28f,
             detailWeight = 0.72f,
             modifier = modifier.fillMaxSize(),
@@ -226,8 +229,8 @@ fun InsightsScreen(
                     modifier = listMod
                         .fillMaxSize()
                         .then(if (isLandscapeDeck) Modifier.statusBarsPadding() else Modifier)
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(horizontal = spacing.m, vertical = spacing.m),
+                    verticalArrangement = Arrangement.spacedBy(spacing.s)
                 ) {
                     val view = LocalView.current
                     InsightsSubTab.entries.forEach { seg ->
@@ -235,31 +238,31 @@ fun InsightsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(Dimens.radiusMd))
-                                .background(if (selected) palette.primary else palette.surface)
+                                .clip(RoundedCornerShape(radius.l))
+                                .background(if (selected) roles.primary else roles.surface)
                                 .border(
                                     width = 1.dp,
-                                    color = if (selected) palette.primary else palette.border,
-                                    shape = RoundedCornerShape(Dimens.radiusMd)
+                                    color = if (selected) roles.primary else roles.outline,
+                                    shape = RoundedCornerShape(radius.l)
                                 )
                                 .clickable {
                                     runCatching { Haptics.select(view) }
                                     onSelectTab(seg)
                                 }
-                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                                .padding(horizontal = spacing.m, vertical = spacing.m),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(spacing.s)
                         ) {
                             Icon(
                                 imageVector = seg.icon,
                                 contentDescription = stringResource(seg.labelRes),
-                                tint = if (selected) palette.textPrimary else palette.textSecondary,
+                                tint = if (selected) roles.onSurface else roles.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
                                 text = stringResource(seg.labelRes),
                                 style = MaterialTheme.typography.labelLarge,
-                                color = if (selected) palette.textPrimary else palette.textSecondary,
+                                color = if (selected) roles.onSurface else roles.onSurfaceVariant,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -275,11 +278,11 @@ fun InsightsScreen(
             InsightsSegmentedControl(
                 selectedTab = selectedTab,
                 onSelectTab = onSelectTab,
-                primaryColor = palette.primary,
-                surfaceColor = palette.surface,
-                borderColor = palette.border,
-                textPrimary = palette.textPrimary,
-                textSecondary = palette.textSecondary,
+                primaryColor = roles.primary,
+                surfaceColor = roles.surface,
+                borderColor = roles.outline,
+                textPrimary = roles.onSurface,
+                textSecondary = roles.onSurfaceVariant,
                 applyLandscapeStatusBarPadding = isLandscapeDeck
             )
             detailContent(Modifier.weight(1f))
@@ -299,16 +302,18 @@ private fun InsightsSegmentedControl(
     applyLandscapeStatusBarPadding: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val spacing = LocalSpacing.current
+    val radius = LocalRadius.current
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .then(if (applyLandscapeStatusBarPadding) Modifier.statusBarsPadding() else Modifier)
-            .padding(horizontal = 12.dp, vertical = Motion.SPACE_4)
+            .padding(horizontal = spacing.m, vertical = Motion.SPACE_4)
             .heightIn(max = 44.dp)
             .height(44.dp)
-            .clip(RoundedCornerShape(Dimens.radiusMd))
+            .clip(RoundedCornerShape(radius.l))
             .background(surfaceColor)
-            .border(1.dp, borderColor, RoundedCornerShape(Dimens.radiusMd))
+            .border(1.dp, borderColor, RoundedCornerShape(radius.l))
             .padding(3.dp)
     ) {
         val useScroll = maxWidth < 330.dp
@@ -338,7 +343,7 @@ private fun InsightsSegmentedControl(
                 }
                 Row(
                     modifier = itemModifier
-                        .clip(RoundedCornerShape(Dimens.radiusSm))
+                        .clip(RoundedCornerShape(radius.m))
                         .background(if (selected) primaryColor else Color.Transparent)
                         .clickable { onSelectTab(seg) }
                         .padding(horizontal = Motion.SPACE_4),

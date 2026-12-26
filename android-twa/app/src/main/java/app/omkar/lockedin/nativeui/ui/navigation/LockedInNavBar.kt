@@ -168,18 +168,27 @@ fun LockedInNavBar(
         contentAlignment = Alignment.Center
     ) {
         val dockShape = RoundedCornerShape(Dimens.radiusPill)
+        val l2Spec = app.omkar.lockedin.nativeui.ui.theme.LocalElevation.current.specFor(
+            app.omkar.lockedin.nativeui.ui.theme.ElevationLevel.L2
+        )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(62.dp)
                 .shadow(
-                    elevation = 16.dp,
+                    elevation = l2Spec.shadowDp,
                     shape = dockShape,
                     ambientColor = palette.primary.copy(alpha = 0.35f),
                     spotColor = palette.primary.copy(alpha = 0.35f)
                 )
                 .clip(dockShape)
-                .background(palette.surface.copy(alpha = 0.88f))
+                .background(
+                    app.omkar.lockedin.nativeui.ui.theme.tintedSurfaceColor(
+                        surfaceColor = palette.surface.copy(alpha = 0.92f),
+                        tintColor = palette.primary,
+                        tintAlpha = l2Spec.tintAlpha
+                    )
+                )
                 .background(
                     Brush.verticalGradient(
                         listOf(
@@ -188,7 +197,7 @@ fun LockedInNavBar(
                         )
                     )
                 )
-                .border(1.dp, Color.White.copy(alpha = 0.14f), dockShape)
+                .border(l2Spec.borderWidth, Color.White.copy(alpha = 0.14f), dockShape)
                 .padding(horizontal = 6.dp, vertical = 6.dp)
                 .onSizeChanged { dockWidthPx = it.width }
                 .pointerInput(destinations.size) {
@@ -431,6 +440,10 @@ fun LockedInLandscapeRail(
         label = "landscape_rail_collapse_width"
     )
 
+    val railShape = RoundedCornerShape(Dimens.radiusLg)
+    val l1Spec = app.omkar.lockedin.nativeui.ui.theme.LocalElevation.current.specFor(
+        app.omkar.lockedin.nativeui.ui.theme.ElevationLevel.L1
+    )
     Column(
         modifier = modifier
             .width(railWidth)
@@ -438,10 +451,22 @@ fun LockedInLandscapeRail(
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(vertical = Dimens.space2, horizontal = 6.dp)
+            .shadow(
+                elevation = l1Spec.shadowDp,
+                shape = railShape,
+                ambientColor = Color.Black.copy(alpha = 0.28f),
+                spotColor = Color.Black.copy(alpha = 0.36f)
+            )
             .clipToBounds()
-            .clip(RoundedCornerShape(Dimens.radiusLg))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(Dimens.radiusLg))
+            .clip(railShape)
+            .background(
+                app.omkar.lockedin.nativeui.ui.theme.tintedSurfaceColor(
+                    surfaceColor = MaterialTheme.colorScheme.surfaceContainer,
+                    tintColor = palette.primary,
+                    tintAlpha = l1Spec.tintAlpha
+                )
+            )
+            .border(l1Spec.borderWidth, Color.White.copy(alpha = 0.12f), railShape)
             .padding(vertical = Dimens.space2, horizontal = 4.dp)
             // Edge swipe on the collapsed strip reveals the full rail again.
             .pointerInput(isVideoPlaying, railCollapsed) {

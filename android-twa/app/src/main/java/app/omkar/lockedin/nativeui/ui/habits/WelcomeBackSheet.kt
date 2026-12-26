@@ -2,6 +2,7 @@ package app.omkar.lockedin.nativeui.ui.habits
 
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,7 +23,12 @@ import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.data.ReviewScheduler
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
-import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.theme.ElevationLevel
+import app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles
+import app.omkar.lockedin.nativeui.ui.theme.LocalElevation
+import app.omkar.lockedin.nativeui.ui.theme.LocalSpacing
+import app.omkar.lockedin.nativeui.ui.theme.NoiseOverlay
+import app.omkar.lockedin.nativeui.ui.theme.tintedSurfaceColor
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -101,51 +107,61 @@ fun WelcomeBackSheet(
     onStartToday: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val palette = LocalLockedInPalette.current
+    val roles = LocalColorRoles.current
+    val spacing = LocalSpacing.current
+    val l3Spec = LocalElevation.current.specFor(ElevationLevel.L3)
+    val sheetSurface = tintedSurfaceColor(roles.surface, roles.surfaceTint, l3Spec.tintAlpha)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = palette.surface
+        containerColor = sheetSurface,
+        tonalElevation = l3Spec.shadowDp
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.welcome_back_title),
-                style = MaterialTheme.typography.headlineLarge,
-                color = palette.textPrimary,
-                fontWeight = FontWeight.Bold
+        Box(modifier = Modifier.fillMaxWidth()) {
+            NoiseOverlay(
+                modifier = Modifier.matchParentSize(),
+                alpha = 0.035f
             )
-            Text(
-                text = stringResource(R.string.welcome_back_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.textSecondary
-            )
-            Text(
-                text = if (snapshot.streakDays > 0) {
-                    stringResource(R.string.welcome_back_streak_at_risk, snapshot.streakDays)
-                } else {
-                    stringResource(R.string.welcome_back_fresh_start)
-                },
-                style = MaterialTheme.typography.titleMedium,
-                color = palette.primary,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = stringResource(R.string.welcome_back_due_cards, snapshot.dueCardCount),
-                style = MaterialTheme.typography.bodyLarge,
-                color = palette.textPrimary
-            )
-            Spacer(Modifier.height(6.dp))
-            Button(
-                onClick = onStartToday,
-                modifier = Modifier.fillMaxWidth()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.xl, vertical = spacing.m),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(stringResource(R.string.welcome_back_start_today))
+                Text(
+                    text = stringResource(R.string.welcome_back_title),
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = roles.onSurface,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = stringResource(R.string.welcome_back_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = roles.onSurfaceVariant
+                )
+                Text(
+                    text = if (snapshot.streakDays > 0) {
+                        stringResource(R.string.welcome_back_streak_at_risk, snapshot.streakDays)
+                    } else {
+                        stringResource(R.string.welcome_back_fresh_start)
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = roles.primary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = stringResource(R.string.welcome_back_due_cards, snapshot.dueCardCount),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = roles.onSurface
+                )
+                Spacer(Modifier.height(6.dp))
+                Button(
+                    onClick = onStartToday,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.welcome_back_start_today))
+                }
+                Spacer(Modifier.height(spacing.l))
             }
-            Spacer(Modifier.height(16.dp))
         }
     }
 }

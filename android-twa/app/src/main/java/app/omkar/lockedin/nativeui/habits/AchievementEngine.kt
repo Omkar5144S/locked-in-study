@@ -34,7 +34,12 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import app.omkar.lockedin.nativeui.haptics.Haptics
 import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
-import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.theme.ElevationLevel
+import app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles
+import app.omkar.lockedin.nativeui.ui.theme.LocalRadius
+import app.omkar.lockedin.nativeui.ui.theme.LocalSpacing
+import app.omkar.lockedin.nativeui.ui.theme.NoiseOverlay
+import app.omkar.lockedin.nativeui.ui.theme.elevationSurface
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -230,7 +235,9 @@ object AchievementEngine {
 @Composable
 fun AchievementToastHost(modifier: Modifier = Modifier) {
     val event by AchievementEngine.currentEvent.collectAsState()
-    val palette = LocalLockedInPalette.current
+    val roles = LocalColorRoles.current
+    val radius = LocalRadius.current
+    val spacing = LocalSpacing.current
     val reducedMotion = LocalReducedMotion.current
     val view = LocalView.current
 
@@ -262,27 +269,34 @@ fun AchievementToastHost(modifier: Modifier = Modifier) {
             else scaleOut(targetScale = 0.9f) + fadeOut()
         ) {
             val active = event ?: return@AnimatedVisibility
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = palette.surface,
-                border = BorderStroke(1.dp, palette.primary.copy(alpha = 0.5f)),
-                shadowElevation = 6.dp
+            val toastShape = RoundedCornerShape(radius.l)
+            Box(
+                modifier = Modifier.elevationSurface(
+                    level = ElevationLevel.L4,
+                    shape = toastShape,
+                    surfaceColor = roles.surface,
+                    borderColor = roles.primary.copy(alpha = 0.5f)
+                )
             ) {
+                NoiseOverlay(
+                    modifier = Modifier.matchParentSize(),
+                    alpha = 0.045f
+                )
                 Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = spacing.l, vertical = spacing.m),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.CheckCircle,
                         contentDescription = null,
-                        tint = palette.primary,
+                        tint = roles.primary,
                         modifier = Modifier.size(22.dp)
                     )
                     Text(
                         text = active.message,
                         style = MaterialTheme.typography.titleSmall,
-                        color = palette.textPrimary,
+                        color = roles.onSurface,
                         fontWeight = FontWeight.SemiBold
                     )
                 }

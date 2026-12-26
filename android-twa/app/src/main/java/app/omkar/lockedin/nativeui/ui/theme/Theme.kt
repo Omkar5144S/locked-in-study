@@ -510,7 +510,15 @@ fun LockedInTheme(
         )
     }
 
-    CompositionLocalProvider(LocalLockedInPalette provides animatedPalette) {
+    val colorRoles = colorRolesFromPalette(animatedPalette)
+    CompositionLocalProvider(
+        LocalLockedInPalette provides animatedPalette,
+        LocalSpacing provides SpacingTokens.Default,
+        LocalRadius provides RadiusTokens.Default,
+        LocalElevation provides ElevationTokens.Default,
+        LocalMotionSpecs provides MotionSpecs.Default,
+        LocalColorRoles provides colorRoles
+    ) {
         MaterialTheme(
             colorScheme = animatedPalette.toColorScheme(),
             typography = LockedInTypography,

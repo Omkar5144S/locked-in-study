@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -45,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -60,8 +62,13 @@ import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.adaptive.LocalWindowSize
 import app.omkar.lockedin.nativeui.haptics.Haptics
 import app.omkar.lockedin.nativeui.ui.state.SkeletonShimmer
-import app.omkar.lockedin.nativeui.ui.theme.Dimens
-import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.theme.ElevationLevel
+import app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles
+import app.omkar.lockedin.nativeui.ui.theme.LocalRadius
+import app.omkar.lockedin.nativeui.ui.theme.LocalSpacing
+import app.omkar.lockedin.nativeui.ui.theme.NoiseOverlay
+import app.omkar.lockedin.nativeui.ui.theme.elevationSurface
+import app.omkar.lockedin.nativeui.ui.theme.heroGradientWash
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -83,7 +90,9 @@ fun TodayHubScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val palette = LocalLockedInPalette.current
+    val roles = LocalColorRoles.current
+    val spacing = LocalSpacing.current
+    val radius = LocalRadius.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var resumeTick by remember { mutableIntStateOf(0) }
     var snapshot by remember { mutableStateOf(TodayHubSnapshot()) }
@@ -127,8 +136,8 @@ fun TodayHubScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .then(maxWidthModifier)
-            .padding(horizontal = windowSize.contentHorizontalPaddingDp.dp, vertical = Dimens.space3),
-        verticalArrangement = Arrangement.spacedBy(Dimens.space3)
+            .padding(horizontal = windowSize.contentHorizontalPaddingDp.dp, vertical = spacing.m),
+        verticalArrangement = Arrangement.spacedBy(spacing.m)
     ) {
         if (!loaded) {
             repeat(3) {
@@ -136,24 +145,29 @@ fun TodayHubScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(88.dp),
-                    cornerRadius = Dimens.radiusMd
+                    cornerRadius = radius.l
                 )
             }
         } else if (!snapshot.hasAnyHistory) {
-            Surface(
-                shape = RoundedCornerShape(Dimens.radiusMd),
-                color = palette.surface1,
-                border = BorderStroke(1.dp, palette.border),
-                modifier = Modifier.fillMaxWidth()
+            val emptyShape = RoundedCornerShape(radius.l)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .elevationSurface(
+                        level = ElevationLevel.L1,
+                        shape = emptyShape,
+                        surfaceColor = roles.surface,
+                        borderColor = roles.outline
+                    )
             ) {
                 Column(
                     modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(spacing.m)
                 ) {
                     Text(
                         text = stringResource(R.string.today_hub_empty_title),
                         style = MaterialTheme.typography.headlineSmall,
-                        color = palette.textPrimary,
+                        color = roles.onSurface,
                         fontWeight = FontWeight.SemiBold
                     )
                     Button(
@@ -167,25 +181,33 @@ fun TodayHubScreen(
                 }
             }
         } else {
-            // a. Streak card
+            // a. Streak hero card (L2 + hero gradient wash + subtle noise overlay)
             val hasStreak = snapshot.currentStreak > 0
-            Surface(
-                shape = RoundedCornerShape(Dimens.radiusMd),
-                color = if (hasStreak) palette.primary.copy(alpha = 0.1f) else palette.surface1,
-                border = BorderStroke(
-                    1.dp,
-                    if (hasStreak) palette.primary.copy(alpha = 0.35f) else palette.border
-                ),
-                modifier = Modifier.fillMaxWidth()
+            val heroShape = RoundedCornerShape(radius.l)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .elevationSurface(
+                        level = ElevationLevel.L2,
+                        shape = heroShape,
+                        surfaceColor = if (hasStreak) roles.primary.copy(alpha = 0.10f) else roles.surface,
+                        borderColor = if (hasStreak) roles.primary.copy(alpha = 0.35f) else roles.outline
+                    )
+                    .clip(heroShape)
+                    .heroGradientWash(deltaFraction = 0.03f)
             ) {
+                NoiseOverlay(
+                    modifier = Modifier.matchParentSize(),
+                    alpha = 0.04f
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(spacing.l),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
                         Text(
                             text = if (hasStreak) {
                                 stringResource(R.string.today_hub_streak_active, snapshot.currentStreak)
@@ -193,37 +215,42 @@ fun TodayHubScreen(
                                 stringResource(R.string.today_hub_streak_zero)
                             },
                             style = MaterialTheme.typography.headlineSmall,
-                            color = palette.textPrimary,
+                            color = roles.onSurface,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = stringResource(R.string.today_hub_streak_longest, snapshot.longestStreak),
                             style = MaterialTheme.typography.bodySmall,
-                            color = palette.textSecondary
+                            color = roles.onSurfaceVariant
                         )
                     }
                     if (hasStreak) {
                         Icon(
                             imageVector = Icons.Rounded.LocalFireDepartment,
                             contentDescription = null,
-                            tint = palette.primary,
-                            modifier = Modifier.size(32.dp)
+                            tint = roles.primary,
+                            modifier = Modifier.size(spacing.xxl)
                         )
                     }
                 }
             }
 
-            // b. Due cards block
-            Surface(
-                shape = RoundedCornerShape(Dimens.radiusMd),
-                color = palette.surface1,
-                border = BorderStroke(1.dp, palette.border),
-                modifier = Modifier.fillMaxWidth()
+            // b. Due cards block (L1)
+            val cardShape = RoundedCornerShape(radius.l)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .elevationSurface(
+                        level = ElevationLevel.L1,
+                        shape = cardShape,
+                        surfaceColor = roles.surface,
+                        borderColor = roles.outline
+                    )
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(spacing.l),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -231,7 +258,7 @@ fun TodayHubScreen(
                         Text(
                             text = stringResource(R.string.today_hub_due_cards, snapshot.dueCardCount),
                             style = MaterialTheme.typography.titleMedium,
-                            color = palette.textPrimary,
+                            color = roles.onSurface,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.weight(1f)
                         )
@@ -241,44 +268,48 @@ fun TodayHubScreen(
                     } else {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(spacing.s)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.CheckCircle,
                                 contentDescription = null,
-                                tint = palette.primary,
+                                tint = roles.primary,
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
                                 text = stringResource(R.string.today_hub_all_caught_up),
                                 style = MaterialTheme.typography.titleSmall,
-                                color = palette.textSecondary
+                                color = roles.onSurfaceVariant
                             )
                         }
                     }
                 }
             }
 
-            // c. Recent errors block
+            // c. Recent errors block (L1)
             if (snapshot.recentErrors.isNotEmpty()) {
-                Surface(
-                    shape = RoundedCornerShape(Dimens.radiusMd),
-                    color = palette.surface1,
-                    border = BorderStroke(1.dp, palette.border),
-                    modifier = Modifier.fillMaxWidth()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .elevationSurface(
+                            level = ElevationLevel.L1,
+                            shape = cardShape,
+                            surfaceColor = roles.surface,
+                            borderColor = roles.outline
+                        )
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.padding(spacing.l),
+                        verticalArrangement = Arrangement.spacedBy(spacing.s)
                     ) {
                         Text(
                             text = stringResource(R.string.today_hub_struggled_with),
                             style = MaterialTheme.typography.titleSmall,
-                            color = palette.textSecondary,
+                            color = roles.onSurfaceVariant,
                             fontWeight = FontWeight.SemiBold
                         )
                         FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.s),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             snapshot.recentErrors.forEach { chip ->
@@ -303,34 +334,38 @@ fun TodayHubScreen(
                 }
             }
 
-            // d. Suggested focus block (+ optional G4 Sensei line)
-            Surface(
-                shape = RoundedCornerShape(Dimens.radiusMd),
-                color = palette.surface1,
-                border = BorderStroke(1.dp, palette.primary.copy(alpha = 0.25f)),
-                modifier = Modifier.fillMaxWidth()
+            // d. Suggested focus block (+ optional G4 Sensei line) (L1)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .elevationSurface(
+                        level = ElevationLevel.L1,
+                        shape = cardShape,
+                        surfaceColor = roles.surface,
+                        borderColor = roles.primary.copy(alpha = 0.25f)
+                    )
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.padding(spacing.l),
+                    verticalArrangement = Arrangement.spacedBy(spacing.s)
                 ) {
                     Text(
                         text = stringResource(R.string.today_hub_suggested_focus),
                         style = MaterialTheme.typography.labelLarge,
-                        color = palette.primary,
+                        color = roles.primary,
                         fontWeight = FontWeight.SemiBold
                     )
                     if (!aiSuggestion.isNullOrBlank()) {
                         Text(
                             text = aiSuggestion.orEmpty(),
                             style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
-                            color = palette.textSecondary
+                            color = roles.onSurfaceVariant
                         )
                     }
                     Text(
                         text = snapshot.suggestedFocus.label,
                         style = MaterialTheme.typography.titleMedium,
-                        color = palette.textPrimary,
+                        color = roles.onSurface,
                         fontWeight = FontWeight.SemiBold
                     )
                     Button(
@@ -359,20 +394,23 @@ fun TodayHubScreen(
                 }
             }
 
-            // e. Next chapter block
+            // e. Next chapter block (L1)
             snapshot.nextChapter?.let { next ->
-                Surface(
-                    shape = RoundedCornerShape(Dimens.radiusMd),
-                    color = palette.surface1,
-                    border = BorderStroke(1.dp, palette.border),
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .elevationSurface(
+                            level = ElevationLevel.L1,
+                            shape = cardShape,
+                            surfaceColor = roles.surface,
+                            borderColor = roles.outline
+                        )
                         .clickable { onOpenChapter(next.chapterId) }
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
+                            .padding(spacing.l),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -380,7 +418,7 @@ fun TodayHubScreen(
                             Text(
                                 text = stringResource(R.string.today_hub_next_up, next.chapterId),
                                 style = MaterialTheme.typography.titleSmall,
-                                color = palette.textPrimary,
+                                color = roles.onSurface,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -388,13 +426,13 @@ fun TodayHubScreen(
                             Text(
                                 text = next.statusLabel,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = palette.textSecondary
+                                color = roles.onSurfaceVariant
                             )
                         }
                         Icon(
                             imageVector = Icons.Rounded.PlayArrow,
                             contentDescription = null,
-                            tint = palette.textSecondary
+                            tint = roles.onSurfaceVariant
                         )
                     }
                 }
@@ -405,12 +443,12 @@ fun TodayHubScreen(
         Text(
             text = stringResource(R.string.today_hub_quick_actions),
             style = MaterialTheme.typography.labelLarge,
-            color = palette.textSecondary,
+            color = roles.onSurfaceVariant,
             fontWeight = FontWeight.SemiBold
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(spacing.s)
         ) {
             TodayQuickActionButton(
                 icon = Icons.Rounded.Timer,
@@ -437,7 +475,7 @@ fun TodayHubScreen(
                 modifier = Modifier.weight(1f)
             )
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(spacing.l))
     }
 }
 
@@ -450,32 +488,34 @@ private fun TodayQuickActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalLockedInPalette.current
+    val roles = LocalColorRoles.current
+    val radius = LocalRadius.current
+    val spacing = LocalSpacing.current
     val view = LocalView.current
     OutlinedButton(
         onClick = {
             runCatching { Haptics.select(view) }
             onClick()
         },
-        shape = RoundedCornerShape(Dimens.radiusSm),
-        border = BorderStroke(1.dp, palette.border),
+        shape = RoundedCornerShape(radius.m),
+        border = BorderStroke(1.dp, roles.outline),
         contentPadding = TODAY_QUICK_ACTION_CONTENT_PADDING,
         modifier = modifier
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(spacing.xs)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = palette.primary,
+                tint = roles.primary,
                 modifier = Modifier.size(20.dp)
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = palette.textPrimary,
+                color = roles.onSurface,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis

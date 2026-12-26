@@ -92,7 +92,10 @@ import app.omkar.lockedin.nativeui.ui.rooms.NoteDeck
 import app.omkar.lockedin.nativeui.ui.rooms.NotePage
 import app.omkar.lockedin.nativeui.ui.rooms.NotesPowerStore
 import app.omkar.lockedin.nativeui.ui.rooms.NotesStorage
+import app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.theme.LocalRadius
+import app.omkar.lockedin.nativeui.ui.theme.LocalSpacing
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -110,13 +113,14 @@ private fun NotesPageThumb(
     modifier: Modifier = Modifier,
     highlight: Boolean = false
 ) {
-    val palette = LocalLockedInPalette.current
+    val roles = LocalColorRoles.current
+    val radius = LocalRadius.current
     val page = remember(deck, pageIndex) { hydratedPage(deck, pageIndex) }
     androidx.compose.foundation.Canvas(
         modifier
-            .clip(RoundedCornerShape(Dimens.radiusXs))
-            .background(if (highlight) LockedInColors.MidnightGoldAccent else palette.surface)
-            .border(1.dp, if (highlight) LockedInColors.MidnightGoldAccent2 else palette.border, RoundedCornerShape(Dimens.radiusXs))
+            .clip(RoundedCornerShape(radius.s))
+            .background(if (highlight) LockedInColors.MidnightGoldAccent else roles.surface)
+            .border(1.dp, if (highlight) LockedInColors.MidnightGoldAccent2 else roles.outline, RoundedCornerShape(radius.s))
     ) {
         val w = size.width
         val h = size.height
