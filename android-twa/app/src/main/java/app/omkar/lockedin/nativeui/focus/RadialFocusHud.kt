@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.focus
+
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
@@ -1018,7 +1020,7 @@ fun ExpandedRadialFocusHud(
                             .size(56.dp)
                             .clip(CircleShape)
                             .background(HudGlassNode.copy(alpha = 0.90f))
-                            .clickable { onExecuteAction(spec.action) },
+                            .hapticClickable { onExecuteAction(spec.action) },
                         contentAlignment = Alignment.Center
                     ) {
                         // Dual-tone metallic/neon rim + partial outer HUD arc
@@ -1091,7 +1093,7 @@ fun ExpandedRadialFocusHud(
                     .size(92.dp)
                     .clip(CircleShape)
                     .background(HudObsidian.copy(alpha = 0.92f))
-                    .clickable { onCollapse() },
+                    .hapticClickable { onCollapse() },
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {

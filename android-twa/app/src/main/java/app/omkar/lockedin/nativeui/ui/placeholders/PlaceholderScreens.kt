@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.placeholders
+
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 import app.omkar.lockedin.BuildConfig
 import app.omkar.lockedin.PresenceAuth
@@ -1057,7 +1059,7 @@ fun NativeSettingsSheet(
                                         color = if (isSelected) app.omkar.lockedin.core.design.VividTokens.Dark.deepFocus else palette.border,
                                         shape = RoundedCornerShape(50)
                                     )
-                                    .clickable { modelInput = preset }
+                                    .hapticClickable { modelInput = preset }
                                     .padding(horizontal = 10.dp, vertical = 6.dp)
                             ) {
                                 Text(
@@ -1350,7 +1352,7 @@ fun NativeSettingsSheet(
                     text = stringResource(R.string.settings_version_plain, appVersion),
                     style = MaterialTheme.typography.labelSmall,
                     color = TextMuted,
-                    modifier = Modifier.clickable {
+                    modifier = Modifier.hapticClickable {
                         versionTapCount++
                         if (versionTapCount >= 7) {
                             versionTapCount = 0

@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.shell
+
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
 import android.content.BroadcastReceiver
@@ -379,7 +381,7 @@ fun LandscapeCommandTopBar(
                     .clip(RoundedCornerShape(50))
                     .background(palette.surface2)
                     .border(1.dp, palette.border, RoundedCornerShape(50))
-                    .clickable {
+                    .hapticClickable {
                         microGoalDraft = microGoal
                         showMicroGoalDialog = true
                     }
@@ -421,7 +423,7 @@ fun LandscapeCommandTopBar(
                             if (soundscapeState.isPlaying) palette.primaryBright.copy(alpha = 0.6f) else palette.border,
                             RoundedCornerShape(50)
                         )
-                        .clickable { onToggleSoundscapeMiniPill(!soundscapeMiniPillExpanded) }
+                        .hapticClickable { onToggleSoundscapeMiniPill(!soundscapeMiniPillExpanded) }
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)

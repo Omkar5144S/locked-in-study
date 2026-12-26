@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.mock
+
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
 import androidx.compose.foundation.background
@@ -427,7 +429,7 @@ fun MockTestScreen(
                                     if (isCurrent) palette.primaryBright else SlateBorder.copy(alpha = 0.4f),
                                     RoundedCornerShape(Dimens.radiusSm)
                                 )
-                                .clickable {
+                                .hapticClickable {
                                     recordCurrentQuestionElapsed()
                                     currentIndex = idx
                                     showJumpGrid = false
@@ -898,7 +900,7 @@ private fun MockRunContent(
                             if (isSelected) palette.primaryBright else SlateBorder.copy(alpha = 0.45f),
                             shape
                         )
-                        .clickable { onSelectOption(question.id, idx) }
+                        .hapticClickable { onSelectOption(question.id, idx) }
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1194,7 +1196,7 @@ fun MockHistorySection(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(SlateBorder.copy(alpha = 0.14f))
-                        .clickable { onOpenResult(test.id) }
+                        .hapticClickable { onOpenResult(test.id) }
                         .padding(10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically

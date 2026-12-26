@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.theme
+
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import androidx.compose.foundation.border
@@ -195,7 +197,7 @@ fun LockedInChip(
             .border(1.dp, borderColor, RoundedCornerShape(Dimens.radiusPill))
             .padding(horizontal = Dimens.space3, vertical = Dimens.space1)
             .heightIn(min = 40.dp)
-            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
+            .then(if (onClick != null) Modifier.hapticClickable { onClick() } else Modifier),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Dimens.space1)
     ) {

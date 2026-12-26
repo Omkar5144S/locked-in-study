@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.cbt
+
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import app.omkar.lockedin.core.design.VividTokens
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
@@ -742,7 +744,7 @@ private fun CbtActiveRunner(
                     .clip(RoundedCornerShape(Dimens.radiusSm))
                     .background(if (isActive) app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryDim else SlateElevated)
                     .border(1.dp, if (isActive) app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
-                    .clickable { onUpdateSession(CbtSessionStore.selectQuestion(session, startQ)) }
+                    .hapticClickable { onUpdateSession(CbtSessionStore.selectQuestion(session, startQ)) }
                     .padding(horizontal = 10.dp, vertical = Dimens.space2),
                 contentAlignment = Alignment.Center
             ) {
@@ -811,7 +813,7 @@ private fun CbtActiveRunner(
                                     if (selected) EmeraldFocus else SlateBorder,
                                     RoundedCornerShape(Dimens.radiusSm)
                                 )
-                                .clickable {
+                                .hapticClickable {
                                     val next = if (selected) null else letter
                                     onUpdateSession(CbtSessionStore.selectOption(session, activeQ.number, next))
                                 }
@@ -855,7 +857,7 @@ private fun CbtActiveRunner(
                                     if (selected) EmeraldFocus else SlateBorder,
                                     RoundedCornerShape(Dimens.radiusSm)
                                 )
-                                .clickable {
+                                .hapticClickable {
                                     val next = if (selected) null else opt
                                     onUpdateSession(CbtSessionStore.selectOption(session, activeQ.number, next))
                                 }
@@ -996,7 +998,7 @@ private fun CbtActiveRunner(
                                 color = if (isCur) Color.White else SlateBorder,
                                 shape = RoundedCornerShape(Dimens.radiusXs)
                             )
-                            .clickable { onUpdateSession(CbtSessionStore.selectQuestion(session, q.number)) },
+                            .hapticClickable { onUpdateSession(CbtSessionStore.selectQuestion(session, q.number)) },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(

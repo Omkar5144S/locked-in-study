@@ -1,5 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.onboarding
 
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
+
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -97,7 +99,7 @@ fun FirstWinOnboardingSheet(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(if (selected) palette.primary.copy(alpha = 0.18f) else SlateBorder.copy(alpha = 0.12f))
-                        .clickable {
+                        .hapticClickable {
                             streamId = stream.id
                             subjects = stream.subjects.take(4)
                         }
@@ -133,7 +135,7 @@ fun FirstWinOnboardingSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable {
+                        .hapticClickable {
                             subjects = if (subject in subjects) subjects - subject else subjects + subject
                         }
                         .padding(vertical = 4.dp)
@@ -155,7 +157,7 @@ fun FirstWinOnboardingSheet(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusSm))
                     .background(palette.primary.copy(alpha = 0.2f))
-                    .clickable { finish(onStartFocus) }
+                    .hapticClickable { finish(onStartFocus) }
                     .padding(12.dp)
             )
             Spacer(Modifier.height(6.dp))
@@ -167,7 +169,7 @@ fun FirstWinOnboardingSheet(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusSm))
                     .background(SlateBorder.copy(alpha = 0.16f))
-                    .clickable { finish(onScan) }
+                    .hapticClickable { finish(onScan) }
                     .padding(12.dp)
             )
             Spacer(Modifier.height(6.dp))
@@ -177,7 +179,7 @@ fun FirstWinOnboardingSheet(
                 color = TextSecondary,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { finish {} }
+                    .hapticClickable { finish {} }
                     .padding(8.dp)
             )
         }

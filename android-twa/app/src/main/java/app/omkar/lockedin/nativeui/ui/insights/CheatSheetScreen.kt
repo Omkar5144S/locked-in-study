@@ -1,5 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.insights
 
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -170,7 +172,7 @@ fun CheatSheetScreen(
                         shape = RoundedCornerShape(50),
                         color = if (active) palette.primaryDim else palette.surface,
                         border = BorderStroke(1.dp, if (active) palette.primary else palette.border),
-                        modifier = Modifier.clickable { selectedSubject = "All" }
+                        modifier = Modifier.hapticClickable { selectedSubject = "All" }
                     ) {
                         Text(
                             text = stringResource(R.string.cheat_sheet_all_subjects),
@@ -186,7 +188,7 @@ fun CheatSheetScreen(
                         shape = RoundedCornerShape(50),
                         color = if (active) palette.primaryDim else palette.surface,
                         border = BorderStroke(1.dp, if (active) palette.primary else palette.border),
-                        modifier = Modifier.clickable { selectedSubject = subj }
+                        modifier = Modifier.hapticClickable { selectedSubject = subj }
                     ) {
                         Text(
                             text = subj,
@@ -235,7 +237,7 @@ fun CheatSheetScreen(
                             border = BorderStroke(1.dp, palette.border),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onOpenEntry(entry) }
+                                .hapticClickable { onOpenEntry(entry) }
                         ) {
                             Column(
                                 modifier = Modifier.padding(Dimens.space3),

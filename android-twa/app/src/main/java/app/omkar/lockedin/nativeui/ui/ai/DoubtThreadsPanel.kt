@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.ai
+
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
 import androidx.compose.foundation.background
@@ -94,7 +96,7 @@ fun DoubtThreadsPanel(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { expanded = !expanded },
+                .hapticClickable { expanded = !expanded },
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -154,7 +156,7 @@ fun DoubtThreadsPanel(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(Dimens.radiusSm))
                             .background(palette.primary.copy(alpha = 0.16f))
-                            .clickable {
+                            .hapticClickable {
                                 scope.launch {
                                     val partner = withContext(Dispatchers.IO) { repo?.ensureStudyPartnerThread() }
                                     refreshThreads()
@@ -175,7 +177,7 @@ fun DoubtThreadsPanel(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(Dimens.radiusSm))
                             .background(palette.surface2.copy(alpha = 0.45f))
-                            .clickable { scope.launch { openThread(thread.id) } }
+                            .hapticClickable { scope.launch { openThread(thread.id) } }
                             .padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {

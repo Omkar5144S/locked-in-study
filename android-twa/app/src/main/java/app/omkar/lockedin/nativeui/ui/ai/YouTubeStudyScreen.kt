@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.ai
+
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import app.omkar.lockedin.core.design.VividTokens
 import androidx.compose.ui.res.stringResource
 import app.omkar.lockedin.R
@@ -314,7 +316,7 @@ fun YouTubeStudyScreen(
                             color = if (isSelected) palette.primary else palette.border,
                             shape = RoundedCornerShape(50)
                         )
-                        .clickable { selectedCategory = chip }
+                        .hapticClickable { selectedCategory = chip }
                         .padding(horizontal = 14.dp, vertical = 7.dp)
                 ) {
                     Text(
@@ -1200,7 +1202,7 @@ fun StudyPlayer(
                                 .clip(RoundedCornerShape(Dimens.radiusSm))
                                 .background(palette.surface)
                                 .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
-                                .clickable { onSelectVideo(next) }
+                                .hapticClickable { onSelectVideo(next) }
                                 .padding(10.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically

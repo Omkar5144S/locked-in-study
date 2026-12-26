@@ -1,5 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.ai
 
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
+
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -428,7 +430,7 @@ fun StudySplitPane(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(if (selected) palette.primary else palette.elevated)
-                            .clickable {
+                            .hapticClickable {
                                 if (tab != item) {
                                     setTab(item)
                                     haptics.textureTick()
@@ -610,7 +612,7 @@ private fun TimestampedNotesTab(
                             if (active) palette.primaryBright else palette.border,
                             RoundedCornerShape(50)
                         )
-                        .clickable {
+                        .hapticClickable {
                             if (isVideoPlaying) onPauseVideo()
                             selectedTag = if (active) null else tag
                         }
@@ -660,7 +662,7 @@ private fun TimestampedNotesTab(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(Dimens.radiusSm))
                             .background(palette.elevated)
-                            .clickable { onSeek(note.second) }
+                            .hapticClickable { onSeek(note.second) }
                             .padding(horizontal = Dimens.space2, vertical = Dimens.space2),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Dimens.space2)

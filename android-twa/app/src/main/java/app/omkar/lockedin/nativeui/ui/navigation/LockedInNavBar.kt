@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.navigation
+
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import app.omkar.lockedin.nativeui.ui.theme.momentumPress
 import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
@@ -336,7 +338,7 @@ fun LockedInNavBar(
                 .clip(RoundedCornerShape(Dimens.radiusPill))
                 .background(palette.primary)
                 .momentumPress()
-                .clickable {
+                .hapticClickable {
                     haptics.confirm()
                     onOpenCapture()
                 },

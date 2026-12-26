@@ -1,5 +1,7 @@
 package app.omkar.lockedin.nativeui.ink
 
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -205,7 +207,7 @@ fun AddExtraBlockSheet(
                     shape = RoundedCornerShape(10.dp),
                     color = palette.surface1,
                     border = BorderStroke(1.dp, palette.border),
-                    modifier = Modifier.clickable {
+                    modifier = Modifier.hapticClickable {
                         onAddFormula()
                         onDismiss()
                     }
@@ -382,7 +384,7 @@ fun FormulaEditorDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onRevisionSheet = !onRevisionSheet },
+                        .hapticClickable { onRevisionSheet = !onRevisionSheet },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -743,12 +745,12 @@ fun ExtraBlocksOverlay(
                                                             if (draftColor == argb) palette.textPrimary else palette.border,
                                                             CircleShape
                                                         )
-                                                        .clickable { draftColor = argb }
+                                                        .hapticClickable { draftColor = argb }
                                                 )
                                             }
                                         }
                                         Row(
-                                            modifier = Modifier.clickable {
+                                            modifier = Modifier.hapticClickable {
                                                 onUpdateBlock(
                                                     block.copy(
                                                         content = draftValue.text,
@@ -814,7 +816,7 @@ fun ExtraBlocksOverlay(
                                     if (isSelected) palette.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
                                     RoundedCornerShape(8.dp)
                                 )
-                                .clickable { onSelectBlock(if (isSelected) null else block.id) }
+                                .hapticClickable { onSelectBlock(if (isSelected) null else block.id) }
                         ) {
                             AsyncImage(
                                 model = File(block.uri),
@@ -916,7 +918,7 @@ fun ExtraBlocksOverlay(
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(MaterialTheme.colorScheme.surfaceContainer)
                                 .border(1.dp, palette.primary, RoundedCornerShape(8.dp))
-                                .clickable {
+                                .hapticClickable {
                                     onSelectBlock(block.id)
                                     onEditFormula(block)
                                 }
@@ -975,7 +977,7 @@ fun ExtraBlocksOverlay(
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(MaterialTheme.colorScheme.surfaceContainer)
                                 .border(1.dp, palette.primary, RoundedCornerShape(8.dp))
-                                .clickable {
+                                .hapticClickable {
                                     onSelectBlock(block.id)
                                     onOpenCrossLink(block)
                                 }

@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.rooms
+
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
 import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
@@ -452,7 +454,7 @@ internal fun ContinuousStrokeWidthPopover(
                                 .clip(RoundedCornerShape(50))
                                 .background(if (active) palette.primaryDim else palette.elevated)
                                 .border(1.dp, if (active) palette.primaryBright else palette.border, RoundedCornerShape(50))
-                                .clickable { onThicknessChange(preset) }
+                                .hapticClickable { onThicknessChange(preset) }
                                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                 .padding(horizontal = 7.dp, vertical = 2.dp)
                         ) {
@@ -559,7 +561,7 @@ internal fun CustomColorPickerDialog(
                                 .clip(CircleShape)
                                 .background(Color(argb))
                                 .border(1.5.dp, palette.border, CircleShape)
-                                .clickable {
+                                .hapticClickable {
                                     onSelectColor(argb)
                                     onDismiss()
                                 }
@@ -632,7 +634,7 @@ internal fun PaperAndGridDialog(
                                 .clip(RoundedCornerShape(50))
                                 .background(if (active) palette.primaryDim else SlateElevated)
                                 .border(1.dp, if (active) palette.primaryBright else SlateBorder, RoundedCornerShape(50))
-                                .clickable { onSelectPaperArgb(argb) }
+                                .hapticClickable { onSelectPaperArgb(argb) }
                                 .padding(horizontal = 9.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)

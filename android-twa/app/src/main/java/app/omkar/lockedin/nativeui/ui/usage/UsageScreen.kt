@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.usage
+
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import app.omkar.lockedin.nativeui.motion.Motion
 import app.omkar.lockedin.nativeui.ui.state.EmptyState
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
@@ -949,7 +951,7 @@ private fun DailyLimitDialog(
                                 if (selected) LocalLockedInPalette.current.primary else SlateBorder,
                                 RoundedCornerShape(Dimens.radiusSm)
                             )
-                            .clickable { onSelectLimit(mins) }
+                            .hapticClickable { onSelectLimit(mins) }
                             .padding(horizontal = Motion.SPACE_12, vertical = Motion.SPACE_8),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -1033,7 +1035,7 @@ private fun UsageTimelineBarCard(buckets: List<TimelineBucket>, totalStudyMinute
                         .weight(1f)
                         .height(14.dp)
                         .background(color)
-                        .clickable { inspected = bucket }
+                        .hapticClickable { inspected = bucket }
                 )
             }
         }

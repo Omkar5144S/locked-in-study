@@ -4250,7 +4250,7 @@ internal fun ProNotebookStudio(
                                 .clip(RoundedCornerShape(50))
                                 .background(LocalLockedInPalette.current.primaryDim.copy(alpha = 0.7f))
                                 .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.65f), RoundedCornerShape(50))
-                                .clickable {
+                                .hapticClickable {
                                     commitLassoOverlayToModel(true)
                                     val ids = lassoSelectedIds
                                     if (attachedVm != null) {
@@ -4273,7 +4273,7 @@ internal fun ProNotebookStudio(
                                 .clip(RoundedCornerShape(50))
                                 .background(palette.primaryDim.copy(alpha = 0.22f))
                                 .border(1.dp, palette.primary.copy(alpha = 0.7f), RoundedCornerShape(50))
-                                .clickable {
+                                .hapticClickable {
                                     commitLassoOverlayToModel(true)
                                     val targets = wbState.personalStrokes.filter { it.id in lassoSelectedIds }
                                     val activePageId = uiState.activeDeck?.activePage?.pageId
@@ -4318,7 +4318,7 @@ internal fun ProNotebookStudio(
                                 .clip(RoundedCornerShape(50))
                                 .background(if (showLassoMistakePicker) AmberDim else SlateElevated)
                                 .border(1.dp, AmberStreak.copy(alpha = 0.65f), RoundedCornerShape(50))
-                                .clickable { showLassoMistakePicker = !showLassoMistakePicker }
+                                .hapticClickable { showLassoMistakePicker = !showLassoMistakePicker }
                                 .padding(horizontal = Dimens.space2, vertical = 3.dp)
                         ) {
                             Text(
@@ -4332,7 +4332,7 @@ internal fun ProNotebookStudio(
                                 .clip(RoundedCornerShape(50))
                                 .background(EmeraldFocus.copy(alpha = 0.18f))
                                 .border(1.dp, EmeraldFocus.copy(alpha = 0.7f), RoundedCornerShape(50))
-                                .clickable {
+                                .hapticClickable {
                                     commitLassoOverlayToModel(true)
                                     val targets = wbState.personalStrokes.filter { it.id in lassoSelectedIds }
                                     val ids = targets.map { it.id }
@@ -4380,7 +4380,7 @@ internal fun ProNotebookStudio(
                                 .clip(RoundedCornerShape(50))
                                 .background(LocalLockedInPalette.current.primaryDim.copy(alpha = 0.25f))
                                 .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.7f), RoundedCornerShape(50))
-                                .clickable { showDiagramBrowser = true }
+                                .hapticClickable { showDiagramBrowser = true }
                                 .padding(horizontal = Dimens.space2, vertical = 3.dp)
                         ) {
                             Text(
@@ -4395,7 +4395,7 @@ internal fun ProNotebookStudio(
                                 .clip(RoundedCornerShape(50))
                                 .background(AmberStreak.copy(alpha = 0.18f))
                                 .border(1.dp, AmberStreak.copy(alpha = 0.7f), RoundedCornerShape(50))
-                                .clickable {
+                                .hapticClickable {
                                     commitLassoOverlayToModel(true)
                                     val targets = wbState.personalStrokes.filter { it.id in lassoSelectedIds }
                                     val inlineText = targets
@@ -4430,7 +4430,7 @@ internal fun ProNotebookStudio(
                                 .clip(RoundedCornerShape(Dimens.radiusSm))
                                 .background(palette.primary.copy(alpha = 0.16f))
                                 .border(1.dp, palette.primaryBright.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusSm))
-                                .clickable {
+                                .hapticClickable {
                                     commitLassoOverlayToModel(true)
                                     val targets = wbState.personalStrokes.filter { it.id in lassoSelectedIds }
                                     val inlineText = targets
@@ -4518,7 +4518,7 @@ internal fun ProNotebookStudio(
                             color = palette.primaryBright,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier
-                                .clickable {
+                                .hapticClickable {
                                     commitLassoOverlayToModel(true)
                                     lassoSelectedIds = emptySet()
                                     showLassoMistakePicker = false
@@ -4575,7 +4575,7 @@ internal fun ProNotebookStudio(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(4.dp)
-                            .clickable {
+                            .hapticClickable {
                                 insertedDiagramAssetPath = null
                                 diagramCtx.getSharedPreferences("lockedin_notebook_diagrams_v1", android.content.Context.MODE_PRIVATE)
                                     .edit().remove("diag_$diagramKey").apply()
@@ -4725,7 +4725,7 @@ internal fun ProNotebookStudio(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(palette.primaryDim.copy(alpha = 0.6f))
-                            .clickable {
+                            .hapticClickable {
                                 val nextScale = when {
                                     zoomDockScale < 2.2f -> 2.5f
                                     zoomDockScale < 3.1f -> 3.5f
@@ -4744,7 +4744,7 @@ internal fun ProNotebookStudio(
                         tint = palette.textSecondary,
                         modifier = Modifier
                             .size(18.dp)
-                            .clickable {
+                            .hapticClickable {
                                 onUpdateZoomViewfinder(
                                     WhiteboardModel.transformZoomViewfinderByHandle(
                                         zoomViewfinder, WhiteboardModel.SelectionHandle.CENTER, -0.08f, 0f
@@ -4758,7 +4758,7 @@ internal fun ProNotebookStudio(
                         tint = palette.textSecondary,
                         modifier = Modifier
                             .size(18.dp)
-                            .clickable {
+                            .hapticClickable {
                                 onUpdateZoomViewfinder(
                                     WhiteboardModel.transformZoomViewfinderByHandle(
                                         zoomViewfinder, WhiteboardModel.SelectionHandle.CENTER, 0.08f, 0f
@@ -4776,7 +4776,7 @@ internal fun ProNotebookStudio(
                             .clip(RoundedCornerShape(50))
                             .background(if (zoomAutoAdvance) palette.secondaryDim else palette.elevated)
                             .border(1.dp, if (zoomAutoAdvance) palette.secondary else palette.border, RoundedCornerShape(50))
-                            .clickable { onToggleZoomAutoAdvance() }
+                            .hapticClickable { onToggleZoomAutoAdvance() }
                             .padding(horizontal = Motion.SPACE_8, vertical = 2.dp)
                     ) {
                         Text(
@@ -4789,7 +4789,7 @@ internal fun ProNotebookStudio(
                             .clip(RoundedCornerShape(50))
                             .background(palette.primaryDim)
                             .border(1.dp, palette.primaryBright.copy(alpha = 0.5f), RoundedCornerShape(50))
-                            .clickable {
+                            .hapticClickable {
                                 onUpdateZoomViewfinder(WhiteboardModel.advanceZoomViewfinderNextLine(zoomViewfinder, unrestricted = isInfiniteBoard))
                             }
                             .padding(horizontal = Dimens.space2, vertical = 2.dp)
@@ -4806,7 +4806,7 @@ internal fun ProNotebookStudio(
                         tint = palette.textSecondary,
                         modifier = Modifier
                             .size(18.dp)
-                            .clickable { attachedVm?.toggleZoomWindowMinimized() }
+                            .hapticClickable { attachedVm?.toggleZoomWindowMinimized() }
                     )
                     Icon(
                         imageVector = Icons.Rounded.Close,
@@ -4814,7 +4814,7 @@ internal fun ProNotebookStudio(
                         tint = palette.textSecondary,
                         modifier = Modifier
                             .size(16.dp)
-                            .clickable { onToggleZoomWindow() }
+                            .hapticClickable { onToggleZoomWindow() }
                     )
                 }
             }
@@ -5221,7 +5221,7 @@ internal fun ProNotebookStudio(
                                     color = if (isActive) accent else palette.border.copy(alpha = 0.55f),
                                     shape = RoundedCornerShape(50)
                                 )
-                                .clickable {
+                                .hapticClickable {
                                     if (!isActive) switchToNotebookTab(tabDeck)
                                 }
                                 .padding(horizontal = Dimens.space2, vertical = 4.dp),
@@ -5256,7 +5256,7 @@ internal fun ProNotebookStudio(
                                     tint = if (isActive) palette.textPrimary.copy(alpha = 0.75f) else TextMuted,
                                     modifier = Modifier
                                         .size(12.dp)
-                                        .clickable {
+                                        .hapticClickable {
                                             openNotebookTabs.removeAll { it.id == tabDeck.id }
                                             if (isActive) {
                                                 openNotebookTabs.firstOrNull()?.let { next ->
@@ -5276,7 +5276,7 @@ internal fun ProNotebookStudio(
                             .clip(CircleShape)
                             .background(LocalLockedInPalette.current.primaryDim.copy(alpha = 0.65f))
                             .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.55f), CircleShape)
-                            .clickable { showTabPickerMenu = true },
+                            .hapticClickable { showTabPickerMenu = true },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -5440,7 +5440,7 @@ internal fun ProNotebookStudio(
                                     .clip(RoundedCornerShape(50))
                                     .background(EmeraldDim.copy(alpha = 0.55f))
                                     .border(1.dp, EmeraldFocus.copy(alpha = 0.65f), RoundedCornerShape(50))
-                                    .clickable { showNewFolderDialog = true }
+                                    .hapticClickable { showNewFolderDialog = true }
                                     .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_8)
                             ) {
                                 Text(stringResource(R.string.nb_new_folder_btn), style = MaterialTheme.typography.labelSmall, color = EmeraldFocus, fontWeight = FontWeight.Bold)
@@ -5474,7 +5474,7 @@ internal fun ProNotebookStudio(
                                             )
                                         )
                                         .border(1.2.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(Dimens.radiusLg))
-                                        .clickable {
+                                        .hapticClickable {
                                             val target = if (uiState.activeDeck?.id == resumeDeck.id) {
                                                 uiState.activeDeck
                                             } else {
@@ -5593,7 +5593,7 @@ internal fun ProNotebookStudio(
                                     .clip(RoundedCornerShape(Dimens.radiusLg))
                                     .background(palette.surface)
                                     .border(1.dp, folderAccent.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusLg))
-                                    .clickable { onOpenFolderInShelf(summary.name) }
+                                    .hapticClickable { onOpenFolderInShelf(summary.name) }
                                     .padding(Motion.SPACE_12),
                                 verticalArrangement = Arrangement.spacedBy(Motion.SPACE_8)
                             ) {
@@ -5738,7 +5738,7 @@ internal fun ProNotebookStudio(
                                         .clip(RoundedCornerShape(Dimens.radiusSm))
                                         .background(palette.surface)
                                         .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
-                                        .clickable {
+                                        .hapticClickable {
                                             showTrashView = true
                                             exitLibrarySelection()
                                         }
@@ -5755,7 +5755,7 @@ internal fun ProNotebookStudio(
                                         .clip(RoundedCornerShape(Dimens.radiusSm))
                                         .background(palette.surface)
                                         .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
-                                        .clickable {
+                                        .hapticClickable {
                                             showTrashView = false
                                             exitLibrarySelection()
                                         }
@@ -5809,7 +5809,7 @@ internal fun ProNotebookStudio(
                                     .clip(RoundedCornerShape(Dimens.radiusMd))
                                     .background(LocalLockedInPalette.current.primaryDim.copy(alpha = 0.65f))
                                     .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.6f), RoundedCornerShape(Dimens.radiusMd))
-                                    .clickable { showCreateNotebookDialog = true }
+                                    .hapticClickable { showCreateNotebookDialog = true }
                                     .padding(horizontal = Dimens.space3, vertical = 12.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
@@ -5824,7 +5824,7 @@ internal fun ProNotebookStudio(
                                     .clip(RoundedCornerShape(Dimens.radiusMd))
                                     .background(AmberDim.copy(alpha = 0.45f))
                                     .border(1.dp, AmberStreak.copy(alpha = 0.6f), RoundedCornerShape(Dimens.radiusMd))
-                                    .clickable {
+                                    .hapticClickable {
                                         uiState.decks.firstOrNull()?.let { onOpenNotebookDeck(it) }
                                         pdfPicker.launch(arrayOf("application/pdf"))
                                     }
@@ -5851,7 +5851,7 @@ internal fun ProNotebookStudio(
                                         .clip(RoundedCornerShape(Dimens.radiusPill))
                                         .background(if (active) LocalLockedInPalette.current.primary else palette.surface)
                                         .border(1.dp, if (active) LocalLockedInPalette.current.primaryBright else palette.border, RoundedCornerShape(Dimens.radiusPill))
-                                        .clickable { attachedVm?.setLibrarySortMode(mode) }
+                                        .hapticClickable { attachedVm?.setLibrarySortMode(mode) }
                                         .padding(horizontal = Dimens.space3, vertical = Dimens.space1)
                                 ) {
                                     Text(
@@ -6120,7 +6120,7 @@ internal fun ProNotebookStudio(
                                                     Box(
                                                         modifier = Modifier
                                                             .clip(CircleShape)
-                                                            .clickable { attachedVm?.toggleFavourite(itemDeck.id) }
+                                                            .hapticClickable { attachedVm?.toggleFavourite(itemDeck.id) }
                                                             .padding(2.dp)
                                                     ) {
                                                         Icon(
@@ -6289,7 +6289,7 @@ internal fun ProNotebookStudio(
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(Dimens.radiusXs))
-                                            .clickable { showPageGridDialog = true }
+                                            .hapticClickable { showPageGridDialog = true }
                                             .padding(horizontal = Motion.SPACE_4, vertical = 2.dp)
                                     )
                                     IconButton(onClick = onPrevPage, enabled = pageNum > 1, modifier = Modifier.size(26.dp)) {
@@ -6477,7 +6477,7 @@ internal fun ProNotebookStudio(
                                             .clip(CircleShape)
                                             .background(Color(argb))
                                             .border(if (selected) 2.5.dp else 1.dp, if (selected) LocalLockedInPalette.current.primaryBright else Color.White.copy(alpha = 0.25f), CircleShape)
-                                            .clickable { onSelectColor(argb) }
+                                            .hapticClickable { onSelectColor(argb) }
                                     )
                                 }
                                 Box(
@@ -6486,7 +6486,7 @@ internal fun ProNotebookStudio(
                                         .clip(CircleShape)
                                         .background(SlateElevated)
                                         .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.7f), CircleShape)
-                                        .clickable { showCustomColorDialog = true },
+                                        .hapticClickable { showCustomColorDialog = true },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(Icons.Rounded.Palette, contentDescription = "Custom Color", tint = LocalLockedInPalette.current.primaryBright, modifier = Modifier.size(13.dp))
@@ -6499,7 +6499,7 @@ internal fun ProNotebookStudio(
                                             .clip(RoundedCornerShape(Dimens.radiusXs))
                                             .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
                                             .border(1.dp, if (active) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(Dimens.radiusXs))
-                                            .clickable { onSelectTool(tool) }
+                                            .hapticClickable { onSelectTool(tool) }
                                             .padding(vertical = Motion.SPACE_4),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -6512,7 +6512,7 @@ internal fun ProNotebookStudio(
                                         .clip(RoundedCornerShape(Dimens.radiusXs))
                                         .background(if (showSizeSliderPopover) LocalLockedInPalette.current.primaryDim else SlateElevated)
                                         .border(1.dp, if (showSizeSliderPopover) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(Dimens.radiusXs))
-                                        .clickable {
+                                        .hapticClickable {
                                             if (attachedVm != null) showSizeSliderPopover = !showSizeSliderPopover else onCycleThickness()
                                         }
                                         .padding(vertical = Motion.SPACE_4),
@@ -6558,7 +6558,7 @@ internal fun ProNotebookStudio(
                                                     color = if (isCurrent) nbRoles.primary else nbRoles.outline,
                                                     shape = itemShape
                                                 )
-                                                .clickable {
+                                                .hapticClickable {
                                                     runCatching { app.omkar.lockedin.nativeui.haptics.Haptics.select(railView) }
                                                     onJumpToPage(idx)
                                                 }
@@ -6593,7 +6593,7 @@ internal fun ProNotebookStudio(
                                                 .clip(addShape)
                                                 .background(nbRoles.surface)
                                                 .border(1.dp, nbRoles.outline, addShape)
-                                                .clickable {
+                                                .hapticClickable {
                                                     runCatching { app.omkar.lockedin.nativeui.haptics.Haptics.select(railView) }
                                                     onInsertPageAfter(activePageIdx)
                                                 },
@@ -6685,7 +6685,7 @@ internal fun ProNotebookStudio(
                                 .clip(RoundedCornerShape(50))
                                 .background(SlateElevated)
                                 .border(1.dp, palette.primaryBright.copy(alpha = 0.45f), RoundedCornerShape(50))
-                                .clickable { showPageGridDialog = true }
+                                .hapticClickable { showPageGridDialog = true }
                                 .padding(horizontal = Dimens.space2, vertical = 4.dp)
                         ) {
                             Text(
@@ -6798,7 +6798,7 @@ internal fun ProNotebookStudio(
                             .clip(RoundedCornerShape(50))
                             .background(if (zoomWindowEnabled) palette.secondaryDim else SlateElevated)
                             .border(1.dp, if (zoomWindowEnabled) palette.secondary else SlateBorder, RoundedCornerShape(50))
-                            .clickable { onToggleZoomWindow() }
+                            .hapticClickable { onToggleZoomWindow() }
                             .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
                     ) {
                         Text(
@@ -7009,7 +7009,7 @@ internal fun ProNotebookStudio(
                             .clip(CircleShape)
                             .background(Color(argb))
                             .border(if (selected) 2.5.dp else 1.dp, if (selected) LocalLockedInPalette.current.primaryBright else Color.White.copy(alpha = 0.25f), CircleShape)
-                            .clickable { onSelectColor(argb) }
+                            .hapticClickable { onSelectColor(argb) }
                     )
                 }
                 Box(
@@ -7018,7 +7018,7 @@ internal fun ProNotebookStudio(
                         .clip(CircleShape)
                         .background(SlateElevated)
                         .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.7f), CircleShape)
-                        .clickable { showCustomColorDialog = true },
+                        .hapticClickable { showCustomColorDialog = true },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(Icons.Rounded.Palette, contentDescription = "Custom Color", tint = LocalLockedInPalette.current.primaryBright, modifier = Modifier.size(12.dp))
@@ -7030,7 +7030,7 @@ internal fun ProNotebookStudio(
                             .clip(RoundedCornerShape(50))
                             .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
                             .border(1.dp, if (active) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(50))
-                            .clickable {
+                            .hapticClickable {
                                 if (active && attachedVm != null) penStyleMenuExpanded = true else onSelectTool(WhiteboardTool.PEN)
                             }
                             .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
@@ -7075,7 +7075,7 @@ internal fun ProNotebookStudio(
                             .clip(RoundedCornerShape(50))
                             .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
                             .border(1.dp, if (active) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(50))
-                            .clickable { onSelectTool(tool) }
+                            .hapticClickable { onSelectTool(tool) }
                             .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
                     ) {
                         Text(
@@ -7094,7 +7094,7 @@ internal fun ProNotebookStudio(
                             .clip(RoundedCornerShape(50))
                             .background(if (isShapeTool) LocalLockedInPalette.current.primaryDim else SlateElevated)
                             .border(1.dp, if (isShapeTool) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(50))
-                            .clickable { shapesMenuExpanded = true }
+                            .hapticClickable { shapesMenuExpanded = true }
                             .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
                     ) {
                         Text(
@@ -7143,7 +7143,7 @@ internal fun ProNotebookStudio(
                             .clip(RoundedCornerShape(50))
                             .background(if (eraserActive) CrimsonAlert.copy(alpha = 0.25f) else SlateElevated)
                             .border(1.dp, if (eraserActive) CrimsonAlert else SlateBorder, RoundedCornerShape(50))
-                            .clickable {
+                            .hapticClickable {
                                 if (eraserActive && attachedVm != null) eraserModeMenuExpanded = true else onSelectTool(WhiteboardTool.ERASER)
                             }
                             .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
@@ -7184,7 +7184,7 @@ internal fun ProNotebookStudio(
                         .clip(RoundedCornerShape(50))
                         .background(if (showSizeSliderPopover) LocalLockedInPalette.current.primaryDim else SlateElevated)
                         .border(1.dp, if (showSizeSliderPopover) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(50))
-                        .clickable {
+                        .hapticClickable {
                             if (attachedVm != null) showSizeSliderPopover = !showSizeSliderPopover else onCycleThickness()
                         }
                         .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
@@ -7203,7 +7203,7 @@ internal fun ProNotebookStudio(
                         .clip(RoundedCornerShape(50))
                         .background(SlateElevated)
                         .border(1.dp, SlateBorder, RoundedCornerShape(50))
-                        .clickable { showPaperGridDialog = true }
+                        .hapticClickable { showPaperGridDialog = true }
                         .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space1)) {
@@ -7267,7 +7267,7 @@ internal fun ProNotebookStudio(
                     .background(palette.surface.copy(alpha = 0.88f))
                     .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.28f), RoundedCornerShape(Dimens.radiusSm))
                     .animateContentSize(animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow))
-                    .clickable { formulaStripExpanded = !formulaStripExpanded }
+                    .hapticClickable { formulaStripExpanded = !formulaStripExpanded }
                     .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
             ) {
                 Row(
@@ -7298,7 +7298,7 @@ internal fun ProNotebookStudio(
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .clickable { showEditPinnedFormulaDialog = true }
+                                .hapticClickable { showEditPinnedFormulaDialog = true }
                                 .padding(horizontal = Motion.SPACE_4, vertical = 2.dp)
                         )
                         Icon(
@@ -7374,7 +7374,7 @@ internal fun ProNotebookStudio(
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(Dimens.radiusXs))
-                                        .clickable {
+                                        .hapticClickable {
                                             roughSheetStrokes.clear()
                                             roughSheetActivePts.clear()
                                         }
@@ -7397,7 +7397,7 @@ internal fun ProNotebookStudio(
                                 Box(
                                     modifier = Modifier
                                         .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                        .clickable { roughSheetColor = argb },
+                                        .hapticClickable { roughSheetColor = argb },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Box(
@@ -7511,7 +7511,7 @@ internal fun ProNotebookStudio(
                                     border = BorderStroke(1.dp, palette.border),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable {
+                                        .hapticClickable {
                                             showNoteSearchDialog = false
                                             val matchingDeck = uiState.decks.firstOrNull { it.id == result.deckId }
                                             if (matchingDeck != null && matchingDeck.id != uiState.activeDeck?.id) {
@@ -7579,7 +7579,7 @@ internal fun ProNotebookStudio(
                                     border = BorderStroke(1.dp, palette.border),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable { previewSnapshot = snap }
+                                        .hapticClickable { previewSnapshot = snap }
                                 ) {
                                     Column(modifier = Modifier.padding(10.dp)) {
                                         Text(
@@ -7698,7 +7698,7 @@ internal fun ProNotebookStudio(
                                     .clip(CircleShape)
                                     .background(Color(argb))
                                     .border(if (nbAccent == argb) 2.5.dp else 1.dp, if (nbAccent == argb) Color.White else palette.border, CircleShape)
-                                    .clickable { nbAccent = argb }
+                                    .hapticClickable { nbAccent = argb }
                             )
                         }
                     }
@@ -7712,7 +7712,7 @@ internal fun ProNotebookStudio(
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
                                     .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
                                     .border(1.dp, if (active) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(Dimens.radiusXs))
-                                    .clickable { nbFormat = fmt }
+                                    .hapticClickable { nbFormat = fmt }
                                     .padding(horizontal = Dimens.space2, vertical = Motion.SPACE_4)
                             ) {
                                 Text(fmt.label, style = MaterialTheme.typography.labelSmall, color = if (active) LocalLockedInPalette.current.primaryBright else palette.textPrimary)
@@ -7729,7 +7729,7 @@ internal fun ProNotebookStudio(
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
                                     .background(if (active) EmeraldDim else SlateElevated)
                                     .border(1.dp, if (active) EmeraldFocus else SlateBorder, RoundedCornerShape(Dimens.radiusXs))
-                                    .clickable { nbGrid = gm }
+                                    .hapticClickable { nbGrid = gm }
                                     .padding(horizontal = Dimens.space2, vertical = Motion.SPACE_4)
                             ) {
                                 Text(gm.label, style = MaterialTheme.typography.labelSmall, color = if (active) EmeraldFocus else palette.textPrimary)
@@ -7844,7 +7844,7 @@ internal fun ProNotebookStudio(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
                                     .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
-                                    .clickable { prefBarrelPrimary = opt }
+                                    .hapticClickable { prefBarrelPrimary = opt }
                                     .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                             ) {
                                 Text(opt, style = MaterialTheme.typography.labelSmall, color = if (active) LocalLockedInPalette.current.primaryBright else palette.textPrimary)
@@ -7860,7 +7860,7 @@ internal fun ProNotebookStudio(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
                                     .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
-                                    .clickable { prefBarrelHold = opt }
+                                    .hapticClickable { prefBarrelHold = opt }
                                     .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                             ) {
                                 Text(opt, style = MaterialTheme.typography.labelSmall, color = if (active) LocalLockedInPalette.current.primaryBright else palette.textPrimary)
@@ -7876,7 +7876,7 @@ internal fun ProNotebookStudio(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
                                     .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
-                                    .clickable { prefBarrelSecondary = opt }
+                                    .hapticClickable { prefBarrelSecondary = opt }
                                     .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                             ) {
                                 Text(opt, style = MaterialTheme.typography.labelSmall, color = if (active) LocalLockedInPalette.current.primaryBright else palette.textPrimary)
@@ -7892,7 +7892,7 @@ internal fun ProNotebookStudio(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
                                     .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
-                                    .clickable { prefBarrelDoubleTap = opt }
+                                    .hapticClickable { prefBarrelDoubleTap = opt }
                                     .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                             ) {
                                 Text(opt, style = MaterialTheme.typography.labelSmall, color = if (active) LocalLockedInPalette.current.primaryBright else palette.textPrimary)
@@ -7908,7 +7908,7 @@ internal fun ProNotebookStudio(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
                                     .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
-                                    .clickable { prefBarrelExtra = opt }
+                                    .hapticClickable { prefBarrelExtra = opt }
                                     .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                             ) {
                                 Text(opt, style = MaterialTheme.typography.labelSmall, color = if (active) LocalLockedInPalette.current.primaryBright else palette.textPrimary)
@@ -7934,7 +7934,7 @@ internal fun ProNotebookStudio(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
                                     .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
-                                    .clickable {
+                                    .hapticClickable {
                                         prefGrid = tmplGrid
                                         prefPaperBg = tmplColor
                                     }
@@ -7953,7 +7953,7 @@ internal fun ProNotebookStudio(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
                                     .background(if (active) EmeraldDim else SlateElevated)
-                                    .clickable { prefGrid = gm }
+                                    .hapticClickable { prefGrid = gm }
                                     .padding(horizontal = Dimens.space2, vertical = Motion.SPACE_4)
                             ) {
                                 Text(gm.label, style = MaterialTheme.typography.labelSmall, color = if (active) EmeraldFocus else palette.textPrimary)
@@ -7975,7 +7975,7 @@ internal fun ProNotebookStudio(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(Dimens.radiusXs))
                                     .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
-                                    .clickable { prefPaperBg = argb }
+                                    .hapticClickable { prefPaperBg = argb }
                                     .padding(horizontal = Dimens.space2, vertical = Motion.SPACE_4)
                             ) {
                                 Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (active) LocalLockedInPalette.current.primaryBright else palette.textPrimary)
@@ -8140,7 +8140,7 @@ internal fun ProNotebookStudio(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(Dimens.radiusXs))
                                 .background(SlateElevated)
-                                .clickable { formulaInput = preset }
+                                .hapticClickable { formulaInput = preset }
                                 .padding(horizontal = Dimens.space2, vertical = Motion.SPACE_4)
                         )
                     }
@@ -8255,7 +8255,7 @@ internal fun ProNotebookStudio(
                                 .clip(RoundedCornerShape(50))
                                 .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
                                 .border(1.dp, if (active) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(50))
-                                .clickable { onSelectFolder(folder) }
+                                .hapticClickable { onSelectFolder(folder) }
                                 .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
                         ) {
                             Text(
@@ -8271,7 +8271,7 @@ internal fun ProNotebookStudio(
                             .clip(RoundedCornerShape(50))
                             .background(EmeraldDim.copy(alpha = 0.45f))
                             .border(1.dp, EmeraldFocus.copy(alpha = 0.6f), RoundedCornerShape(50))
-                            .clickable {
+                            .hapticClickable {
                                 showPageGridDialog = false
                                 showNewFolderDialog = true
                             }
@@ -8297,7 +8297,7 @@ internal fun ProNotebookStudio(
                                     color = if (isCurrent) palette.primaryBright else palette.border,
                                     shape = RoundedCornerShape(Dimens.radiusMd)
                                 )
-                                .clickable {
+                                .hapticClickable {
                                     onJumpToPage(idx)
                                     showPageGridDialog = false
                                 }
@@ -8405,7 +8405,7 @@ internal fun ProNotebookStudio(
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(Dimens.radiusXs))
-                                        .clickable { onDuplicatePage(idx) }
+                                        .hapticClickable { onDuplicatePage(idx) }
                                         .padding(horizontal = Motion.SPACE_4, vertical = 3.dp)
                                 )
                                 Text(
@@ -8415,7 +8415,7 @@ internal fun ProNotebookStudio(
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(Dimens.radiusXs))
-                                        .clickable { onInsertPageAfter(idx) }
+                                        .hapticClickable { onInsertPageAfter(idx) }
                                         .padding(horizontal = Motion.SPACE_4, vertical = 3.dp)
                                 )
                                 Text(

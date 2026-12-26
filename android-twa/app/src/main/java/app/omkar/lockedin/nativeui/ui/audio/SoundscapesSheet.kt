@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.audio
+
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import androidx.compose.ui.res.stringResource
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
@@ -196,7 +198,7 @@ fun SoundscapesSheet(
                         .clip(RoundedCornerShape(50))
                         .background(if (allSelected) LocalLockedInPalette.current.primary else SlateElevated)
                         .border(1.dp, if (allSelected) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(50))
-                        .clickable { selectedCategory = null }
+                        .hapticClickable { selectedCategory = null }
                         .padding(horizontal = Dimens.space3, vertical = 6.dp)
                 ) {
                     Text(
@@ -214,7 +216,7 @@ fun SoundscapesSheet(
                             .clip(RoundedCornerShape(50))
                             .background(if (active) LocalLockedInPalette.current.primary else SlateElevated)
                             .border(1.dp, if (active) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(50))
-                            .clickable { selectedCategory = cat }
+                            .hapticClickable { selectedCategory = cat }
                             .padding(horizontal = Dimens.space3, vertical = 6.dp)
                     ) {
                         Text(
@@ -349,7 +351,7 @@ fun SoundscapesSheet(
                                     .clip(RoundedCornerShape(50))
                                     .background(if (active) EmeraldDim.copy(alpha = 0.6f) else LocalLockedInPalette.current.surface1)
                                     .border(1.dp, if (active) EmeraldFocus else SlateBorder, RoundedCornerShape(50))
-                                    .clickable { onSelectSecondaryTrack(candidate) }
+                                    .hapticClickable { onSelectSecondaryTrack(candidate) }
                                     .padding(horizontal = 10.dp, vertical = 5.dp)
                             ) {
                                 Text(
@@ -465,7 +467,7 @@ fun SoundscapesSheet(
                         if (state.autoStopWithTimer) EmeraldFocus.copy(alpha = 0.45f) else SlateBorder,
                         RoundedCornerShape(Dimens.radiusLg)
                     )
-                    .clickable { onToggleAutoStopWithTimer(!state.autoStopWithTimer) }
+                    .hapticClickable { onToggleAutoStopWithTimer(!state.autoStopWithTimer) }
                     .padding(horizontal = Dimens.space4, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween

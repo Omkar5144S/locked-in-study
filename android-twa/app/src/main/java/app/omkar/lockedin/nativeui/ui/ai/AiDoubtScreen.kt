@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.ai
+
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import androidx.compose.ui.res.stringResource
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ui.theme.LockedInEmptyState
@@ -450,7 +452,7 @@ fun AiDoubtScreen(
                                 .clip(RoundedCornerShape(Dimens.radiusMd))
                                 .background(LocalLockedInPalette.current.surface1)
                                 .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.35f), RoundedCornerShape(Dimens.radiusMd))
-                                .clickable { onOpenSampleDoubt(sample) }
+                                .hapticClickable { onOpenSampleDoubt(sample) }
                                 .padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -514,7 +516,7 @@ fun AiDoubtScreen(
                                     if (selected) LocalLockedInPalette.current.primaryBright else SlateBorder,
                                     RoundedCornerShape(50)
                                 )
-                                .clickable { onSelectSubject(subject) }
+                                .hapticClickable { onSelectSubject(subject) }
                                 .padding(horizontal = Dimens.space3, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -564,7 +566,7 @@ fun AiDoubtScreen(
                                     if (selected) modeAccent else SlateBorder,
                                     RoundedCornerShape(Dimens.radiusSm)
                                 )
-                                .clickable { onSelectMode(mode) }
+                                .hapticClickable { onSelectMode(mode) }
                                 .padding(horizontal = Dimens.space3, vertical = 8.dp)
                         ) {
                             Text(
@@ -1041,7 +1043,7 @@ fun AiDoubtScreen(
                             if (isSelected) LocalLockedInPalette.current.primaryBright.copy(alpha = 0.55f) else SlateBorder,
                             RoundedCornerShape(Dimens.radiusSm)
                         )
-                        .clickable { onOpenHistoryEntry(entry) }
+                        .hapticClickable { onOpenHistoryEntry(entry) }
                         .padding(Dimens.space3),
                     verticalArrangement = Arrangement.spacedBy(Dimens.space1)
                 ) {

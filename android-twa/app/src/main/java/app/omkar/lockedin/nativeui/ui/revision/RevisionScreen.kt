@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.revision
+
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import androidx.compose.ui.res.stringResource
 import app.omkar.lockedin.R
@@ -322,7 +324,7 @@ fun RevisionScreen(
                             },
                             shape = RoundedCornerShape(Dimens.radiusLg)
                         )
-                        .clickable { isFlipped = !isFlipped }
+                        .hapticClickable { isFlipped = !isFlipped }
                         .pointerInput(activeCard.id, isFlipped) {
                             detectHorizontalDragGestures(
                                 onHorizontalDrag = { _, dragAmount ->
@@ -477,7 +479,7 @@ fun RevisionScreen(
                                     .clip(RoundedCornerShape(Dimens.radiusSm))
                                     .background(accent.copy(alpha = 0.16f))
                                     .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusSm))
-                                    .clickable { onGrade(grade) }
+                                    .hapticClickable { onGrade(grade) }
                                     .padding(vertical = 10.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
