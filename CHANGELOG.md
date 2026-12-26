@@ -1,3 +1,10 @@
+## [3.4.1.10] — 2026-12-26 (versionCode 346) — R8 Closeout
+
+- **G0 P0 R8 Keep Rules (`android-twa/app/proguard-rules.pro`)**: Added missing Compose (`runtime`, `ui`, `animation`), `ViewModel`/`AndroidViewModel`/`ViewModelProvider`/`ViewModelStore`, `ui.notebook.**`, `NativeMainActivity`/`NativeMainActivity$*`, synthetic lambda (`**$*`), and `Synthetic` attribute keeps to fix Release `ClassCastException` in `ProNotebookStudio` without `-dontoptimize`/`-dontobfuscate` (`17 → 32` rules).
+- **G1 Roborazzi Flaky Golden Fix (`TodayHubLogic.kt`, `TodayHubScreen.kt`, `CoreScreensScreenshotTest.kt`)**: Added `TodayHubSnapshot.empty()`, `resolveInitialTodayHubState`, and optional `snapshotOverride: TodayHubSnapshot? = null` on `TodayHubScreen` to skip IO/shimmer during screenshot capture of `01_today_hub_empty_phone_360x800`.
+- **G2 `AiRestClient` ModelTier Routing (`AiRestClient.kt`, `AiDoubtViewModel.kt`)**: Added `inferTierForModel`/`recordTierResult` and optional `tier: ModelTier` propagation across `callGemini`, `callGeminiParts`, `callOpenAiCompatible`, `streamFlow`, `streamGeminiSseRaw`, `streamOpenAiSseRaw`, `streamExplanation`, `streamGeminiSse`, `generateJarvisCheckIn`, `generateWeeklyPlan`, `generateStructuredJson`, and `generateStructuredJsonWithImage`; stopped hardcoding `ModelTier.EFFICIENT` in `AiDiagnostics`.
+- **G3 Tests & Bump (`StabilityTailLoopTest.kt`, `TodayHubContentTest.kt`, `ModelTierRoutingTest.kt`, `app/build.gradle`)**: Expanded regression tests for all R8 keep rules, `TodayHubSnapshot.empty()` + override state, and `AiRestClient` tier propagation; bumped `versionCode` 345 → 346 (`versionName "3.4.1.10"`).
+
 ## [3.4.1.9] — 2026-12-26 (versionCode 345) — Stability + Tail + Loop polish
 
 - **G0 P0 R8 Keep Rules (`android-twa/app/proguard-rules.pro`)**: Added 10 targeted Compose keep rules (`ui.window`, `material3`, `foundation`, constructors, metadata attributes, and `allowoptimization` implementer keeps) to fix Release `IncompatibleClassChangeError` on `ProNotebookStudio` popups/menus without `-dontoptimize`/`-dontobfuscate`.
