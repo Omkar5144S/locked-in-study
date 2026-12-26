@@ -8,6 +8,7 @@ import app.omkar.lockedin.nativeui.ui.habits.SuggestedFocusAction
 import app.omkar.lockedin.nativeui.ui.habits.TodayHubLogic
 import app.omkar.lockedin.nativeui.ui.habits.TodayHubSnapshot
 import app.omkar.lockedin.nativeui.ui.habits.resolveInitialTodayHubState
+import app.omkar.lockedin.nativeui.ui.habits.shouldObserveTodayHubLifecycle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -116,5 +117,23 @@ class TodayHubContentTest {
         val (defaultSnap, defaultLoaded) = resolveInitialTodayHubState(null)
         assertEquals(empty, defaultSnap)
         assertFalse(defaultLoaded)
+    }
+
+    @Test
+    fun snapshotOverrideSkipsLifecycleDisposableEffect() {
+        assertTrue(shouldObserveTodayHubLifecycle(null))
+        assertFalse(shouldObserveTodayHubLifecycle(TodayHubSnapshot.empty()))
+
+        val candidates = listOf(
+            java.io.File("src/main/java/app/omkar/lockedin/nativeui/ui/habits/TodayHubScreen.kt"),
+            java.io.File("app/src/main/java/app/omkar/lockedin/nativeui/ui/habits/TodayHubScreen.kt"),
+            java.io.File("android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/habits/TodayHubScreen.kt")
+        )
+        val screen = candidates.firstOrNull { it.exists() }?.readText()
+            ?: error("Could not locate TodayHubScreen.kt from ${java.io.File(".").absolutePath}")
+        assertTrue(
+            "TodayHubScreen must guard DisposableEffect(lifecycleOwner) with shouldObserveTodayHubLifecycle(snapshotOverride)",
+            screen.contains("if (shouldObserveTodayHubLifecycle(snapshotOverride)) {\n        DisposableEffect(lifecycleOwner)")
+        )
     }
 }

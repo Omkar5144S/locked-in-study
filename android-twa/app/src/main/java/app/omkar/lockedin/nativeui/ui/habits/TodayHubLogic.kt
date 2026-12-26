@@ -63,6 +63,10 @@ internal fun resolveInitialTodayHubState(
 ): Pair<TodayHubSnapshot, Boolean> =
     if (snapshotOverride != null) snapshotOverride to true else TodayHubSnapshot.empty() to false
 
+internal fun shouldObserveTodayHubLifecycle(
+    snapshotOverride: TodayHubSnapshot?
+): Boolean = snapshotOverride == null
+
 /**
  * Pure JVM-testable data resolver and deterministic suggestion heuristic for Today Hub (v3.4.1.6 G2).
  */
