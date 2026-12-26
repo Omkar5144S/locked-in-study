@@ -1086,6 +1086,7 @@ fun FocusHomeScreen(
                     )
                 }
             } else {
+                val sprintHostView = androidx.compose.ui.platform.LocalView.current
                 app.omkar.lockedin.nativeui.ui.ai.FormulaSprintCardView(
                     session = sprintSession,
                     onReveal = {
@@ -1109,6 +1110,38 @@ fun FocusHomeScreen(
                     },
                     onRestart = {
                         sprintSession = app.omkar.lockedin.nativeui.data.FormulaSprintSession(cards = sprintCards)
+                    },
+                    onExportPdf = {
+                        val subjectLabel = sprintCards.firstOrNull()?.subject?.ifBlank { "All Subjects" } ?: "All Subjects"
+                        reportScope.launch {
+                            val outFile = java.io.File(
+                                app.omkar.lockedin.nativeui.ink.PdfExporter.resolveExportDir(context),
+                                app.omkar.lockedin.nativeui.ink.PdfExporter.buildFormulaSheetFilename(subjectLabel)
+                            )
+                            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                val decks = app.omkar.lockedin.nativeui.ui.rooms.NotesStorage.loadAllExistingDecks(
+                                    context,
+                                    hydrateAllPages = true
+                                )
+                                val formulas = app.omkar.lockedin.nativeui.data.FormulaSprintLogic.collectFormulaBlocks(decks)
+                                app.omkar.lockedin.nativeui.ink.PdfExporter.exportFormulaSheetToPdf(
+                                    context = context,
+                                    formulas = formulas,
+                                    outputFile = outFile,
+                                    subject = subjectLabel
+                                )
+                            }
+                            if (ok) {
+                                app.omkar.lockedin.nativeui.ink.PdfExporter.sharePdfWithFeedback(
+                                    context = context,
+                                    pdfFile = outFile,
+                                    title = "Formula Sheet — $subjectLabel",
+                                    view = sprintHostView
+                                )
+                            } else {
+                                app.omkar.lockedin.nativeui.ink.PdfExporter.handleExportFailure(context, sprintHostView)
+                            }
+                        }
                     },
                     modifier = Modifier.padding(horizontal = 2.dp)
                 )

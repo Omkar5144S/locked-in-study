@@ -2,7 +2,9 @@
 <paths>
     <files-path path="twa_splash/" name="twa_splash" />
     <files-path path="crash/" name="crash_logs" />
+    <files-path path="LockedIn/" name="lockedin_docs" />
     <external-cache-path path="." name="apk_updates" />
     <external-files-path path="Download/" name="downloads" />
+    <external-files-path path="Documents/" name="documents" />
     <cache-path path="." name="cache_updates" />
 </paths>

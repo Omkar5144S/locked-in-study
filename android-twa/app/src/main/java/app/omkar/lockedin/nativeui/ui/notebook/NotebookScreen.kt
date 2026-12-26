@@ -1016,6 +1016,43 @@ internal fun ProNotebookStudio(
         }
     }
     val exportAndSharePdf: () -> Unit = { showExportDialog = true }
+    val hostView = LocalView.current
+    val exportCurrentNotePdf: () -> Unit = {
+        if (!isExportingPdf) {
+            isExportingPdf = true
+            val pageSnapshot = (uiState.activeDeck?.activePage ?: NotePage()).copy(
+                strokes = wbState.personalStrokes,
+                template = localPageTemplate.name
+            )
+            val noteTitle = uiState.activeDeck?.title?.ifBlank { "${uiState.selectedFolder} Note" }
+                ?: "${uiState.selectedFolder} Note"
+            ioScope.launch {
+                val outFile = File(
+                    app.omkar.lockedin.nativeui.ink.PdfExporter.resolveExportDir(context),
+                    app.omkar.lockedin.nativeui.ink.PdfExporter.buildNoteFilename(noteTitle)
+                )
+                val ok = withContext(Dispatchers.IO) {
+                    app.omkar.lockedin.nativeui.ink.PdfExporter.exportNoteToPdf(
+                        context = context,
+                        notePage = pageSnapshot,
+                        outputFile = outFile,
+                        title = noteTitle
+                    )
+                }
+                isExportingPdf = false
+                if (ok) {
+                    app.omkar.lockedin.nativeui.ink.PdfExporter.sharePdfWithFeedback(
+                        context = context,
+                        pdfFile = outFile,
+                        title = noteTitle,
+                        view = hostView
+                    )
+                } else {
+                    app.omkar.lockedin.nativeui.ink.PdfExporter.handleExportFailure(context, hostView)
+                }
+            }
+        }
+    }
 
     // R2 Step 3: export options (scope, title page, ruled background, page numbers).
     if (showStructureNoteDialog) {
@@ -6119,6 +6156,11 @@ internal fun ProNotebookStudio(
                                             }
                                         )
                                         androidx.compose.material3.DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.nb_export_note_pdf), color = EmeraldFocus) },
+                                            enabled = !isExportingPdf,
+                                            onClick = { landscapeToolsMenuExpanded = false; exportCurrentNotePdf() }
+                                        )
+                                        androidx.compose.material3.DropdownMenuItem(
                                             text = { Text(stringResource(R.string.nb_share_pdf), color = EmeraldFocus) },
                                             onClick = { landscapeToolsMenuExpanded = false; exportAndSharePdf() }
                                         )
@@ -6505,6 +6547,14 @@ internal fun ProNotebookStudio(
                                     } else {
                                         Toast.makeText(context, "Import a DPP PDF or photo first", Toast.LENGTH_SHORT).show()
                                     }
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.nb_export_note_pdf), color = EmeraldFocus) },
+                                enabled = !isExportingPdf,
+                                onClick = {
+                                    toolsMenuExpanded = false
+                                    exportCurrentNotePdf()
                                 }
                             )
                             androidx.compose.material3.DropdownMenuItem(

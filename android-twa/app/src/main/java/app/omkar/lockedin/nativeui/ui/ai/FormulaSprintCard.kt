@@ -14,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +35,7 @@ fun FormulaSprintCardView(
     onGotIt: () -> Unit,
     onMissed: () -> Unit,
     onRestart: () -> Unit,
+    onExportPdf: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
@@ -57,13 +59,27 @@ fun FormulaSprintCardView(
                 color = palette.textPrimary,
                 fontWeight = FontWeight.Bold
             )
-            if (session.cards.isNotEmpty() && !session.isComplete) {
-                Text(
-                    text = "${session.currentIndex + 1}/${session.cards.size}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = palette.primary,
-                    fontWeight = FontWeight.SemiBold
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (onExportPdf != null) {
+                    TextButton(onClick = onExportPdf) {
+                        Text(
+                            text = stringResource(R.string.formula_sprint_export_pdf),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.primary
+                        )
+                    }
+                }
+                if (session.cards.isNotEmpty() && !session.isComplete) {
+                    Text(
+                        text = "${session.currentIndex + 1}/${session.cards.size}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
 
