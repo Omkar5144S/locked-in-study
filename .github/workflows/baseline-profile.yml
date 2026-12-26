@@ -40,10 +40,12 @@ jobs:
           disk-size: 6144M
           script: |
             cd android-twa
-            ./gradlew :benchmark:connectedCheck --no-daemon --console=plain || echo "Emulator benchmark skipped/failed; keeping committed profile."
+            ./gradlew :benchmark:connectedBenchmarkAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.omkar.lockedin.benchmark.BaselineProfileGenerator --no-daemon --console=plain || echo "Emulator benchmark skipped/failed; keeping committed profile."
             mkdir -p app/src/main/baselineProfiles
-            if [ -f benchmark/build/outputs/managed_device_android_test_additional_output/*/baseline-prof.txt ]; then
-              cp benchmark/build/outputs/managed_device_android_test_additional_output/*/baseline-prof.txt app/src/main/baselineProfiles/startup-prof.txt
+            GEN_PROF=$(find benchmark/build/outputs -name "*baseline-prof*.txt" 2>/dev/null | head -n 1 || true)
+            if [ -n "$GEN_PROF" ] && [ -f "$GEN_PROF" ]; then
+              cp "$GEN_PROF" app/src/main/baselineProfiles/startup-prof.txt
+              cp "$GEN_PROF" app/src/main/baseline-prof.txt
             fi
 
       - name: Upload generated profile artifact
