@@ -9,8 +9,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import app.omkar.lockedin.nativeui.focus.FocusSessionBridge
@@ -107,9 +108,7 @@ fun rememberBatteryThrottledState(): State<Boolean> {
 
 /** Observes [FocusSessionBridge.snapshot] running state for focus-freeze ink idle tracking. */
 @Composable
-fun rememberFocusRunningState(): State<Boolean> =
-    produceState(initialValue = FocusSessionBridge.snapshot.value.isRunning) {
-        FocusSessionBridge.snapshot.collect { snap ->
-            value = snap.isRunning
-        }
-    }
+fun rememberFocusRunningState(): State<Boolean> {
+    val snapshot = FocusSessionBridge.snapshot.collectAsState()
+    return remember(snapshot) { derivedStateOf { snapshot.value.isRunning } }
+}

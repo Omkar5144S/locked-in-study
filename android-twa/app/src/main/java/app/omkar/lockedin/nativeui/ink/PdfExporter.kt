@@ -75,6 +75,9 @@ object PdfExporter {
     fun buildCheatSheetFilename(subject: String, nowMs: Long = System.currentTimeMillis()): String =
         "CheatSheet_${safeSlug(subject, "All")}_${formatTimestamp(nowMs)}.pdf"
 
+    fun isValidPdfHeader(bytes: ByteArray): Boolean =
+        bytes.size >= 5 && String(bytes, 0, 5, Charsets.US_ASCII) == "%PDF-"
+
     fun exportNoteToPdf(
         context: Context,
         notePage: NotePage,
