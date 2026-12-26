@@ -80,6 +80,37 @@ object AiRestClient {
         return fallback
     }
 
+    internal fun formatDiagnosticError(
+        httpCode: Int,
+        rawBody: String,
+        formattedMessage: String
+    ): String {
+        val trimmed = formattedMessage.trim()
+        if (trimmed.isNotEmpty() &&
+            AiDiagnostics.isInvalidKeyError(httpCode, rawBody) &&
+            !AiDiagnostics.isInvalidKeyError(httpCode, trimmed)
+        ) {
+            return "Invalid API key ($httpCode): $trimmed"
+        }
+        return trimmed.ifBlank { rawBody }
+    }
+
+    internal fun recordAttemptOutcome(
+        provider: AiProvider,
+        tier: ModelTier,
+        model: String,
+        response: AiRestResponse,
+        rawBody: String = ""
+    ): AiRestResponse {
+        if (response.ok) {
+            AiDiagnostics.recordTierOk(provider, tier, model, response.httpCode)
+        } else {
+            val diagError = formatDiagnosticError(response.httpCode, rawBody, response.errorMessage)
+            AiDiagnostics.recordTierError(provider, tier, model, response.httpCode, diagError)
+        }
+        return response
+    }
+
     internal fun recordTierResult(
         provider: AiProvider,
         tier: ModelTier,
@@ -290,10 +321,8 @@ object AiRestClient {
                     callOpenAiCompatible(config.provider, cleanKey, modelToUse, config.baseUrl, systemPrompt, userPrompt, tier = tier)
             }
             if (resp.ok) {
-                AiDiagnostics.recordTierOk(config.provider, tier, modelToUse, resp.httpCode)
                 return@withContext resp
             }
-            AiDiagnostics.recordTierError(config.provider, tier, modelToUse, resp.httpCode, resp.errorMessage)
             lastResponse = resp
             if (resp.httpCode != 404) {
                 return@withContext resp
@@ -478,11 +507,11 @@ object AiRestClient {
         )
 
         val (code, body) = executeHttp("POST", url, buildGeminiHeaders(apiKey), payload)
-        recordTierResult(AiProvider.GEMINI, tier, model, code, body)
         if (code !in 200..299) {
-            return AiRestResponse(ok = false, httpCode = code, errorMessage = AiErrorFormatter.formatHttpError(code, body))
+            val resp = AiRestResponse(ok = false, httpCode = code, errorMessage = AiErrorFormatter.formatHttpError(code, body))
+            return recordAttemptOutcome(AiProvider.GEMINI, tier, model, resp, body)
         }
-        return try {
+        val response = try {
             val json = JSONObject(body)
             val candidates = json.optJSONArray("candidates")
             val first = candidates?.optJSONObject(0)
@@ -509,6 +538,7 @@ object AiRestClient {
         } catch (e: Exception) {
             AiRestResponse(ok = false, httpCode = code, errorMessage = "Parse error: ${e.message}")
         }
+        return recordAttemptOutcome(AiProvider.GEMINI, tier, model, response, body)
     }
 
     private fun callOpenAiCompatible(
@@ -538,11 +568,11 @@ object AiRestClient {
 
         val headers = buildOpenAiHeaders(provider, apiKey)
         val (code, body) = executeHttp("POST", url, headers, payload)
-        recordTierResult(provider, tier, model, code, body)
         if (code !in 200..299) {
-            return AiRestResponse(ok = false, httpCode = code, errorMessage = formatHttpError(code, body))
+            val resp = AiRestResponse(ok = false, httpCode = code, errorMessage = formatHttpError(code, body))
+            return recordAttemptOutcome(provider, tier, model, resp, body)
         }
-        return try {
+        val response = try {
             val json = JSONObject(body)
             val choices = json.optJSONArray("choices")
             val msg = choices?.optJSONObject(0)?.optJSONObject("message")
@@ -555,6 +585,7 @@ object AiRestClient {
         } catch (e: Exception) {
             AiRestResponse(ok = false, httpCode = code, errorMessage = "Parse error: ${e.message}")
         }
+        return recordAttemptOutcome(provider, tier, model, response, body)
     }
 
     private fun chatCompletionsUrl(provider: AiProvider, customBaseUrl: String = ""): String = when (provider) {
@@ -753,8 +784,9 @@ object AiRestClient {
             val code = conn.responseCode
             if (code !in 200..299) {
                 val errBody = readStream(conn.errorStream)
-                recordTierResult(AiProvider.GEMINI, tier, model, code, errBody)
-                error(AiErrorFormatter.formatHttpError(code, errBody))
+                val errMsg = AiErrorFormatter.formatHttpError(code, errBody)
+                recordTierResult(AiProvider.GEMINI, tier, model, code, formatDiagnosticError(code, errBody, errMsg))
+                error(errMsg)
             }
             recordTierResult(AiProvider.GEMINI, tier, model, code)
             var any = false
@@ -824,8 +856,9 @@ object AiRestClient {
             val code = conn.responseCode
             if (code !in 200..299) {
                 val errBody = readStream(conn.errorStream)
-                recordTierResult(provider, tier, model, code, errBody)
-                error(AiErrorFormatter.formatHttpError(code, errBody))
+                val errMsg = AiErrorFormatter.formatHttpError(code, errBody)
+                recordTierResult(provider, tier, model, code, formatDiagnosticError(code, errBody, errMsg))
+                error(errMsg)
             }
             recordTierResult(provider, tier, model, code)
             var any = false
@@ -969,8 +1002,9 @@ object AiRestClient {
             val code = conn.responseCode
             if (code !in 200..299) {
                 val errBody = readStream(conn.errorStream)
-                recordTierResult(AiProvider.GEMINI, tier, model, code, errBody)
-                return AiRestResponse(ok = false, httpCode = code, errorMessage = formatHttpError(code, errBody))
+                val errMsg = formatHttpError(code, errBody)
+                recordTierResult(AiProvider.GEMINI, tier, model, code, formatDiagnosticError(code, errBody, errMsg))
+                return AiRestResponse(ok = false, httpCode = code, errorMessage = errMsg)
             }
             recordTierResult(AiProvider.GEMINI, tier, model, code)
             val reader = BufferedReader(InputStreamReader(conn.inputStream, StandardCharsets.UTF_8))

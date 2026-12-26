@@ -88,4 +88,44 @@ class ModelTierRoutingTest {
         assertEquals(AiProvider.OPENAI, AiDiagnostics.lastTierError?.provider)
         assertEquals(429, AiDiagnostics.lastTierError?.httpCode)
     }
+
+    @Test
+    fun attemptOutcomeFormatsShortErrorAndPreservesInvalidKeyDetection() {
+        val raw429 = """{"error":{"message":"Quota exceeded"}}"""
+        val resp429 = AiRestResponse(ok = false, httpCode = 429, errorMessage = AiErrorFormatter.formatHttpError(429, raw429))
+        AiRestClient.recordAttemptOutcome(AiProvider.GEMINI, ModelTier.CAPABLE, "gemini-helium", resp429, raw429)
+        assertEquals(ModelTier.CAPABLE, AiDiagnostics.lastTierError?.tier)
+        assertEquals("Slow down — try again in 15s", AiDiagnostics.lastTierError?.shortError)
+        assertEquals(1, AiDiagnostics.statusesFor(AiProvider.GEMINI).size)
+
+        val longInvalidKeyBody = """{"error":{"code":400,"message":"${"x".repeat(140)}","details":[{"reason":"API_KEY_INVALID"}]}}"""
+        val formatted400 = AiErrorFormatter.formatHttpError(400, longInvalidKeyBody)
+        val resp400 = AiRestResponse(ok = false, httpCode = 400, errorMessage = formatted400)
+        AiRestClient.recordAttemptOutcome(AiProvider.GEMINI, ModelTier.EFFICIENT, "gemini-3.5-flash-lite", resp400, longInvalidKeyBody)
+        assertTrue(AiDiagnostics.invalidKeyBannerVisible.value)
+        assertTrue(AiDiagnostics.lastTierError?.shortError?.startsWith("Invalid API key (400):") == true)
+
+        val emptyResp = AiRestResponse(ok = false, httpCode = 200, errorMessage = "Empty response from Gemini.")
+        AiRestClient.recordAttemptOutcome(AiProvider.GEMINI, ModelTier.FAST, "gemini-3.5-flash-lite", emptyResp)
+        assertEquals(200, AiDiagnostics.lastTierError?.httpCode)
+        assertEquals("Empty response from Gemini.", AiDiagnostics.lastTierError?.shortError)
+        assertEquals(ModelTier.FAST, AiDiagnostics.lastTierError?.tier)
+        assertEquals(false, AiDiagnostics.statusesFor(AiProvider.GEMINI).first { it.tier == ModelTier.FAST }.ok)
+    }
+
+    @Test
+    fun solveDoubtDoesNotDoubleRecordAiDiagnostics() {
+        val candidates = listOf(
+            java.io.File("src/main/java/app/omkar/lockedin/nativeui/ai/AiRestClient.kt"),
+            java.io.File("app/src/main/java/app/omkar/lockedin/nativeui/ai/AiRestClient.kt"),
+            java.io.File("android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ai/AiRestClient.kt")
+        )
+        val text = candidates.firstOrNull { it.exists() }?.readText()
+            ?: error("Could not locate AiRestClient.kt from ${java.io.File(".").absolutePath}")
+        val start = text.indexOf("suspend fun solveDoubt(")
+        val end = text.indexOf("suspend fun generateJarvisCheckIn(")
+        assertTrue("Expected solveDoubt bounds", start in 0 until end)
+        val body = text.substring(start, end)
+        assertTrue("solveDoubt must not call AiDiagnostics.recordTier*", !body.contains("AiDiagnostics.recordTier"))
+    }
 }
