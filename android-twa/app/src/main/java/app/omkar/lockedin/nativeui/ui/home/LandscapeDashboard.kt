@@ -33,7 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.platform.LocalConfiguration
+import app.omkar.lockedin.nativeui.adaptive.LocalWindowSize
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -77,8 +77,9 @@ fun LandscapeDashboard(
     val haptics = rememberLockedInHaptics()
     val hasLecture = !lastVideoId.isNullOrBlank() && !lastVideoTitle.isNullOrBlank()
     val recoveryAvailable = uiState.remainingMonthlyRecoveries > 0
-    val screenWidthDp = LocalConfiguration.current.screenWidthDp
-    val screenHeightDp = LocalConfiguration.current.screenHeightDp
+    val windowSize = LocalWindowSize.current
+    val screenWidthDp = windowSize.widthDp
+    val screenHeightDp = windowSize.heightDp
     val isShortLandscape = screenHeightDp < 420
     val metrics = adaptiveLayoutMetrics(screenWidthDp)
     val gutter = if (isShortLandscape) (metrics.gutterDp * 0.7f).coerceAtLeast(6f).dp else metrics.gutterDp.dp

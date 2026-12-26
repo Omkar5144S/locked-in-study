@@ -95,7 +95,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
+import app.omkar.lockedin.nativeui.adaptive.LocalWindowSize
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -229,7 +229,8 @@ fun YouTubeStudyScreen(
         }
     }
 
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val windowSize = LocalWindowSize.current
+    val isLandscape = windowSize.widthDp > windowSize.heightDp
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -701,7 +702,8 @@ fun StudyPlayer(
 ) {
     val context = LocalContext.current
     val palette = LocalLockedInPalette.current
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val windowSize = LocalWindowSize.current
+    val isLandscape = windowSize.widthDp > windowSize.heightDp
 
     var offline by remember(video.id) { mutableStateOf(!isOnline(context)) }
     var ended by remember(video.id) { mutableStateOf(false) }
@@ -814,7 +816,7 @@ fun StudyPlayer(
     }
 
     val drawerWidthDp = TheaterLayoutLogic.drawerWidthDp(
-        LocalConfiguration.current.screenWidthDp.toFloat()
+        windowSize.widthDp.toFloat()
     )
     val effectiveMode = TheaterLayoutLogic.effectiveMode(theaterMode, isLandscape)
 

@@ -170,7 +170,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.platform.LocalConfiguration
+import app.omkar.lockedin.nativeui.adaptive.LocalWindowSize
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -385,7 +385,7 @@ internal fun ActiveRoomContent(
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { onSetNoise(false) }
 
     val palette = LocalLockedInPalette.current
-    val isLandscape = windowWidthTier(LocalConfiguration.current.screenWidthDp) == WindowWidthTier.STUDY_DECK_720
+    val isLandscape = windowWidthTier(LocalWindowSize.current.widthDp) == WindowWidthTier.STUDY_DECK_720
     var zoomWindowEnabled by remember { mutableStateOf(false) }
     var activeRoomTab by remember(room.id) { androidx.compose.runtime.mutableIntStateOf(0) } // 0 = Desk & Timer, 1 = Board & Notes, 2 = Peers & Chat
     var zoomAutoAdvance by remember { mutableStateOf(false) }

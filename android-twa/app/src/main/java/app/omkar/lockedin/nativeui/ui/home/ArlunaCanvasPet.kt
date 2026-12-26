@@ -77,7 +77,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.zIndex
-import androidx.compose.ui.platform.LocalConfiguration
+import app.omkar.lockedin.nativeui.adaptive.LocalWindowSize
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -442,10 +442,10 @@ fun ArlunaCanvasPet(
     val mascotView = LocalView.current
     val localReducedMotion = LocalReducedMotion.current
     val density = LocalDensity.current
-    val configuration = LocalConfiguration.current
+    val windowSize = LocalWindowSize.current
     val preferredPetSizeDp = slotSizeDp ?: CompanionAnimationPolicy.petSizeDp(
-        screenWidthDp = configuration.screenWidthDp,
-        isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        screenWidthDp = windowSize.widthDp,
+        isLandscape = windowSize.widthDp > windowSize.heightDp
     )
     val preferredPetSizePx = with(density) { preferredPetSizeDp.toPx() }
     val shouldAnimate = rememberCompanionAnimationActive(
