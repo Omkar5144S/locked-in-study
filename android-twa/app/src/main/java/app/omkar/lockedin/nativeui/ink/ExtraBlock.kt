@@ -1,5 +1,6 @@
 package app.omkar.lockedin.nativeui.ink
 
+import app.omkar.lockedin.nativeui.ui.rooms.SharedStroke
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -14,6 +15,8 @@ sealed class ExtraBlock {
     abstract val y: Float
     abstract val width: Float
     abstract val height: Float
+    /** v3.5.0 G1: Bidirectional OIIX binding to strokes that produced or anchor this block. */
+    abstract val strokeIds: List<UUID>
 
     /** v3.4.1.3 G5: Character range inside [TextBlock.content] that is cloze-masked. */
     data class MaskRange(
@@ -31,7 +34,8 @@ sealed class ExtraBlock {
         val fontSizeSp: Float = 16f,
         val colorHex: Long = 0xFFE5E7EBL,
         val masks: List<MaskRange> = emptyList(),
-        val isOnRevisionSheet: Boolean = false
+        val isOnRevisionSheet: Boolean = false,
+        override val strokeIds: List<UUID> = emptyList()
     ) : ExtraBlock()
 
     data class ImageBlock(
@@ -42,7 +46,8 @@ sealed class ExtraBlock {
         override val height: Float = 0.32f,
         val uri: String,
         val aspectRatio: Float = 1.5f,
-        val isOnRevisionSheet: Boolean = false
+        val isOnRevisionSheet: Boolean = false,
+        override val strokeIds: List<UUID> = emptyList()
     ) : ExtraBlock()
 
     data class FormulaBlock(
@@ -56,7 +61,8 @@ sealed class ExtraBlock {
         val createdAtMs: Long = System.currentTimeMillis(),
         val subject: String? = null,
         val chapter: String? = null,
-        val isOnRevisionSheet: Boolean = false
+        val isOnRevisionSheet: Boolean = false,
+        override val strokeIds: List<UUID> = emptyList()
     ) : ExtraBlock()
 
     /** v3.4.1.3 G3: Cross-link chip pointing to a lecture checkpoint. */
@@ -68,7 +74,8 @@ sealed class ExtraBlock {
         override val height: Float = 0.09f,
         val checkpointId: String,
         val label: String,
-        val timestampSec: Int = 0
+        val timestampSec: Int = 0,
+        override val strokeIds: List<UUID> = emptyList()
     ) : ExtraBlock()
 
     /** v3.4.1.3 G3: Cross-link chip pointing to a PYQ question. */
@@ -80,7 +87,8 @@ sealed class ExtraBlock {
         override val height: Float = 0.09f,
         val pyqId: String,
         val label: String,
-        val questionExcerpt: String = ""
+        val questionExcerpt: String = "",
+        override val strokeIds: List<UUID> = emptyList()
     ) : ExtraBlock()
 
     /** v3.4.1.3 G3: Cross-link chip pointing to an error-tag review item. */
@@ -92,7 +100,8 @@ sealed class ExtraBlock {
         override val height: Float = 0.09f,
         val errorTagId: String,
         val label: String,
-        val reason: String = ""
+        val reason: String = "",
+        override val strokeIds: List<UUID> = emptyList()
     ) : ExtraBlock()
 
     /** v3.4.1.3 G3: Cross-link chip pointing to a post-session micro-retro. */
@@ -104,7 +113,8 @@ sealed class ExtraBlock {
         override val height: Float = 0.09f,
         val retroId: String,
         val label: String,
-        val rating: String = ""
+        val rating: String = "",
+        override val strokeIds: List<UUID> = emptyList()
     ) : ExtraBlock()
 
     companion object {
@@ -180,6 +190,11 @@ sealed class ExtraBlock {
             put("y", block.y.toDouble())
             put("width", block.width.toDouble())
             put("height", block.height.toDouble())
+            if (block.strokeIds.isNotEmpty()) {
+                val idsArr = JSONArray()
+                for (sid in block.strokeIds) idsArr.put(sid.toString())
+                put("strokeIds", idsArr)
+            }
             when (block) {
                 is TextBlock -> {
                     put("type", TYPE_TEXT)
@@ -237,13 +252,35 @@ sealed class ExtraBlock {
             }
         }
 
-        fun fromJson(obj: JSONObject): ExtraBlock? {
+        private fun parseStrokeIds(obj: JSONObject, legacyStrokes: List<SharedStroke>): List<UUID> {
+            val arr = obj.optJSONArray("strokeIds")
+            if (arr != null && arr.length() > 0) {
+                val out = ArrayList<UUID>(arr.length())
+                for (i in 0 until arr.length()) {
+                    OiiXBinding.parseUuidOrNull(arr.optString(i, null))?.let(out::add)
+                }
+                if (out.isNotEmpty()) return out
+            }
+            val legacyIdxArr = obj.optJSONArray("strokeIndices")
+            if (legacyIdxArr != null && legacyIdxArr.length() > 0 && legacyStrokes.isNotEmpty()) {
+                val indices = ArrayList<Int>(legacyIdxArr.length())
+                for (i in 0 until legacyIdxArr.length()) {
+                    val idx = legacyIdxArr.optInt(i, -1)
+                    if (idx >= 0) indices.add(idx)
+                }
+                return OiiXBinding.resolveStrokeIdsFromIndices(indices, legacyStrokes)
+            }
+            return emptyList()
+        }
+
+        fun fromJson(obj: JSONObject, legacyStrokes: List<SharedStroke> = emptyList()): ExtraBlock? {
             val type = obj.optString("type").trim()
             val id = obj.optString("id").ifBlank { UUID.randomUUID().toString() }
             val x = obj.optDouble("x", 0.2).toFloat().coerceIn(0f, 1f)
             val y = obj.optDouble("y", 0.2).toFloat().coerceIn(0f, 1f)
             val width = obj.optDouble("width", 0.4f.toDouble()).toFloat().coerceIn(0.05f, 1f)
             val height = obj.optDouble("height", 0.14f.toDouble()).toFloat().coerceIn(0.04f, 1f)
+            val strokeIds = parseStrokeIds(obj, legacyStrokes)
             return when (type) {
                 TYPE_TEXT -> {
                     val content = obj.optString("content", "")
@@ -272,7 +309,8 @@ sealed class ExtraBlock {
                         fontSizeSp = obj.optDouble("fontSizeSp", 16.0).toFloat().coerceIn(12f, 32f),
                         colorHex = obj.optLong("colorHex", 0xFFE5E7EBL),
                         masks = masks,
-                        isOnRevisionSheet = obj.optBoolean("isOnRevisionSheet", false)
+                        isOnRevisionSheet = obj.optBoolean("isOnRevisionSheet", false),
+                        strokeIds = strokeIds
                     )
                 }
                 TYPE_IMAGE -> {
@@ -286,7 +324,8 @@ sealed class ExtraBlock {
                         height = height,
                         uri = uri,
                         aspectRatio = obj.optDouble("aspectRatio", 1.5).toFloat().coerceAtLeast(0.1f),
-                        isOnRevisionSheet = obj.optBoolean("isOnRevisionSheet", false)
+                        isOnRevisionSheet = obj.optBoolean("isOnRevisionSheet", false),
+                        strokeIds = strokeIds
                     )
                 }
                 TYPE_FORMULA -> {
@@ -304,7 +343,8 @@ sealed class ExtraBlock {
                         createdAtMs = obj.optLong("createdAtMs", 0L),
                         subject = obj.optString("subject", "").ifBlank { null },
                         chapter = obj.optString("chapter", "").ifBlank { null },
-                        isOnRevisionSheet = obj.optBoolean("isOnRevisionSheet", false)
+                        isOnRevisionSheet = obj.optBoolean("isOnRevisionSheet", false),
+                        strokeIds = strokeIds
                     )
                 }
                 TYPE_CHECKPOINT -> {
@@ -318,7 +358,8 @@ sealed class ExtraBlock {
                         height = height,
                         checkpointId = checkpointId,
                         label = obj.optString("label", ""),
-                        timestampSec = obj.optInt("timestampSec", 0)
+                        timestampSec = obj.optInt("timestampSec", 0),
+                        strokeIds = strokeIds
                     )
                 }
                 TYPE_PYQ -> {
@@ -332,7 +373,8 @@ sealed class ExtraBlock {
                         height = height,
                         pyqId = pyqId,
                         label = obj.optString("label", ""),
-                        questionExcerpt = obj.optString("questionExcerpt", "")
+                        questionExcerpt = obj.optString("questionExcerpt", ""),
+                        strokeIds = strokeIds
                     )
                 }
                 TYPE_ERROR_TAG -> {
@@ -346,7 +388,8 @@ sealed class ExtraBlock {
                         height = height,
                         errorTagId = errorTagId,
                         label = obj.optString("label", ""),
-                        reason = obj.optString("reason", "")
+                        reason = obj.optString("reason", ""),
+                        strokeIds = strokeIds
                     )
                 }
                 TYPE_RETRO -> {
@@ -360,7 +403,8 @@ sealed class ExtraBlock {
                         height = height,
                         retroId = retroId,
                         label = obj.optString("label", ""),
-                        rating = obj.optString("rating", "")
+                        rating = obj.optString("rating", ""),
+                        strokeIds = strokeIds
                     )
                 }
                 else -> null
@@ -371,12 +415,12 @@ sealed class ExtraBlock {
             for (b in blocks) put(toJson(b))
         }
 
-        fun listFromJson(arr: JSONArray?): List<ExtraBlock> {
+        fun listFromJson(arr: JSONArray?, legacyStrokes: List<SharedStroke> = emptyList()): List<ExtraBlock> {
             if (arr == null || arr.length() == 0) return emptyList()
             val out = ArrayList<ExtraBlock>(arr.length())
             for (i in 0 until arr.length()) {
                 val obj = arr.optJSONObject(i) ?: continue
-                fromJson(obj)?.let(out::add)
+                fromJson(obj, legacyStrokes)?.let(out::add)
             }
             return out
         }

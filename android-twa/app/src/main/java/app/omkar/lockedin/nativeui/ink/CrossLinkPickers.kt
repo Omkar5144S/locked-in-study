@@ -30,6 +30,7 @@ import app.omkar.lockedin.nativeui.focus.MicroRetroRingBufferStore
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.UUID
 
 enum class CrossLinkPickerType {
     CHECKPOINT,
@@ -117,35 +118,40 @@ fun buildCrossLinkBlock(
     type: CrossLinkPickerType,
     option: CrossLinkPickerOption,
     x: Float = 0.2f,
-    y: Float = 0.35f
+    y: Float = 0.35f,
+    strokeIds: List<UUID> = emptyList()
 ): ExtraBlock = when (type) {
     CrossLinkPickerType.CHECKPOINT -> ExtraBlock.CheckpointBlock(
         x = x,
         y = y,
         checkpointId = option.id,
         label = "${ExtraBlock.formatCheckpointTimestamp(option.timestampSec)} — ${option.title}",
-        timestampSec = option.timestampSec
+        timestampSec = option.timestampSec,
+        strokeIds = strokeIds
     )
     CrossLinkPickerType.PYQ -> ExtraBlock.PyqBlock(
         x = x,
         y = y,
         pyqId = option.id,
         label = option.title,
-        questionExcerpt = option.subtitle
+        questionExcerpt = option.subtitle,
+        strokeIds = strokeIds
     )
     CrossLinkPickerType.ERROR_TAG -> ExtraBlock.ErrorTagBlock(
         x = x,
         y = y,
         errorTagId = option.id,
         label = option.title,
-        reason = option.subtitle
+        reason = option.subtitle,
+        strokeIds = strokeIds
     )
     CrossLinkPickerType.RETRO -> ExtraBlock.RetroBlock(
         x = x,
         y = y,
         retroId = option.id,
         label = option.title,
-        rating = option.subtitle
+        rating = option.subtitle,
+        strokeIds = strokeIds
     )
 }
 

@@ -297,7 +297,12 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
                 _state.update { it.copy(activeDeck = updatedDeck) }
                 scheduleDeckWrite(updatedDeck)
                 if (prevFormulas != nextFormulas) {
-                    app.omkar.lockedin.nativeui.ink.FormulaBlockChangeBus.notifyChanged()
+                    val changedFormula = (nextFormulas.filterNot { it in prevFormulas } +
+                        prevFormulas.filterNot { it in nextFormulas }).firstOrNull()
+                    app.omkar.lockedin.nativeui.ink.FormulaBlockChangeBus.notifyChanged(
+                        blockId = changedFormula?.id,
+                        strokeIds = changedFormula?.strokeIds.orEmpty()
+                    )
                 }
             }
         }
@@ -367,7 +372,8 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         y: Float = 0.30f,
         content: String = "",
         fontSizeSp: Float = 16f,
-        colorHex: Long = 0xFFE5E7EBL
+        colorHex: Long = 0xFFE5E7EBL,
+        strokeIds: List<java.util.UUID> = emptyList()
     ): ExtraBlock.TextBlock {
         val block = ExtraBlock.TextBlock(
             x = x.coerceIn(0f, 0.85f),
@@ -376,7 +382,8 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             height = 0.14f,
             content = content,
             fontSizeSp = fontSizeSp.coerceIn(12f, 32f),
-            colorHex = colorHex
+            colorHex = colorHex,
+            strokeIds = strokeIds
         )
         mutatePageBlocks(pageId) { it + block }
         return block
@@ -387,7 +394,8 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         x: Float = 0.22f,
         y: Float = 0.25f,
         uri: String,
-        aspectRatio: Float = 1.5f
+        aspectRatio: Float = 1.5f,
+        strokeIds: List<java.util.UUID> = emptyList()
     ): ExtraBlock.ImageBlock {
         val width = 0.50f
         val safeAspect = aspectRatio.coerceIn(0.25f, 4f)
@@ -398,7 +406,8 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             width = width,
             height = height,
             uri = uri,
-            aspectRatio = safeAspect
+            aspectRatio = safeAspect,
+            strokeIds = strokeIds
         )
         mutatePageBlocks(pageId) { it + block }
         return block
@@ -411,7 +420,8 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         latex: String,
         subject: String? = _state.value.activeDeck?.folderName,
         chapter: String? = _state.value.activeDeck?.title,
-        isOnRevisionSheet: Boolean = false
+        isOnRevisionSheet: Boolean = false,
+        strokeIds: List<java.util.UUID> = emptyList()
     ): ExtraBlock.FormulaBlock {
         val clean = latex.trim()
         val block = ExtraBlock.FormulaBlock(
@@ -424,10 +434,14 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             createdAtMs = System.currentTimeMillis(),
             subject = subject?.takeIf { it.isNotBlank() },
             chapter = chapter?.takeIf { it.isNotBlank() },
-            isOnRevisionSheet = isOnRevisionSheet
+            isOnRevisionSheet = isOnRevisionSheet,
+            strokeIds = strokeIds
         )
         mutatePageBlocks(pageId) { it + block }
-        app.omkar.lockedin.nativeui.ink.FormulaBlockChangeBus.notifyChanged()
+        app.omkar.lockedin.nativeui.ink.FormulaBlockChangeBus.notifyChanged(
+            blockId = block.id,
+            strokeIds = block.strokeIds
+        )
         return block
     }
 
@@ -452,7 +466,11 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
                 prev.subject != block.subject ||
                 prev.chapter != block.chapter
             if (contentChanged) {
-                app.omkar.lockedin.nativeui.ink.FormulaBlockChangeBus.notifyChanged()
+                val formulaBlock = (block as? ExtraBlock.FormulaBlock) ?: (prev as? ExtraBlock.FormulaBlock)
+                app.omkar.lockedin.nativeui.ink.FormulaBlockChangeBus.notifyChanged(
+                    blockId = formulaBlock?.id,
+                    strokeIds = formulaBlock?.strokeIds.orEmpty()
+                )
             }
         }
     }
@@ -472,7 +490,10 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             list.filterNot { it.id == blockId }
         }
         if (removed is ExtraBlock.FormulaBlock) {
-            app.omkar.lockedin.nativeui.ink.FormulaBlockChangeBus.notifyChanged()
+            app.omkar.lockedin.nativeui.ink.FormulaBlockChangeBus.notifyChanged(
+                blockId = removed.id,
+                strokeIds = removed.strokeIds
+            )
         }
     }
 

@@ -2,6 +2,7 @@ package app.omkar.lockedin.nativeui.ink
 
 import app.omkar.lockedin.nativeui.ui.rooms.NoteDeck
 import app.omkar.lockedin.nativeui.ui.rooms.NotePage
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -13,7 +14,8 @@ data class SearchableNoteContent(
     val textContent: String,
     val ocrContent: String,
     val formulaContent: String,
-    val updatedAtMs: Long = 0L
+    val updatedAtMs: Long = 0L,
+    val strokeIds: List<UUID> = emptyList()
 )
 
 data class NoteSearchResult(
@@ -21,7 +23,8 @@ data class NoteSearchResult(
     val deckId: String,
     val pageIndex: Int,
     val title: String,
-    val snippet: String
+    val snippet: String,
+    val strokeIds: List<UUID> = emptyList()
 )
 
 /**
@@ -63,6 +66,7 @@ object NoteSearchIndex {
         val formulaContent = page.extraBlocks
             .filterIsInstance<ExtraBlock.FormulaBlock>()
             .joinToString(" ") { "${it.displayLatex} ${it.latex}".trim() }
+        val boundStrokeIds = page.extraBlocks.flatMap { it.strokeIds }.distinct()
         val entry = SearchableNoteContent(
             pageId = page.pageId,
             deckId = deckId,
@@ -71,7 +75,8 @@ object NoteSearchIndex {
             textContent = textContent,
             ocrContent = page.recognizedText,
             formulaContent = formulaContent,
-            updatedAtMs = page.updatedAtMs
+            updatedAtMs = page.updatedAtMs,
+            strokeIds = boundStrokeIds
         )
         index[page.pageId] = entry
     }
@@ -99,7 +104,8 @@ object NoteSearchIndex {
                         deckId = e.deckId,
                         pageIndex = e.pageIndex,
                         title = e.title,
-                        snippet = buildSnippet(e, "")
+                        snippet = buildSnippet(e, ""),
+                        strokeIds = e.strokeIds
                     )
                 }
         }
@@ -118,7 +124,8 @@ object NoteSearchIndex {
                     deckId = e.deckId,
                     pageIndex = e.pageIndex,
                     title = e.title,
-                    snippet = buildSnippet(e, q)
+                    snippet = buildSnippet(e, q),
+                    strokeIds = e.strokeIds
                 )
             }
     }

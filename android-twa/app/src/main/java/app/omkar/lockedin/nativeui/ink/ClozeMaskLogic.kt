@@ -1,7 +1,10 @@
 package app.omkar.lockedin.nativeui.ink
 
+import app.omkar.lockedin.nativeui.ui.rooms.SharedStroke
+import java.util.UUID
+
 /**
- * v3.4.1.3 G5: Pure helpers for inline cloze masks inside [ExtraBlock.TextBlock].
+ * v3.4.1.3 G5 + v3.5.0 G1: Pure helpers for inline cloze masks inside [ExtraBlock.TextBlock].
  * Pairs with [app.omkar.lockedin.nativeui.data.RevisionDeckStore.createFlashcardsFromNotebookElements]
  * using the existing `shape = "cloze"` (`"prompt || hidden"`) contract without altering the card scheduler.
  */
@@ -66,4 +69,12 @@ object ClozeMaskLogic {
         val prompt = toClozePrompt(content, mask).replace("[___]", "").trim()
         return "$prompt || $hidden"
     }
+
+    /** v3.5.0 G1: Attaches bound OIIX stroke IDs to a cloze-enabled [ExtraBlock.TextBlock]. */
+    fun bindStrokeIds(block: ExtraBlock.TextBlock, strokeIds: List<UUID>): ExtraBlock.TextBlock =
+        block.copy(strokeIds = (block.strokeIds + strokeIds).distinct())
+
+    /** v3.5.0 G1: Resolves any strokes bound to a cloze-masked [ExtraBlock.TextBlock]. */
+    fun resolveBoundStrokes(block: ExtraBlock.TextBlock, strokes: List<SharedStroke>): List<SharedStroke> =
+        OiiXBinding.resolveStrokes(block.strokeIds, strokes)
 }

@@ -1191,9 +1191,11 @@ object NotesStorage {
         }
     }
 
-    /** v3.4.1.4 G3: Additive per-page snapshot wrappers. Never touches the deck file format. */
+    /** v3.4.1.4 G3 + v3.5.0 G1: Additive per-page snapshot wrappers stamped with OIIX snapshotVersion. */
     fun snapshotPage(context: Context, page: NotePage, force: Boolean = false) {
-        val json = serializePageObj(page).toString()
+        val json = serializePageObj(page)
+            .put("snapshotVersion", app.omkar.lockedin.nativeui.ink.OiiXBinding.SNAPSHOT_SCHEMA_VERSION)
+            .toString()
         app.omkar.lockedin.nativeui.ink.NoteVersionSnapshotStore.snapshot(
             filesDir = context.filesDir,
             pageId = page.pageId,
@@ -1305,7 +1307,7 @@ object NotesStorage {
             audioRecordedAtMs = pObj.optLong("audioRecordedAtMs", 0L),
             audioDurationMs = pObj.optLong("audioDurationMs", 0L),
             template = pObj.optString("template", "BLANK").ifBlank { "BLANK" },
-            extraBlocks = ExtraBlock.listFromJson(pObj.optJSONArray("extraBlocks"))
+            extraBlocks = ExtraBlock.listFromJson(pObj.optJSONArray("extraBlocks"), legacyStrokes = strokes)
         )
     }
 
@@ -1394,7 +1396,7 @@ object NotesStorage {
     }
 
     private fun deserializeStroke(obj: JSONObject): SharedStroke? {
-        val id = obj.optString("id").trim().ifBlank { return null }
+        val id = app.omkar.lockedin.nativeui.ink.OiiXBinding.migrateStrokeId(obj.optString("id"))
         val pts = WhiteboardModel.decodePoints(obj.optString("points"))
         if (pts.isEmpty()) return null
         val widthsJson = obj.optJSONArray("pointWidths")

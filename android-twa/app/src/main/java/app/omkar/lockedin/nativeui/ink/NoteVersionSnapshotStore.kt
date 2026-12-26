@@ -20,6 +20,7 @@ data class PageSnapshot(
 object NoteVersionSnapshotStore {
     const val DIR_NAME = "note_versions"
     const val MAX_SNAPSHOTS = 5
+    const val SNAPSHOT_SCHEMA_VERSION = OiiXBinding.SNAPSHOT_SCHEMA_VERSION
 
     private val lastSnapshotContentHash = ConcurrentHashMap<String, Int>()
 
@@ -113,6 +114,11 @@ object NoteVersionSnapshotStore {
         if (!content.isNullOrBlank()) return content
         return "$strokesCount item(s)"
     }
+
+    /** Returns the snapshot schema version embedded in [pageJson] (defaults to 1 for legacy snapshots). */
+    fun readSnapshotVersion(pageJson: String): Int =
+        Regex("\"snapshotVersion\"\\s*:\\s*(\\d+)")
+            .find(pageJson)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 1
 
     internal fun clearCache() {
         lastSnapshotContentHash.clear()

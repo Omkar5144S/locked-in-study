@@ -1,6 +1,7 @@
 package app.omkar.lockedin.nativeui.ink
 
 import app.omkar.lockedin.nativeui.ui.rooms.SharedStroke
+import java.util.UUID
 
 /**
  * Snapshot of the active page's mutable ink + block collections operated on by [NoteCommand].
@@ -16,10 +17,15 @@ data class NoteCommandState(
  * flow through one undo/redo stack in [NoteCommandStack].
  */
 sealed class NoteCommand {
+    /** v3.5.0 G1: Canonical OIIX UUIDs for all strokes touched by this command. */
+    open val affectedStrokeIds: List<UUID> get() = emptyList()
+
     abstract fun apply(state: NoteCommandState): NoteCommandState
     abstract fun reverse(state: NoteCommandState): NoteCommandState
 
     data class AddStroke(val stroke: SharedStroke) : NoteCommand() {
+        override val affectedStrokeIds: List<UUID> get() = listOf(OiiXBinding.toUUID(stroke.id))
+
         override fun apply(state: NoteCommandState): NoteCommandState =
             state.copy(strokes = state.strokes.filterNot { it.id == stroke.id } + stroke)
 
@@ -28,6 +34,8 @@ sealed class NoteCommand {
     }
 
     data class DeleteStroke(val strokeId: String, val stroke: SharedStroke) : NoteCommand() {
+        override val affectedStrokeIds: List<UUID> get() = listOf(OiiXBinding.toUUID(strokeId))
+
         override fun apply(state: NoteCommandState): NoteCommandState =
             state.copy(strokes = state.strokes.filterNot { it.id == strokeId })
 
@@ -36,6 +44,8 @@ sealed class NoteCommand {
     }
 
     data class EraseStroke(val strokeId: String, val stroke: SharedStroke) : NoteCommand() {
+        override val affectedStrokeIds: List<UUID> get() = listOf(OiiXBinding.toUUID(strokeId))
+
         override fun apply(state: NoteCommandState): NoteCommandState =
             state.copy(strokes = state.strokes.filterNot { it.id == strokeId })
 
@@ -47,6 +57,9 @@ sealed class NoteCommand {
         val oldStroke: SharedStroke,
         val newStrokes: List<SharedStroke>
     ) : NoteCommand() {
+        override val affectedStrokeIds: List<UUID>
+            get() = (listOf(oldStroke) + newStrokes).map { OiiXBinding.toUUID(it.id) }.distinct()
+
         override fun apply(state: NoteCommandState): NoteCommandState {
             val idx = state.strokes.indexOfFirst { it.id == oldStroke.id }
             if (idx < 0) return state
@@ -72,6 +85,9 @@ sealed class NoteCommand {
         val oldStrokes: List<SharedStroke>,
         val newStrokes: List<SharedStroke>
     ) : NoteCommand() {
+        override val affectedStrokeIds: List<UUID>
+            get() = (oldStrokes + newStrokes).map { OiiXBinding.toUUID(it.id) }.distinct()
+
         override fun apply(state: NoteCommandState): NoteCommandState =
             state.copy(strokes = newStrokes)
 
@@ -80,6 +96,8 @@ sealed class NoteCommand {
     }
 
     data class AddBlock(val block: ExtraBlock) : NoteCommand() {
+        override val affectedStrokeIds: List<UUID> get() = block.strokeIds
+
         override fun apply(state: NoteCommandState): NoteCommandState =
             state.copy(blocks = state.blocks.filterNot { it.id == block.id } + block)
 
@@ -88,6 +106,8 @@ sealed class NoteCommand {
     }
 
     data class DeleteBlock(val block: ExtraBlock) : NoteCommand() {
+        override val affectedStrokeIds: List<UUID> get() = block.strokeIds
+
         override fun apply(state: NoteCommandState): NoteCommandState =
             state.copy(blocks = state.blocks.filterNot { it.id == block.id })
 
@@ -96,6 +116,8 @@ sealed class NoteCommand {
     }
 
     data class UpdateBlock(val old: ExtraBlock, val new: ExtraBlock) : NoteCommand() {
+        override val affectedStrokeIds: List<UUID> get() = (old.strokeIds + new.strokeIds).distinct()
+
         override fun apply(state: NoteCommandState): NoteCommandState =
             state.copy(blocks = state.blocks.map { if (it.id == old.id) new else it })
 
@@ -111,6 +133,14 @@ sealed class NoteCommand {
         val oldState: NoteCommandState,
         val newState: NoteCommandState
     ) : NoteCommand() {
+        override val affectedStrokeIds: List<UUID>
+            get() = (
+                oldState.strokes.map { OiiXBinding.toUUID(it.id) } +
+                    newState.strokes.map { OiiXBinding.toUUID(it.id) } +
+                    oldState.blocks.flatMap { it.strokeIds } +
+                    newState.blocks.flatMap { it.strokeIds }
+                ).distinct()
+
         override fun apply(state: NoteCommandState): NoteCommandState = newState
         override fun reverse(state: NoteCommandState): NoteCommandState = oldState
     }
