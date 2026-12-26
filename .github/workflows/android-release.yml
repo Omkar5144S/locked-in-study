@@ -117,6 +117,15 @@ jobs:
           echo "VERSION_NAME=${VERSION_NAME}" >> "$GITHUB_ENV"
           echo "APK_NAME=${APK_NAME}" >> "$GITHUB_ENV"
 
+      - name: Upload R8 Mapping Artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r8-mapping-release
+          path: android-twa/app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Upload APK to R2
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

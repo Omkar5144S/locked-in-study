@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      record:
+        description: 'Run recordRoborazziDebug instead of verifyRoborazziDebug'
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   screenshots:
@@ -23,9 +29,14 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Verify Roborazzi screenshots (10 screens x 3 configs)
+      - name: Verify or record Roborazzi screenshots (10 screens x 3 configs)
         working-directory: android-twa
-        run: set -o pipefail && ./gradlew :app:verifyRoborazziDebug -PincludeScreenshots=true -PscreenshotsOnly=true --no-daemon --console=plain --info 2>&1 | tee "$RUNNER_TEMP/roborazzi.log" | tail -n 120
+        run: |
+          TASK="verifyRoborazziDebug"
+          if [ "${{ inputs.record }}" = "true" ]; then
+            TASK="recordRoborazziDebug"
+          fi
+          set -o pipefail && ./gradlew ":app:${TASK}" -PincludeScreenshots=true -PscreenshotsOnly=true --no-daemon --console=plain --info 2>&1 | tee "$RUNNER_TEMP/roborazzi.log" | tail -n 120
 
       - name: Upload screenshot goldens and diffs
         if: always()
@@ -34,6 +45,7 @@ jobs:
           name: roborazzi-screenshots
           path: |
             android-twa/app/src/test/screenshots/
+            android-twa/app/build/outputs/roborazzi/
             android-twa/app/build/reports/roborazzi/
             android-twa/app/build/reports/tests/
             ${{ runner.temp }}/roborazzi.log
