@@ -492,7 +492,7 @@ object NotesStorage {
         return files.mapNotNull { file ->
             runCatching {
                 val raw = readGzipText(file)
-                val deck = if (hydrateAllPages) deserializeDeck(raw) else deserializeDeckActivePageOnly(raw)
+                val deck = if (hydrateAllPages) deserializeDeck(raw) else deserializeDeckMetadataOnly(raw)
                 deck?.takeIf { !it.isTrashed && !isTrashExpired(it, nowMs) }
             }.getOrNull()
         }
@@ -587,154 +587,6 @@ object NotesStorage {
         val name = slug(title).ifBlank { folder }
         val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(dateMs))
         return "$folder-$name-$date.pdf"
-    }
-
-    fun exportDeckToPdf(
-        context: Context,
-        deck: NoteDeck,
-        options: PdfExportOptions = PdfExportOptions()
-    ): File? {
-        return runCatching {
-            val exportsDir = File(context.cacheDir, "exports").apply { if (!exists()) mkdirs() }
-            val pdfFile = File(exportsDir, exportFileName(deck.folderName, deck.title, System.currentTimeMillis()))
-            val pageWidthPt = 595
-            val pageHeightPt = 842
-            val scale2x = 2
-            val bmpW = pageWidthPt * scale2x
-            val bmpH = pageHeightPt * scale2x
-            val dstRect = Rect(0, 0, pageWidthPt, pageHeightPt)
-            val drawPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-
-            val pdf = PdfDocument()
-            try {
-                val hydrated = hydrateAllPages(deck)
-                val allPages = hydrated.pages.ifEmpty { listOf(NotePage()) }
-                val exportRange = resolveExportRange(allPages.size, options)
-                val first = exportRange.first
-                val last = exportRange.last
-                val selected = allPages.subList(first, last + 1)
-
-                var pageNumber = 1
-                if (options.includeTitlePage) {
-                    val titleInfo = PdfDocument.PageInfo.Builder(pageWidthPt, pageHeightPt, pageNumber).create()
-                    val titlePage = pdf.startPage(titleInfo)
-                    try {
-                        renderTitlePageToCanvas(
-                            canvas = titlePage.canvas,
-                            deck = deck,
-                            pageWidthPt = pageWidthPt,
-                            pageHeightPt = pageHeightPt,
-                            selectedPageCount = selected.size,
-                            includeRuledBackground = options.includeRuledBackground
-                        )
-                    } finally {
-                        pdf.finishPage(titlePage)
-                    }
-                    pageNumber++
-                }
-
-                selected.forEachIndexed { offset, page ->
-                    val originalIndex = first + offset
-                    val pageInfo = PdfDocument.PageInfo.Builder(pageWidthPt, pageHeightPt, pageNumber).create()
-                    val pdfPage = pdf.startPage(pageInfo)
-                    val bmp = createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
-                    try {
-                        renderPageToBitmap(
-                            context = context,
-                            bmp = bmp,
-                            deck = deck,
-                            page = page,
-                            pageIndex = originalIndex,
-                            totalPages = allPages.size,
-                            includePageNumbers = options.includePageNumbers,
-                            includeRuledBackground = options.includeRuledBackground
-                        )
-                        pdfPage.canvas.drawBitmap(bmp, null, dstRect, drawPaint)
-                    } finally {
-                        bmp.recycle()
-                    }
-                    pdf.finishPage(pdfPage)
-                    pageNumber++
-                }
-                pdfFile.outputStream().use { out -> pdf.writeTo(out) }
-            } finally {
-                pdf.close()
-            }
-            if (pdfFile.exists() && pdfFile.length() > 0L) pdfFile else null
-        }.getOrNull()
-    }
-
-    /** R2 Step 3: title page with notebook name, folder/subject, date and page count. */
-    private fun renderTitlePageToCanvas(
-        canvas: Canvas,
-        deck: NoteDeck,
-        pageWidthPt: Int,
-        pageHeightPt: Int,
-        selectedPageCount: Int,
-        includeRuledBackground: Boolean
-    ) {
-        val w = pageWidthPt.toFloat()
-        val h = pageHeightPt.toFloat()
-        val bgColor = if (deck.paperBackgroundArgb != 0L) deck.paperBackgroundArgb.toInt() else "#101722".toColorInt()
-        canvas.drawColor(bgColor)
-        val luminance = (0.299f * Color.red(bgColor) + 0.587f * Color.green(bgColor) + 0.114f * Color.blue(bgColor)) / 255f
-        val isLightPaper = luminance > 0.55f
-        val ink = if (isLightPaper) "#1E293B".toColorInt() else "#F1F5F9".toColorInt()
-        val muted = if (isLightPaper) Color.argb(190, 71, 85, 105) else Color.argb(190, 148, 163, 184)
-        val accent: Int = deck.coverAccentArgb.toInt()
-
-        if (includeRuledBackground) {
-            val ruledPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.argb(if (isLightPaper) 44 else 36, Color.red(ink), Color.green(ink), Color.blue(ink))
-                strokeWidth = 1f
-            }
-            var y = h * 0.30f
-            while (y < h * 0.92f) {
-                canvas.drawLine(w * 0.08f, y, w * 0.92f, y, ruledPaint)
-                y += 28f
-            }
-        }
-
-        val rulePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = accent
-            strokeWidth = 4f
-        }
-        canvas.drawLine(w * 0.08f, h * 0.30f, w * 0.92f, h * 0.30f, rulePaint)
-
-        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = ink
-            textSize = 34f
-            isFakeBoldText = true
-        }
-        // Shrink long titles to fit the page width instead of overflowing.
-        var titleSize = 34f
-        titlePaint.textSize = titleSize
-        while (titlePaint.measureText(deck.title) > w * 0.84f && titleSize > 14f) {
-            titleSize -= 2f
-            titlePaint.textSize = titleSize
-        }
-        canvas.drawText(deck.title, w * 0.08f, h * 0.26f, titlePaint)
-
-        val subjectPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = accent
-            textSize = 18f
-            isFakeBoldText = true
-        }
-        canvas.drawText(deck.folderName.uppercase(Locale.US), w * 0.08f, h * 0.335f, subjectPaint)
-
-        val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = muted
-            textSize = 15f
-        }
-        val dateText = SimpleDateFormat("d MMMM yyyy", Locale.US).format(Date(deck.updatedAtMs))
-        canvas.drawText("Exported $dateText", w * 0.08f, h * 0.38f, bodyPaint)
-        canvas.drawText(
-            if (selectedPageCount == 1) "1 page" else "$selectedPageCount pages",
-            w * 0.08f,
-            h * 0.41f,
-            bodyPaint
-        )
-        canvas.drawText("LOCKED-IN Study notebook export", w * 0.08f, h * 0.44f, bodyPaint)
     }
 
     private fun renderPageToBitmap(
@@ -1390,6 +1242,13 @@ object NotesStorage {
     fun deserializeDeck(raw: String): NoteDeck? =
         runCatching { deserializeDeckObj(JSONObject(raw), hydrateOnlyIndex = null) }.getOrNull()
 
+    /**
+     * Metadata-only deck loader (v3.4.1.6 G1): parses page metadata (`extraBlocks`,
+     * `recognizedText`, `template`, `updatedAtMs`) while skipping `strokes` and `redoStack`.
+     */
+    fun deserializeDeckMetadataOnly(raw: String): NoteDeck? =
+        runCatching { deserializeDeckObj(JSONObject(raw), hydrateOnlyIndex = -1, metadataOnly = true) }.getOrNull()
+
     fun deserializeDeckActivePageOnly(raw: String): NoteDeck? =
         runCatching {
             val obj = JSONObject(raw)
@@ -1450,7 +1309,26 @@ object NotesStorage {
         )
     }
 
-    private fun deserializeDeckObj(obj: JSONObject, hydrateOnlyIndex: Int? = null): NoteDeck? {
+    private fun deserializePageMetadataOnly(pObj: JSONObject): NotePage {
+        val pageId = pObj.optString("pageId").ifBlank { UUID.randomUUID().toString() }
+        return NotePage(
+            pageId = pageId,
+            strokes = emptyList(),
+            redoStack = emptyList(),
+            isHydrated = false,
+            rawJson = pObj.toString(),
+            recognizedText = pObj.optString("recognizedText", ""),
+            updatedAtMs = pObj.optLong("updatedAtMs", 0L),
+            template = pObj.optString("template", "BLANK").ifBlank { "BLANK" },
+            extraBlocks = ExtraBlock.listFromJson(pObj.optJSONArray("extraBlocks"))
+        )
+    }
+
+    private fun deserializeDeckObj(
+        obj: JSONObject,
+        hydrateOnlyIndex: Int? = null,
+        metadataOnly: Boolean = false
+    ): NoteDeck? {
         val folderName = obj.optString("folderName").trim().ifBlank { "Physics" }
         val title = obj.optString("title").trim().ifBlank { "$folderName Notes" }
         val id = obj.optString("id").trim().ifBlank { UUID.randomUUID().toString() }
@@ -1458,11 +1336,13 @@ object NotesStorage {
         val pages = if (pagesArr != null && pagesArr.length() > 0) {
             List(pagesArr.length()) { i ->
                 val pObj = pagesArr.optJSONObject(i) ?: return@List NotePage()
-                if (hydrateOnlyIndex != null && i != hydrateOnlyIndex) {
-                    val pageId = pObj.optString("pageId").ifBlank { UUID.randomUUID().toString() }
-                    NotePage(pageId = pageId, isHydrated = false, rawJson = pObj.toString())
-                } else {
-                    deserializePageObj(pObj)
+                when {
+                    metadataOnly -> deserializePageMetadataOnly(pObj)
+                    hydrateOnlyIndex != null && i != hydrateOnlyIndex -> {
+                        val pageId = pObj.optString("pageId").ifBlank { UUID.randomUUID().toString() }
+                        NotePage(pageId = pageId, isHydrated = false, rawJson = pObj.toString())
+                    }
+                    else -> deserializePageObj(pObj)
                 }
             }
         } else {

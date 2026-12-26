@@ -1121,7 +1121,7 @@ fun FocusHomeScreen(
                             val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                 val decks = app.omkar.lockedin.nativeui.ui.rooms.NotesStorage.loadAllExistingDecks(
                                     context,
-                                    hydrateAllPages = true
+                                    hydrateAllPages = false
                                 )
                                 val formulas = app.omkar.lockedin.nativeui.data.FormulaSprintLogic.collectFormulaBlocks(decks)
                                 app.omkar.lockedin.nativeui.ink.PdfExporter.exportFormulaSheetToPdf(

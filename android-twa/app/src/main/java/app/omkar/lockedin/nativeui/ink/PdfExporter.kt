@@ -90,37 +90,7 @@ object PdfExporter {
             val pageInfo = PdfDocument.PageInfo.Builder(A4_WIDTH_PT, A4_HEIGHT_PT, 1).create()
             val page = pdf.startPage(pageInfo)
             try {
-                val canvas = page.canvas
-                val w = A4_WIDTH_PT.toFloat()
-                val h = A4_HEIGHT_PT.toFloat()
-
-                // White print-ready background
-                canvas.drawColor(Color.WHITE)
-
-                // Template rendered via the same PageTemplateGeometry math as on-screen
-                val template = PageTemplate.fromStorageName(notePage.template)
-                drawTemplateOnCanvas(canvas, template, w, h)
-
-                // Optional subtle title header
-                if (title.isNotBlank()) {
-                    val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.argb(180, 51, 65, 85)
-                        textSize = 10f
-                        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                    }
-                    canvas.drawText(title.take(80), MARGIN_PT * 0.5f, 18f, headerPaint)
-                }
-
-                // Ink strokes converted to quadratic Bezier Paths
-                for (stroke in notePage.strokes) {
-                    if (stroke.isEraser || stroke.points.isEmpty()) continue
-                    drawStrokeOnCanvas(canvas, stroke, w, h)
-                }
-
-                // Mixed-mode blocks drawn ABOVE ink (v1 invariant)
-                for (block in notePage.extraBlocks) {
-                    drawExtraBlockOnCanvas(context, canvas, block, w, h)
-                }
+                drawNotePageContent(context, page.canvas, notePage, title)
             } finally {
                 pdf.finishPage(page)
             }
@@ -132,6 +102,128 @@ object PdfExporter {
             false
         } finally {
             runCatching { pdf.close() }
+        }
+    }
+
+    /**
+     * Multi-page deck PDF export consolidating the former [NotesStorage.exportDeckToPdf].
+     * Single-page exports without a title page delegate directly to [exportNoteToPdf].
+     */
+    fun exportDeckToPdf(
+        context: Context,
+        deck: app.omkar.lockedin.nativeui.ui.rooms.NoteDeck,
+        options: app.omkar.lockedin.nativeui.ui.rooms.NotesStorage.PdfExportOptions =
+            app.omkar.lockedin.nativeui.ui.rooms.NotesStorage.PdfExportOptions()
+    ): File? {
+        val exportsDir = resolveExportDir(context)
+        val outFile = File(
+            exportsDir,
+            app.omkar.lockedin.nativeui.ui.rooms.NotesStorage.exportFileName(
+                deck.folderName,
+                deck.title,
+                System.currentTimeMillis()
+            )
+        )
+        val hydrated = app.omkar.lockedin.nativeui.ui.rooms.NotesStorage.hydrateAllPages(deck)
+        val allPages = hydrated.pages.ifEmpty { listOf(NotePage()) }
+        val range = app.omkar.lockedin.nativeui.ui.rooms.NotesStorage.resolveExportRange(allPages.size, options)
+        val selected = allPages.subList(range.first, range.last + 1)
+
+        if (selected.size == 1 && !options.includeTitlePage) {
+            val ok = exportNoteToPdf(context, selected.first(), outFile, deck.title)
+            return if (ok) outFile else null
+        }
+
+        val pdf = PdfDocument()
+        return try {
+            var pageNumber = 1
+            if (options.includeTitlePage) {
+                val titlePage = pdf.startPage(
+                    PdfDocument.PageInfo.Builder(A4_WIDTH_PT, A4_HEIGHT_PT, pageNumber).create()
+                )
+                try {
+                    val c = titlePage.canvas
+                    c.drawColor(Color.WHITE)
+                    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.rgb(15, 23, 42)
+                        textSize = 26f
+                        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                    }
+                    val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.rgb(71, 85, 105)
+                        textSize = 13f
+                    }
+                    c.drawText(deck.title.take(60), MARGIN_PT, 180f, titlePaint)
+                    c.drawText(deck.folderName.uppercase(Locale.US), MARGIN_PT, 212f, metaPaint)
+                    val dateText = SimpleDateFormat("d MMMM yyyy", Locale.US).format(Date(deck.updatedAtMs))
+                    c.drawText("Exported $dateText • ${selected.size} page(s)", MARGIN_PT, 240f, metaPaint)
+                } finally {
+                    pdf.finishPage(titlePage)
+                }
+                pageNumber++
+            }
+            selected.forEachIndexed { offset, notePage ->
+                val pageInfo = PdfDocument.PageInfo.Builder(A4_WIDTH_PT, A4_HEIGHT_PT, pageNumber).create()
+                val pdfPage = pdf.startPage(pageInfo)
+                try {
+                    val effectivePage = if (options.includeRuledBackground && notePage.template == "BLANK") {
+                        notePage.copy(template = PageTemplate.RULED.name)
+                    } else notePage
+                    drawNotePageContent(context, pdfPage.canvas, effectivePage, deck.title)
+                    if (options.includePageNumbers) {
+                        val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = Color.rgb(100, 116, 139)
+                            textSize = 9f
+                            textAlign = Paint.Align.RIGHT
+                        }
+                        pdfPage.canvas.drawText(
+                            "${range.first + offset + 1} / ${allPages.size}",
+                            A4_WIDTH_PT - MARGIN_PT * 0.5f,
+                            A4_HEIGHT_PT - 14f,
+                            footerPaint
+                        )
+                    }
+                } finally {
+                    pdf.finishPage(pdfPage)
+                }
+                pageNumber++
+            }
+            outFile.outputStream().use { out -> pdf.writeTo(out) }
+            if (outFile.exists() && outFile.length() > 0L) outFile else null
+        } catch (t: Throwable) {
+            Log.e(TAG, "exportDeckToPdf failed for ${outFile.name}", t)
+            runCatching { if (outFile.exists()) outFile.delete() }
+            null
+        } finally {
+            runCatching { pdf.close() }
+        }
+    }
+
+    private fun drawNotePageContent(
+        context: Context,
+        canvas: Canvas,
+        notePage: NotePage,
+        title: String
+    ) {
+        val w = A4_WIDTH_PT.toFloat()
+        val h = A4_HEIGHT_PT.toFloat()
+        canvas.drawColor(Color.WHITE)
+        val template = PageTemplate.fromStorageName(notePage.template)
+        drawTemplateOnCanvas(canvas, template, w, h)
+        if (title.isNotBlank()) {
+            val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(180, 51, 65, 85)
+                textSize = 10f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            canvas.drawText(title.take(80), MARGIN_PT * 0.5f, 18f, headerPaint)
+        }
+        for (stroke in notePage.strokes) {
+            if (stroke.isEraser || stroke.points.isEmpty()) continue
+            drawStrokeOnCanvas(canvas, stroke, w, h)
+        }
+        for (block in notePage.extraBlocks) {
+            drawExtraBlockOnCanvas(context, canvas, block, w, h)
         }
     }
 

@@ -1091,7 +1091,7 @@ internal fun ProNotebookStudio(
                     includePageNumbers = exportIncludePageNumbers
                 )
                 val pdfFile = withContext(Dispatchers.IO) {
-                    NotesStorage.exportDeckToPdf(context, baseDeck, options)
+                    app.omkar.lockedin.nativeui.ink.PdfExporter.exportDeckToPdf(context, baseDeck, options)
                 }
                 isExportingPdf = false
                 if (pdfFile != null) {

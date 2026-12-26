@@ -76,7 +76,7 @@ fun CheatSheetScreen(
     val allEntries by produceState(initialValue = emptyList<CheatSheetEntry>(), context) {
         value = withContext(Dispatchers.IO) {
             runCatching {
-                val decks = NotesStorage.loadAllExistingDecks(context, hydrateAllPages = true)
+                val decks = NotesStorage.loadAllExistingDecks(context, hydrateAllPages = false)
                 CheatSheetLogic.collectCheatSheetEntries(decks)
             }.getOrDefault(emptyList())
         }

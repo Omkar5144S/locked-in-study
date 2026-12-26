@@ -1231,4 +1231,10 @@
   <string name="notes_search_title">Search notes</string>
   <string name="notes_search_placeholder">Search text, formulas, OCR…</string>
   <string name="notes_search_no_results">No notes match \'%1$s\'</string>
+  <string name="crosslink_detail_done">Done</string>
+  <string name="crosslink_detail_checkpoint_title">Lecture checkpoint</string>
+  <string name="crosslink_detail_error_tag_title">Error tag</string>
+  <string name="crosslink_detail_retro_title">Session retro</string>
+  <string name="crosslink_detail_chapter">Chapter: %1$s</string>
+  <string name="crosslink_detail_count">Count: %1$d</string>
 </resources>

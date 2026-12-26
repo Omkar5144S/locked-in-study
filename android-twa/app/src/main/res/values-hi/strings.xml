@@ -1191,4 +1191,10 @@
   <string name="notes_search_title">नोट्स खोजें</string>
   <string name="notes_search_placeholder">टेक्स्ट, सूत्र, OCR खोजें…</string>
   <string name="notes_search_no_results">\'%1$s\' से कोई नोट नहीं मिला</string>
+  <string name="crosslink_detail_done">ठीक है</string>
+  <string name="crosslink_detail_checkpoint_title">लेक्चर चेकपॉइंट</string>
+  <string name="crosslink_detail_error_tag_title">त्रुटि टैग</string>
+  <string name="crosslink_detail_retro_title">सत्र समीक्षा</string>
+  <string name="crosslink_detail_chapter">अध्याय: %1$s</string>
+  <string name="crosslink_detail_count">संख्या: %1$d</string>
 </resources>
