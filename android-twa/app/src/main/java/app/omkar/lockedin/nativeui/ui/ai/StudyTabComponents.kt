@@ -199,6 +199,9 @@ fun StudyDoubtsHistoryPane(
                 onSelectStage = { newStage: ChapterStage ->
                     chapterStage = newStage
                     ChapterStageStore.setStage(context, activeChapterKey, newStage)
+                    if (newStage == ChapterStage.REVISED) {
+                        app.omkar.lockedin.nativeui.habits.AchievementEngine.onChapterCompleted(context, activeChapterKey)
+                    }
                 }
             )
         }

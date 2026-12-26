@@ -739,6 +739,7 @@ object StudyHistoryStore {
             .apply()
 
         notifyCloudSync(ctx)
+        runCatching { app.omkar.lockedin.nativeui.habits.AchievementEngine.onStreakUpdated(ctx, streak) }
         return Pair(todayMins, streak)
     }
 

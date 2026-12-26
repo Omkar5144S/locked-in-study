@@ -1221,4 +1221,9 @@
   <string name="settings_habit_morning_time">सुबह का समय</string>
   <string name="settings_habit_evening_toggle">लय संकेत (शाम)</string>
   <string name="settings_habit_evening_time">शाम का समय</string>
+  <string name="achievement_chapter_completed">अध्याय पूर्ण: %1$s</string>
+  <string name="achievement_card_mastered">कार्ड में महारत हासिल!</string>
+  <string name="achievement_mock_aced">मॉक टेस्ट शानदार (%1$d%%)!</string>
+  <string name="achievement_streak_hit">%1$d दिन की लय पूरी!</string>
+  <string name="achievement_first_card_today">आज का पहला कार्ड दोहराया!</string>
 </resources>

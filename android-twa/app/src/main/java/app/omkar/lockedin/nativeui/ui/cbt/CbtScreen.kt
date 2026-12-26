@@ -194,6 +194,7 @@ fun CbtScreen(
                 if (cbtSummary.attempted > 0) {
                     app.omkar.lockedin.nativeui.data.EconomyAndPetStore.awardPyqProgress(context, cbtSummary.attempted, cbtSummary.accuracyPercent ?: 0)
                     app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playSuccess(context)
+                    app.omkar.lockedin.nativeui.habits.AchievementEngine.onMockCompleted(context, cbtSummary.accuracyPercent ?: 0)
                 }
                 onSessionLogged()
                 break
@@ -241,6 +242,7 @@ fun CbtScreen(
                     if (cbtSummary.attempted > 0) {
                         app.omkar.lockedin.nativeui.data.EconomyAndPetStore.awardPyqProgress(context, cbtSummary.attempted, cbtSummary.accuracyPercent ?: 0)
                         app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playSuccess(context)
+                        app.omkar.lockedin.nativeui.habits.AchievementEngine.onMockCompleted(context, cbtSummary.accuracyPercent ?: 0)
                     }
                     onSessionLogged()
                 }

@@ -2419,6 +2419,7 @@ class NativeMainActivity : ComponentActivity() {
                             onDismiss = { activeCrossLinkDetail = null }
                         )
                     }
+                    app.omkar.lockedin.nativeui.habits.AchievementToastHost()
                 }
                 }
             }

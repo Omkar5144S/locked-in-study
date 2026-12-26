@@ -122,6 +122,13 @@ fun RevisionScreen(
             )
             if (updated != null) {
                 deck = updated
+                val gradedCard = updated.cards.firstOrNull { it.id == card.id }
+                app.omkar.lockedin.nativeui.habits.AchievementEngine.onCardReviewed(
+                    context = context,
+                    todayKey = app.omkar.lockedin.nativeui.data.StudyHistoryStore.todayKey(),
+                    repetitions = gradedCard?.reps ?: 0,
+                    isGoodOrEasy = grade == ReviewGrade.GOOD || grade == ReviewGrade.EASY
+                )
             }
             selectedErrorTag = null
             reviewedCount++
