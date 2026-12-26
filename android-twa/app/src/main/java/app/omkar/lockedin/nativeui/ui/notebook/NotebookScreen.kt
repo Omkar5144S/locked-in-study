@@ -3858,13 +3858,15 @@ internal fun ProNotebookStudio(
                     "Key Idea" -> "★"
                     else -> "∑"
                 }
-                val taggedItems = wbState.personalStrokes.filter { s ->
-                    s.text.isNotBlank() && (
-                        s.text.contains("$activeGlyph $activeCat", ignoreCase = true) ||
-                            (activeCat == "Formula" && (s.shape == "cloze" || s.text.contains("\\") || s.text.contains("="))) ||
-                            (activeCat == "Question" && s.text.contains("?")) ||
-                            (activeCat == "Key Idea" && (s.shape == "mindmap_hub" || s.shape == "mindmap_branch" || s.text.contains("★")))
-                        )
+                val taggedItems = remember(wbState.personalStrokes, activeCat, activeGlyph) {
+                    wbState.personalStrokes.filter { s ->
+                        s.text.isNotBlank() && (
+                            s.text.contains("$activeGlyph $activeCat", ignoreCase = true) ||
+                                (activeCat == "Formula" && (s.shape == "cloze" || s.text.contains("\\") || s.text.contains("="))) ||
+                                (activeCat == "Question" && s.text.contains("?")) ||
+                                (activeCat == "Key Idea" && (s.shape == "mindmap_hub" || s.shape == "mindmap_branch" || s.text.contains("★")))
+                            )
+                    }
                 }
                 Column(
                     modifier = Modifier

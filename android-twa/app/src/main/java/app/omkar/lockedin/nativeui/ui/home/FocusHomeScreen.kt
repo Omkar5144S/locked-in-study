@@ -1196,7 +1196,7 @@ fun FocusHomeScreen(
             elapsedMs = uiState.elapsedMs,
             isPowerBreak = uiState.isPowerBreak
         )
-        val glowPhaseColor by animateColorAsState(
+        val glowPhaseColorState = animateColorAsState(
             targetValue = when (glowPhase) {
                 ZenLandscapePolicy.GlowPhase.WARMING_UP -> palette.secondary
                 ZenLandscapePolicy.GlowPhase.DEEP_FOCUS -> palette.primary
@@ -1261,7 +1261,7 @@ fun FocusHomeScreen(
                     .drawBehind {
                         drawCircle(
                             brush = Brush.radialGradient(
-                                colors = listOf(glowPhaseColor.copy(alpha = 0.55f), Color.Transparent),
+                                colors = listOf(glowPhaseColorState.value.copy(alpha = 0.55f), Color.Transparent),
                                 center = center,
                                 radius = size.minDimension * 0.54f
                             ),

@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -269,16 +270,21 @@ fun TodayHubScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             snapshot.recentErrors.forEach { chip ->
-                                AssistChip(
-                                    onClick = { onOpenErrorTag(chip.cardId, "error tag: ${chip.label}") },
-                                    label = {
-                                        Text(
-                                            text = chip.label,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                key(chip.cardId, chip.label) {
+                                    val onChipClick = remember(chip.cardId, chip.label, onOpenErrorTag) {
+                                        { onOpenErrorTag(chip.cardId, "error tag: ${chip.label}") }
                                     }
-                                )
+                                    AssistChip(
+                                        onClick = onChipClick,
+                                        label = {
+                                            Text(
+                                                text = chip.label,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    )
+                                }
                             }
                         }
                     }

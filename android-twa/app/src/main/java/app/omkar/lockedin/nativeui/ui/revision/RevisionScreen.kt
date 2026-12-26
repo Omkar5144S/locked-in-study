@@ -42,11 +42,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,14 +95,6 @@ fun RevisionScreen(
     var isFlipped by remember { mutableStateOf(false) }
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
     var reviewedCount by remember { mutableIntStateOf(0) }
-    var remainingSeconds by remember { mutableIntStateOf(10 * 60) }
-
-    LaunchedEffect(Unit) {
-        while (remainingSeconds > 0) {
-            delay(1000L)
-            remainingSeconds--
-        }
-    }
 
     val queue: List<FlashcardItem> = remember(deck, includeAllCards) {
         if (includeAllCards) deck.cards else ReviewScheduler.dueCards(deck.cards)
@@ -146,7 +140,7 @@ fun RevisionScreen(
         }
     }
 
-    val flipAngle by animateFloatAsState(
+    val flipAngleState = animateFloatAsState(
         targetValue = if (isFlipped) 180f else 0f,
         animationSpec = spring(
             dampingRatio = 0.72f,
@@ -154,6 +148,10 @@ fun RevisionScreen(
         ),
         label = "flashcard_flip_y"
     )
+    // Recompose card face swap only once at the 90-degree midpoint, not every animation frame.
+    val showBackFace by remember {
+        derivedStateOf { flipAngleState.value > 90f }
+    }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -205,22 +203,7 @@ fun RevisionScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
                 ) {
-                    val mins = remainingSeconds / 60
-                    val secs = remainingSeconds % 60
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(Dimens.radiusSm))
-                            .background(SlateElevated)
-                            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusSm))
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                    ) {
-                        Text(
-                            text = "%02d:%02d".format(mins, secs),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = AmberStreak
-                        )
-                    }
+                    RevisionCountdownPill(resetKey = initialDeck.deckId)
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Rounded.Close, contentDescription = "Close revision", tint = TextPrimary)
                     }
@@ -321,7 +304,7 @@ fun RevisionScreen(
                         .fillMaxWidth()
                         .offset { IntOffset(dragOffsetX.roundToInt(), 0) }
                         .graphicsLayer {
-                            rotationY = flipAngle
+                            rotationY = flipAngleState.value
                             cameraDistance = 12f * density
                             rotationZ = (dragOffsetX / 36f).coerceIn(-10f, 10f)
                         }
@@ -363,7 +346,7 @@ fun RevisionScreen(
                         .padding(Dimens.space6),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (flipAngle <= 90f) {
+                    if (!showBackFace) {
                         // Front face
                         Column(
                             modifier = Modifier.fillMaxSize(),
@@ -517,5 +500,35 @@ fun RevisionScreen(
                 }
             }
         }
+    }
+}
+
+/**
+ * Isolated 1 Hz countdown badge so timer ticks recompose only this pill instead of the card deck.
+ */
+@Composable
+private fun RevisionCountdownPill(resetKey: String) {
+    var remainingSeconds by remember(resetKey) { mutableIntStateOf(10 * 60) }
+    LaunchedEffect(resetKey) {
+        while (remainingSeconds > 0) {
+            delay(1000L)
+            remainingSeconds--
+        }
+    }
+    val mins = remainingSeconds / 60
+    val secs = remainingSeconds % 60
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(Dimens.radiusSm))
+            .background(SlateElevated)
+            .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusSm))
+            .padding(horizontal = 10.dp, vertical = 5.dp)
+    ) {
+        Text(
+            text = "%02d:%02d".format(mins, secs),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = AmberStreak
+        )
     }
 }

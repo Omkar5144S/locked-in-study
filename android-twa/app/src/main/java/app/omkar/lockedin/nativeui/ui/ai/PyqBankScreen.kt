@@ -1247,13 +1247,17 @@ private fun BrowsePyqView(
                         it in listOf("Physics", "Chemistry", "Maths", "Biology")
                     }
                 }
+                val subjectCounts = remember(scopedQuestions, stats) {
+                    scopedQuestions.groupBy { it.subject }.mapValues { (_, list) ->
+                        list.size to list.count { (stats[it.id]?.attempted ?: 0) > 0 }
+                    }
+                }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(subjects, key = { it }) { subj ->
-                        val list = scopedQuestions.filter { it.subject == subj }
-                        val attempted = list.count { (stats[it.id]?.attempted ?: 0) > 0 }
+                        val (total, attempted) = subjectCounts[subj] ?: (0 to 0)
                         BrowseCardRow(
                             title = subj,
-                            subtitle = "${list.size} questions • $attempted attempted",
+                            subtitle = "$total questions • $attempted attempted",
                             onClick = { onSelectSubject(subj) }
                         )
                     }
@@ -1285,14 +1289,18 @@ private fun BrowsePyqView(
                 val chapters = remember(subjList, catalogChapters) {
                     (subjList.map { it.chapter } + catalogChapters).distinct().sorted()
                 }
+                val chapterCounts = remember(subjList, stats) {
+                    subjList.groupBy { it.chapter }.mapValues { (_, list) ->
+                        list.size to list.count { (stats[it.id]?.attempted ?: 0) > 0 }
+                    }
+                }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(chapters, key = { "${selectedSubject}_$it" }) { chap ->
-                        val cList = subjList.filter { it.chapter == chap }
-                        val attempted = cList.count { (stats[it.id]?.attempted ?: 0) > 0 }
+                        val (total, attempted) = chapterCounts[chap] ?: (0 to 0)
                         BrowseCardRow(
                             title = chap,
-                            subtitle = if (cList.isEmpty()) "No PYQs yet — upload via Photo→Question"
-                            else "${cList.size} questions • $attempted attempted",
+                            subtitle = if (total == 0) "No PYQs yet — upload via Photo→Question"
+                            else "$total questions • $attempted attempted",
                             onClick = { onSelectChapter(chap) }
                         )
                     }
