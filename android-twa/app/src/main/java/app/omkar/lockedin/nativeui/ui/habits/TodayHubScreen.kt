@@ -296,7 +296,11 @@ fun TodayHubScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
-                                text = stringResource(R.string.today_hub_all_caught_up),
+                                text = if (snapshot.totalRevisionCards > 0 && snapshot.nextDueInHours != null) {
+                                    stringResource(R.string.today_hub_all_caught_up_next, snapshot.nextDueInHours!!)
+                                } else {
+                                    stringResource(R.string.today_hub_all_caught_up)
+                                },
                                 style = MaterialTheme.typography.titleSmall,
                                 color = roles.onSurfaceVariant
                             )
@@ -478,12 +482,16 @@ fun TodayHubScreen(
             TodayQuickActionButton(
                 icon = Icons.Rounded.MenuBook,
                 label = stringResource(R.string.today_hub_quick_notes),
+                enabled = !loaded || snapshot.hasNotes,
+                tooltip = if (loaded && !snapshot.hasNotes) stringResource(R.string.today_hub_empty_tooltip) else null,
                 onClick = onOpenNotes,
                 modifier = Modifier.weight(1f)
             )
             TodayQuickActionButton(
                 icon = Icons.Rounded.Bookmark,
                 label = stringResource(R.string.today_hub_quick_cheat_sheet),
+                enabled = !loaded || snapshot.hasCheatSheetItems,
+                tooltip = if (loaded && !snapshot.hasCheatSheetItems) stringResource(R.string.today_hub_empty_tooltip) else null,
                 onClick = onOpenCheatSheet,
                 modifier = Modifier.weight(1f)
             )
@@ -505,7 +513,9 @@ private fun TodayQuickActionButton(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    tooltip: String? = null
 ) {
     val roles = LocalColorRoles.current
     val radius = LocalRadius.current
@@ -513,11 +523,14 @@ private fun TodayQuickActionButton(
     val view = LocalView.current
     OutlinedButton(
         onClick = {
-            runCatching { Haptics.select(view) }
-            onClick()
+            if (enabled) {
+                runCatching { Haptics.select(view) }
+                onClick()
+            }
         },
+        enabled = enabled,
         shape = RoundedCornerShape(radius.m),
-        border = BorderStroke(1.dp, roles.outline),
+        border = BorderStroke(1.dp, if (enabled) roles.outline else roles.outlineVariant),
         contentPadding = TODAY_QUICK_ACTION_CONTENT_PADDING,
         modifier = modifier
     ) {
@@ -527,14 +540,14 @@ private fun TodayQuickActionButton(
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = label,
-                tint = roles.primary,
+                contentDescription = if (tooltip != null) "$label ($tooltip)" else label,
+                tint = if (enabled) roles.primary else roles.onSurfaceMuted,
                 modifier = Modifier.size(20.dp)
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = roles.onSurface,
+                color = if (enabled) roles.onSurface else roles.onSurfaceMuted,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis

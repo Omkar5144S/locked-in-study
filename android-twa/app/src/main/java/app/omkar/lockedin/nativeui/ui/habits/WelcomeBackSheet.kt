@@ -35,7 +35,9 @@ import java.util.Locale
 
 data class WelcomeBackSnapshot(
     val streakDays: Int,
-    val dueCardCount: Int
+    val dueCardCount: Int,
+    val daysAway: Int = 0,
+    val previousStreakDays: Int = 0
 )
 
 /**
@@ -46,6 +48,30 @@ object WelcomeBackLogic {
     const val KEY_LAST_OPEN_TS = "last_open_ts"
     const val KEY_SHOWN_PREFIX = "welcome_back_shown_"
     const val ABSENCE_THRESHOLD_MS = 48L * 60L * 60L * 1000L
+    private const val DAY_MS = 24L * 60L * 60L * 1000L
+
+    fun computeDaysAway(lastOpenTs: Long, nowMs: Long): Int {
+        if (lastOpenTs <= 0L || nowMs <= lastOpenTs) return 0
+        return ((nowMs - lastOpenTs) / DAY_MS).toInt().coerceAtLeast(1)
+    }
+
+    /**
+     * Returns the length of the most recent consecutive positive-study run in [dailyMap]
+     * (used to tell returning users "Your N-day streak ended" when streakDays == 0).
+     */
+    fun computeLastRunStreak(dailyMap: Map<String, Int>): Int {
+        val activeDates = dailyMap.filterValues { it > 0 }.keys.sorted()
+        if (activeDates.isEmpty()) return 0
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        var run = 1
+        for (i in activeDates.lastIndex downTo 1) {
+            val curr = runCatching { sdf.parse(activeDates[i])?.time }.getOrNull() ?: break
+            val prev = runCatching { sdf.parse(activeDates[i - 1])?.time }.getOrNull() ?: break
+            val diffDays = ((curr - prev) + (DAY_MS / 2)) / DAY_MS
+            if (diffDays == 1L) run++ else break
+        }
+        return run
+    }
 
     fun dateKey(nowMs: Long = System.currentTimeMillis()): String =
         SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(nowMs))
@@ -95,8 +121,15 @@ object WelcomeBackLogic {
             StudyHistoryStore.getRecoveredDates(context)
         )
         val dueCards = decks.sumOf { ReviewScheduler.dueCards(it.cards, nowMs).size }
+        val daysAway = computeDaysAway(lastOpenTs, nowMs)
+        val previousStreak = if (streak == 0) computeLastRunStreak(dailyMap) else 0
         p.edit { putBoolean(shownKey, true) }
-        return WelcomeBackSnapshot(streakDays = streak, dueCardCount = dueCards)
+        return WelcomeBackSnapshot(
+            streakDays = streak,
+            dueCardCount = dueCards,
+            daysAway = daysAway,
+            previousStreakDays = previousStreak
+        )
     }
 }
 
@@ -134,15 +167,19 @@ fun WelcomeBackSheet(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = stringResource(R.string.welcome_back_subtitle),
+                    text = if (snapshot.daysAway > 0) {
+                        stringResource(R.string.welcome_back_away_days, snapshot.daysAway)
+                    } else {
+                        stringResource(R.string.welcome_back_subtitle)
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = roles.onSurfaceVariant
                 )
                 Text(
-                    text = if (snapshot.streakDays > 0) {
-                        stringResource(R.string.welcome_back_streak_at_risk, snapshot.streakDays)
-                    } else {
-                        stringResource(R.string.welcome_back_fresh_start)
+                    text = when {
+                        snapshot.streakDays > 0 -> stringResource(R.string.welcome_back_streak_at_risk, snapshot.streakDays)
+                        snapshot.previousStreakDays > 0 -> stringResource(R.string.welcome_back_streak_ended, snapshot.previousStreakDays)
+                        else -> stringResource(R.string.welcome_back_fresh_start)
                     },
                     style = MaterialTheme.typography.titleMedium,
                     color = roles.primary,

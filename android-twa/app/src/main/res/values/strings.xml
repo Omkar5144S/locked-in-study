@@ -1238,11 +1238,13 @@
   <string name="crosslink_detail_chapter">Chapter: %1$s</string>
   <string name="crosslink_detail_count">Count: %1$d</string>
   <string name="today_hub_streak_active">%1$d-day streak</string>
-  <string name="today_hub_streak_zero">0-day streak — start today</string>
+  <string name="today_hub_streak_zero">Start today</string>
   <string name="today_hub_streak_longest">Longest: %1$d days</string>
   <string name="today_hub_due_cards">%1$d cards due today</string>
   <string name="today_hub_review_now">Review now</string>
   <string name="today_hub_all_caught_up">All caught up ✓</string>
+  <string name="today_hub_all_caught_up_next">All caught up — next due in %1$dh</string>
+  <string name="today_hub_empty_tooltip">No items yet</string>
   <string name="today_hub_struggled_with">You struggled with:</string>
   <string name="today_hub_suggested_focus">Suggested focus</string>
   <string name="today_hub_start_cta">Start</string>
@@ -1268,6 +1270,8 @@
   <string name="achievement_first_card_today">First card reviewed today!</string>
   <string name="welcome_back_title">Welcome back</string>
   <string name="welcome_back_subtitle">Here\'s what\'s waiting:</string>
+  <string name="welcome_back_away_days">You were away %1$d days</string>
+  <string name="welcome_back_streak_ended">Your %1$d-day streak ended — start today</string>
   <string name="welcome_back_streak_at_risk">Your %1$d-day streak is at risk</string>
   <string name="welcome_back_fresh_start">Ready for a fresh start</string>
   <string name="welcome_back_due_cards">%1$d cards due</string>

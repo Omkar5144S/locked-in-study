@@ -27,7 +27,8 @@ data class RecentErrorChip(
     val cardId: String,
     val reason: String,
     val chapter: String,
-    val label: String
+    val label: String,
+    val lastReviewedAtMs: Long = 0L
 )
 
 data class NextChapterInfo(
@@ -40,13 +41,17 @@ data class TodayHubSnapshot(
     val currentStreak: Int = 0,
     val longestStreak: Int = 0,
     val dueCardCount: Int = 0,
+    val totalRevisionCards: Int = 0,
+    val nextDueInHours: Int? = null,
     val recentErrors: List<RecentErrorChip> = emptyList(),
     val nextChapter: NextChapterInfo? = null,
     val suggestedFocus: SuggestedFocus = SuggestedFocus(
         SuggestedFocusAction.START_FOCUS,
         "Start a focus session"
     ),
-    val hasAnyHistory: Boolean = false
+    val hasAnyHistory: Boolean = false,
+    val hasNotes: Boolean = true,
+    val hasCheatSheetItems: Boolean = true
 )
 
 /**
@@ -58,37 +63,54 @@ object TodayHubLogic {
     fun estimateReviewMinutes(dueCardCount: Int): Int =
         if (dueCardCount <= 0) 0 else ceil(dueCardCount * 0.5).toInt().coerceAtLeast(1)
 
+    fun computeNextDueHours(cards: List<FlashcardItem>, nowMs: Long = System.currentTimeMillis()): Int? {
+        val nextDueMs = cards
+            .asSequence()
+            .map { it.dueAtMs }
+            .filter { it > nowMs }
+            .minOrNull() ?: return null
+        val diffMs = nextDueMs - nowMs
+        return ceil(diffMs / 3_600_000.0).toInt().coerceAtLeast(1)
+    }
+
     /**
      * Deterministic heuristic priority:
-     * 1. Cards due > 0 -> Review N cards (~M min)
-     * 2. Recent errors > 0 -> Work on [top error chapter]
-     * 3. Chapter in progress -> Continue chapter X
+     * 1. Cards due > 0 -> Focus on: Review N cards (~M min)
+     * 2. Recent errors > 0 -> Focus on: [subject] — Error tags from N days ago
+     * 3. Chapter in progress -> Focus on: Continue chapter X — lectures done
      * 4. Fallback -> Start a focus session
      */
     fun resolveSuggestedFocus(
         dueCardCount: Int,
         recentErrors: List<RecentErrorChip>,
-        nextChapter: NextChapterInfo?
+        nextChapter: NextChapterInfo?,
+        nowMs: Long = System.currentTimeMillis()
     ): SuggestedFocus = when {
         dueCardCount > 0 -> {
             val mins = estimateReviewMinutes(dueCardCount)
             SuggestedFocus(
                 action = SuggestedFocusAction.REVIEW_CARDS,
-                label = "Review $dueCardCount cards (~$mins min)"
+                label = "Focus on: Review $dueCardCount cards (~$mins min)"
             )
         }
         recentErrors.isNotEmpty() -> {
             val top = recentErrors.first()
             val target = top.chapter.ifBlank { top.reason }
+            val reasonSuffix = if (top.lastReviewedAtMs > 0L && nowMs >= top.lastReviewedAtMs) {
+                val days = ((nowMs - top.lastReviewedAtMs) / (24L * 60L * 60L * 1000L)).toInt()
+                if (days <= 0) " — Error tags from today" else if (days == 1) " — Error tags from 1 day ago" else " — Error tags from $days days ago"
+            } else {
+                " — ${top.reason}"
+            }
             SuggestedFocus(
                 action = SuggestedFocusAction.WORK_ON_ERROR,
-                label = "Work on $target",
+                label = "Focus on: $target$reasonSuffix",
                 chapterOrSubject = target
             )
         }
         nextChapter != null && nextChapter.isInProgress -> SuggestedFocus(
             action = SuggestedFocusAction.CONTINUE_CHAPTER,
-            label = "Continue ${nextChapter.chapterId}",
+            label = "Focus on: ${nextChapter.chapterId} — Lectures done, practice left",
             chapterOrSubject = nextChapter.chapterId
         )
         else -> SuggestedFocus(
@@ -119,7 +141,8 @@ object TodayHubLogic {
                     cardId = card.id,
                     reason = prettyReason,
                     chapter = chapter,
-                    label = "$prettyReason — $chapter"
+                    label = "$prettyReason — $chapter",
+                    lastReviewedAtMs = card.lastReviewedAtMs
                 )
             }
             .distinctBy { it.label.lowercase() }
@@ -162,10 +185,21 @@ object TodayHubLogic {
         val decks = RevisionDeckStore.loadAllDecks(context)
         val allCards = decks.flatMap { it.cards }
         val dueCardCount = decks.sumOf { ReviewScheduler.dueCards(it.cards, nowMs).size }
+        val nextDueHours = if (dueCardCount == 0 && allCards.isNotEmpty()) {
+            computeNextDueHours(allCards, nowMs)
+        } else null
         val recentErrors = extractRecentErrors(allCards, nowMs, limit = 3)
         val stages = ChapterStageStore.getAllStages(context)
         val nextChapter = resolveNextChapter(stages)
-        val suggested = resolveSuggestedFocus(dueCardCount, recentErrors, nextChapter)
+        val suggested = resolveSuggestedFocus(dueCardCount, recentErrors, nextChapter, nowMs)
+
+        val noteDecks = runCatching {
+            app.omkar.lockedin.nativeui.ui.rooms.NotesStorage.loadAllExistingDecks(context, hydrateAllPages = false)
+        }.getOrDefault(emptyList())
+        val hasNotes = noteDecks.isNotEmpty()
+        val hasCheatSheet = runCatching {
+            app.omkar.lockedin.nativeui.ui.insights.CheatSheetLogic.collectCheatSheetEntries(noteDecks).isNotEmpty()
+        }.getOrDefault(false)
 
         val hasAnyHistory = dailyMap.values.any { it > 0 } ||
             allCards.isNotEmpty() ||
@@ -176,10 +210,14 @@ object TodayHubLogic {
             currentStreak = currentStreak,
             longestStreak = longestStreak,
             dueCardCount = dueCardCount,
+            totalRevisionCards = allCards.size,
+            nextDueInHours = nextDueHours,
             recentErrors = recentErrors,
             nextChapter = nextChapter,
             suggestedFocus = suggested,
-            hasAnyHistory = hasAnyHistory
+            hasAnyHistory = hasAnyHistory,
+            hasNotes = hasNotes,
+            hasCheatSheetItems = hasCheatSheet
         )
     }
 }

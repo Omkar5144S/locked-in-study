@@ -75,9 +75,8 @@ object HabitNotificationPolicy {
     }
 
     fun buildEveningCopy(studiedToday: Boolean, streakDays: Int): Pair<String, String>? = when {
-        studiedToday -> null
-        streakDays > 0 -> "Streak at risk" to "$streakDays-day streak at risk. 5 minutes?"
-        else -> "Evening check-in" to "Quick 5-minute focus session tonight?"
+        studiedToday || streakDays <= 0 -> null
+        else -> "Streak at risk" to "$streakDays-day streak at risk. 5 minutes?"
     }
 
     fun isPastScheduledTime(

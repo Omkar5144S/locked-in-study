@@ -243,8 +243,9 @@ fun AchievementToastHost(modifier: Modifier = Modifier) {
 
     LaunchedEffect(event?.timestampMs) {
         if (event != null) {
+            delay(120L)
             runCatching { Haptics.celebrate(view) }
-            delay(3_000L)
+            delay(2_880L)
             AchievementEngine.dismissCurrent()
         }
     }
