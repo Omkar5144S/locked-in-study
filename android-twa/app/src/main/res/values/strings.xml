@@ -1200,6 +1200,15 @@
   <string name="formula_sprint_export_pdf">Export formula sheet as PDF</string>
   <string name="pdf_export_saved_shared">Saved to Documents/LockedIn/%1$s</string>
   <string name="pdf_export_failed">Couldn\'t export — try again</string>
+  <string name="block_photo_to_text">Photo → text</string>
+  <string name="ocr_pick_gallery">Choose from gallery</string>
+  <string name="ocr_take_photo">Take photo</string>
+  <string name="ocr_camera_denied">Camera permission denied. Choose from gallery instead.</string>
+  <string name="ocr_recognizing">Recognizing text…</string>
+  <string name="ocr_no_text_found">No readable text found in image</string>
+  <string name="ocr_preview_title">Recognized %1$d chars — insert?</string>
+  <string name="ocr_insert_action">Insert</string>
+  <string name="notes_convert_to_text">Convert to text</string>
   <string name="notes_reverted_to_last_save">Reverted to last save (%1$d changes)</string>
   <string name="notes_version_history">Version history</string>
   <string name="notes_version_history_empty">No snapshots saved yet</string>

@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Lock
@@ -150,6 +151,7 @@ fun AddExtraBlockSheet(
     onAddText: () -> Unit,
     onAddImage: () -> Unit,
     onAddFormula: () -> Unit,
+    onPhotoToText: (() -> Unit)? = null,
     onLinkCrossLink: ((CrossLinkPickerType) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
@@ -187,6 +189,16 @@ fun AddExtraBlockSheet(
                         onDismiss()
                     }
                 )
+                if (onPhotoToText != null) {
+                    ExtraBlockOptionChip(
+                        icon = Icons.Rounded.CameraAlt,
+                        label = stringResource(R.string.block_photo_to_text),
+                        onClick = {
+                            onPhotoToText()
+                            onDismiss()
+                        }
+                    )
+                }
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = palette.surface1,

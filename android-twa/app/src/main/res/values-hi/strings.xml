@@ -1160,6 +1160,15 @@
   <string name="formula_sprint_export_pdf">सूत्र पत्रक PDF निर्यात करें</string>
   <string name="pdf_export_saved_shared">Documents/LockedIn/%1$s में सहेजा गया</string>
   <string name="pdf_export_failed">निर्यात नहीं हो सका — फिर प्रयास करें</string>
+  <string name="block_photo_to_text">फ़ोटो → टेक्स्ट</string>
+  <string name="ocr_pick_gallery">गैलरी से चुनें</string>
+  <string name="ocr_take_photo">फ़ोटो लें</string>
+  <string name="ocr_camera_denied">कैमरा अनुमति अस्वीकृत। गैलरी से चुनें।</string>
+  <string name="ocr_recognizing">टेक्स्ट पहचाना जा रहा है…</string>
+  <string name="ocr_no_text_found">छवि में कोई पठनीय टेक्स्ट नहीं मिला</string>
+  <string name="ocr_preview_title">%1$d अक्षर पहचाने गए — डालें?</string>
+  <string name="ocr_insert_action">डालें</string>
+  <string name="notes_convert_to_text">टेक्स्ट में बदलें</string>
   <string name="notes_reverted_to_last_save">अंतिम सहेजे गए संस्करण पर लौटा (%1$d बदलाव)</string>
   <string name="notes_version_history">संस्करण इतिहास</string>
   <string name="notes_version_history_empty">अभी कोई स्नैपशॉट सहेजा नहीं गया</string>

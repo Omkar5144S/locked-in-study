@@ -637,6 +637,55 @@ internal fun ProNotebookStudio(
             }
         }
     }
+    // v3.4.1.5 G3: Photo -> OCR -> TextBlock flow (gallery or camera)
+    var showPhotoOcrSourceDialog by remember { mutableStateOf(false) }
+    var ocrCameraTempFile by remember { mutableStateOf<File?>(null) }
+    var ocrPendingPreviewText by remember { mutableStateOf<String?>(null) }
+    var ocrInProgress by remember { mutableStateOf(false) }
+    val runPhotoOcrUri: (android.net.Uri) -> Unit = { uri ->
+        ocrInProgress = true
+        blockPickerScope.launch {
+            val recognized = app.omkar.lockedin.nativeui.ink.OcrHelper.recognizeTextFromUri(blockPickerContext, uri)
+            ocrInProgress = false
+            if (recognized.isNullOrBlank()) {
+                Toast.makeText(blockPickerContext, blockPickerContext.getString(R.string.ocr_no_text_found), Toast.LENGTH_SHORT).show()
+            } else {
+                ocrPendingPreviewText = recognized
+            }
+        }
+    }
+    val ocrGalleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { pickedUri ->
+        if (pickedUri != null) {
+            runPhotoOcrUri(pickedUri)
+        }
+    }
+    val ocrCameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { ok ->
+        val tempFile = ocrCameraTempFile
+        ocrCameraTempFile = null
+        if (ok && tempFile != null && tempFile.exists() && tempFile.length() > 0L) {
+            runPhotoOcrUri(android.net.Uri.fromFile(tempFile))
+        } else {
+            tempFile?.delete()
+        }
+    }
+    val launchOcrCamera: () -> Unit = {
+        val (file, uri) = app.omkar.lockedin.nativeui.ocr.DocumentImportPipeline.createCameraCaptureUri(blockPickerContext)
+        ocrCameraTempFile = file
+        ocrCameraLauncher.launch(uri)
+    }
+    val ocrCameraPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            launchOcrCamera()
+        } else {
+            Toast.makeText(blockPickerContext, blockPickerContext.getString(R.string.ocr_camera_denied), Toast.LENGTH_SHORT).show()
+        }
+    }
     val zoomWindowEnabled = wbState.zoomWindowEnabled
     val zoomWindowMinimized = wbState.zoomWindowMinimized
     val zoomDockScale = wbState.zoomDockScale
@@ -3296,6 +3345,9 @@ internal fun ProNotebookStudio(
                         onAddFormula = {
                             showNewFormulaDialog = true
                         },
+                        onPhotoToText = {
+                            showPhotoOcrSourceDialog = true
+                        },
                         onLinkCrossLink = { pickerType ->
                             activeCrossLinkPicker = pickerType
                         },
@@ -3311,6 +3363,94 @@ internal fun ProNotebookStudio(
                     app.omkar.lockedin.nativeui.ink.RelatedNotesPanel(
                         relatedNotes = relatedNotes,
                         onOpenNote = { target -> attachedVm?.flushAndOpenNotebookDeck(target) }
+                    )
+                }
+                if (showPhotoOcrSourceDialog) {
+                    GlassAlertDialog(
+                        onDismissRequest = { showPhotoOcrSourceDialog = false },
+                        title = { Text(stringResource(R.string.block_photo_to_text)) },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = {
+                                        showPhotoOcrSourceDialog = false
+                                        ocrGalleryLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(stringResource(R.string.ocr_pick_gallery))
+                                }
+                                Button(
+                                    onClick = {
+                                        showPhotoOcrSourceDialog = false
+                                        val hasCam = androidx.core.content.ContextCompat.checkSelfPermission(
+                                            blockPickerContext,
+                                            Manifest.permission.CAMERA
+                                        ) == PackageManager.PERMISSION_GRANTED
+                                        if (hasCam) {
+                                            launchOcrCamera()
+                                        } else {
+                                            ocrCameraPermLauncher.launch(Manifest.permission.CAMERA)
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(stringResource(R.string.ocr_take_photo))
+                                }
+                            }
+                        },
+                        confirmButton = {},
+                        dismissButton = {
+                            TextButton(onClick = { showPhotoOcrSourceDialog = false }) {
+                                Text(stringResource(R.string.nb_cancel))
+                            }
+                        }
+                    )
+                }
+                ocrPendingPreviewText?.let { recognized ->
+                    GlassAlertDialog(
+                        onDismissRequest = { ocrPendingPreviewText = null },
+                        title = { Text(stringResource(R.string.ocr_preview_title, recognized.length)) },
+                        text = {
+                            Text(
+                                text = recognized.take(320),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.textSecondary
+                            )
+                        },
+                        confirmButton = {
+                            Button(onClick = {
+                                val pageId = uiState.activeDeck?.activePage?.pageId
+                                if (pageId != null) {
+                                    val created = attachedVm?.addTextBlock(
+                                        pageId = pageId,
+                                        x = 0.22f,
+                                        y = 0.43f,
+                                        content = recognized,
+                                        colorHex = (palette.textPrimary.value shr 32).toLong()
+                                    )
+                                    selectedExtraBlockId = created?.id
+                                }
+                                ocrPendingPreviewText = null
+                            }) {
+                                Text(stringResource(R.string.ocr_insert_action))
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { ocrPendingPreviewText = null }) {
+                                Text(stringResource(R.string.nb_cancel))
+                            }
+                        }
+                    )
+                }
+                if (ocrInProgress) {
+                    Text(
+                        text = stringResource(R.string.ocr_recognizing),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.primary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }
                 if (showNewFormulaDialog) {
@@ -4080,6 +4220,51 @@ internal fun ProNotebookStudio(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = LocalLockedInPalette.current.primaryBright,
                                 fontWeight = FontWeight.Bold)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(palette.primaryDim.copy(alpha = 0.22f))
+                                .border(1.dp, palette.primary.copy(alpha = 0.7f), RoundedCornerShape(50))
+                                .clickable {
+                                    commitLassoOverlayToModel(true)
+                                    val targets = wbState.personalStrokes.filter { it.id in lassoSelectedIds }
+                                    val activePageId = uiState.activeDeck?.activePage?.pageId
+                                    if (targets.isNotEmpty() && activePageId != null) {
+                                        gestureToastText = context.getString(R.string.ocr_recognizing)
+                                        DigitalInkAndShapeHelper.recognizeInkWithMetadata(
+                                            strokes = targets,
+                                            canvasWidthPx = canvasSize.width.toFloat().coerceAtLeast(1f),
+                                            canvasHeightPx = canvasSize.height.toFloat().coerceAtLeast(1f),
+                                            onStatus = { },
+                                            onRecognized = { recognized, _, bounds ->
+                                                val clean = recognized.trim()
+                                                if (clean.isEmpty()) {
+                                                    Toast.makeText(context, context.getString(R.string.ocr_no_text_found), Toast.LENGTH_SHORT).show()
+                                                } else {
+                                                    // Keep original strokes intact; place TextBlock below them.
+                                                    val created = attachedVm?.addTextBlock(
+                                                        pageId = activePageId,
+                                                        x = bounds.left.coerceIn(0.04f, 0.72f),
+                                                        y = (bounds.bottom + 0.02f).coerceIn(0.05f, 0.85f),
+                                                        content = clean,
+                                                        colorHex = (palette.textPrimary.value shr 32).toLong()
+                                                    )
+                                                    selectedExtraBlockId = created?.id
+                                                }
+                                            }
+                                        )
+                                    }
+                                    lassoSelectedIds = emptySet()
+                                }
+                                .padding(horizontal = Dimens.space2, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.notes_convert_to_text),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.primaryBright,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                         Box(
                             modifier = Modifier
