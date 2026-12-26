@@ -235,7 +235,34 @@ object InkGeometry {
     }
 
     /**
-     * Returns the ID of the first stroke that has any point within [expandedHitRadiusPx] of ([px], [py]).
+     * Squared Euclidean distance from point ([px], [py]) to line segment ([ax], [ay])–([bx], [by]).
+     */
+    fun pointToSegmentDistanceSq(
+        px: Float,
+        py: Float,
+        ax: Float,
+        ay: Float,
+        bx: Float,
+        by: Float
+    ): Float {
+        val abx = bx - ax
+        val aby = by - ay
+        val lenSq = abx * abx + aby * aby
+        if (lenSq <= 1e-6f) {
+            val dx = px - ax
+            val dy = py - ay
+            return dx * dx + dy * dy
+        }
+        val t = (((px - ax) * abx + (py - ay) * aby) / lenSq).coerceIn(0f, 1f)
+        val cx = ax + t * abx
+        val cy = ay + t * aby
+        val dx = px - cx
+        val dy = py - cy
+        return dx * dx + dy * dy
+    }
+
+    /**
+     * Returns the ID of the topmost stroke whose polyline passes within [expandedHitRadiusPx] of ([px], [py]).
      */
     fun hitTestStrokeId(
         strokes: List<InkStrokeData>,
@@ -246,12 +273,20 @@ object InkGeometry {
     ): String? {
         for (i in strokes.indices.reversed()) {
             val stroke = strokes[i]
+            val pts = stroke.points
+            if (pts.isEmpty()) continue
             val effectiveRadius = expandedHitRadiusPx(radiusPx, stroke, density)
             val radiusSq = effectiveRadius * effectiveRadius
-            for (pt in stroke.points) {
-                val dx = pt.x - px
-                val dy = pt.y - py
-                if (dx * dx + dy * dy <= radiusSq) {
+            if (pts.size == 1) {
+                val dx = pts[0].x - px
+                val dy = pts[0].y - py
+                if (dx * dx + dy * dy <= radiusSq) return stroke.id
+                continue
+            }
+            for (j in 0 until pts.lastIndex) {
+                val a = pts[j]
+                val b = pts[j + 1]
+                if (pointToSegmentDistanceSq(px, py, a.x, a.y, b.x, b.y) <= radiusSq) {
                     return stroke.id
                 }
             }

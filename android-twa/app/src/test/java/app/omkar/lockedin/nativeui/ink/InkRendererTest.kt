@@ -90,6 +90,30 @@ class InkRendererTest {
     }
 
     @Test
+    fun hitTestStrokeId_catchesMidSegmentAndSinglePoint() {
+        val longLine = InkStrokeData(
+            id = "long",
+            points = listOf(InkPointSample(0f, 0f), InkPointSample(200f, 0f)),
+            color = androidx.compose.ui.graphics.Color.White,
+            baseWidthDp = 2f
+        )
+        // Midpoint (100, 4) is 100px from both endpoints, but only 4px from segment.
+        assertEquals("long", InkGeometry.hitTestStrokeId(listOf(longLine), 100f, 4f, radiusPx = 8f, density = 1f))
+        assertNull(InkGeometry.hitTestStrokeId(listOf(longLine), 100f, 20f, radiusPx = 8f, density = 1f))
+        // Past the endpoint beyond radius misses.
+        assertNull(InkGeometry.hitTestStrokeId(listOf(longLine), 215f, 0f, radiusPx = 8f, density = 1f))
+
+        val dab = InkStrokeData(
+            id = "dab",
+            points = listOf(InkPointSample(50f, 50f)),
+            color = androidx.compose.ui.graphics.Color.White,
+            baseWidthDp = 2f
+        )
+        assertEquals("dab", InkGeometry.hitTestStrokeId(listOf(dab), 54f, 50f, radiusPx = 6f, density = 1f))
+        assertNull(InkGeometry.hitTestStrokeId(listOf(dab), 65f, 50f, radiusPx = 6f, density = 1f))
+    }
+
+    @Test
     fun buildOutlinePolygonForSamples_dedupesSmoothsAndRespectsPressure() {
         val pts = listOf(
             InkPointSample(0f, 0f, 0.3f, 0L),
