@@ -1198,11 +1198,13 @@
   <string name="crosslink_detail_chapter">अध्याय: %1$s</string>
   <string name="crosslink_detail_count">संख्या: %1$d</string>
   <string name="today_hub_streak_active">%1$d दिन की लय</string>
-  <string name="today_hub_streak_zero">0 दिन की लय — आज शुरू करें</string>
+  <string name="today_hub_streak_zero">आज शुरू करें</string>
   <string name="today_hub_streak_longest">सर्वाधिक: %1$d दिन</string>
   <string name="today_hub_due_cards">आज %1$d कार्ड बाकी हैं</string>
   <string name="today_hub_review_now">अभी दोहराएँ</string>
   <string name="today_hub_all_caught_up">सब पूरा हो गया ✓</string>
+  <string name="today_hub_all_caught_up_next">सब पूरा हो गया — अगला %1$d घंटे में</string>
+  <string name="today_hub_empty_tooltip">अभी कोई आइटम नहीं</string>
   <string name="today_hub_struggled_with">इनमें कठिनाई हुई:</string>
   <string name="today_hub_suggested_focus">सुझाया गया फ़ोकस</string>
   <string name="today_hub_start_cta">शुरू करें</string>
@@ -1228,6 +1230,8 @@
   <string name="achievement_first_card_today">आज का पहला कार्ड दोहराया!</string>
   <string name="welcome_back_title">वापसी पर स्वागत है</string>
   <string name="welcome_back_subtitle">आपकी प्रतीक्षा में:</string>
+  <string name="welcome_back_away_days">आप %1$d दिन दूर थे</string>
+  <string name="welcome_back_streak_ended">आपकी %1$d दिन की लय समाप्त हो गई — आज शुरू करें</string>
   <string name="welcome_back_streak_at_risk">आपकी %1$d दिन की लय खतरे में है</string>
   <string name="welcome_back_fresh_start">नई शुरुआत के लिए तैयार</string>
   <string name="welcome_back_due_cards">%1$d कार्ड बाकी हैं</string>
