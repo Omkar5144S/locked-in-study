@@ -181,7 +181,7 @@ abstract class BaseCoreScreensScreenshotTest(
             usageState = UsageUiState(isLoading = false),
             onRefreshUsage = {},
             onSearchUsageQueryChange = {},
-            onToggleAppBlocked = {},
+            onToggleAppBlocked = { _, _ -> },
             onSetAppDailyLimit = { _, _ -> },
             onSetAppCategory = { _, _ -> },
             onSetCategoryFilter = {},

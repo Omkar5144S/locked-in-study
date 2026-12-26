@@ -1,0 +1,62 @@
+package app.omkar.lockedin.nativeui.adaptive
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class WindowSizeTest {
+
+    @Test
+    fun widthClassBoundaries() {
+        assertEquals(WindowWidthSizeClass.Compact, windowWidthSizeClass(360))
+        assertEquals(WindowWidthSizeClass.Compact, windowWidthSizeClass(412))
+        assertEquals(WindowWidthSizeClass.Compact, windowWidthSizeClass(599))
+        assertEquals(WindowWidthSizeClass.Medium, windowWidthSizeClass(600))
+        assertEquals(WindowWidthSizeClass.Medium, windowWidthSizeClass(800))
+        assertEquals(WindowWidthSizeClass.Medium, windowWidthSizeClass(839))
+        assertEquals(WindowWidthSizeClass.Expanded, windowWidthSizeClass(840))
+        assertEquals(WindowWidthSizeClass.Expanded, windowWidthSizeClass(1280))
+    }
+
+    @Test
+    fun phonePortraitUsesBottomBarSinglePane() {
+        val size = windowSizeOf(widthDp = 360, heightDp = 800)
+        assertTrue(size.isCompact)
+        assertFalse(size.useNavRail)
+        assertFalse(size.supportsTwoPane)
+        assertEquals(16, size.contentHorizontalPaddingDp)
+        assertNull(size.maxContentWidthDp)
+        assertEquals(2, size.gridColumns)
+    }
+
+    @Test
+    fun phoneLandscapeUsesRailAndTwoPane() {
+        val size = windowSizeOf(widthDp = 800, heightDp = 360)
+        assertTrue(size.isMedium)
+        assertTrue(size.useNavRail)
+        assertTrue(size.supportsTwoPane)
+        assertEquals(20, size.contentHorizontalPaddingDp)
+        assertEquals(760, size.maxContentWidthDp)
+        assertEquals(3, size.gridColumns)
+    }
+
+    @Test
+    fun tabletLandscapeExpandedUsesFourColumns() {
+        val size = windowSizeOf(widthDp = 1280, heightDp = 800)
+        assertTrue(size.isExpanded)
+        assertTrue(size.useNavRail)
+        assertTrue(size.supportsTwoPane)
+        assertEquals(28, size.contentHorizontalPaddingDp)
+        assertEquals(960, size.maxContentWidthDp)
+        assertEquals(4, size.gridColumns)
+    }
+
+    @Test
+    fun shortSplitWindowSuppressesTwoPane() {
+        val size = windowSizeOf(widthDp = 700, heightDp = 280)
+        assertTrue(size.useNavRail)
+        assertFalse(size.supportsTwoPane)
+    }
+}

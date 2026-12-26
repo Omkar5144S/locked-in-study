@@ -885,7 +885,7 @@ class NativeMainActivity : ComponentActivity() {
                     AdaptiveScaffold(
                         windowSize = activeWindowSize,
                         containerColor = Color.Transparent,
-                        contentColor = MaterialTheme.colorScheme.onBackground,
+                        contentColor = palette.textPrimary,
                         snackbarHost = { androidx.compose.material3.SnackbarHost(crossLinkSnackbarHostState) },
                         showBottomBar = activeStudyVideo == null,
                         showNavigationRail = activeStudyVideo == null,
