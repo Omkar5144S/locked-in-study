@@ -81,6 +81,7 @@ fun TodayHubScreen(
     var resumeTick by remember { mutableIntStateOf(0) }
     var snapshot by remember { mutableStateOf(TodayHubSnapshot()) }
     var loaded by remember { mutableStateOf(false) }
+    var aiSuggestion by remember { mutableStateOf(senseiSuggestion) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -97,6 +98,19 @@ fun TodayHubScreen(
             TodayHubLogic.loadSnapshot(context)
         }
         loaded = true
+    }
+
+    LaunchedEffect(context, resumeTick, senseiSuggestion) {
+        if (!senseiSuggestion.isNullOrBlank()) {
+            aiSuggestion = senseiSuggestion
+        } else {
+            val fetched = withContext(Dispatchers.IO) {
+                app.omkar.lockedin.nativeui.habits.SenseiSuggestionEngine.getOrFetchDailySuggestion(context)
+            }
+            if (!fetched.isNullOrBlank()) {
+                aiSuggestion = fetched
+            }
+        }
     }
 
     Column(
@@ -282,9 +296,9 @@ fun TodayHubScreen(
                         color = palette.primary,
                         fontWeight = FontWeight.SemiBold
                     )
-                    if (!senseiSuggestion.isNullOrBlank()) {
+                    if (!aiSuggestion.isNullOrBlank()) {
                         Text(
-                            text = senseiSuggestion,
+                            text = aiSuggestion.orEmpty(),
                             style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
                             color = palette.textSecondary
                         )
