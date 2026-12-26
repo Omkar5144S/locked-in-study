@@ -1,4 +1,4 @@
-name: Screenshot Regression Tests (Non-Blocking)
+name: Screenshot Regression Tests
 
 on:
   push:
@@ -10,8 +10,6 @@ on:
 jobs:
   screenshots:
     runs-on: ubuntu-latest
-    # Non-blocking for v3.4.1.7; flip to blocking in v3.4.1.8 once goldens are verified & committed.
-    continue-on-error: true
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,9 +23,9 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Record Roborazzi screenshots (10 screens x 3 configs)
+      - name: Verify Roborazzi screenshots (10 screens x 3 configs)
         working-directory: android-twa
-        run: set -o pipefail && ./gradlew :app:recordRoborazziDebug -PincludeScreenshots=true -PscreenshotsOnly=true --no-daemon --console=plain --info 2>&1 | tee "$RUNNER_TEMP/roborazzi.log" | tail -n 120
+        run: set -o pipefail && ./gradlew :app:verifyRoborazziDebug -PincludeScreenshots=true -PscreenshotsOnly=true --no-daemon --console=plain --info 2>&1 | tee "$RUNNER_TEMP/roborazzi.log" | tail -n 120
 
       - name: Upload screenshot goldens and diffs
         if: always()
