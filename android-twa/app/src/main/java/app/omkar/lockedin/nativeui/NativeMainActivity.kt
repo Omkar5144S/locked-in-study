@@ -1027,13 +1027,8 @@ class NativeMainActivity : ComponentActivity() {
                             targetState = currentDestination,
                             modifier = paneModifier,
                             transitionSpec = {
-                                if (isReducedMotion) {
-                                    androidx.compose.animation.EnterTransition.None togetherWith
-                                        androidx.compose.animation.ExitTransition.None
-                                } else {
-                                    val forward = targetState.ordinal >= initialState.ordinal
-                                    Motion.sharedAxisX(forward = forward)
-                                }
+                                val forward = targetState.ordinal >= initialState.ordinal
+                                Motion.sharedAxisX(forward = forward, reducedMotion = isReducedMotion)
                             },
                             label = "main_tab_transition"
                         ) { dest ->

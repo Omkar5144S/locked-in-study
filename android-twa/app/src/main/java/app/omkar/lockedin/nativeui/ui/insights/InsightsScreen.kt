@@ -38,11 +38,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.R
+import app.omkar.lockedin.nativeui.haptics.Haptics
 import app.omkar.lockedin.nativeui.ui.analytics.AnalyticsEngine
 import app.omkar.lockedin.nativeui.ui.analytics.AnalyticsScreen
 import app.omkar.lockedin.nativeui.ui.analytics.AnalyticsUiState
@@ -227,6 +229,7 @@ fun InsightsScreen(
                         .padding(horizontal = 12.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    val view = LocalView.current
                     InsightsSubTab.entries.forEach { seg ->
                         val selected = selectedTab == seg
                         Row(
@@ -239,7 +242,10 @@ fun InsightsScreen(
                                     color = if (selected) palette.primary else palette.border,
                                     shape = RoundedCornerShape(Dimens.radiusMd)
                                 )
-                                .clickable { onSelectTab(seg) }
+                                .clickable {
+                                    runCatching { Haptics.select(view) }
+                                    onSelectTab(seg)
+                                }
                                 .padding(horizontal = 12.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)

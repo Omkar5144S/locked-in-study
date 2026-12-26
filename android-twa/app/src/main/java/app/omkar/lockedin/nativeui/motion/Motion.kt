@@ -1,6 +1,8 @@
 package app.omkar.lockedin.nativeui.motion
 
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
@@ -88,7 +90,8 @@ object Motion {
         easing = FastOutSlowInEasing
     )
 
-    fun sharedAxisX(forward: Boolean = true): ContentTransform {
+    fun sharedAxisX(forward: Boolean = true, reducedMotion: Boolean = false): ContentTransform {
+        if (reducedMotion) return EnterTransition.None togetherWith ExitTransition.None
         val dir = if (forward) 1 else -1
         return (slideInHorizontally(animationSpec = intOffsetStandard) { fullWidth -> dir * (fullWidth / 4) } +
             fadeIn(animationSpec = standard)) togetherWith
@@ -96,7 +99,8 @@ object Motion {
                 fadeOut(animationSpec = fast))
     }
 
-    fun sharedAxisY(forward: Boolean = true): ContentTransform {
+    fun sharedAxisY(forward: Boolean = true, reducedMotion: Boolean = false): ContentTransform {
+        if (reducedMotion) return EnterTransition.None togetherWith ExitTransition.None
         val dir = if (forward) 1 else -1
         return (slideInVertically(animationSpec = intOffsetStandard) { fullHeight -> dir * (fullHeight / 5) } +
             fadeIn(animationSpec = standard)) togetherWith
@@ -104,7 +108,8 @@ object Motion {
                 fadeOut(animationSpec = fast))
     }
 
-    fun fadeThrough(): ContentTransform {
+    fun fadeThrough(reducedMotion: Boolean = false): ContentTransform {
+        if (reducedMotion) return EnterTransition.None togetherWith ExitTransition.None
         return (fadeIn(animationSpec = standard) +
             scaleIn(initialScale = 0.94f, animationSpec = standard)) togetherWith
             fadeOut(animationSpec = fast)
@@ -115,6 +120,12 @@ object Motion {
         dampingRatio = Spring.DampingRatioNoBouncy,
         stiffness = GENTLE_STIFFNESS
     )
+
+    /** Returns [spec] normally or [settleSpring] when reduced motion is enabled. */
+    fun respectReducedMotion(
+        spec: FiniteAnimationSpec<Float>,
+        reducedMotion: Boolean
+    ): FiniteAnimationSpec<Float> = if (reducedMotion) settleSpring() else spec
 }
 
 /**

@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -57,6 +58,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.adaptive.LocalWindowSize
+import app.omkar.lockedin.nativeui.haptics.Haptics
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import kotlinx.coroutines.Dispatchers
@@ -439,8 +441,12 @@ private fun TodayQuickActionButton(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
+    val view = LocalView.current
     OutlinedButton(
-        onClick = onClick,
+        onClick = {
+            runCatching { Haptics.select(view) }
+            onClick()
+        },
         shape = RoundedCornerShape(Dimens.radiusSm),
         border = BorderStroke(1.dp, palette.border),
         contentPadding = TODAY_QUICK_ACTION_CONTENT_PADDING,
