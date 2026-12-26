@@ -38,6 +38,8 @@ object HabitNotificationPolicy {
     const val KEY_EVENING_TIME = "notif_evening_time"
     const val KEY_DAILY_COUNT_DATE = "notif_daily_count_date"
     const val KEY_DAILY_COUNT = "notif_daily_count"
+    const val KEY_LAST_MORNING_SHOWN_DATE = "notif_last_morning_shown_date"
+    const val KEY_LAST_EVENING_SHOWN_DATE = "notif_last_evening_shown_date"
 
     const val DEFAULT_MORNING_TIME = "08:00"
     const val DEFAULT_EVENING_TIME = "20:00"
@@ -77,6 +79,26 @@ object HabitNotificationPolicy {
         streakDays > 0 -> "Streak at risk" to "$streakDays-day streak at risk. 5 minutes?"
         else -> "Evening check-in" to "Quick 5-minute focus session tonight?"
     }
+
+    fun isPastScheduledTime(
+        nowHour: Int,
+        nowMinute: Int,
+        scheduledHour: Int,
+        scheduledMinute: Int
+    ): Boolean = (nowHour > scheduledHour) || (nowHour == scheduledHour && nowMinute >= scheduledMinute)
+
+    fun shouldCatchUp(
+        enabled: Boolean,
+        alreadyShownToday: Boolean,
+        sentToday: Int,
+        nowHour: Int,
+        nowMinute: Int,
+        scheduledHour: Int,
+        scheduledMinute: Int
+    ): Boolean = enabled &&
+        !alreadyShownToday &&
+        canSendNow(sentToday, nowHour) &&
+        isPastScheduledTime(nowHour, nowMinute, scheduledHour, scheduledMinute)
 
     fun nextTriggerMillis(hour: Int, minute: Int, nowMs: Long = System.currentTimeMillis()): Long {
         val cal = Calendar.getInstance().apply {
@@ -194,6 +216,47 @@ object HabitNotificationScheduler {
         if (isEveningEnabled(context)) scheduleEvening(context)
     }
 
+    /**
+     * Missed-day/window catch-up invoked on app open so process death or quiet-hour skips
+     * do not silently drop today's digest or evening nudge. Respects quiet hours & daily cap.
+     */
+    fun catchUpMissed(context: Context, nowMs: Long = System.currentTimeMillis()) {
+        val today = StudyHistoryStore.todayKey()
+        val cal = Calendar.getInstance().apply { timeInMillis = nowMs }
+        val nowHour = cal.get(Calendar.HOUR_OF_DAY)
+        val nowMinute = cal.get(Calendar.MINUTE)
+        val p = prefs(context)
+        val sentToday = sentCountToday(context, today)
+        val (mH, mM) = HabitNotificationPolicy.parseTime(getMorningTime(context), 8, 0)
+        val morningShown = p.getString(HabitNotificationPolicy.KEY_LAST_MORNING_SHOWN_DATE, null) == today
+        if (HabitNotificationPolicy.shouldCatchUp(
+                enabled = isMorningEnabled(context),
+                alreadyShownToday = morningShown,
+                sentToday = sentToday,
+                nowHour = nowHour,
+                nowMinute = nowMinute,
+                scheduledHour = mH,
+                scheduledMinute = mM
+            )
+        ) {
+            showMorningDigest(context)
+        }
+        val (eH, eM) = HabitNotificationPolicy.parseTime(getEveningTime(context), 20, 0)
+        val eveningShown = p.getString(HabitNotificationPolicy.KEY_LAST_EVENING_SHOWN_DATE, null) == today
+        if (HabitNotificationPolicy.shouldCatchUp(
+                enabled = isEveningEnabled(context),
+                alreadyShownToday = eveningShown,
+                sentToday = sentCountToday(context, today),
+                nowHour = nowHour,
+                nowMinute = nowMinute,
+                scheduledHour = eH,
+                scheduledMinute = eM
+            )
+        ) {
+            showEveningNudge(context)
+        }
+    }
+
     fun scheduleMorning(context: Context) {
         val (h, m) = HabitNotificationPolicy.parseTime(getMorningTime(context), 8, 0)
         scheduleAlarm(context, HabitNotificationKind.MORNING, RC_MORNING, h, m)
@@ -284,6 +347,7 @@ object HabitNotificationScheduler {
             body = body,
             destExtra = HabitNotificationPolicy.DEST_TODAY_HUB
         )
+        prefs(context).edit { putString(HabitNotificationPolicy.KEY_LAST_MORNING_SHOWN_DATE, today) }
         incrementSentToday(context, today)
     }
 
@@ -307,6 +371,7 @@ object HabitNotificationScheduler {
             body = body,
             destExtra = HabitNotificationPolicy.DEST_FOCUS
         )
+        prefs(context).edit { putString(HabitNotificationPolicy.KEY_LAST_EVENING_SHOWN_DATE, today) }
         incrementSentToday(context, today)
     }
 

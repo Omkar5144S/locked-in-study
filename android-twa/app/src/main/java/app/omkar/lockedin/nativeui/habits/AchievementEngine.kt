@@ -71,6 +71,20 @@ object AchievementEngine {
     private val _currentEvent = MutableStateFlow<AchievementEvent?>(null)
     val currentEvent: StateFlow<AchievementEvent?> = _currentEvent.asStateFlow()
 
+    /** Optional main-safe dispatcher override for JVM tests or custom UI routing. */
+    @Volatile
+    var eventDispatcher: ((() -> Unit) -> Unit)? = null
+
+    internal fun postEvent(event: AchievementEvent?) {
+        val dispatcher = eventDispatcher
+        if (dispatcher != null) {
+            dispatcher { _currentEvent.tryEmit(event) }
+            return
+        }
+        // MutableStateFlow.tryEmit is atomic and thread-safe from IO or Main threads.
+        _currentEvent.tryEmit(event)
+    }
+
     /** Pure evaluator returning an event for chapter completion. */
     fun evaluateChapterCompleted(chapterTitle: String, nowMs: Long = System.currentTimeMillis()): AchievementEvent =
         AchievementEvent(
@@ -154,11 +168,11 @@ object AchievementEngine {
         val p = prefs(context)
         val nextJson = appendHistoryJson(p.getString(KEY_HISTORY_JSON, null), event)
         p.edit { putString(KEY_HISTORY_JSON, nextJson) }
-        _currentEvent.value = event
+        postEvent(event)
     }
 
     fun dismissCurrent() {
-        _currentEvent.value = null
+        postEvent(null)
     }
 
     fun onChapterCompleted(context: Context, chapterTitle: String) {

@@ -213,6 +213,7 @@ class NativeMainActivity : ComponentActivity() {
         ActivityResultContracts.RequestPermission()
     ) {
         app.omkar.lockedin.nativeui.habits.HabitNotificationScheduler.rescheduleAll(this)
+        app.omkar.lockedin.nativeui.habits.HabitNotificationScheduler.catchUpMissed(this)
     }
 
     override fun attachBaseContext(newBase: Context) {
@@ -241,6 +242,7 @@ class NativeMainActivity : ComponentActivity() {
             ?.takeIf { it.isNotBlank() }
             ?.let { pendingRouteFromIntent = it }
         app.omkar.lockedin.nativeui.habits.HabitNotificationScheduler.rescheduleAll(this)
+        app.omkar.lockedin.nativeui.habits.HabitNotificationScheduler.catchUpMissed(this)
         if (intent?.getBooleanExtra(DailyPyqScheduler.EXTRA_OPEN_PYQ_DAILY, false) == true) {
             pendingRouteFromIntent = LockedInDestination.Study.route
             openPyqDailyTrigger++

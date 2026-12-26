@@ -739,8 +739,26 @@ object StudyHistoryStore {
             .apply()
 
         notifyCloudSync(ctx)
-        runCatching { app.omkar.lockedin.nativeui.habits.AchievementEngine.onStreakUpdated(ctx, streak) }
+        dispatchStreakUpdated(ctx, streak)
         return Pair(todayMins, streak)
+    }
+
+    /**
+     * Decoupled hook notified when a recorded session recalculates the streak.
+     * Defaults to routing through [AchievementEngine.onStreakUpdated] without blocking IO callers.
+     */
+    @Volatile
+    var streakUpdatedHook: ((Context, Int) -> Unit)? = null
+
+    internal fun dispatchStreakUpdated(ctx: Context, streak: Int) {
+        runCatching {
+            val hook = streakUpdatedHook
+            if (hook != null) {
+                hook(ctx, streak)
+            } else {
+                app.omkar.lockedin.nativeui.habits.AchievementEngine.onStreakUpdated(ctx, streak)
+            }
+        }
     }
 
     /**

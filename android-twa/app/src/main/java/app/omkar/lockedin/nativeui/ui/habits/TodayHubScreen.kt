@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -417,6 +418,8 @@ fun TodayHubScreen(
     }
 }
 
+internal val TODAY_QUICK_ACTION_CONTENT_PADDING = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+
 @Composable
 private fun TodayQuickActionButton(
     icon: ImageVector,
@@ -429,6 +432,7 @@ private fun TodayQuickActionButton(
         onClick = onClick,
         shape = RoundedCornerShape(Dimens.radiusSm),
         border = BorderStroke(1.dp, palette.border),
+        contentPadding = TODAY_QUICK_ACTION_CONTENT_PADDING,
         modifier = modifier
     ) {
         Column(
