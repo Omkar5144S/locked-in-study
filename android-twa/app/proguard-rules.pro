@@ -50,3 +50,6 @@
 -keep,allowoptimization class * implements androidx.compose.material3.** { *; }
 
 -dontwarn java.lang.invoke.StringConcatFactory
+# Optional compile-only deps referenced by kept Tink inner class KeysDownloader$Builder
+-dontwarn com.google.api.client.http.**
+-dontwarn org.joda.time.**
