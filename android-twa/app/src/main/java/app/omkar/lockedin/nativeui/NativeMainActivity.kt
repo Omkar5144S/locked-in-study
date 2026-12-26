@@ -500,6 +500,16 @@ class NativeMainActivity : ComponentActivity() {
                 var activeCrossLinkDetail by remember {
                     mutableStateOf<app.omkar.lockedin.nativeui.ui.navigation.CrossLinkDetail?>(null)
                 }
+                var welcomeBackSnapshot by remember {
+                    mutableStateOf<app.omkar.lockedin.nativeui.ui.habits.WelcomeBackSnapshot?>(null)
+                }
+                LaunchedEffect(Unit) {
+                    val wb = withContext(Dispatchers.IO) {
+                        app.omkar.lockedin.nativeui.ui.habits.WelcomeBackLogic
+                            .checkAndUpdateOnOpen(this@NativeMainActivity)
+                    }
+                    if (wb != null) welcomeBackSnapshot = wb
+                }
                 val onNavigateRoute: (String, String?, String?) -> Unit = { route, label, entityId ->
                     val dest = LockedInDestination.entries.firstOrNull { it.route == route }
                     if (dest != null) {
@@ -2420,6 +2430,16 @@ class NativeMainActivity : ComponentActivity() {
                         )
                     }
                     app.omkar.lockedin.nativeui.habits.AchievementToastHost()
+                    welcomeBackSnapshot?.let { wb ->
+                        app.omkar.lockedin.nativeui.ui.habits.WelcomeBackSheet(
+                            snapshot = wb,
+                            onStartToday = {
+                                welcomeBackSnapshot = null
+                                showTodayHub = true
+                            },
+                            onDismiss = { welcomeBackSnapshot = null }
+                        )
+                    }
                 }
                 }
             }

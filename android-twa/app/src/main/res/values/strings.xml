@@ -1266,4 +1266,10 @@
   <string name="achievement_mock_aced">Mock aced (%1$d%%)!</string>
   <string name="achievement_streak_hit">%1$d-day streak achieved!</string>
   <string name="achievement_first_card_today">First card reviewed today!</string>
+  <string name="welcome_back_title">Welcome back</string>
+  <string name="welcome_back_subtitle">Here\'s what\'s waiting:</string>
+  <string name="welcome_back_streak_at_risk">Your %1$d-day streak is at risk</string>
+  <string name="welcome_back_fresh_start">Ready for a fresh start</string>
+  <string name="welcome_back_due_cards">%1$d cards due</string>
+  <string name="welcome_back_start_today">Start today</string>
 </resources>

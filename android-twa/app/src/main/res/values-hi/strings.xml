@@ -1226,4 +1226,10 @@
   <string name="achievement_mock_aced">मॉक टेस्ट शानदार (%1$d%%)!</string>
   <string name="achievement_streak_hit">%1$d दिन की लय पूरी!</string>
   <string name="achievement_first_card_today">आज का पहला कार्ड दोहराया!</string>
+  <string name="welcome_back_title">वापसी पर स्वागत है</string>
+  <string name="welcome_back_subtitle">आपकी प्रतीक्षा में:</string>
+  <string name="welcome_back_streak_at_risk">आपकी %1$d दिन की लय खतरे में है</string>
+  <string name="welcome_back_fresh_start">नई शुरुआत के लिए तैयार</string>
+  <string name="welcome_back_due_cards">%1$d कार्ड बाकी हैं</string>
+  <string name="welcome_back_start_today">आज शुरू करें</string>
 </resources>
