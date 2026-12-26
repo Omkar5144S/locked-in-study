@@ -39,14 +39,16 @@ fun InkSnapToast(
     shape: DetectedShape?,
     onUndo: () -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    messageOverride: String? = null
 ) {
     val palette = LocalLockedInPalette.current
     val reducedMotion = LocalReducedMotion.current
     val view = LocalView.current
 
-    LaunchedEffect(shape) {
-        if (shape != null) {
+    val activeKey: Any? = messageOverride ?: shape
+    LaunchedEffect(activeKey) {
+        if (activeKey != null) {
             Haptics.confirm(view)
             delay(2000L)
             onDismiss()
@@ -60,25 +62,26 @@ fun InkSnapToast(
         is DetectedShape.Arrow -> R.string.ink_snapped_to_arrow
         null -> null
     }
+    val resolvedMessage = messageOverride ?: messageRes?.let { stringResource(it) }
 
     if (reducedMotion) {
-        if (messageRes != null) {
+        if (resolvedMessage != null) {
             InkSnapToastBody(
-                message = stringResource(messageRes),
+                message = resolvedMessage,
                 onUndo = onUndo,
                 modifier = modifier
             )
         }
     } else {
         AnimatedVisibility(
-            visible = messageRes != null,
+            visible = resolvedMessage != null,
             enter = fadeIn(tween(Motion.FAST_MS)),
             exit = fadeOut(tween(Motion.FAST_MS)),
             modifier = modifier
         ) {
-            if (messageRes != null) {
+            if (resolvedMessage != null) {
                 InkSnapToastBody(
-                    message = stringResource(messageRes),
+                    message = resolvedMessage,
                     onUndo = onUndo
                 )
             }

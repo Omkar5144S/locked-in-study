@@ -1236,4 +1236,11 @@
   <string name="welcome_back_fresh_start">नई शुरुआत के लिए तैयार</string>
   <string name="welcome_back_due_cards">%1$d कार्ड बाकी हैं</string>
   <string name="welcome_back_start_today">आज शुरू करें</string>
+  <string name="nb_auto_convert_shapes">आकार स्वतः बदलें</string>
+  <string name="nb_auto_convert_shapes_hint">420ms रुकने पर मुक्तहस्त आकार को साफ़ ज्यामिति में बदलें</string>
+  <string name="ink_converted_to_shape">%1$s में बदला गया</string>
+  <string name="ink_converted_to_symbol">पहचाना गया: %1$s</string>
+  <string name="ink_gesture_scratched">%1$d आइटम मिटाए गए</string>
+  <string name="ink_gesture_underlined">रेखांकित किया गया</string>
+  <string name="ink_gesture_strikethrough">काट दिया गया</string>
 </resources>

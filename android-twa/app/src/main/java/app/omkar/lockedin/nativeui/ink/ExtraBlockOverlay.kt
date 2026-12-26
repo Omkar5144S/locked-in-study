@@ -81,6 +81,7 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -794,11 +795,19 @@ fun ExtraBlocksOverlay(
                                         ClozeMaskLogic.formatMaskedDisplay(block.content, block.masks)
                                     else -> block.content
                                 }
+                                val decoration = when {
+                                    block.isUnderlined && block.isStruckThrough ->
+                                        TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough))
+                                    block.isUnderlined -> TextDecoration.Underline
+                                    block.isStruckThrough -> TextDecoration.LineThrough
+                                    else -> TextDecoration.None
+                                }
                                 Text(
                                     text = displayText,
                                     style = MaterialTheme.typography.bodyLarge.copy(
                                         fontSize = block.fontSizeSp.sp,
-                                        color = Color(block.colorHex)
+                                        color = Color(block.colorHex),
+                                        textDecoration = decoration
                                     )
                                 )
                             }

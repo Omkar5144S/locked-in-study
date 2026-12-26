@@ -230,6 +230,9 @@ fun SettingsHub(
         app.omkar.lockedin.nativeui.ai.AiKeyStore(context).activeProvider() != null
     }
     var syllabusImported by remember { mutableStateOf(false) }
+    var notebookAutoConvertShapes by remember {
+        mutableStateOf(app.omkar.lockedin.nativeui.ui.rooms.NotesStorage.loadNotebookPreferences(context).autoConvertShapes)
+    }
     var showAllClasses by remember {
         mutableStateOf(app.omkar.lockedin.nativeui.data.ClassLevelFilter.showAllClasses(context))
     }
@@ -481,6 +484,24 @@ fun SettingsHub(
                         }
                         performanceMode = next
                         app.omkar.lockedin.nativeui.ui.theme.PerformanceMode.set(context, next)
+                    }
+                )
+            }
+
+            // v3.5.1 G1: NOTEBOOK
+            SettingsSectionHeader("Notebook", palette)
+            SettingsGroupCard(palette) {
+                SettingsSwitchRow(
+                    title = stringResource(R.string.nb_auto_convert_shapes),
+                    summary = stringResource(R.string.nb_auto_convert_shapes_hint),
+                    checked = notebookAutoConvertShapes,
+                    onCheckedChange = { enabled ->
+                        notebookAutoConvertShapes = enabled
+                        val cur = app.omkar.lockedin.nativeui.ui.rooms.NotesStorage.loadNotebookPreferences(context)
+                        app.omkar.lockedin.nativeui.ui.rooms.NotesStorage.saveNotebookPreferences(
+                            context,
+                            cur.copy(autoConvertShapes = enabled)
+                        )
                     }
                 )
             }

@@ -63,6 +63,7 @@ enum class NotebookCanvasFormat(val id: String, val label: String, val aspectRat
 
 data class NotebookUserPreferences(
     val smartInkRefinement: Boolean = true,
+    val autoConvertShapes: Boolean = true,
     val autoSolveMathEnabled: Boolean = true,
     val barrelPrimaryAction: String = "Eraser",
     val barrelHoldAction: String = "Lasso",
@@ -162,6 +163,7 @@ object NotesStorage {
     private const val FOLDERS_META = "_folders.json.gz"
     private const val PREFS_NAME = "lockedin_notebook_prefs_v1"
     private const val KEY_SMART_INK = "smart_ink_refinement"
+    private const val KEY_AUTO_CONVERT_SHAPES = "auto_convert_shapes"
     private const val KEY_AUTO_SOLVE_MATH = "auto_solve_math_enabled"
     private const val KEY_BARREL_PRIMARY = "barrel_primary_action"
     private const val KEY_BARREL_HOLD = "barrel_hold_action"
@@ -184,6 +186,7 @@ object NotesStorage {
         val doubleTap = prefs.getString(KEY_BARREL_DOUBLE_TAP, "Pen ↔ Eraser") ?: "Pen ↔ Eraser"
         return NotebookUserPreferences(
             smartInkRefinement = prefs.getBoolean(KEY_SMART_INK, true),
+            autoConvertShapes = prefs.getBoolean(KEY_AUTO_CONVERT_SHAPES, true),
             autoSolveMathEnabled = prefs.getBoolean(KEY_AUTO_SOLVE_MATH, true),
             barrelPrimaryAction = prefs.getString(KEY_BARREL_PRIMARY, "Eraser") ?: "Eraser",
             barrelHoldAction = prefs.getString(KEY_BARREL_HOLD, "Lasso") ?: "Lasso",
@@ -202,6 +205,7 @@ object NotesStorage {
     fun saveNotebookPreferences(context: Context, prefsData: NotebookUserPreferences) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_SMART_INK, prefsData.smartInkRefinement)
+            .putBoolean(KEY_AUTO_CONVERT_SHAPES, prefsData.autoConvertShapes)
             .putBoolean(KEY_AUTO_SOLVE_MATH, prefsData.autoSolveMathEnabled)
             .putString(KEY_BARREL_PRIMARY, prefsData.barrelPrimaryAction)
             .putString(KEY_BARREL_HOLD, prefsData.barrelHoldAction)

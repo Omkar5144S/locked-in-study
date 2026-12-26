@@ -516,6 +516,17 @@ internal fun DrawScope.drawLiveStrokeZeroAlloc(
                 }
             }
         }
+        "polyline" -> {
+            if (pts.size >= 2) {
+                nativePaint.strokeWidth = scaledWidth
+                nativePath.rewind()
+                nativePath.moveTo(mx(pts[0].x), my(pts[0].y))
+                for (i in 1 until pts.size) {
+                    nativePath.lineTo(mx(pts[i].x), my(pts[i].y))
+                }
+                nc.drawPath(nativePath, nativePaint)
+            }
+        }
         "rectangle" -> {
             val left = minOf(mx(pts.first().x), mx(pts.last().x))
             val top = minOf(my(pts.first().y), my(pts.last().y))
@@ -980,8 +991,24 @@ internal fun DrawScope.renderStudioStroke(
                         val y2 = p1.y - (headLen * kotlin.math.sin(angle + wing)).toFloat()
                         drawLine(color, p1, Offset(x1, y1), strokeWidth = width, cap = StrokeCap.Round)
                         drawLine(color, p1, Offset(x2, y2), strokeWidth = width, cap = StrokeCap.Round)
+                        if (text == "both") {
+                            val sx1 = p0.x + (headLen * kotlin.math.cos(angle - wing)).toFloat()
+                            val sy1 = p0.y + (headLen * kotlin.math.sin(angle - wing)).toFloat()
+                            val sx2 = p0.x + (headLen * kotlin.math.cos(angle + wing)).toFloat()
+                            val sy2 = p0.y + (headLen * kotlin.math.sin(angle + wing)).toFloat()
+                            drawLine(color, p0, Offset(sx1, sy1), strokeWidth = width, cap = StrokeCap.Round)
+                            drawLine(color, p0, Offset(sx2, sy2), strokeWidth = width, cap = StrokeCap.Round)
+                        }
                     }
                 }
+            }
+            "polyline" -> {
+                reusablePath.reset()
+                reusablePath.moveTo(pts[0].x * w, pts[0].y * h)
+                for (i in 1 until pts.size) {
+                    reusablePath.lineTo(pts[i].x * w, pts[i].y * h)
+                }
+                drawPath(reusablePath, color, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
             "rectangle" -> {
                 val x0 = kotlin.math.min(pts.first().x, pts.last().x) * w

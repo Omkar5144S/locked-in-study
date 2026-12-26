@@ -569,6 +569,8 @@
   <string name="nb_canvas_format">Canvas Format</string>
   <string name="nb_paper_template">Paper Template</string>
   <string name="nb_smart_ink">Smart Ink Refinement</string>
+  <string name="nb_auto_convert_shapes">Auto-convert shapes</string>
+  <string name="nb_auto_convert_shapes_hint">Convert held freehand shapes after a 420ms pause</string>
   <string name="nb_create">Create</string>
   <string name="nb_auto_solve_math">Auto-Solve Math (=)</string>
   <string name="nb_auto_solve_hint">Show a tappable answer when a handwritten equation ends with =</string>
@@ -1162,6 +1164,11 @@
   <string name="ink_eraser_mode_stroke">Stroke</string>
   <string name="ink_eraser_mode_pixel">Pixel</string>
   <string name="ink_snapped_to_arrow">Snapped to arrow</string>
+  <string name="ink_converted_to_shape">Converted to %1$s</string>
+  <string name="ink_converted_to_symbol">Recognized %1$s</string>
+  <string name="ink_gesture_scratched">Erased %1$d item(s)</string>
+  <string name="ink_gesture_underlined">Underlined</string>
+  <string name="ink_gesture_strikethrough">Struck through</string>
   <string name="block_add_title">Add block</string>
   <string name="block_text">Text</string>
   <string name="block_add_text">Add text</string>

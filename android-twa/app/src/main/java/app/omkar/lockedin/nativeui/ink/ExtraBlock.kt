@@ -35,7 +35,9 @@ sealed class ExtraBlock {
         val colorHex: Long = 0xFFE5E7EBL,
         val masks: List<MaskRange> = emptyList(),
         val isOnRevisionSheet: Boolean = false,
-        override val strokeIds: List<UUID> = emptyList()
+        override val strokeIds: List<UUID> = emptyList(),
+        val isUnderlined: Boolean = false,
+        val isStruckThrough: Boolean = false
     ) : ExtraBlock()
 
     data class ImageBlock(
@@ -202,6 +204,8 @@ sealed class ExtraBlock {
                     put("fontSizeSp", block.fontSizeSp.toDouble())
                     put("colorHex", block.colorHex)
                     if (block.isOnRevisionSheet) put("isOnRevisionSheet", true)
+                    if (block.isUnderlined) put("isUnderlined", true)
+                    if (block.isStruckThrough) put("isStruckThrough", true)
                     if (block.masks.isNotEmpty()) {
                         val masksArr = JSONArray()
                         block.masks.forEach { m ->
@@ -310,7 +314,9 @@ sealed class ExtraBlock {
                         colorHex = obj.optLong("colorHex", 0xFFE5E7EBL),
                         masks = masks,
                         isOnRevisionSheet = obj.optBoolean("isOnRevisionSheet", false),
-                        strokeIds = strokeIds
+                        strokeIds = strokeIds,
+                        isUnderlined = obj.optBoolean("isUnderlined", false),
+                        isStruckThrough = obj.optBoolean("isStruckThrough", false)
                     )
                 }
                 TYPE_IMAGE -> {

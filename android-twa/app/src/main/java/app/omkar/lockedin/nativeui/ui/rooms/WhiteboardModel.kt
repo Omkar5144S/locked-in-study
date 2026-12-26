@@ -401,6 +401,7 @@ object WhiteboardModel {
                     if (it.size == 1 && points.size >= 2) listOf(points.first(), points.last()) else it
                 }
             }
+            "polyline" -> rawPoints
             "triangle" -> when {
                 points.size >= 3 && points.size <= 4 && points.distinct().size == 3 -> points.take(3)
                 points.size >= 2 -> {
@@ -871,7 +872,7 @@ object WhiteboardModel {
     fun deserializePersonalStrokes(raw: String?): List<SharedStroke> {
         if (raw.isNullOrBlank()) return emptyList()
         val knownShapes = setOf(
-            "freehand", "line", "dashed_line", "arrow", "rectangle", "circle", "ellipse", "triangle",
+            "freehand", "line", "dashed_line", "arrow", "rectangle", "circle", "ellipse", "triangle", "polyline",
             "text", "photo", "plot", "cloze", "mindmap_hub", "mindmap_branch", "tape"
         )
         return buildList {
@@ -955,7 +956,7 @@ object WhiteboardModel {
 
     fun isSelectableShapeOrItem(stroke: SharedStroke): Boolean =
         stroke.shape in setOf(
-            "rectangle", "circle", "ellipse", "triangle", "line", "dashed_line", "arrow",
+            "rectangle", "circle", "ellipse", "triangle", "polyline", "line", "dashed_line", "arrow",
             "text", "photo", "plot", "cloze", "mindmap_hub", "mindmap_branch"
         )
 

@@ -584,14 +584,26 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         pointWidths: List<Float> = emptyList(),
         rawInkPoints: List<InkPoint> = emptyList()
     ) {
-        if (points.isEmpty()) return
+        commitWhiteboardStrokeReturning(points, pointWidths, rawInkPoints)
+    }
+
+    /**
+     * Commits a stroke and returns the created [SharedStroke] (or null if ignored/empty)
+     * so dwell shape conversion and $1 symbol replacement can target its exact ID.
+     */
+    fun commitWhiteboardStrokeReturning(
+        points: List<NormalizedPoint>,
+        pointWidths: List<Float> = emptyList(),
+        rawInkPoints: List<InkPoint> = emptyList()
+    ): SharedStroke? {
+        if (points.isEmpty()) return null
         val wb = _whiteboardState.value
         if (wb.tool == WhiteboardTool.LASER || wb.tool == WhiteboardTool.LASSO) {
             if (wb.tool == WhiteboardTool.LASER) {
                 val pt = points.last()
                 emitLaserPointer(pt.x, pt.y)
             }
-            return
+            return null
         }
         val uid = PresenceAuth.getUid(getApplication()).ifBlank { PresenceAuth.getOrCreateGuestUid(getApplication()) }
         val isEraser = wb.tool == WhiteboardTool.ERASER
@@ -638,6 +650,98 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             unrestricted = isInfiniteCanvas
         )
         applyCommittedStroke(stroke)
+        return stroke
+    }
+
+    /**
+     * v3.5.1 G1/G2: Atomically replaces a freehand stroke with a converted shape or symbol
+     * in ONE undo step ([NoteCommand.BulkStrokeCommand]), preserving [originalStrokeId].
+     */
+    fun convertStrokeAtomically(
+        originalStrokeId: String,
+        converted: SharedStroke,
+        statusMessage: String
+    ): Boolean {
+        val wb = _whiteboardState.value
+        val currentList = wb.activeStrokes
+        val existing = currentList.firstOrNull { it.id == originalStrokeId && it.shape == "freehand" }
+            ?: return false
+        val safeConverted = converted.copy(id = existing.id)
+        val nextList = app.omkar.lockedin.nativeui.ink.DwellShapeConverter.replaceStrokeAtomically(
+            strokes = currentList,
+            originalId = originalStrokeId,
+            replacement = safeConverted
+        )
+        if (nextList == currentList) return false
+        if (wb.mode == WhiteboardMode.PERSONAL) {
+            pushCommand(
+                app.omkar.lockedin.nativeui.ink.NoteCommand.BulkStrokeCommand(
+                    oldStrokes = wb.personalStrokes,
+                    newStrokes = nextList
+                )
+            )
+            _whiteboardState.update {
+                it.copy(personalStrokes = nextList, personalRedoStack = emptyList(), hasPersonalRedo = false)
+            }
+            if (_state.value.isNotebookOpen || _state.value.activeDeck != null) {
+                syncActiveDeckFromPersonalBoard()
+            }
+            persistPersonalWhiteboard()
+        } else {
+            _whiteboardState.update { it.copy(sharedStrokes = nextList) }
+        }
+        _state.update { it.copy(inkStatusMessage = statusMessage) }
+        return true
+    }
+
+    /**
+     * v3.5.1 G3: Applies a pure-geometry ink gesture (`scratch`, `underline`, `strike-through`)
+     * as ONE atomic undo step preserving all untouched stroke IDs and block bindings.
+     */
+    fun applyInkGesture(
+        gesture: app.omkar.lockedin.nativeui.ink.InkGesture,
+        colorArgb: Long,
+        thickness: Float,
+        canvasWidthPx: Float,
+        canvasHeightPx: Float
+    ): Boolean {
+        val wb = _whiteboardState.value
+        if (wb.mode != WhiteboardMode.PERSONAL) return false
+        val prevStrokes = wb.personalStrokes
+        val prevBlocks = _state.value.activeDeck?.activePage?.extraBlocks ?: emptyList()
+        val uid = PresenceAuth.getUid(getApplication()).ifBlank { PresenceAuth.getOrCreateGuestUid(getApplication()) }
+        val nextState = applyInkGestureToState(
+            state = app.omkar.lockedin.nativeui.ink.NoteCommandState(prevStrokes, prevBlocks),
+            gesture = gesture,
+            colorArgb = colorArgb,
+            thickness = thickness,
+            canvasWidthPx = canvasWidthPx,
+            canvasHeightPx = canvasHeightPx,
+            authorUid = uid,
+            epoch = wb.clearEpoch
+        ) ?: return false
+
+        val strokesChanged = nextState.strokes != prevStrokes
+        val blocksChanged = nextState.blocks != prevBlocks
+        if (!strokesChanged && !blocksChanged) return false
+
+        val command = when {
+            strokesChanged && blocksChanged ->
+                app.omkar.lockedin.nativeui.ink.NoteCommand.RestoreSnapshotCommand(
+                    oldState = app.omkar.lockedin.nativeui.ink.NoteCommandState(prevStrokes, prevBlocks),
+                    newState = nextState
+                )
+            strokesChanged ->
+                app.omkar.lockedin.nativeui.ink.NoteCommand.BulkStrokeCommand(prevStrokes, nextState.strokes)
+            else ->
+                app.omkar.lockedin.nativeui.ink.NoteCommand.RestoreSnapshotCommand(
+                    oldState = app.omkar.lockedin.nativeui.ink.NoteCommandState(prevStrokes, prevBlocks),
+                    newState = nextState
+                )
+        }
+        pushCommand(command)
+        applyCommandState(nextState, previousBlocks = prevBlocks)
+        return true
     }
 
     fun beginEraseGesture() {
@@ -1913,6 +2017,26 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
                 val idSet = convertedIds.toSet()
                 val sourceInk = candidateStrokes.filter { it.id in idSet }
                 val textStyle = WhiteboardModel.deriveInkTextStyle(sourceInk, bounds, canvasHeightPx)
+                val activePage = _state.value.activeDeck?.activePage
+                if (latestWb.mode == WhiteboardMode.PERSONAL && activePage != null) {
+                    // v3.5.1 G0: Keep raw strokes as source of truth and emit an OIIX-bound TextBlock.
+                    val textBlock = buildRecognizedTextBlock(
+                        recognized = recognized,
+                        sourceInk = sourceInk,
+                        bounds = bounds,
+                        canvasHeightPx = canvasHeightPx,
+                        fallbackColorArgb = latestWb.selectedColorArgb,
+                        fallbackThickness = latestWb.strokeThickness
+                    )
+                    mutatePageBlocks(activePage.pageId) { it + textBlock }
+                    _state.update {
+                        it.copy(
+                            inkStatusMessage = "Converted ink → \"$recognized\"",
+                            inkCrossFade = null
+                        )
+                    }
+                    return@recognizeInkWithMetadata
+                }
                 val uid = PresenceAuth.getUid(getApplication()).ifBlank { PresenceAuth.getOrCreateGuestUid(getApplication()) }
                 val textStroke = WhiteboardModel.newStroke(
                     colorArgb = textStyle?.colorArgb ?: latestWb.selectedColorArgb,
@@ -1995,6 +2119,106 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             wbPrefs.edit { putString(KEY_PERSONAL_STROKES, latest) }
             commandStack.markSaved()
         }
+    }
+}
+
+/**
+ * v3.5.1 G0: Builds an OIIX-bound [ExtraBlock.TextBlock] for recognized handwriting
+ * while keeping the original raw strokes intact as the source of truth.
+ */
+internal fun buildRecognizedTextBlock(
+    recognized: String,
+    sourceInk: List<SharedStroke>,
+    bounds: WhiteboardModel.NormalizedBounds,
+    canvasHeightPx: Float,
+    fallbackColorArgb: Long,
+    fallbackThickness: Float
+): ExtraBlock.TextBlock {
+    val textStyle = WhiteboardModel.deriveInkTextStyle(sourceInk, bounds, canvasHeightPx)
+    val x = bounds.left.coerceIn(0f, 0.90f)
+    val y = bounds.top.coerceIn(0f, 0.90f)
+    val maxW = (1f - x).coerceAtLeast(0.05f)
+    val maxH = (1f - y).coerceAtLeast(0.04f)
+    val width = (bounds.right - bounds.left).coerceAtLeast(0.24f).coerceAtMost(maxW)
+    val height = (bounds.bottom - bounds.top).coerceAtLeast(0.10f).coerceAtMost(maxH)
+    val strokeIds = sourceInk.map { app.omkar.lockedin.nativeui.ink.OiiXBinding.toUUID(it.id) }.distinct()
+    return ExtraBlock.TextBlock(
+        x = x,
+        y = y,
+        width = width,
+        height = height,
+        content = recognized,
+        fontSizeSp = (textStyle?.fontSizePx ?: fallbackThickness).coerceIn(12f, 32f),
+        colorHex = textStyle?.colorArgb ?: fallbackColorArgb,
+        strokeIds = strokeIds
+    )
+}
+
+/**
+ * v3.5.1 G3: Pure transition helper mapping an [InkGesture] onto [NoteCommandState].
+ * Keeps untouched stroke IDs and block `strokeIds` intact.
+ */
+internal fun applyInkGestureToState(
+    state: app.omkar.lockedin.nativeui.ink.NoteCommandState,
+    gesture: app.omkar.lockedin.nativeui.ink.InkGesture,
+    colorArgb: Long,
+    thickness: Float,
+    canvasWidthPx: Float,
+    canvasHeightPx: Float,
+    authorUid: String = "",
+    epoch: Int = 0
+): app.omkar.lockedin.nativeui.ink.NoteCommandState? {
+    val w = canvasWidthPx.coerceAtLeast(1f)
+    val h = canvasHeightPx.coerceAtLeast(1f)
+    return when (gesture) {
+        is app.omkar.lockedin.nativeui.ink.InkGesture.Scratch -> {
+            val strokeIds = gesture.targetStrokeIds.toSet()
+            val blockIds = gesture.targetBlockIds.toSet()
+            val nextStrokes = state.strokes.filterNot { it.id in strokeIds }
+            val nextBlocks = state.blocks.filterNot { it.id in blockIds }
+            if (nextStrokes == state.strokes && nextBlocks == state.blocks) null
+            else app.omkar.lockedin.nativeui.ink.NoteCommandState(nextStrokes, nextBlocks)
+        }
+        is app.omkar.lockedin.nativeui.ink.InkGesture.StrikeThrough -> {
+            val strokeIds = gesture.targetStrokeIds.toSet()
+            val blockIds = gesture.targetBlockIds.toSet()
+            val nextStrokes = state.strokes.filterNot { it.id in strokeIds }
+            val nextBlocks = state.blocks.map { block ->
+                if (block is ExtraBlock.TextBlock && block.id in blockIds) {
+                    block.copy(isStruckThrough = true)
+                } else block
+            }
+            if (nextStrokes == state.strokes && nextBlocks == state.blocks) null
+            else app.omkar.lockedin.nativeui.ink.NoteCommandState(nextStrokes, nextBlocks)
+        }
+        is app.omkar.lockedin.nativeui.ink.InkGesture.Underline -> {
+            val blockIds = gesture.targetBlockIds.toSet()
+            var decoratedBlock = false
+            val nextBlocks = state.blocks.map { block ->
+                if (block is ExtraBlock.TextBlock && block.id in blockIds) {
+                    decoratedBlock = true
+                    block.copy(isUnderlined = true)
+                } else block
+            }
+            if (decoratedBlock) {
+                if (nextBlocks == state.blocks) null
+                else app.omkar.lockedin.nativeui.ink.NoteCommandState(state.strokes, nextBlocks)
+            } else if (gesture.targetStrokeIds.isNotEmpty()) {
+                val yNorm = (gesture.yPx / h).coerceIn(0f, 1f)
+                val x0Norm = (gesture.leftPx / w).coerceIn(0f, 1f)
+                val x1Norm = (gesture.rightPx / w).coerceIn(0f, 1f)
+                val underlineStroke = WhiteboardModel.newStroke(
+                    colorArgb = colorArgb,
+                    thickness = thickness.coerceIn(1.5f, 8f),
+                    points = listOf(NormalizedPoint(x0Norm, yNorm), NormalizedPoint(x1Norm, yNorm)),
+                    authorUid = authorUid,
+                    epoch = epoch,
+                    shape = "line"
+                )
+                app.omkar.lockedin.nativeui.ink.NoteCommandState(state.strokes + underlineStroke, state.blocks)
+            } else null
+        }
+        is app.omkar.lockedin.nativeui.ink.InkGesture.Surround -> null
     }
 }
 

@@ -295,11 +295,17 @@ import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material3.Surface
 import app.omkar.lockedin.nativeui.ink.AddExtraBlockSheet
 import app.omkar.lockedin.nativeui.ink.DetectedShape
+import app.omkar.lockedin.nativeui.ink.DwellShapeConverter
 import app.omkar.lockedin.nativeui.ink.ExtraBlock
 import app.omkar.lockedin.nativeui.ink.ExtraBlocksOverlay
 import app.omkar.lockedin.nativeui.ink.FormulaEditorDialog
 import app.omkar.lockedin.nativeui.ink.InkEraserMode
+import app.omkar.lockedin.nativeui.ink.InkGesture
+import app.omkar.lockedin.nativeui.ink.InkGestureDetector
 import app.omkar.lockedin.nativeui.ink.InkPenPickerBar
+import app.omkar.lockedin.nativeui.ink.OiiXBinding
+import app.omkar.lockedin.nativeui.ink.PenUpDecision
+import app.omkar.lockedin.nativeui.ink.UnistrokeRecognizer
 import app.omkar.lockedin.nativeui.ink.savePickedImageToAppStorage
 import androidx.activity.result.PickVisualMediaRequest
 import app.omkar.lockedin.nativeui.ink.InkPointSample
@@ -603,6 +609,11 @@ internal fun ProNotebookStudio(
     var inkEnginePenStyle by remember(palette.primary) { mutableStateOf(InkEnginePenStyle.ballpoint(palette.primary)) }
     var showInkPenPicker by remember { mutableStateOf(false) }
     var inkSnapToastShape by remember { mutableStateOf<DetectedShape?>(null) }
+    var inkSnapToastMessage by remember { mutableStateOf<String?>(null) }
+    var dwellShapeJob by remember { mutableStateOf<Job?>(null) }
+    DisposableEffect(Unit) {
+        onDispose { dwellShapeJob?.cancel() }
+    }
     var inkMathAnswer by remember { mutableStateOf<Pair<String, NormalizedPoint>?>(null) }
     var showPageTemplateSheet by remember { mutableStateOf(false) }
     val activePageTemplate = remember(uiState.activeDeck?.id, uiState.activeDeck?.safePageIndex, uiState.activeDeck?.activePage?.template) {
@@ -1307,6 +1318,7 @@ internal fun ProNotebookStudio(
     val latestPanY by rememberUpdatedState(wbState.panOffsetY)
     val latestTool by rememberUpdatedState(wbState.tool)
     val latestStrokes by rememberUpdatedState(wbState.personalStrokes)
+    val latestPageBlocks by rememberUpdatedState(activePageBlocks)
     val latestSelectedId by rememberUpdatedState(selectedStrokeId)
     val latestThickness by rememberUpdatedState(wbState.strokeThickness)
     val latestZoomWindowEnabled by rememberUpdatedState(zoomWindowEnabled)
@@ -1616,6 +1628,7 @@ internal fun ProNotebookStudio(
 
             fun abortActiveCanvasGesture() {
                 holdSnapJob?.cancel()
+                dwellShapeJob?.cancel()
                 holdSnapPreview = null
                 if (pointerState.isErasingGesture) {
                     attachedVm?.endEraseGesture()
@@ -1732,6 +1745,7 @@ internal fun ProNotebookStudio(
                 liveWidthsBuffer.clear()
                 holdSnapPreview = null
                 holdSnapJob?.cancel()
+                dwellShapeJob?.cancel()
 
                 if (isErasing) {
                     attachedVm?.beginEraseGesture()
@@ -1959,7 +1973,7 @@ internal fun ProNotebookStudio(
                             val committedRaw = liveRawInkPointsBuffer.toList()
                             val cw = canvasSize.width.toFloat().coerceAtLeast(1f)
                             val ch = canvasSize.height.toFloat().coerceAtLeast(1f)
-                            if (pointerState.effectiveTool == WhiteboardTool.PEN && committedPts.size >= 3) {
+                            if (pointerState.effectiveTool == WhiteboardTool.PEN && committedPts.size >= 2) {
                                 val samplePts = committedPts.mapIndexed { idx, np ->
                                     val raw = committedRaw.getOrNull(idx)
                                     InkPointSample(
@@ -1969,26 +1983,91 @@ internal fun ProNotebookStudio(
                                         timeMs = raw?.timeMs ?: (idx.toLong() * 8L)
                                     )
                                 }
-                                val detectedShape = ShapeSnapper.detectShape(samplePts, density.density)
-                                if (detectedShape != null) {
-                                    val cleanNorm = InkStrokeAdapter.toNormalizedPoints(
-                                        ShapeSnapper.toCleanPoints(detectedShape),
-                                        cw,
-                                        ch
-                                    )
-                                    onCommitSnappedStroke(committedPts, committedWidths, detectedShape.labelKey, cleanNorm)
-                                    inkSnapToastShape = detectedShape
-                                } else {
-                                    if (committedWidths.size == committedPts.size) {
-                                        onCommitStrokeWithWidths(committedPts, committedWidths, committedRaw)
-                                    } else {
-                                        onCommitStroke(committedPts)
+                                val targets = InkGestureDetector.buildTargetRects(
+                                    strokes = latestStrokes,
+                                    blocks = latestPageBlocks,
+                                    canvasWidthPx = cw,
+                                    canvasHeightPx = ch
+                                )
+                                when (val decision = InkGestureDetector.evaluatePenUp(samplePts, targets, density.density)) {
+                                    is PenUpDecision.UnistrokeMatched -> {
+                                        val committed = attachedVm?.commitWhiteboardStrokeReturning(committedPts, committedWidths, committedRaw)
+                                        if (committed != null && attachedVm != null) {
+                                            val symbolStroke = UnistrokeRecognizer.toSharedStroke(committed, decision.match, cw, ch)
+                                            val label = context.getString(R.string.ink_converted_to_symbol, decision.match.symbol.symbol)
+                                            attachedVm.convertStrokeAtomically(committed.id, symbolStroke, label)
+                                            inkSnapToastMessage = label
+                                        } else if (committedWidths.size == committedPts.size) {
+                                            onCommitStrokeWithWidths(committedPts, committedWidths, committedRaw)
+                                        } else {
+                                            onCommitStroke(committedPts)
+                                        }
                                     }
-                                    val endNorm = committedPts.lastOrNull()
-                                    if (endNorm != null) {
-                                        MathSolver.solveIfEquationAsync(samplePts, cw, ch) { answer ->
-                                            if (answer != null) {
-                                                inkMathAnswer = answer to endNorm
+                                    is PenUpDecision.GestureMatched -> {
+                                        when (val gesture = decision.gesture) {
+                                            is InkGesture.Surround -> {
+                                                if (gesture.targetStrokeIds.isNotEmpty()) {
+                                                    lassoSelectedIds = gesture.targetStrokeIds.toSet()
+                                                    showLassoMistakePicker = false
+                                                    selectedStrokeId = null
+                                                }
+                                                if (gesture.targetBlockIds.isNotEmpty()) {
+                                                    selectedExtraBlockId = gesture.targetBlockIds.first()
+                                                }
+                                                gestureToastText = "Selected ${gesture.targetStrokeIds.size + gesture.targetBlockIds.size} item(s)"
+                                            }
+                                            is InkGesture.Scratch -> {
+                                                val count = gesture.targetStrokeIds.size + gesture.targetBlockIds.size
+                                                attachedVm?.applyInkGesture(gesture, wbState.selectedColorArgb, wbState.strokeThickness, cw, ch)
+                                                inkSnapToastMessage = context.getString(R.string.ink_gesture_scratched, count)
+                                            }
+                                            is InkGesture.Underline -> {
+                                                attachedVm?.applyInkGesture(gesture, wbState.selectedColorArgb, wbState.strokeThickness, cw, ch)
+                                                inkSnapToastMessage = context.getString(R.string.ink_gesture_underlined)
+                                            }
+                                            is InkGesture.StrikeThrough -> {
+                                                attachedVm?.applyInkGesture(gesture, wbState.selectedColorArgb, wbState.strokeThickness, cw, ch)
+                                                inkSnapToastMessage = context.getString(R.string.ink_gesture_strikethrough)
+                                            }
+                                        }
+                                    }
+                                    PenUpDecision.KeepInkAndScheduleDwell -> {
+                                        val committed = attachedVm?.commitWhiteboardStrokeReturning(committedPts, committedWidths, committedRaw)
+                                        if (committed == null) {
+                                            if (committedWidths.size == committedPts.size) {
+                                                onCommitStrokeWithWidths(committedPts, committedWidths, committedRaw)
+                                            } else {
+                                                onCommitStroke(committedPts)
+                                            }
+                                        }
+                                        val endNorm = committedPts.lastOrNull()
+                                        if (endNorm != null) {
+                                            MathSolver.solveIfEquationAsync(samplePts, cw, ch) { answer ->
+                                                if (answer != null) {
+                                                    inkMathAnswer = answer to endNorm
+                                                }
+                                            }
+                                        }
+                                        if (committed != null && attachedVm != null && latestPrefs.autoConvertShapes) {
+                                            val capturedId = committed.id
+                                            val capturedStroke = committed
+                                            val capturedPts = samplePts
+                                            val capturedDensity = density.density
+                                            dwellShapeJob?.cancel()
+                                            dwellShapeJob = ioScope.launch {
+                                                delay(DwellShapeConverter.DWELL_DELAY_MS)
+                                                val shape = DwellShapeConverter.classify(
+                                                    points = capturedPts,
+                                                    density = capturedDensity,
+                                                    strokeId = OiiXBinding.toUUID(capturedId)
+                                                ) ?: return@launch
+                                                val converted = DwellShapeConverter.toSharedStroke(capturedStroke, shape, cw, ch)
+                                                val label = context.getString(R.string.ink_converted_to_shape, shape.shapeKey)
+                                                withContext(Dispatchers.Main) {
+                                                    if (attachedVm.convertStrokeAtomically(capturedId, converted, label)) {
+                                                        inkSnapToastMessage = label
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -3632,11 +3711,16 @@ internal fun ProNotebookStudio(
                 }
                 InkSnapToast(
                     shape = inkSnapToastShape,
+                    messageOverride = inkSnapToastMessage,
                     onUndo = {
                         inkSnapToastShape = null
+                        inkSnapToastMessage = null
                         handleStudioUndo()
                     },
-                    onDismiss = { inkSnapToastShape = null }
+                    onDismiss = {
+                        inkSnapToastShape = null
+                        inkSnapToastMessage = null
+                    }
                 )
             }
 
@@ -7784,6 +7868,7 @@ internal fun ProNotebookStudio(
 
     if (showNotebookSettingsDialog) {
         var prefSmartInk by remember(uiState.notebookPreferences) { mutableStateOf(uiState.notebookPreferences.smartInkRefinement) }
+        var prefAutoConvertShapes by remember(uiState.notebookPreferences) { mutableStateOf(uiState.notebookPreferences.autoConvertShapes) }
         var prefAutoSolveMath by remember(uiState.notebookPreferences) { mutableStateOf(uiState.notebookPreferences.autoSolveMathEnabled) }
         var prefBarrelPrimary by remember(uiState.notebookPreferences) { mutableStateOf(uiState.notebookPreferences.barrelPrimaryAction) }
         var prefBarrelHold by remember(uiState.notebookPreferences) { mutableStateOf(uiState.notebookPreferences.barrelHoldAction) }
@@ -7825,6 +7910,17 @@ internal fun ProNotebookStudio(
                     ) {
                         Text(stringResource(R.string.nb_smart_ink), style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
                         Switch(checked = prefSmartInk, onCheckedChange = { prefSmartInk = it })
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = Dimens.space2)) {
+                            Text(stringResource(R.string.nb_auto_convert_shapes), style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
+                            Text(stringResource(R.string.nb_auto_convert_shapes_hint), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                        }
+                        Switch(checked = prefAutoConvertShapes, onCheckedChange = { prefAutoConvertShapes = it })
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -8063,6 +8159,7 @@ internal fun ProNotebookStudio(
                     onUpdateNotebookPreferences(
                         NotebookUserPreferences(
                             smartInkRefinement = prefSmartInk,
+                            autoConvertShapes = prefAutoConvertShapes,
                             autoSolveMathEnabled = prefAutoSolveMath,
                             barrelPrimaryAction = prefBarrelPrimary,
                             barrelHoldAction = prefBarrelHold,
