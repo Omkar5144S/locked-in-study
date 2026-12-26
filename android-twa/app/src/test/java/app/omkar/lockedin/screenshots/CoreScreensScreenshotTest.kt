@@ -3,6 +3,7 @@ package app.omkar.lockedin.screenshots
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -10,7 +11,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -21,6 +25,11 @@ import app.omkar.lockedin.nativeui.ai.TutorMode
 import app.omkar.lockedin.nativeui.data.FlashcardItem
 import app.omkar.lockedin.nativeui.data.RevisionDeck
 import app.omkar.lockedin.nativeui.habits.AchievementToastHost
+import app.omkar.lockedin.nativeui.ink.InkPointSample
+import app.omkar.lockedin.nativeui.ink.InkRenderer
+import app.omkar.lockedin.nativeui.ink.InkStrokeData
+import app.omkar.lockedin.nativeui.ink.PageTemplate
+import app.omkar.lockedin.nativeui.ink.PenStyle as InkEnginePenStyle
 import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
 import app.omkar.lockedin.nativeui.ui.ai.DoubtHistoryEntry
 import app.omkar.lockedin.nativeui.ui.ai.StudyDoubtsHistoryPane
@@ -275,6 +284,77 @@ abstract class BaseCoreScreensScreenshotTest(
             onStartToday = {},
             onDismiss = {}
         )
+    }
+
+    @Test
+    fun notebookWithInk() = renderAndCapture("11_notebook_with_ink") {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xFFFAF8F5))
+        ) {
+            val density = LocalDensity.current
+            val wPx = with(density) { maxWidth.toPx() }.coerceAtLeast(100f)
+            val hPx = with(density) { maxHeight.toPx() }.coerceAtLeast(100f)
+
+            // Pressure-varied fountain pen stroke (5+ samples with varying force).
+            val penStroke = InkStrokeData(
+                id = "golden-pen-1",
+                points = listOf(
+                    InkPointSample(wPx * 0.12f, hPx * 0.28f, pressure = 0.20f, timeMs = 0L),
+                    InkPointSample(wPx * 0.26f, hPx * 0.22f, pressure = 0.50f, timeMs = 16L),
+                    InkPointSample(wPx * 0.44f, hPx * 0.30f, pressure = 0.95f, timeMs = 32L),
+                    InkPointSample(wPx * 0.62f, hPx * 0.21f, pressure = 0.65f, timeMs = 48L),
+                    InkPointSample(wPx * 0.80f, hPx * 0.27f, pressure = 0.30f, timeMs = 64L),
+                    InkPointSample(wPx * 0.88f, hPx * 0.24f, pressure = 0.18f, timeMs = 80L)
+                ),
+                color = Color(0xFF1E293B),
+                baseWidthDp = 4.5f,
+                pressureScale = 1f,
+                opacity = 1f,
+                isFountain = true
+            )
+            // Uniform-force highlighter stroke.
+            val highlighterStroke = InkStrokeData(
+                id = "golden-highlighter-1",
+                points = listOf(
+                    InkPointSample(wPx * 0.12f, hPx * 0.44f, pressure = 0.5f, timeMs = 0L),
+                    InkPointSample(wPx * 0.35f, hPx * 0.44f, pressure = 0.5f, timeMs = 16L),
+                    InkPointSample(wPx * 0.58f, hPx * 0.43f, pressure = 0.5f, timeMs = 32L),
+                    InkPointSample(wPx * 0.82f, hPx * 0.44f, pressure = 0.5f, timeMs = 48L)
+                ),
+                color = Color(0xFFFACC15),
+                baseWidthDp = 14f,
+                pressureScale = 0f,
+                opacity = 0.35f,
+                isHighlighter = true
+            )
+
+            InkRenderer(
+                strokes = listOf(highlighterStroke, penStroke),
+                penStyle = InkEnginePenStyle.ballpoint(Color(0xFF1E293B)),
+                onStrokeComplete = {},
+                handleInput = false,
+                pageTemplate = PageTemplate.RULED,
+                templateLineColor = Color(0xFFDCE4F0),
+                modifier = Modifier.fillMaxSize()
+            )
+            // Shape primitives (rectangle + circle) overlaid like NotebookScreen Layer 1c.
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawRect(
+                    color = Color(0xFF2563EB),
+                    topLeft = Offset(size.width * 0.14f, size.height * 0.58f),
+                    size = Size(size.width * 0.30f, size.height * 0.20f),
+                    style = Stroke(width = 4f)
+                )
+                drawOval(
+                    color = Color(0xFF16A34A),
+                    topLeft = Offset(size.width * 0.56f, size.height * 0.58f),
+                    size = Size(size.width * 0.24f, size.width * 0.24f),
+                    style = Stroke(width = 4f)
+                )
+            }
+        }
     }
 }
 
