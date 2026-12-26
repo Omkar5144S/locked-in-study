@@ -10,14 +10,42 @@
 -keep class com.google.androidbrowserhelper.** { *; }
 
 # v3.4.1.9 P0: Prevent R8 from stripping interfaces/metadata on Compose popup/dialog/menu synthetic lambdas
+# v3.4.1.10 G0: Complete R8 keeps for Compose, ViewModel, Notebook, NativeMainActivity, and synthetic lambdas
+-keep class androidx.compose.runtime.** { *; }
+-keep class androidx.compose.ui.** { *; }
+-keep class androidx.compose.foundation.** { *; }
+-keep class androidx.compose.material3.** { *; }
+-keep class androidx.compose.animation.** { *; }
 -keep class androidx.compose.ui.window.** { *; }
 -keep interface androidx.compose.ui.window.** { *; }
--keep class androidx.compose.material3.** { *; }
 -keep interface androidx.compose.material3.** { *; }
--keep class androidx.compose.foundation.** { *; }
 -keep interface androidx.compose.foundation.** { *; }
+
+# ViewModel keeps (fixes .4.1.8 / .4.1.9 ClassCastException)
+-keep class * extends androidx.lifecycle.ViewModel { *; }
+-keep class * extends androidx.lifecycle.AndroidViewModel { *; }
+-keepclassmembers class * extends androidx.lifecycle.ViewModel { <init>(...); *; }
+-keep class androidx.lifecycle.ViewModelProvider$Factory { *; }
+-keep interface androidx.lifecycle.ViewModelProvider$Factory { *; }
+-keep class androidx.lifecycle.ViewModelProvider { *; }
+-keep class androidx.lifecycle.ViewModelStore { *; }
+
+# Notebook package (surgical — both crashes here)
+-keep class app.omkar.lockedin.nativeui.ui.notebook.** { *; }
+-keep interface app.omkar.lockedin.nativeui.ui.notebook.** { *; }
+
+# NativeMainActivity + inner classes (the $147$1 lambda lives here)
+-keep class app.omkar.lockedin.nativeui.NativeMainActivity { *; }
+-keep class app.omkar.lockedin.nativeui.NativeMainActivity$* { *; }
+
+# Synthetic lambda classes (root cause of both crashes)
+-keep,allowoptimization class **$* { *; }
+
+# Attributes for type identity
+-keepattributes InnerClasses,EnclosingMethod,Signature,Synthetic,RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault
+
+# Constructor keep + Compose implementer keeps
 -keepclassmembers class ** { <init>(...); }
--keepattributes InnerClasses,EnclosingMethod,Signature,RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault
 -keep,allowoptimization class * implements androidx.compose.ui.window.** { *; }
 -keep,allowoptimization class * implements androidx.compose.material3.** { *; }
 

@@ -28,14 +28,29 @@ class StabilityTailLoopTest {
             ?: error("Could not locate proguard-rules.pro from ${File(".").absolutePath}")
         val text = file.readText()
         val required = listOf(
+            "-keep class androidx.compose.runtime.** { *; }",
+            "-keep class androidx.compose.ui.** { *; }",
+            "-keep class androidx.compose.foundation.** { *; }",
+            "-keep class androidx.compose.material3.** { *; }",
+            "-keep class androidx.compose.animation.** { *; }",
             "-keep class androidx.compose.ui.window.** { *; }",
             "-keep interface androidx.compose.ui.window.** { *; }",
-            "-keep class androidx.compose.material3.** { *; }",
             "-keep interface androidx.compose.material3.** { *; }",
-            "-keep class androidx.compose.foundation.** { *; }",
             "-keep interface androidx.compose.foundation.** { *; }",
+            "-keep class * extends androidx.lifecycle.ViewModel { *; }",
+            "-keep class * extends androidx.lifecycle.AndroidViewModel { *; }",
+            "-keepclassmembers class * extends androidx.lifecycle.ViewModel { <init>(...); *; }",
+            "-keep class androidx.lifecycle.ViewModelProvider\$Factory { *; }",
+            "-keep interface androidx.lifecycle.ViewModelProvider\$Factory { *; }",
+            "-keep class androidx.lifecycle.ViewModelProvider { *; }",
+            "-keep class androidx.lifecycle.ViewModelStore { *; }",
+            "-keep class app.omkar.lockedin.nativeui.ui.notebook.** { *; }",
+            "-keep interface app.omkar.lockedin.nativeui.ui.notebook.** { *; }",
+            "-keep class app.omkar.lockedin.nativeui.NativeMainActivity { *; }",
+            "-keep class app.omkar.lockedin.nativeui.NativeMainActivity\$* { *; }",
+            "-keep,allowoptimization class **\$* { *; }",
             "-keepclassmembers class ** { <init>(...); }",
-            "-keepattributes InnerClasses,EnclosingMethod,Signature,RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault",
+            "-keepattributes InnerClasses,EnclosingMethod,Signature,Synthetic,RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault",
             "-keep,allowoptimization class * implements androidx.compose.ui.window.** { *; }",
             "-keep,allowoptimization class * implements androidx.compose.material3.** { *; }"
         )
