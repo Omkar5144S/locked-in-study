@@ -1123,10 +1123,26 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
     fun openNotebookDeck(deck: NoteDeck) {
         commandStack.clear()
         val applyOpenedDeck: (NoteDeck) -> Unit = { hydrated ->
+            val ctx = getApplication<Application>()
+            val active = hydrated.activePage
+            val isNewUntouched = hydrated.pages.size == 1 &&
+                active.strokes.isEmpty() &&
+                active.extraBlocks.isEmpty() &&
+                active.updatedAtMs == 0L
+            val finalDeck = if (app.omkar.lockedin.nativeui.ink.PredictivePaperLogic.shouldApplyDefaultTemplate(active.template, isNewUntouched)) {
+                val stage = app.omkar.lockedin.nativeui.ink.PredictivePaperLogic.resolveChapterStage(ctx, hydrated.folderName, hydrated.title)
+                val predicted = app.omkar.lockedin.nativeui.ink.PredictivePaperLogic.resolveDefaultTemplate(hydrated.folderName, stage)
+                if (predicted != app.omkar.lockedin.nativeui.ink.PageTemplate.BLANK) {
+                    val updatedPage = active.copy(template = predicted.name, updatedAtMs = System.currentTimeMillis())
+                    val updatedDeck = hydrated.copy(pages = listOf(updatedPage), updatedAtMs = System.currentTimeMillis())
+                    NotesStorage.saveDeck(ctx, updatedDeck)
+                    updatedDeck
+                } else hydrated
+            } else hydrated
             _state.update {
                 it.copy(
-                    selectedFolder = hydrated.folderName,
-                    activeDeck = hydrated,
+                    selectedFolder = finalDeck.folderName,
+                    activeDeck = finalDeck,
                     notesShelfLevel = NotesShelfLevel.CANVAS,
                     inkStatusMessage = null
                 )
@@ -1134,11 +1150,11 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             _whiteboardState.update {
                 it.copy(
                     mode = WhiteboardMode.PERSONAL,
-                    personalStrokes = hydrated.activePage.strokes,
-                    personalRedoStack = hydrated.activePage.redoStack,
+                    personalStrokes = finalDeck.activePage.strokes,
+                    personalRedoStack = finalDeck.activePage.redoStack,
                     hasPersonalRedo = false,
-                    gridMode = hydrated.defaultGridMode,
-                    paperBackgroundArgb = hydrated.paperBackgroundArgb,
+                    gridMode = finalDeck.defaultGridMode,
+                    paperBackgroundArgb = finalDeck.paperBackgroundArgb,
                     zoomScale = 1f,
                     panOffsetX = 0f,
                     panOffsetY = 0f
@@ -1217,7 +1233,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         smartInkRefinement: Boolean
     ) {
         val ctx = getApplication<Application>()
-        val created = NotesStorage.createDeck(
+        val createdRaw = NotesStorage.createDeck(
             context = ctx,
             folderName = folderName,
             title = title,
@@ -1227,6 +1243,19 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             paperBackgroundArgb = paperBackgroundArgb,
             smartInkRefinement = smartInkRefinement
         )
+        // v3.4.1.5 G4: Auto-Cornell (if Lectures Done) > subject-predicted template on new notes.
+        val chapterStage = app.omkar.lockedin.nativeui.ink.PredictivePaperLogic.resolveChapterStage(ctx, folderName, title)
+        val predictedTemplate = app.omkar.lockedin.nativeui.ink.PredictivePaperLogic.resolveDefaultTemplate(folderName, chapterStage)
+        val created = if (app.omkar.lockedin.nativeui.ink.PredictivePaperLogic.shouldApplyDefaultTemplate(createdRaw.activePage.template, true) &&
+            predictedTemplate != app.omkar.lockedin.nativeui.ink.PageTemplate.BLANK
+        ) {
+            val firstPage = createdRaw.activePage.copy(template = predictedTemplate.name, updatedAtMs = System.currentTimeMillis())
+            createdRaw.copy(pages = listOf(firstPage) + createdRaw.pages.drop(1)).also {
+                NotesStorage.saveDeck(ctx, it)
+            }
+        } else {
+            createdRaw
+        }
         val decks = NotesStorage.loadDecksForFolder(ctx, folderName)
         val summaries = NotesStorage.loadFolderSummaries(ctx)
         _state.update {
