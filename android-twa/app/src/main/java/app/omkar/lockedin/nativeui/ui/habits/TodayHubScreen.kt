@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -88,6 +89,7 @@ fun TodayHubScreen(
     onReviewNow: () -> Unit,
     onOpenErrorTag: (cardId: String, label: String) -> Unit,
     onOpenChapter: (chapterId: String) -> Unit,
+    onOpenByokSettings: () -> Unit = {},
     senseiSuggestion: String? = null,
     modifier: Modifier = Modifier
 ) {
@@ -101,6 +103,7 @@ fun TodayHubScreen(
     var loaded by remember { mutableStateOf(false) }
     var aiSuggestion by remember { mutableStateOf(senseiSuggestion) }
     var showAchievementsSheet by remember { mutableStateOf(false) }
+    val showInvalidKeyBanner by app.omkar.lockedin.nativeui.ai.AiDiagnostics.invalidKeyBannerVisible.collectAsState()
 
     if (showAchievementsSheet) {
         AchievementsDetailSheet(onDismiss = { showAchievementsSheet = false })
@@ -146,6 +149,12 @@ fun TodayHubScreen(
             .padding(horizontal = windowSize.contentHorizontalPaddingDp.dp, vertical = spacing.m),
         verticalArrangement = Arrangement.spacedBy(spacing.m)
     ) {
+        if (showInvalidKeyBanner) {
+            app.omkar.lockedin.nativeui.ui.ai.InvalidByokKeyBanner(
+                onOpenSettings = onOpenByokSettings,
+                onDismiss = { app.omkar.lockedin.nativeui.ai.AiDiagnostics.dismissInvalidKey() }
+            )
+        }
         if (!loaded) {
             repeat(3) {
                 SkeletonShimmer(

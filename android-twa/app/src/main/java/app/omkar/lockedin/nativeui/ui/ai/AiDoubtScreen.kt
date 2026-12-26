@@ -66,6 +66,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -341,6 +342,16 @@ fun AiDoubtScreen(
 
     item {
         StudyCoachCard()
+    }
+
+    val showInvalidKeyBanner by app.omkar.lockedin.nativeui.ai.AiDiagnostics.invalidKeyBannerVisible.collectAsState()
+    if (showInvalidKeyBanner) {
+        item {
+            InvalidByokKeyBanner(
+                onOpenSettings = onOpenByokSettings,
+                onDismiss = { app.omkar.lockedin.nativeui.ai.AiDiagnostics.dismissInvalidKey() }
+            )
+        }
     }
 
     // Milestone H9: Doubt Threads (F9)

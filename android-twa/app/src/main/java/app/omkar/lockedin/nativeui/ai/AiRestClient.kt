@@ -132,31 +132,36 @@ object AiRestClient {
         baseUrl: String = ""
     ): AiRestResponse = withContext(Dispatchers.IO) {
         val cleanKey = apiKey.trim()
-        val efficientSpec = ModelTierConfig.specFor(provider, ModelTier.EFFICIENT)
-        val cleanModel = model.trim().ifBlank { efficientSpec.model }
+        val cheapSpec = ModelTierConfig.specFor(provider, ModelTier.CHEAP)
+        val cleanModel = model.trim().ifBlank { cheapSpec.model }
         if (cleanKey.isBlank()) {
             return@withContext AiRestResponse(ok = false, errorMessage = "Enter a provider key first.")
         }
 
         when (provider) {
             AiProvider.GEMINI -> {
-                val url = buildGeminiGenerateUrl(cleanModel, efficientSpec.apiVersion, stream = false)
+                val url = buildGeminiGenerateUrl(cleanModel, cheapSpec.apiVersion, stream = false)
                 val payload = buildGeminiGenerateBody(
-                    systemPrompt = "",
-                    userParts = JSONArray().put(JSONObject().put("text", "OK")),
-                    maxOutputTokens = 1,
+                    systemPrompt = "Reply with OK.",
+                    userParts = JSONArray().put(JSONObject().put("text", "Classify: OK")),
+                    maxOutputTokens = 8,
                     model = cleanModel
                 )
                 val (code, body) = executeHttp("POST", url, buildGeminiHeaders(cleanKey), payload)
                 if (code in 200..299) {
-                    AiDiagnostics.recordTierOk(provider, ModelTier.EFFICIENT, cleanModel, code)
+                    AiDiagnostics.recordTierOk(provider, ModelTier.CHEAP, cleanModel, code)
                     AiRestResponse(ok = true, text = "Connected", httpCode = code)
                 } else {
-                    AiDiagnostics.recordTierError(provider, ModelTier.EFFICIENT, cleanModel, code, body)
+                    AiDiagnostics.recordTierError(provider, ModelTier.CHEAP, cleanModel, code, body)
+                    val msg = if (AiDiagnostics.isInvalidKeyError(code, body)) {
+                        "Invalid API key ($code) — check Settings → AI"
+                    } else {
+                        PLAIN_CONNECTION_ERROR
+                    }
                     AiRestResponse(
                         ok = false,
                         httpCode = code,
-                        errorMessage = PLAIN_CONNECTION_ERROR
+                        errorMessage = msg
                     )
                 }
             }
@@ -167,28 +172,33 @@ object AiRestClient {
                 }
                 val payload = JSONObject().apply {
                     put("model", cleanModel)
-                    put("max_tokens", 1)
+                    put("max_tokens", 8)
                     put("temperature", 0.0)
                     put(
                         "messages",
                         JSONArray().put(
                             JSONObject()
                                 .put("role", "user")
-                                .put("content", "OK")
+                                .put("content", "Classify: OK")
                         )
                     )
                 }.toString()
                 val headers = buildOpenAiHeaders(provider, cleanKey)
                 val (code, body) = executeHttp("POST", endpoint, headers, payload)
                 if (code in 200..299) {
-                    AiDiagnostics.recordTierOk(provider, ModelTier.EFFICIENT, cleanModel, code)
+                    AiDiagnostics.recordTierOk(provider, ModelTier.CHEAP, cleanModel, code)
                     AiRestResponse(ok = true, text = "Connected", httpCode = code)
                 } else {
-                    AiDiagnostics.recordTierError(provider, ModelTier.EFFICIENT, cleanModel, code, body)
+                    AiDiagnostics.recordTierError(provider, ModelTier.CHEAP, cleanModel, code, body)
+                    val msg = if (AiDiagnostics.isInvalidKeyError(code, body)) {
+                        "Invalid API key ($code) — check Settings → AI"
+                    } else {
+                        PLAIN_CONNECTION_ERROR
+                    }
                     AiRestResponse(
                         ok = false,
                         httpCode = code,
-                        errorMessage = PLAIN_CONNECTION_ERROR
+                        errorMessage = msg
                     )
                 }
             }
@@ -419,8 +429,10 @@ object AiRestClient {
 
         val (code, body) = executeHttp("POST", url, buildGeminiHeaders(apiKey), payload)
         if (code !in 200..299) {
+            AiDiagnostics.recordTierError(AiProvider.GEMINI, ModelTier.EFFICIENT, model, code, body)
             return AiRestResponse(ok = false, httpCode = code, errorMessage = AiErrorFormatter.formatHttpError(code, body))
         }
+        AiDiagnostics.recordTierOk(AiProvider.GEMINI, ModelTier.EFFICIENT, model, code)
         return try {
             val json = JSONObject(body)
             val candidates = json.optJSONArray("candidates")
@@ -477,8 +489,10 @@ object AiRestClient {
         val headers = buildOpenAiHeaders(provider, apiKey)
         val (code, body) = executeHttp("POST", url, headers, payload)
         if (code !in 200..299) {
+            AiDiagnostics.recordTierError(provider, ModelTier.EFFICIENT, model, code, body)
             return AiRestResponse(ok = false, httpCode = code, errorMessage = formatHttpError(code, body))
         }
+        AiDiagnostics.recordTierOk(provider, ModelTier.EFFICIENT, model, code)
         return try {
             val json = JSONObject(body)
             val choices = json.optJSONArray("choices")
@@ -688,8 +702,10 @@ object AiRestClient {
             val code = conn.responseCode
             if (code !in 200..299) {
                 val errBody = readStream(conn.errorStream)
+                AiDiagnostics.recordTierError(AiProvider.GEMINI, ModelTier.EFFICIENT, model, code, errBody)
                 error(AiErrorFormatter.formatHttpError(code, errBody))
             }
+            AiDiagnostics.recordTierOk(AiProvider.GEMINI, ModelTier.EFFICIENT, model, code)
             var any = false
             BufferedReader(InputStreamReader(conn.inputStream, StandardCharsets.UTF_8)).use { reader ->
                 val parser = GeminiSseChunkBuffer()
@@ -756,8 +772,10 @@ object AiRestClient {
             val code = conn.responseCode
             if (code !in 200..299) {
                 val errBody = readStream(conn.errorStream)
+                AiDiagnostics.recordTierError(provider, ModelTier.EFFICIENT, model, code, errBody)
                 error(AiErrorFormatter.formatHttpError(code, errBody))
             }
+            AiDiagnostics.recordTierOk(provider, ModelTier.EFFICIENT, model, code)
             var any = false
             var consecutiveMalformed = 0
             BufferedReader(InputStreamReader(conn.inputStream, StandardCharsets.UTF_8)).use { reader ->

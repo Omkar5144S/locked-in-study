@@ -1006,6 +1006,7 @@ fun NativeSettingsSheet(
                         apiKeyInput = it
                         keyTestStatus = null
                         keyTestOk = null
+                        app.omkar.lockedin.nativeui.ai.AiDiagnostics.clearInvalidKey()
                     },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,

@@ -1,5 +1,8 @@
 package app.omkar.lockedin.nativeui.ai
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.ConcurrentHashMap
 
 enum class ModelTier(val userLabel: String) {
@@ -104,7 +107,29 @@ object AiDiagnostics {
     var lastTierError: TierStatusEntry? = null
         private set
 
+    private val _invalidKeyBannerVisible = MutableStateFlow(false)
+    val invalidKeyBannerVisible: StateFlow<Boolean> = _invalidKeyBannerVisible.asStateFlow()
+
     private fun key(provider: AiProvider, tier: ModelTier): String = "${provider.id}:${tier.name}"
+
+    fun isInvalidKeyError(httpCode: Int, shortError: String): Boolean {
+        if (httpCode == 401) return true
+        if (httpCode != 400) return false
+        val lower = shortError.lowercase()
+        return lower.contains("api_key_invalid") ||
+            lower.contains("api key not valid") ||
+            lower.contains("invalid api key") ||
+            lower.contains("invalid_key") ||
+            lower.contains("invalid key")
+    }
+
+    fun dismissInvalidKey() {
+        _invalidKeyBannerVisible.value = false
+    }
+
+    fun clearInvalidKey() {
+        _invalidKeyBannerVisible.value = false
+    }
 
     fun recordTierOk(provider: AiProvider, tier: ModelTier, model: String, httpCode: Int = 200) {
         tierStatuses[key(provider, tier)] = TierStatusEntry(
@@ -114,6 +139,7 @@ object AiDiagnostics {
             httpCode = httpCode,
             model = model
         )
+        _invalidKeyBannerVisible.value = false
     }
 
     fun recordTierError(
@@ -133,6 +159,9 @@ object AiDiagnostics {
         )
         tierStatuses[key(provider, tier)] = entry
         lastTierError = entry
+        if (isInvalidKeyError(httpCode, shortError)) {
+            _invalidKeyBannerVisible.value = true
+        }
     }
 
     fun statusesFor(provider: AiProvider): List<TierStatusEntry> =
@@ -144,5 +173,6 @@ object AiDiagnostics {
     fun clear() {
         tierStatuses.clear()
         lastTierError = null
+        _invalidKeyBannerVisible.value = false
     }
 }

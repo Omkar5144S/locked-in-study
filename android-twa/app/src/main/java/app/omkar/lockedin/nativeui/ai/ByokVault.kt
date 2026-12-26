@@ -270,6 +270,7 @@ object ByokVault {
             putString("$KEY_MODEL_PREFIX${provider.id}", cleanModel)
             putString("$KEY_BASE_URL_PREFIX${provider.id}", cleanBaseUrl)
         }
+        AiDiagnostics.clearInvalidKey()
     }
 
     fun clearKey(context: Context, provider: AiProvider) {

@@ -1021,6 +1021,11 @@ class NativeMainActivity : ComponentActivity() {
                                     pendingStudySubTab = "pyq"
                                     currentDestination = LockedInDestination.Study
                                 },
+                                onOpenByokSettings = {
+                                    showTodayHub = false
+                                    settingsSheetTitleRes = R.string.settings_byok_title
+                                    showSettings = true
+                                },
                                 modifier = paneModifier
                             )
                         } else AnimatedContent(
