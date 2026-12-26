@@ -1237,4 +1237,20 @@
   <string name="crosslink_detail_retro_title">Session retro</string>
   <string name="crosslink_detail_chapter">Chapter: %1$s</string>
   <string name="crosslink_detail_count">Count: %1$d</string>
+  <string name="today_hub_streak_active">%1$d-day streak</string>
+  <string name="today_hub_streak_zero">0-day streak — start today</string>
+  <string name="today_hub_streak_longest">Longest: %1$d days</string>
+  <string name="today_hub_due_cards">%1$d cards due today</string>
+  <string name="today_hub_review_now">Review now</string>
+  <string name="today_hub_all_caught_up">All caught up ✓</string>
+  <string name="today_hub_struggled_with">You struggled with:</string>
+  <string name="today_hub_suggested_focus">Suggested focus</string>
+  <string name="today_hub_start_cta">Start</string>
+  <string name="today_hub_next_up">Next up: %1$s</string>
+  <string name="today_hub_quick_actions">Quick actions</string>
+  <string name="today_hub_quick_focus">Focus</string>
+  <string name="today_hub_quick_notes">Notes</string>
+  <string name="today_hub_quick_cheat_sheet">Sheet</string>
+  <string name="today_hub_quick_sensei">Sensei</string>
+  <string name="today_hub_empty_title">Welcome — start your first focus session</string>
 </resources>

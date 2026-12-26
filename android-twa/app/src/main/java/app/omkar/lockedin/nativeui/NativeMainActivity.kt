@@ -301,6 +301,8 @@ class NativeMainActivity : ComponentActivity() {
                 val workspaceController = remember { WorkspaceController.createForContext(this@NativeMainActivity) }
                 val workspaceState by workspaceController.state.collectAsStateWithLifecycle()
                 var currentDestination by rememberSaveable { mutableStateOf(LockedInDestination.Focus) }
+                // v3.4.1.6 G2: Today Hub is the default landing screen (Option A — keeps 5-tab nav cap).
+                var showTodayHub by rememberSaveable { mutableStateOf(true) }
                 var insightsSubTab by rememberSaveable { mutableStateOf(InsightsSubTab.OVERVIEW) }
                 var pendingStudySubTab by rememberSaveable { mutableStateOf<String?>(null) }
                 LaunchedEffect(pendingPyqSubTabTrigger) {
@@ -465,6 +467,7 @@ class NativeMainActivity : ComponentActivity() {
                     if (examModeActive) setOf(LockedInDestination.Rooms) else emptySet()
                 val navigateTo: (LockedInDestination) -> Unit = { dest ->
                     if (!ExamModeLogic.isRouteHidden(dest.route, examModeActive)) {
+                        showTodayHub = false
                         currentDestination = dest
                     }
                 }
@@ -547,21 +550,29 @@ class NativeMainActivity : ComponentActivity() {
                 LaunchedEffect(pendingRouteFromIntent) {
                     val target = pendingRouteFromIntent ?: return@LaunchedEffect
                     when (target) {
-                        "ai" -> currentDestination = LockedInDestination.Study
+                        "today_hub" -> showTodayHub = true
+                        "ai" -> {
+                            showTodayHub = false
+                            currentDestination = LockedInDestination.Study
+                        }
                         "usage" -> {
+                            showTodayHub = false
                             insightsSubTab = InsightsSubTab.APP_USAGE
                             currentDestination = LockedInDestination.Insights
                         }
                         "analytics" -> {
+                            showTodayHub = false
                             insightsSubTab = InsightsSubTab.OVERVIEW
                             currentDestination = LockedInDestination.Insights
                         }
                         "calendar" -> {
+                            showTodayHub = false
                             insightsSubTab = InsightsSubTab.CALENDAR
                             currentDestination = LockedInDestination.Insights
                         }
                         else -> {
                             LockedInDestination.entries.firstOrNull { it.route == target }?.let { dest ->
+                                showTodayHub = false
                                 currentDestination = dest
                             }
                         }
@@ -905,7 +916,7 @@ class NativeMainActivity : ComponentActivity() {
                         bottomBar = {
                             if (activeStudyVideo == null && !isLandscape && !isNotesImmersive) {
                                 LockedInNavBar(
-                                    currentRoute = currentRoute,
+                                    currentRoute = if (showTodayHub) "" else currentRoute,
                                     onOpenCapture = { showCaptureSheet = true },
                                     hiddenDestinations = hiddenDestinations,
                                     onNavigate = navigateTo
@@ -925,7 +936,41 @@ class NativeMainActivity : ComponentActivity() {
                             }.getOrDefault(1f)
                         }
                         val isReducedMotion = LocalReducedMotion.current
-                        AnimatedContent(
+                        if (showTodayHub) {
+                            app.omkar.lockedin.nativeui.ui.habits.TodayHubScreen(
+                                onStartFocus = {
+                                    showTodayHub = false
+                                    currentDestination = LockedInDestination.Focus
+                                },
+                                onOpenNotes = {
+                                    showTodayHub = false
+                                    currentDestination = LockedInDestination.Notes
+                                },
+                                onOpenCheatSheet = {
+                                    showTodayHub = false
+                                    showCheatSheet = true
+                                },
+                                onOpenSensei = {
+                                    showTodayHub = false
+                                    pendingStudySubTab = "ai"
+                                    currentDestination = LockedInDestination.Study
+                                    focusAiInputTrigger++
+                                },
+                                onReviewNow = {
+                                    showTodayHub = false
+                                    showMasteryReview = true
+                                },
+                                onOpenErrorTag = { cardId, errLabel ->
+                                    onNavigateRoute(LockedInDestination.Study.route, errLabel, cardId)
+                                },
+                                onOpenChapter = {
+                                    showTodayHub = false
+                                    pendingStudySubTab = "pyq"
+                                    currentDestination = LockedInDestination.Study
+                                },
+                                modifier = paneModifier
+                            )
+                        } else AnimatedContent(
                             targetState = currentDestination,
                             modifier = paneModifier,
                             transitionSpec = {

@@ -1197,4 +1197,20 @@
   <string name="crosslink_detail_retro_title">सत्र समीक्षा</string>
   <string name="crosslink_detail_chapter">अध्याय: %1$s</string>
   <string name="crosslink_detail_count">संख्या: %1$d</string>
+  <string name="today_hub_streak_active">%1$d दिन की लय</string>
+  <string name="today_hub_streak_zero">0 दिन की लय — आज शुरू करें</string>
+  <string name="today_hub_streak_longest">सर्वाधिक: %1$d दिन</string>
+  <string name="today_hub_due_cards">आज %1$d कार्ड बाकी हैं</string>
+  <string name="today_hub_review_now">अभी दोहराएँ</string>
+  <string name="today_hub_all_caught_up">सब पूरा हो गया ✓</string>
+  <string name="today_hub_struggled_with">इनमें कठिनाई हुई:</string>
+  <string name="today_hub_suggested_focus">सुझाया गया फ़ोकस</string>
+  <string name="today_hub_start_cta">शुरू करें</string>
+  <string name="today_hub_next_up">अगला अध्याय: %1$s</string>
+  <string name="today_hub_quick_actions">त्वरित कार्य</string>
+  <string name="today_hub_quick_focus">फ़ोकस</string>
+  <string name="today_hub_quick_notes">नोट्स</string>
+  <string name="today_hub_quick_cheat_sheet">शीट</string>
+  <string name="today_hub_quick_sensei">सेंसेई</string>
+  <string name="today_hub_empty_title">स्वागत है — अपना पहला फ़ोकस सत्र शुरू करें</string>
 </resources>
