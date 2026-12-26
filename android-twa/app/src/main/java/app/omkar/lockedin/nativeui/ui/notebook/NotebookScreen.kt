@@ -339,6 +339,7 @@ private class StudioCanvasPointerState {
     var stylusHoverActive: Boolean = false
     var stylusTouching: Boolean = false
     var lastStylusActivityMs: Long = 0L
+    var lastPenEventNs: Long = 0L
     var activePointerId: Int = -1
     var activePointerIsStylus: Boolean = false
     val palmRejectedIds: HashSet<Int> = HashSet(8)
@@ -1586,10 +1587,25 @@ internal fun ProNotebookStudio(
                 return rawPt
             }
 
-            fun isPalmMotionPointer(ev: MotionEvent, pIdx: Int): Boolean {
+            fun isPalmMotionPointer(
+                ev: MotionEvent,
+                pIdx: Int,
+                applyPenCooldown: Boolean = false
+            ): Boolean {
                 val toolType = ev.getToolType(pIdx)
                 if (isStylusToolType(toolType) || toolType == MotionEvent.TOOL_TYPE_MOUSE) return false
                 if (pointerState.stylusHoverActive || pointerState.stylusTouching) return true
+                if (applyPenCooldown &&
+                    app.omkar.lockedin.nativeui.ink.PalmRejectionPolicy.shouldRejectFingerTouch(
+                        isStylus = false,
+                        isMouse = false,
+                        isPanOrZoomTool = latestPrefs.handsScrollPanOnly,
+                        nowNs = System.nanoTime(),
+                        lastPenEventNs = pointerState.lastPenEventNs
+                    )
+                ) {
+                    return true
+                }
                 val touchMajor = ev.getTouchMajor(pIdx)
                 if (touchMajor > palmFingerOnlyPx) return true
                 if ((ev.eventTime - pointerState.lastStylusActivityMs) in 0L..450L && touchMajor > palmWithStylusPx) {
@@ -2122,6 +2138,7 @@ internal fun ProNotebookStudio(
                                 if ((0 until ev.pointerCount).any { isStylusToolType(ev.getToolType(it)) }) {
                                     pointerState.stylusHoverActive = true
                                     pointerState.lastStylusActivityMs = ev.eventTime
+                                    pointerState.lastPenEventNs = System.nanoTime()
                                 }
                             }
                             MotionEvent.ACTION_HOVER_EXIT -> {
@@ -2133,6 +2150,7 @@ internal fun ProNotebookStudio(
                                     pointerState.stylusTouching = true
                                     pointerState.stylusHoverActive = false
                                     pointerState.lastStylusActivityMs = ev.eventTime
+                                    pointerState.lastPenEventNs = System.nanoTime()
                                 }
                             }
                             MotionEvent.ACTION_POINTER_UP -> {
@@ -2185,7 +2203,7 @@ internal fun ProNotebookStudio(
                                 val sy = event.getY(downIdx)
                                 val isStylus = isStylusToolType(event.getToolType(downIdx))
 
-                                if (isPalmMotionPointer(event, downIdx)) {
+                                if (isPalmMotionPointer(event, downIdx, applyPenCooldown = true)) {
                                     pointerState.palmRejectedIds.add(downId)
                                     return@pointerInteropFilter true
                                 }
@@ -4825,6 +4843,7 @@ internal fun ProNotebookStudio(
                                 if ((0 until ev.pointerCount).any { isStylusToolType(ev.getToolType(it)) }) {
                                     dockPointerState.stylusHoverActive = true
                                     dockPointerState.lastStylusActivityMs = ev.eventTime
+                                    dockPointerState.lastPenEventNs = System.nanoTime()
                                 }
                             }
                             MotionEvent.ACTION_HOVER_EXIT -> {
@@ -4836,6 +4855,7 @@ internal fun ProNotebookStudio(
                                     dockPointerState.stylusTouching = true
                                     dockPointerState.stylusHoverActive = false
                                     dockPointerState.lastStylusActivityMs = ev.eventTime
+                                    dockPointerState.lastPenEventNs = System.nanoTime()
                                 }
                             }
                             MotionEvent.ACTION_POINTER_UP -> {
@@ -4868,6 +4888,16 @@ internal fun ProNotebookStudio(
                             val tt = ev.getToolType(pIdx)
                             if (isStylusToolType(tt) || tt == MotionEvent.TOOL_TYPE_MOUSE) return false
                             if (dockPointerState.stylusHoverActive || dockPointerState.stylusTouching) return true
+                            if (app.omkar.lockedin.nativeui.ink.PalmRejectionPolicy.shouldRejectFingerTouch(
+                                    isStylus = false,
+                                    isMouse = false,
+                                    isPanOrZoomTool = false,
+                                    nowNs = System.nanoTime(),
+                                    lastPenEventNs = dockPointerState.lastPenEventNs
+                                )
+                            ) {
+                                return true
+                            }
                             val tm = ev.getTouchMajor(pIdx)
                             if (tm > dockPalmFingerOnlyPx) return true
                             if ((ev.eventTime - dockPointerState.lastStylusActivityMs) in 0L..450L && tm > dockPalmWithStylusPx) {
