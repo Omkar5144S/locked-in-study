@@ -52,7 +52,16 @@ data class TodayHubSnapshot(
     val hasAnyHistory: Boolean = false,
     val hasNotes: Boolean = true,
     val hasCheatSheetItems: Boolean = true
-)
+) {
+    companion object {
+        fun empty(): TodayHubSnapshot = TodayHubSnapshot()
+    }
+}
+
+internal fun resolveInitialTodayHubState(
+    snapshotOverride: TodayHubSnapshot?
+): Pair<TodayHubSnapshot, Boolean> =
+    if (snapshotOverride != null) snapshotOverride to true else TodayHubSnapshot.empty() to false
 
 /**
  * Pure JVM-testable data resolver and deterministic suggestion heuristic for Today Hub (v3.4.1.6 G2).

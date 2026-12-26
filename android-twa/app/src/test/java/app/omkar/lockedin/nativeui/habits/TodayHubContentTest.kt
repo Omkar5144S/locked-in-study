@@ -6,7 +6,10 @@ import app.omkar.lockedin.nativeui.ui.habits.NextChapterInfo
 import app.omkar.lockedin.nativeui.ui.habits.RecentErrorChip
 import app.omkar.lockedin.nativeui.ui.habits.SuggestedFocusAction
 import app.omkar.lockedin.nativeui.ui.habits.TodayHubLogic
+import app.omkar.lockedin.nativeui.ui.habits.TodayHubSnapshot
+import app.omkar.lockedin.nativeui.ui.habits.resolveInitialTodayHubState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -90,5 +93,28 @@ class TodayHubContentTest {
         val next = TodayHubLogic.resolveNextChapter(stages)
         assertEquals("Electrostatics", next?.chapterId)
         assertEquals(true, next?.isInProgress)
+    }
+
+    @Test
+    fun emptySnapshotAndOverrideSkipInitialShimmerState() {
+        val empty = TodayHubSnapshot.empty()
+        assertEquals(0, empty.currentStreak)
+        assertEquals(0, empty.dueCardCount)
+        assertFalse(empty.hasAnyHistory)
+        assertTrue(empty.hasNotes)
+        assertTrue(empty.hasCheatSheetItems)
+
+        val (overrideSnap, overrideLoaded) = resolveInitialTodayHubState(empty)
+        assertEquals(empty, overrideSnap)
+        assertTrue(overrideLoaded)
+
+        val custom = TodayHubSnapshot(currentStreak = 5, hasAnyHistory = true)
+        val (customSnap, customLoaded) = resolveInitialTodayHubState(custom)
+        assertEquals(custom, customSnap)
+        assertTrue(customLoaded)
+
+        val (defaultSnap, defaultLoaded) = resolveInitialTodayHubState(null)
+        assertEquals(empty, defaultSnap)
+        assertFalse(defaultLoaded)
     }
 }

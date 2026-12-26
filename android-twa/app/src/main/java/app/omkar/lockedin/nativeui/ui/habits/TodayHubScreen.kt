@@ -91,6 +91,7 @@ fun TodayHubScreen(
     onOpenChapter: (chapterId: String) -> Unit,
     onOpenByokSettings: () -> Unit = {},
     senseiSuggestion: String? = null,
+    snapshotOverride: TodayHubSnapshot? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -99,8 +100,11 @@ fun TodayHubScreen(
     val radius = LocalRadius.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var resumeTick by remember { mutableIntStateOf(0) }
-    var snapshot by remember { mutableStateOf(TodayHubSnapshot()) }
-    var loaded by remember { mutableStateOf(false) }
+    val (initialSnapshot, initialLoaded) = remember(snapshotOverride) {
+        resolveInitialTodayHubState(snapshotOverride)
+    }
+    var snapshot by remember(snapshotOverride) { mutableStateOf(initialSnapshot) }
+    var loaded by remember(snapshotOverride) { mutableStateOf(initialLoaded) }
     var aiSuggestion by remember { mutableStateOf(senseiSuggestion) }
     var showAchievementsSheet by remember { mutableStateOf(false) }
     val showInvalidKeyBanner by app.omkar.lockedin.nativeui.ai.AiDiagnostics.invalidKeyBannerVisible.collectAsState()
@@ -119,17 +123,22 @@ fun TodayHubScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(context, resumeTick) {
+    LaunchedEffect(context, resumeTick, snapshotOverride) {
+        if (snapshotOverride != null) {
+            snapshot = snapshotOverride
+            loaded = true
+            return@LaunchedEffect
+        }
         snapshot = withContext(Dispatchers.IO) {
             TodayHubLogic.loadSnapshot(context)
         }
         loaded = true
     }
 
-    LaunchedEffect(context, resumeTick, senseiSuggestion) {
+    LaunchedEffect(context, resumeTick, senseiSuggestion, snapshotOverride) {
         if (!senseiSuggestion.isNullOrBlank()) {
             aiSuggestion = senseiSuggestion
-        } else {
+        } else if (snapshotOverride == null) {
             val fetched = withContext(Dispatchers.IO) {
                 app.omkar.lockedin.nativeui.habits.SenseiSuggestionEngine.getOrFetchDailySuggestion(context)
             }

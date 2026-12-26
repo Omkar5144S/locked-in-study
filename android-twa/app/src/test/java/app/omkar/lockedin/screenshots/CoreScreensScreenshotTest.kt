@@ -27,6 +27,7 @@ import app.omkar.lockedin.nativeui.ui.ai.StudyDoubtsHistoryPane
 import app.omkar.lockedin.nativeui.ui.analytics.AnalyticsUiState
 import app.omkar.lockedin.nativeui.ui.calendar.CalendarUiState
 import app.omkar.lockedin.nativeui.ui.habits.TodayHubScreen
+import app.omkar.lockedin.nativeui.ui.habits.TodayHubSnapshot
 import app.omkar.lockedin.nativeui.ui.habits.WelcomeBackSheet
 import app.omkar.lockedin.nativeui.ui.habits.WelcomeBackSnapshot
 import app.omkar.lockedin.nativeui.ui.insights.InsightsScreen
@@ -94,7 +95,8 @@ abstract class BaseCoreScreensScreenshotTest(
             onOpenSensei = {},
             onReviewNow = {},
             onOpenErrorTag = { _, _ -> },
-            onOpenChapter = {}
+            onOpenChapter = {},
+            snapshotOverride = TodayHubSnapshot.empty()
         )
     }
 
