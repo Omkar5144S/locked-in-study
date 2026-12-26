@@ -498,7 +498,10 @@ HAVING SUM(minutes) >= 120;
                     userPrompt = fullPrompt,
                     maxOutputTokens = tuning.maxOutputTokens,
                     thinkingBudget = tuning.thinkingBudget,
-                    history = priorTurns
+                    history = priorTurns,
+                    tier = app.omkar.lockedin.nativeui.ai.SenseiRouter.selectTier(
+                        app.omkar.lockedin.nativeui.ai.SenseiRouter.taskHintForMode(state.selectedMode)
+                    )
                 ).collect { delta ->
                     if (!firstTokenSeen) firstTokenSeen = true
                     acc.append(delta)

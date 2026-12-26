@@ -69,4 +69,23 @@ class ModelTierRoutingTest {
         assertEquals(2, statuses.size)
         assertTrue(statuses.any { it.tier == ModelTier.EFFICIENT && it.ok && it.model == "gemini-3.5-flash-lite" })
     }
+
+    @Test
+    fun aiRestClientInfersAndRecordsActualModelTier() {
+        assertEquals(ModelTier.CAPABLE, AiRestClient.inferTierForModel(AiProvider.GEMINI, "gemini-helium"))
+        assertEquals(ModelTier.CAPABLE, AiRestClient.inferTierForModel(AiProvider.GEMINI, "gemini-2.5-pro"))
+        assertEquals(ModelTier.CAPABLE, AiRestClient.inferTierForModel(AiProvider.DEEPSEEK, "deepseek-reasoner"))
+        assertEquals(ModelTier.FAST, AiRestClient.inferTierForModel(AiProvider.GEMINI, "gemini-3.5-flash-lite", fallback = ModelTier.FAST))
+        assertEquals(ModelTier.EFFICIENT, AiRestClient.inferTierForModel(AiProvider.GEMINI, "gemini-3.5-flash-lite"))
+
+        AiRestClient.recordTierResult(AiProvider.GEMINI, ModelTier.CAPABLE, "gemini-2.5-pro", 200)
+        AiRestClient.recordTierResult(AiProvider.OPENAI, ModelTier.FAST, "gpt-5.4-mini", 429, "Rate limit")
+        val gemini = AiDiagnostics.statusesFor(AiProvider.GEMINI)
+        assertEquals(1, gemini.size)
+        assertEquals(ModelTier.CAPABLE, gemini.first().tier)
+        assertTrue(gemini.first().ok)
+        assertEquals(ModelTier.FAST, AiDiagnostics.lastTierError?.tier)
+        assertEquals(AiProvider.OPENAI, AiDiagnostics.lastTierError?.provider)
+        assertEquals(429, AiDiagnostics.lastTierError?.httpCode)
+    }
 }

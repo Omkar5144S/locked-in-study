@@ -62,6 +62,38 @@ object AiRestClient {
     private const val READ_TIMEOUT_MS = 45_000
     const val PLAIN_CONNECTION_ERROR = "AI couldn't reach the model — check your provider key or try again in a minute."
 
+    internal fun inferTierForModel(
+        provider: AiProvider,
+        model: String,
+        fallback: ModelTier = ModelTier.EFFICIENT
+    ): ModelTier {
+        val clean = model.trim()
+        if (clean.isEmpty()) return fallback
+        val capableSpec = ModelTierConfig.specFor(provider, ModelTier.CAPABLE)
+        if (clean.equals(capableSpec.model, ignoreCase = true) ||
+            clean.contains("pro", ignoreCase = true) ||
+            clean.contains("reasoner", ignoreCase = true) ||
+            clean.contains("helium", ignoreCase = true)
+        ) {
+            return ModelTier.CAPABLE
+        }
+        return fallback
+    }
+
+    internal fun recordTierResult(
+        provider: AiProvider,
+        tier: ModelTier,
+        model: String,
+        httpCode: Int,
+        rawBody: String = ""
+    ) {
+        if (httpCode in 200..299) {
+            AiDiagnostics.recordTierOk(provider, tier, model, httpCode)
+        } else {
+            AiDiagnostics.recordTierError(provider, tier, model, httpCode, rawBody)
+        }
+    }
+
     internal fun buildGeminiGenerateUrl(
         model: String,
         apiVersion: String = "v1beta",
@@ -251,10 +283,11 @@ object AiRestClient {
                     maxOutputTokens = minOf(tuning.maxOutputTokens, spec.maxTokens),
                     thinkingBudget = if (tier == ModelTier.CAPABLE) tuning.thinkingBudget else 0,
                     history = history,
-                    apiVersion = spec.apiVersion
+                    apiVersion = spec.apiVersion,
+                    tier = tier
                 )
                 AiProvider.OPENROUTER, AiProvider.DEEPSEEK, AiProvider.OPENAI, AiProvider.CUSTOM ->
-                    callOpenAiCompatible(config.provider, cleanKey, modelToUse, config.baseUrl, systemPrompt, userPrompt)
+                    callOpenAiCompatible(config.provider, cleanKey, modelToUse, config.baseUrl, systemPrompt, userPrompt, tier = tier)
             }
             if (resp.ok) {
                 AiDiagnostics.recordTierOk(config.provider, tier, modelToUse, resp.httpCode)
@@ -269,19 +302,28 @@ object AiRestClient {
         lastResponse
     }
 
-    suspend fun generateJarvisCheckIn(config: ByokConfig, subject: String, distractingApp: String): AiRestResponse =
+    suspend fun generateJarvisCheckIn(
+        config: ByokConfig,
+        subject: String,
+        distractingApp: String,
+        tier: ModelTier = ModelTier.FAST
+    ): AiRestResponse =
         withContext(Dispatchers.IO) {
             if (!config.isConfigured) return@withContext AiRestResponse(ok = false, errorMessage = "No BYOK key configured")
             val system = "You are Jarvis, a calm study check-in for a student. Return one short, kind question under 22 words, no markdown, tailored to the app and subject. Invite a quick doubt or return to focus."
             val user = "The student opened $distractingApp during their $subject study session. Write the check-in question."
             when (config.provider) {
-                AiProvider.GEMINI -> callGemini(config.apiKey, config.model, system, user)
+                AiProvider.GEMINI -> callGemini(config.apiKey, config.model, system, user, tier = tier)
                 AiProvider.OPENROUTER, AiProvider.DEEPSEEK, AiProvider.OPENAI, AiProvider.CUSTOM ->
-                    callOpenAiCompatible(config.provider, config.apiKey, config.model, config.baseUrl, system, user)
+                    callOpenAiCompatible(config.provider, config.apiKey, config.model, config.baseUrl, system, user, tier = tier)
             }
         }
 
-    suspend fun generateWeeklyPlan(config: ByokConfig, aggregateSummary: String): AiRestResponse =
+    suspend fun generateWeeklyPlan(
+        config: ByokConfig,
+        aggregateSummary: String,
+        tier: ModelTier = inferTierForModel(config.provider, config.model.trim().ifBlank { config.provider.defaultModel })
+    ): AiRestResponse =
         withContext(Dispatchers.IO) {
             if (!config.isConfigured) {
                 return@withContext AiRestResponse(ok = false, errorMessage = "No BYOK key configured")
@@ -293,10 +335,11 @@ object AiRestClient {
                 Tue | ...
                 Keep each line concise, actionable, and grounded in the numbers provided. Prioritize weak accuracy (<60%) and neglected subjects.
             """.trimIndent()
+            val model = config.model.trim().ifBlank { config.provider.defaultModel }
             when (config.provider) {
-                AiProvider.GEMINI -> callGemini(config.apiKey.trim(), config.model.trim().ifBlank { config.provider.defaultModel }, system, aggregateSummary)
+                AiProvider.GEMINI -> callGemini(config.apiKey.trim(), model, system, aggregateSummary, tier = tier)
                 AiProvider.OPENROUTER, AiProvider.DEEPSEEK, AiProvider.OPENAI, AiProvider.CUSTOM ->
-                    callOpenAiCompatible(config.provider, config.apiKey.trim(), config.model.trim().ifBlank { config.provider.defaultModel }, config.baseUrl, system, aggregateSummary)
+                    callOpenAiCompatible(config.provider, config.apiKey.trim(), model, config.baseUrl, system, aggregateSummary, tier = tier)
             }
         }
 
@@ -304,7 +347,8 @@ object AiRestClient {
         config: ByokConfig,
         systemPrompt: String,
         userPrompt: String,
-        maxOutputTokens: Int = 2048
+        maxOutputTokens: Int = 2048,
+        tier: ModelTier = inferTierForModel(config.provider, config.model.trim().ifBlank { config.provider.defaultModel })
     ): AiRestResponse = withContext(Dispatchers.IO) {
         if (!config.isConfigured) {
             return@withContext AiRestResponse(ok = false, errorMessage = "No BYOK key configured")
@@ -317,10 +361,11 @@ object AiRestClient {
                 systemPrompt = systemPrompt,
                 userPrompt = userPrompt,
                 responseMimeType = "application/json",
-                maxOutputTokens = maxOutputTokens
+                maxOutputTokens = maxOutputTokens,
+                tier = tier
             )
             AiProvider.OPENROUTER, AiProvider.DEEPSEEK, AiProvider.OPENAI, AiProvider.CUSTOM ->
-                callOpenAiCompatible(config.provider, config.apiKey.trim(), model, config.baseUrl, systemPrompt, userPrompt)
+                callOpenAiCompatible(config.provider, config.apiKey.trim(), model, config.baseUrl, systemPrompt, userPrompt, tier = tier)
         }
     }
 
@@ -333,7 +378,8 @@ object AiRestClient {
         systemPrompt: String,
         userPrompt: String,
         jpegBytes: ByteArray,
-        maxOutputTokens: Int = 2048
+        maxOutputTokens: Int = 2048,
+        tier: ModelTier = inferTierForModel(config.provider, config.model.trim().ifBlank { config.provider.defaultModel })
     ): AiRestResponse = withContext(Dispatchers.IO) {
         if (!config.isConfigured) {
             return@withContext AiRestResponse(ok = false, errorMessage = "No BYOK key configured")
@@ -362,7 +408,8 @@ object AiRestClient {
             systemPrompt = systemPrompt,
             userParts = userParts,
             responseMimeType = "application/json",
-            maxOutputTokens = maxOutputTokens
+            maxOutputTokens = maxOutputTokens,
+            tier = tier
         )
     }
 
@@ -392,7 +439,8 @@ object AiRestClient {
         maxOutputTokens: Int = 2048,
         thinkingBudget: Int = 0,
         history: List<ChatTurn> = emptyList(),
-        apiVersion: String = "v1beta"
+        apiVersion: String = "v1beta",
+        tier: ModelTier = inferTierForModel(AiProvider.GEMINI, model)
     ): AiRestResponse = callGeminiParts(
         apiKey = apiKey,
         model = model,
@@ -402,7 +450,8 @@ object AiRestClient {
         maxOutputTokens = maxOutputTokens,
         thinkingBudget = thinkingBudget,
         history = history,
-        apiVersion = apiVersion
+        apiVersion = apiVersion,
+        tier = tier
     )
 
     private fun callGeminiParts(
@@ -414,7 +463,8 @@ object AiRestClient {
         maxOutputTokens: Int = 2048,
         thinkingBudget: Int = 0,
         history: List<ChatTurn> = emptyList(),
-        apiVersion: String = "v1beta"
+        apiVersion: String = "v1beta",
+        tier: ModelTier = inferTierForModel(AiProvider.GEMINI, model)
     ): AiRestResponse {
         val url = buildGeminiGenerateUrl(model, apiVersion, stream = false)
         val payload = buildGeminiGenerateBody(
@@ -428,11 +478,10 @@ object AiRestClient {
         )
 
         val (code, body) = executeHttp("POST", url, buildGeminiHeaders(apiKey), payload)
+        recordTierResult(AiProvider.GEMINI, tier, model, code, body)
         if (code !in 200..299) {
-            AiDiagnostics.recordTierError(AiProvider.GEMINI, ModelTier.EFFICIENT, model, code, body)
             return AiRestResponse(ok = false, httpCode = code, errorMessage = AiErrorFormatter.formatHttpError(code, body))
         }
-        AiDiagnostics.recordTierOk(AiProvider.GEMINI, ModelTier.EFFICIENT, model, code)
         return try {
             val json = JSONObject(body)
             val candidates = json.optJSONArray("candidates")
@@ -468,7 +517,8 @@ object AiRestClient {
         model: String,
         baseUrl: String,
         systemPrompt: String,
-        userPrompt: String
+        userPrompt: String,
+        tier: ModelTier = inferTierForModel(provider, model)
     ): AiRestResponse {
         val url = chatCompletionsUrl(provider, baseUrl)
         if (url.isBlank()) {
@@ -488,11 +538,10 @@ object AiRestClient {
 
         val headers = buildOpenAiHeaders(provider, apiKey)
         val (code, body) = executeHttp("POST", url, headers, payload)
+        recordTierResult(provider, tier, model, code, body)
         if (code !in 200..299) {
-            AiDiagnostics.recordTierError(provider, ModelTier.EFFICIENT, model, code, body)
             return AiRestResponse(ok = false, httpCode = code, errorMessage = formatHttpError(code, body))
         }
-        AiDiagnostics.recordTierOk(provider, ModelTier.EFFICIENT, model, code)
         return try {
             val json = JSONObject(body)
             val choices = json.optJSONArray("choices")
@@ -625,7 +674,8 @@ object AiRestClient {
         userPrompt: String,
         maxOutputTokens: Int = 900,
         thinkingBudget: Int = 0,
-        history: List<ChatTurn> = emptyList()
+        history: List<ChatTurn> = emptyList(),
+        tier: ModelTier = inferTierForModel(config.provider, config.model.trim().ifBlank { config.provider.defaultModel })
     ): Flow<String> {
         val cleanKey = config.apiKey.trim()
         if (cleanKey.isBlank()) {
@@ -636,17 +686,17 @@ object AiRestClient {
         return streamFlowWithRunner(activeConn) { emit ->
             val emitted = when (config.provider) {
                 AiProvider.GEMINI -> streamGeminiSseRaw(
-                    cleanKey, model, systemPrompt, userPrompt, maxOutputTokens, thinkingBudget, history, activeConn, emit
+                    cleanKey, model, systemPrompt, userPrompt, maxOutputTokens, thinkingBudget, history, activeConn, tier, emit
                 )
                 AiProvider.OPENROUTER, AiProvider.DEEPSEEK, AiProvider.OPENAI, AiProvider.CUSTOM -> streamOpenAiSseRaw(
-                    config.provider, cleanKey, model, config.baseUrl, systemPrompt, userPrompt, maxOutputTokens, history, activeConn, emit
+                    config.provider, cleanKey, model, config.baseUrl, systemPrompt, userPrompt, maxOutputTokens, history, activeConn, tier, emit
                 )
             }
             if (!emitted) {
                 // Fallback to non-streaming when SSE yields no chunks.
                 val fallback = when (config.provider) {
-                    AiProvider.GEMINI -> callGemini(cleanKey, model, systemPrompt, userPrompt, null, maxOutputTokens, thinkingBudget, history)
-                    else -> callOpenAiCompatible(config.provider, cleanKey, model, config.baseUrl, systemPrompt, userPrompt)
+                    AiProvider.GEMINI -> callGemini(cleanKey, model, systemPrompt, userPrompt, null, maxOutputTokens, thinkingBudget, history, tier = tier)
+                    else -> callOpenAiCompatible(config.provider, cleanKey, model, config.baseUrl, systemPrompt, userPrompt, tier = tier)
                 }
                 if (fallback.ok && fallback.text.isNotBlank()) {
                     emit(fallback.text)
@@ -666,6 +716,7 @@ object AiRestClient {
         thinkingBudget: Int,
         history: List<ChatTurn>,
         activeConn: AtomicReference<HttpURLConnection?>,
+        tier: ModelTier = inferTierForModel(AiProvider.GEMINI, model),
         onDelta: (String) -> Unit
     ): Boolean {
         val url = buildGeminiGenerateUrl(model, "v1beta", stream = true)
@@ -702,10 +753,10 @@ object AiRestClient {
             val code = conn.responseCode
             if (code !in 200..299) {
                 val errBody = readStream(conn.errorStream)
-                AiDiagnostics.recordTierError(AiProvider.GEMINI, ModelTier.EFFICIENT, model, code, errBody)
+                recordTierResult(AiProvider.GEMINI, tier, model, code, errBody)
                 error(AiErrorFormatter.formatHttpError(code, errBody))
             }
-            AiDiagnostics.recordTierOk(AiProvider.GEMINI, ModelTier.EFFICIENT, model, code)
+            recordTierResult(AiProvider.GEMINI, tier, model, code)
             var any = false
             BufferedReader(InputStreamReader(conn.inputStream, StandardCharsets.UTF_8)).use { reader ->
                 val parser = GeminiSseChunkBuffer()
@@ -737,6 +788,7 @@ object AiRestClient {
         maxOutputTokens: Int,
         history: List<ChatTurn>,
         activeConn: AtomicReference<HttpURLConnection?>,
+        tier: ModelTier = inferTierForModel(provider, model),
         onDelta: (String) -> Unit
     ): Boolean {
         val endpoint = chatCompletionsUrl(provider, baseUrl)
@@ -772,10 +824,10 @@ object AiRestClient {
             val code = conn.responseCode
             if (code !in 200..299) {
                 val errBody = readStream(conn.errorStream)
-                AiDiagnostics.recordTierError(provider, ModelTier.EFFICIENT, model, code, errBody)
+                recordTierResult(provider, tier, model, code, errBody)
                 error(AiErrorFormatter.formatHttpError(code, errBody))
             }
-            AiDiagnostics.recordTierOk(provider, ModelTier.EFFICIENT, model, code)
+            recordTierResult(provider, tier, model, code)
             var any = false
             var consecutiveMalformed = 0
             BufferedReader(InputStreamReader(conn.inputStream, StandardCharsets.UTF_8)).use { reader ->
@@ -818,6 +870,7 @@ object AiRestClient {
         maxOutputTokens: Int = 1024,
         thinkingBudget: Int = 0,
         activeConn: AtomicReference<HttpURLConnection?> = AtomicReference(null),
+        tier: ModelTier = inferTierForModel(config.provider, config.model.trim().ifBlank { config.provider.defaultModel }),
         onDelta: suspend (String) -> Unit
     ): AiRestResponse = withContext(Dispatchers.IO) {
         if (!config.isConfigured) {
@@ -834,6 +887,7 @@ object AiRestClient {
                 maxOutputTokens = maxOutputTokens,
                 thinkingBudget = thinkingBudget,
                 activeConn = activeConn,
+                tier = tier,
                 onDelta = onDelta
             )
             AiProvider.OPENROUTER, AiProvider.DEEPSEEK, AiProvider.OPENAI, AiProvider.CUSTOM -> {
@@ -848,7 +902,8 @@ object AiRestClient {
                         userPrompt,
                         maxOutputTokens,
                         emptyList(),
-                        activeConn
+                        activeConn,
+                        tier
                     ) { d ->
                         acc.append(d)
                         runBlocking { withContext(Dispatchers.Main) { onDelta(d) } }
@@ -857,7 +912,7 @@ object AiRestClient {
                 if (err == null && acc.isNotEmpty()) {
                     AiRestResponse(ok = true, text = acc.toString().trim(), httpCode = 200)
                 } else {
-                    callOpenAiCompatible(config.provider, cleanKey, model, config.baseUrl, systemPrompt, userPrompt)
+                    callOpenAiCompatible(config.provider, cleanKey, model, config.baseUrl, systemPrompt, userPrompt, tier = tier)
                 }
             }
         }
@@ -871,6 +926,7 @@ object AiRestClient {
         maxOutputTokens: Int,
         thinkingBudget: Int = 0,
         activeConn: AtomicReference<HttpURLConnection?> = AtomicReference(null),
+        tier: ModelTier = inferTierForModel(AiProvider.GEMINI, model),
         onDelta: suspend (String) -> Unit
     ): AiRestResponse {
         val url = buildGeminiGenerateUrl(model, "v1beta", stream = true)
@@ -913,8 +969,10 @@ object AiRestClient {
             val code = conn.responseCode
             if (code !in 200..299) {
                 val errBody = readStream(conn.errorStream)
+                recordTierResult(AiProvider.GEMINI, tier, model, code, errBody)
                 return AiRestResponse(ok = false, httpCode = code, errorMessage = formatHttpError(code, errBody))
             }
+            recordTierResult(AiProvider.GEMINI, tier, model, code)
             val reader = BufferedReader(InputStreamReader(conn.inputStream, StandardCharsets.UTF_8))
             val fullText = GeminiSseParser.parseStream(reader) { delta ->
                 withContext(Dispatchers.Main) { onDelta(delta) }
