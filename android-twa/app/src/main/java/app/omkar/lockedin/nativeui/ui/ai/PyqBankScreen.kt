@@ -105,6 +105,7 @@ import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
+import app.omkar.lockedin.nativeui.ui.theme.LocalSpacing
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
@@ -147,6 +148,7 @@ fun PyqBankScreen(
     onLaunchRevisionDeck: (RevisionDeck) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val spacing = LocalSpacing.current
     var questions by remember(context) { mutableStateOf<List<PyqQuestion>>(emptyList()) }
     var stats by remember(context) { mutableStateOf<Map<String, PyqAttemptStat>>(emptyMap()) }
     var roomAccuracies by remember(context) { mutableStateOf<List<PyqChapterAccuracy>>(emptyList()) }
@@ -479,7 +481,7 @@ fun PyqBankScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(spacing.s)
         ) {
             PyqMode.entries.forEach { m ->
                 FilterChip(
@@ -765,7 +767,7 @@ fun PyqBankScreen(
                 text = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(spacing.m)
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                         Text("Running on-device OCR")
@@ -1108,6 +1110,7 @@ private fun BrowsePyqView(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val spacing = LocalSpacing.current
     val classConfig = remember(context) {
         app.omkar.lockedin.nativeui.data.ClassLevelFilter.readConfig(context)
     }
@@ -1388,6 +1391,7 @@ private fun PracticePyqView(
         return
     }
     val context = LocalContext.current
+    val spacing = LocalSpacing.current
     val container = remember(context) { (context.applicationContext as? Application)?.getContainer() }
     val hintScope = rememberCoroutineScope()
     // Milestone C13: explicit, per-question hint ladder state.
@@ -1857,6 +1861,7 @@ private fun TimedPyqView(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val spacing = LocalSpacing.current
     var testSeed by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     var activeTest by remember { mutableStateOf<List<PyqQuestion>>(emptyList()) }
     val answers = remember { mutableStateMapOf<Int, Int>() }
@@ -2335,6 +2340,7 @@ private fun ChallengePyqView(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val spacing = LocalSpacing.current
     val shuffled = remember(questions) { questions.shuffled().take(15) }
     var idx by remember { mutableIntStateOf(0) }
     var secondsLeft by remember(idx) {
@@ -2522,6 +2528,7 @@ internal fun AttemptTimelineDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val spacing = LocalSpacing.current
     var summary by remember(questionId) {
         mutableStateOf<app.omkar.lockedin.nativeui.data.AttemptTimelineLogic.TimelineSummary?>(null)
     }

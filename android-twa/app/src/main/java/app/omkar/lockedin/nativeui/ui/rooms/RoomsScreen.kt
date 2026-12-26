@@ -232,6 +232,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
+import app.omkar.lockedin.nativeui.ui.theme.LocalSpacing
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInChip
 import androidx.compose.runtime.DisposableEffect
@@ -1470,6 +1471,7 @@ private fun RoomsLobbyContent(
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
     var showRulesSetupDialog by remember { mutableStateOf(false) }
+    val spacing = LocalSpacing.current
     var selectedRoomCategory by rememberSaveable { mutableStateOf("All") }
     val roomCategories = listOf("All", "Main", "JEE", "NEET", "Night Owls", "Commerce", "Humanities")
     val visibleRooms = remember(uiState.rooms, selectedRoomCategory) {
@@ -1516,7 +1518,7 @@ private fun RoomsLobbyContent(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = spacing.l, vertical = spacing.m),
         verticalArrangement = Arrangement.spacedBy(Motion.SPACE_12)
     ) {
         // Header
@@ -1581,7 +1583,7 @@ private fun RoomsLobbyContent(
                         enabled = !uiState.isEnteringRoom,
                         modifier = Modifier.tactilePressResistance(),
                         shape = RoundedCornerShape(Dimens.radiusSm),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = spacing.m, vertical = spacing.s),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = palette.primary,
                             contentColor = palette.textPrimary
@@ -1674,7 +1676,7 @@ private fun RoomsLobbyContent(
                     OutlinedButton(
                         onClick = onRefreshDirectory,
                         shape = RoundedCornerShape(50),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                        contentPadding = PaddingValues(horizontal = spacing.m, vertical = spacing.xs)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
@@ -1845,7 +1847,7 @@ private fun RoomsLobbyContent(
                         enabled = !uiState.isEnteringRoom && uiState.joinCodeInput.isNotBlank(),
                         modifier = Modifier.tactilePressResistance(),
                         shape = RoundedCornerShape(Dimens.radiusSm),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = Motion.SPACE_12),
+                        contentPadding = PaddingValues(horizontal = spacing.l, vertical = Motion.SPACE_12),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = palette.primary,
                             contentColor = palette.textPrimary
@@ -2093,6 +2095,7 @@ private fun PublicRoomRow(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
+    val spacing = LocalSpacing.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -2100,7 +2103,7 @@ private fun PublicRoomRow(
             .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(palette.surface)
             .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
-            .padding(Motion.SPACE_12),
+            .padding(spacing.m),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -2127,7 +2130,7 @@ private fun PublicRoomRow(
                         .clip(RoundedCornerShape(50))
                         .background(palette.surface2)
                         .border(1.dp, palette.border, RoundedCornerShape(50))
-                        .padding(horizontal = Dimens.space2, vertical = 2.dp)
+                        .padding(horizontal = Dimens.space2, vertical = spacing.xxs)
                 ) {
                     Text(
                         text = room.subject,
@@ -2159,7 +2162,7 @@ private fun PublicRoomRow(
             enabled = !isEntering,
             modifier = Modifier.tactilePressResistance(),
             shape = RoundedCornerShape(Dimens.radiusSm),
-            contentPadding = PaddingValues(horizontal = Motion.SPACE_12, vertical = 8.dp),
+            contentPadding = PaddingValues(horizontal = spacing.m, vertical = spacing.s),
             colors = ButtonDefaults.buttonColors(
                 containerColor = palette.primary,
                 contentColor = palette.textPrimary

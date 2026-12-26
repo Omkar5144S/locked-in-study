@@ -55,6 +55,8 @@ import app.omkar.lockedin.nativeui.data.StudyPetId
 import app.omkar.lockedin.nativeui.haptics.Haptics
 import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
 import app.omkar.lockedin.nativeui.motion.Motion
+import app.omkar.lockedin.nativeui.ui.theme.LocalRadius
+import app.omkar.lockedin.nativeui.ui.theme.LocalSpacing
 import app.omkar.lockedin.nativeui.ui.home.ArlunaCanvasPet
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTheme
@@ -185,11 +187,13 @@ fun OnboardingV2Screen(
                     )
                 )
         ) {
+        val spacing = LocalSpacing.current
+        val radius = LocalRadius.current
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 24.dp, vertical = 16.dp),
+                .padding(horizontal = spacing.xl, vertical = spacing.l),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(
@@ -258,7 +262,7 @@ fun OnboardingV2Screen(
                             slotSizeDp = 76.dp
                         )
                     }
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(spacing.l))
                     OnboardingV2Illustration(
                         kind = slide.illustrationKind,
                         primary = palette.primary,
@@ -279,13 +283,13 @@ fun OnboardingV2Screen(
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(spacing.m))
                     Text(
                         text = stringResource(slide.bodyRes),
                         style = MaterialTheme.typography.bodyLarge,
                         color = palette.textSecondary,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 8.dp)
+                        modifier = Modifier.padding(horizontal = spacing.s)
                     )
                 }
             }
@@ -306,7 +310,7 @@ fun OnboardingV2Screen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(radius.l),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = palette.primary,
                     contentColor = Color.White
@@ -318,7 +322,7 @@ fun OnboardingV2Screen(
                     fontWeight = FontWeight.Bold
                 )
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(spacing.m))
         }
         }
     }

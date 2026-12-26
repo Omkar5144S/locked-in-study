@@ -7,6 +7,7 @@ import app.omkar.lockedin.PresenceAuth
 import app.omkar.lockedin.nativeui.data.AdminGate
 import app.omkar.lockedin.nativeui.adaptive.LocalWindowSize
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
+import app.omkar.lockedin.nativeui.ui.theme.LocalSpacing
 
 import android.app.Activity
 import android.content.ClipData
@@ -248,13 +249,14 @@ fun NativeSettingsSheet(
     GlassModalBottomSheet(
         onDismissRequest = onDismiss
     ) {
+        val spacing = LocalSpacing.current
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(settingsMaxWidth)
                 .tactileSheetEntrance()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = Dimens.space5, vertical = 8.dp),
+                .padding(horizontal = Dimens.space5, vertical = spacing.s),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
@@ -715,8 +717,8 @@ fun NativeSettingsSheet(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
-                    Icon(Icons.Rounded.Storefront, contentDescription = null, modifier = Modifier.size(16.dp)) // decorative
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(Icons.Rounded.Storefront, contentDescription = null, modifier = Modifier.size(spacing.l)) // decorative
+                    Spacer(modifier = Modifier.width(spacing.s))
                     Text(
                         if (economyState.isAdminUnlimited) {
                             stringResource(R.string.settings_open_store_unlimited)
@@ -874,8 +876,8 @@ fun NativeSettingsSheet(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(Dimens.radiusSm)
                 ) {
-                    Icon(Icons.Rounded.Security, contentDescription = null, modifier = Modifier.size(16.dp)) // decorative
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(Icons.Rounded.Security, contentDescription = null, modifier = Modifier.size(spacing.l)) // decorative
+                    Spacer(modifier = Modifier.width(spacing.s))
                     Text(stringResource(R.string.settings_focus_guard_guide), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
 
@@ -1082,7 +1084,7 @@ fun NativeSettingsSheet(
 
                 TextButton(
                     onClick = { showAdvancedModels = !showAdvancedModels },
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                    contentPadding = PaddingValues(horizontal = spacing.xs, vertical = spacing.xxs)
                 ) {
                     Text(
                         text = if (showAdvancedModels) stringResource(R.string.settings_byok_hide_advanced) else stringResource(R.string.settings_byok_show_advanced),
@@ -1207,7 +1209,7 @@ fun NativeSettingsSheet(
                 subtitle = stringResource(R.string.settings_backup_subtitle),
                 icon = Icons.Rounded.Backup
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
                     Button(
                         onClick = {
                             val json = EconomyAndPetStore.exportBackupJson(context)
@@ -1220,8 +1222,8 @@ fun NativeSettingsSheet(
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = app.omkar.lockedin.core.design.VividTokens.Dark.deepFocus, contentColor = ObsidianBg)
                     ) {
-                        Icon(Icons.Rounded.Backup, contentDescription = null, modifier = Modifier.size(16.dp)) // decorative
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(Icons.Rounded.Backup, contentDescription = null, modifier = Modifier.size(spacing.l)) // decorative
+                        Spacer(modifier = Modifier.width(spacing.xs))
                         Text(stringResource(R.string.settings_export_json), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                     OutlinedButton(
@@ -1230,8 +1232,8 @@ fun NativeSettingsSheet(
                         shape = RoundedCornerShape(Dimens.radiusSm),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
                     ) {
-                        Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(16.dp)) // decorative
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(spacing.l)) // decorative
+                        Spacer(modifier = Modifier.width(spacing.xs))
                         Text(stringResource(R.string.settings_import_json), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -1366,7 +1368,7 @@ fun NativeSettingsSheet(
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(spacing.l))
         }
     }
 
@@ -1433,7 +1435,7 @@ fun NativeSettingsSheet(
                             Text("Use gemini-4-hydrogen (Debug)", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
                         OutlinedButton(
                             onClick = {
                                 EconomyAndPetStore.unlockEverything(context)
@@ -1449,7 +1451,7 @@ fun NativeSettingsSheet(
                             modifier = Modifier.weight(1f)
                         ) { Text(stringResource(R.string.admin_reset_default), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.s)) {
                         Button(
                             onClick = { showAdminPyqEditor = true },
                             modifier = Modifier.weight(1f)
@@ -1736,6 +1738,7 @@ private fun PermissionStatusRow(
     onClick: () -> Unit
 ) {
     val palette = LocalLockedInPalette.current
+    val spacing = LocalSpacing.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1743,7 +1746,7 @@ private fun PermissionStatusRow(
             .background(palette.surface)
             .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
             .clickable(onClick = onClick)
-            .padding(horizontal = Dimens.space3, vertical = 8.dp),
+            .padding(horizontal = spacing.m, vertical = spacing.s),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {

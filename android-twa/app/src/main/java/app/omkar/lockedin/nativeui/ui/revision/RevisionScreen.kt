@@ -157,11 +157,12 @@ fun RevisionScreen(
         modifier = Modifier.fillMaxSize(),
         color = ObsidianBg
     ) {
+        val spacing = LocalSpacing.current
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .padding(horizontal = Dimens.space4, vertical = 12.dp)
+                .padding(horizontal = spacing.l, vertical = spacing.m)
         ) {
             // Top bar
             Row(
@@ -210,7 +211,7 @@ fun RevisionScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(spacing.l))
 
             if (activeCard == null) {
                 Box(
@@ -386,7 +387,7 @@ fun RevisionScreen(
                                     Icons.Rounded.Flip,
                                     contentDescription = null, // decorative
                                     tint = TextMuted,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(spacing.l)
                                 )
                                 Text(
                                     text = activeCard.sourceTag,
@@ -438,7 +439,7 @@ fun RevisionScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(spacing.l))
 
                 if (!isFlipped) {
                     Button(
@@ -457,7 +458,7 @@ fun RevisionScreen(
                         onSelect = { selectedErrorTag = it },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 8.dp)
+                            .padding(bottom = spacing.s)
                     )
                     // Explicit 4-button grading bar
                     Row(
