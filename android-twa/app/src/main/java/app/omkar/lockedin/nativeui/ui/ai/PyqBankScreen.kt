@@ -1312,11 +1312,12 @@ private fun BrowsePyqView(
                     scopedQuestions.filter { it.subject == selectedSubject && it.chapter == selectedChapter }
                 }
                 if (qList.isEmpty()) {
-                    Text(
-                        text = "No PYQs yet — upload via Photo→Question",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary,
-                        modifier = Modifier.padding(vertical = 12.dp)
+                    app.omkar.lockedin.nativeui.ui.state.EmptyState(
+                        title = "All quiet in this chapter",
+                        body = "No saved PYQs here yet. Snap a question with Photo→Question to start drilling.",
+                        actionLabel = "Back to chapters",
+                        onAction = { onSelectChapter("") },
+                        modifier = Modifier.padding(vertical = 8.dp)
                     )
                 }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {

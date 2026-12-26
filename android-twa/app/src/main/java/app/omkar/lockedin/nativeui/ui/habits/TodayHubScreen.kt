@@ -59,6 +59,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.adaptive.LocalWindowSize
 import app.omkar.lockedin.nativeui.haptics.Haptics
+import app.omkar.lockedin.nativeui.ui.state.SkeletonShimmer
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import kotlinx.coroutines.Dispatchers
@@ -129,7 +130,16 @@ fun TodayHubScreen(
             .padding(horizontal = windowSize.contentHorizontalPaddingDp.dp, vertical = Dimens.space3),
         verticalArrangement = Arrangement.spacedBy(Dimens.space3)
     ) {
-        if (loaded && !snapshot.hasAnyHistory) {
+        if (!loaded) {
+            repeat(3) {
+                SkeletonShimmer(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(88.dp),
+                    cornerRadius = Dimens.radiusMd
+                )
+            }
+        } else if (!snapshot.hasAnyHistory) {
             Surface(
                 shape = RoundedCornerShape(Dimens.radiusMd),
                 color = palette.surface1,
