@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.profile
+
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import app.omkar.lockedin.nativeui.ui.state.NumberTicker
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
@@ -173,6 +175,13 @@ fun ProfileSheet(
     val palette = LocalLockedInPalette.current
     val clipboard = LocalClipboardManager.current
     val motionScale = rememberMotionDurationScale()
+    var showAchievementsSheet by remember { mutableStateOf(false) }
+
+    if (showAchievementsSheet) {
+        app.omkar.lockedin.nativeui.ui.habits.AchievementsDetailSheet(
+            onDismiss = { showAchievementsSheet = false }
+        )
+    }
     val economyState by EconomyAndPetStore.state.collectAsState()
     var petRenameInput by remember(economyState.petCustomName, economyState.activePet) {
         mutableStateOf(economyState.petCustomName)
@@ -380,7 +389,19 @@ fun ProfileSheet(
                             numericFormat = { "${it}d" },
                             sublabel = if (daysToExam != null) "Days left" else "Set date"
                         )
-                        Spacer(modifier = Modifier.weight(1f))
+                        StatCard(
+                            modifier = Modifier
+                                .weight(1f)
+                                .hapticClickable { showAchievementsSheet = true },
+                            icon = app.omkar.lockedin.nativeui.ui.theme.IconKey.STREAK.toImageVector(),
+                            iconTint = palette.accent,
+                            badgeBg = palette.accent.copy(alpha = 0.16f),
+                            label = "BADGES",
+                            value = "View",
+                            numericValue = null,
+                            numericFormat = { it.toString() },
+                            sublabel = "Achievements"
+                        )
                     }
                 }
             }
@@ -405,7 +426,7 @@ fun ProfileSheet(
                     .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(MaterialTheme.colorScheme.surfaceContainer)
                     .border(1.dp, palette.border.copy(alpha = 0.2f), RoundedCornerShape(Dimens.radiusMd))
-                    .clickable {
+                    .hapticClickable {
                         Haptics.select(view)
                         themePickerExpanded = !themePickerExpanded
                     }
@@ -476,7 +497,7 @@ fun ProfileSheet(
                                 .clip(RoundedCornerShape(Dimens.radiusSm))
                                 .background(if (selected) palette.primary else palette.surface2)
                                 .border(1.dp, if (selected) palette.primary else palette.border, RoundedCornerShape(Dimens.radiusSm))
-                                .clickable { EconomyAndPetStore.purchaseOrSelectTheme(context, themeId) }
+                                .hapticClickable { EconomyAndPetStore.purchaseOrSelectTheme(context, themeId) }
                                 .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_8)
                         ) {
                             Text(
@@ -497,7 +518,7 @@ fun ProfileSheet(
                     .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(palette.surface1)
                     .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
-                    .clickable {
+                    .hapticClickable {
                         Haptics.select(view)
                         editExpanded = !editExpanded
                     }
@@ -626,7 +647,7 @@ fun ProfileSheet(
                                 if (selected) EmeraldFocus else SlateBorder,
                                 RoundedCornerShape(50)
                             )
-                            .clickable {
+                            .hapticClickable {
                                 selectedStreamId = stream.id
                                 if (stream.targetPresets.isNotEmpty()) {
                                     examTarget = stream.targetPresets.first()
@@ -653,7 +674,7 @@ fun ProfileSheet(
                             if (isCustomSelected) EmeraldFocus else SlateBorder,
                             RoundedCornerShape(50)
                         )
-                        .clickable { selectedStreamId = AcademicStreamId.CUSTOM.id }
+                        .hapticClickable { selectedStreamId = AcademicStreamId.CUSTOM.id }
                         .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_4)
                 ) {
                     Text(
@@ -713,7 +734,7 @@ fun ProfileSheet(
                                     if (selected) LocalLockedInPalette.current.primaryBright else SlateBorder,
                                     RoundedCornerShape(50)
                                 )
-                                .clickable { selectedClassLevel = value }
+                                .hapticClickable { selectedClassLevel = value }
                                 .padding(vertical = 8.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -770,7 +791,7 @@ fun ProfileSheet(
                                 if (selected) palette.primaryBright else palette.border,
                                 RoundedCornerShape(50)
                             )
-                            .clickable { examTarget = preset }
+                            .hapticClickable { examTarget = preset }
                             .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_4)
                     ) {
                         Text(
@@ -794,7 +815,7 @@ fun ProfileSheet(
                     .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(EmeraldDim.copy(alpha = 0.25f))
                     .border(1.dp, EmeraldFocus.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusMd))
-                    .clickable { showAccountBackupSheet = true }
+                    .hapticClickable { showAccountBackupSheet = true }
                     .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_8),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_8)
@@ -844,7 +865,7 @@ fun ProfileSheet(
                         .clip(RoundedCornerShape(Dimens.radiusMd))
                         .background(palette.surface2)
                         .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
-                        .clickable {
+                        .hapticClickable {
                             AccountMigrationManager.signOutToGuest(context)
                             signedInEmail = ""
                             justSignedOutLabel = true
@@ -930,7 +951,7 @@ fun ProfileSheet(
                                     if (selected) LocalLockedInPalette.current.primaryBright else SlateBorder,
                                     RoundedCornerShape(Dimens.radiusSm)
                                 )
-                                .clickable {
+                                .hapticClickable {
                                     EconomyAndPetStore.purchaseOrSelectTheme(context, themeId)
                                 }
                                 .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_8)

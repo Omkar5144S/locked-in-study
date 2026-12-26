@@ -77,9 +77,9 @@ fun LockedInEmptyState(
             Spacer(Modifier.height(Dimens.space4))
             androidx.compose.material3.OutlinedButton(
                 onClick = onAction,
-                border = androidx.compose.foundation.BorderStroke(1.dp, IndigoBright.copy(alpha = 0.7f))
+                border = androidx.compose.foundation.BorderStroke(1.dp, app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright.copy(alpha = 0.7f))
             ) {
-                Text(actionLabel, style = MaterialTheme.typography.labelLarge, color = IndigoBright)
+                Text(actionLabel, style = MaterialTheme.typography.labelLarge, color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright)
             }
         }
     }

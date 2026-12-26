@@ -909,7 +909,7 @@ fun AiCompanionDrawer(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(LockedInColors.Indigo500.copy(alpha = 0.12f))
-                        .border(1.dp, LockedInColors.IndigoBright.copy(alpha = 0.33f), RoundedCornerShape(Dimens.radiusSm))
+                        .border(1.dp, app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright.copy(alpha = 0.33f), RoundedCornerShape(Dimens.radiusSm))
                         .padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -1367,7 +1367,7 @@ private fun WhiteboardDiagramCanvas(
             ) {
                 val nodeColors = listOf(
                     LockedInColors.Sky400 to LockedInColors.Sky400.copy(alpha = 0.16f),
-                    LockedInColors.IndigoBright to LocalLockedInPalette.current.primary.copy(alpha = 0.20f),
+                    app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright to LocalLockedInPalette.current.primary.copy(alpha = 0.20f),
                     LockedInColors.Emerald400 to LockedInColors.Emerald400.copy(alpha = 0.16f)
                 )
                 safeNodes.take(3).forEachIndexed { idx, label ->
@@ -1412,7 +1412,7 @@ private fun WhiteboardDiagramCanvas(
                     }
                     drawPath(ramp, color = LockedInColors.Sky400.copy(alpha = 0.13f))
                     drawPath(ramp, color = LockedInColors.Sky400, style = Stroke(width = 3f))
-                    drawCircle(color = LockedInColors.IndigoBright.copy(alpha = 0.27f), radius = h * 0.17f, center = Offset(w * 0.56f, h * 0.42f))
+                    drawCircle(color = app.omkar.lockedin.core.design.VividTokens.current.accentPrimary.copy(alpha = 0.27f), radius = h * 0.17f, center = Offset(w * 0.56f, h * 0.42f))
                     drawCircle(color = LockedInColors.Indigo300, radius = h * 0.17f, center = Offset(w * 0.56f, h * 0.42f), style = Stroke(width = 3f))
                     drawLine(LockedInColors.Red400, Offset(w * 0.56f, h * 0.42f), Offset(w * 0.56f, h * 0.80f), strokeWidth = 3f, pathEffect = dash)
                     drawLine(LockedInColors.Emerald400, Offset(w * 0.59f, h * 0.58f), Offset(w * 0.72f, h * 0.47f), strokeWidth = 3.5f)

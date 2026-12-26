@@ -1,5 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.home
 
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
+
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -75,7 +77,6 @@ import kotlinx.coroutines.withContext
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
@@ -254,15 +255,15 @@ fun TodayCommandCenter(
                     .fillMaxWidth()
                     .padding(bottom = 10.dp)
                     .clip(RoundedCornerShape(Dimens.radiusSm))
-                    .background(IndigoBright.copy(alpha = 0.12f))
-                    .border(1.dp, IndigoBright.copy(alpha = 0.35f), RoundedCornerShape(Dimens.radiusSm))
+                    .background(app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright.copy(alpha = 0.12f))
+                    .border(1.dp, app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright.copy(alpha = 0.35f), RoundedCornerShape(Dimens.radiusSm))
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
                     text = app.omkar.lockedin.nativeui.data.ExamDayLogic.HEADLINE_POST_EXAM,
                     style = MaterialTheme.typography.labelLarge,
-                    color = IndigoBright,
+                    color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
@@ -614,7 +615,7 @@ fun TodayCommandCenter(
                     .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(SlateElevated)
                     .border(1.dp, SlateBorder.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusMd))
-                    .clickable {
+                    .hapticClickable {
                         onOpenMission(
                             DailyMissionEngine.Mission(
                                 id = "warmup_pyq_3",
@@ -731,7 +732,7 @@ fun TodayCommandCenter(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(Dimens.radiusSm))
                 .background(SlateElevated)
-                .clickable { showBodyDetailSheet = true }
+                .hapticClickable { showBodyDetailSheet = true }
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
@@ -769,7 +770,7 @@ fun TodayCommandCenter(
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .clickable { showBodyCheckInSheet = true }
+                        .hapticClickable { showBodyCheckInSheet = true }
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
@@ -830,8 +831,8 @@ fun TodayCommandCenter(
                     .fillMaxWidth()
                     .padding(top = 6.dp)
                     .clip(RoundedCornerShape(Dimens.radiusSm))
-                    .background(IndigoBright.copy(alpha = 0.10f))
-                    .border(1.dp, IndigoBright.copy(alpha = 0.35f), RoundedCornerShape(Dimens.radiusSm))
+                    .background(app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright.copy(alpha = 0.10f))
+                    .border(1.dp, app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright.copy(alpha = 0.35f), RoundedCornerShape(Dimens.radiusSm))
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -845,7 +846,7 @@ fun TodayCommandCenter(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onOpenRevisitChapter(suggestion.subject, suggestion.chapter) }
+                            .hapticClickable { onOpenRevisitChapter(suggestion.subject, suggestion.chapter) }
                             .padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -865,7 +866,7 @@ fun TodayCommandCenter(
                         Text(
                             text = stringResource(R.string.today_revisit_action),
                             style = MaterialTheme.typography.labelSmall,
-                            color = IndigoBright,
+                            color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -911,7 +912,7 @@ fun TodayCommandCenter(
                         color = AmberStreak,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
-                            .clickable { onDrillPattern(pattern.subject, pattern.chapter) }
+                            .hapticClickable { onDrillPattern(pattern.subject, pattern.chapter) }
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
@@ -925,8 +926,8 @@ fun TodayCommandCenter(
                     .fillMaxWidth()
                     .padding(top = 6.dp)
                     .clip(RoundedCornerShape(Dimens.radiusSm))
-                    .background(IndigoBright.copy(alpha = 0.10f))
-                    .border(1.dp, IndigoBright.copy(alpha = 0.40f), RoundedCornerShape(Dimens.radiusSm))
+                    .background(app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright.copy(alpha = 0.10f))
+                    .border(1.dp, app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright.copy(alpha = 0.40f), RoundedCornerShape(Dimens.radiusSm))
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -961,10 +962,10 @@ fun TodayCommandCenter(
                             weakest.chapter
                         ),
                         style = MaterialTheme.typography.labelSmall,
-                        color = IndigoBright,
+                        color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
-                            .clickable { onStartBacklogChapter(weakest.subject, weakest.chapter) }
+                            .hapticClickable { onStartBacklogChapter(weakest.subject, weakest.chapter) }
                             .padding(horizontal = 4.dp, vertical = 4.dp)
                     )
                 }
@@ -1039,7 +1040,7 @@ fun TodayCommandCenter(
                     color = palette.primary,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
-                        .clickable {
+                        .hapticClickable {
                             val shareText = app.omkar.lockedin.nativeui.data.ShareInRouter.streakShareText(today.streakDays)
                             val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                                 type = "text/plain"
@@ -1062,7 +1063,7 @@ fun TodayCommandCenter(
                     .clip(cardShape)
                     .background(SlateElevated.copy(alpha = 0.7f))
                     .border(1.dp, SlateBorder, cardShape)
-                    .clickable {
+                    .hapticClickable {
                         val firstWeak = today.weakChapterStats.first()
                         onDrillPattern(firstWeak.subject, firstWeak.chapter)
                     }
@@ -1144,7 +1145,7 @@ fun TodayCommandCenter(
                                 .clip(cardShape)
                                 .background(SlateBorder.copy(alpha = 0.14f))
                                 .momentumPress(reducedMotion = reducedMotion)
-                                .clickable { onOpenMission(mission) }
+                                .hapticClickable { onOpenMission(mission) }
                                 .padding(10.dp)
                         ) {
                             Row(
@@ -1193,10 +1194,10 @@ fun TodayCommandCenter(
                                     Text(
                                         text = stringResource(R.string.today_explain_chapter),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = IndigoBright,
+                                        color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier
-                                            .clickable { onExplainChapter(weakStat.subject, weakStat.chapter) }
+                                            .hapticClickable { onExplainChapter(weakStat.subject, weakStat.chapter) }
                                             .padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
@@ -1213,7 +1214,7 @@ fun TodayCommandCenter(
                             Text(
                                 text = stringResource(R.string.today_minutes, mission.estimateMinutes),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = IndigoBright
+                                color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright
                             )
                         }
                     }
@@ -1341,7 +1342,7 @@ private fun DailyQuestsCompactStrip(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { questsExpanded = !questsExpanded }
+            .hapticClickable { questsExpanded = !questsExpanded }
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -1541,7 +1542,7 @@ private fun ConceptOfTheDayCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = TextMuted,
                 modifier = Modifier
-                    .clickable {
+                    .hapticClickable {
                         prefs.edit().putBoolean(conceptDayDismissKey(dateKey), true).apply()
                         dismissed = true
                     }
@@ -1615,7 +1616,7 @@ fun TodayMissionsStrip(
                         .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(SlateBorder.copy(alpha = 0.16f))
                         .momentumPress(reducedMotion = reducedMotion)
-                        .clickable { onOpenMission(mission) }
+                        .hapticClickable { onOpenMission(mission) }
                         .padding(6.dp)
                 ) {
                     Text(

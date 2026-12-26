@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.rooms
+
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import app.omkar.lockedin.nativeui.motion.Motion
 import app.omkar.lockedin.nativeui.ui.state.EmptyState
 import app.omkar.lockedin.nativeui.ui.state.ErrorState
@@ -608,7 +610,7 @@ internal fun DualModeWhiteboardPanel(
                                 .weight(1f)
                                 .clip(RoundedCornerShape(Dimens.radiusXs))
                                 .background(if (active) LocalLockedInPalette.current.primary else Color.Transparent)
-                                .clickable { onSelectMode(mode) }
+                                .hapticClickable { onSelectMode(mode) }
                                 .padding(vertical = Motion.SPACE_4, horizontal = Dimens.space1),
                             contentAlignment = Alignment.Center
                         ) {
@@ -696,7 +698,7 @@ internal fun DualModeWhiteboardPanel(
                                         .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                         .clip(RoundedCornerShape(Dimens.radiusXs))
                                         .background(if (activeH) LocalLockedInPalette.current.primaryDim else SlateElevated)
-                                        .clickable { onResizeHeight(h) }
+                                        .hapticClickable { onResizeHeight(h) }
                                         .padding(horizontal = Motion.SPACE_8, vertical = 2.dp)
                                 ) {
                                     Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (activeH) LocalLockedInPalette.current.primaryBright else TextMuted)
@@ -727,7 +729,7 @@ internal fun DualModeWhiteboardPanel(
                                     color = if (selected) LocalLockedInPalette.current.primaryBright else Color.White.copy(alpha = 0.25f),
                                     shape = CircleShape
                                 )
-                                .clickable { onSelectColor(argb) }
+                                .hapticClickable { onSelectColor(argb) }
                         )
                     }
                     val toolItems = listOf(
@@ -747,7 +749,7 @@ internal fun DualModeWhiteboardPanel(
                                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                 .clip(RoundedCornerShape(Dimens.radiusXs))
                                 .background(if (wbState.tool == tool) LocalLockedInPalette.current.primaryDim else SlateElevated)
-                                .clickable { onSelectTool(tool) }
+                                .hapticClickable { onSelectTool(tool) }
                                 .padding(horizontal = Dimens.space2, vertical = 4.dp)
                         ) {
                             Text(label, style = MaterialTheme.typography.labelSmall, color = TextPrimary, maxLines = 1, softWrap = false)
@@ -780,7 +782,7 @@ internal fun DualModeWhiteboardPanel(
                             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .clip(RoundedCornerShape(Dimens.radiusXs))
                             .background(if (showInlineSizeSlider) LocalLockedInPalette.current.primaryDim else SlateElevated)
-                            .clickable {
+                            .hapticClickable {
                                 if (inlineVm != null) showInlineSizeSlider = !showInlineSizeSlider else onCycleThickness()
                             }
                             .padding(horizontal = Dimens.space2, vertical = 4.dp)
@@ -1529,7 +1531,7 @@ private fun RoomsLobbyContent(
                         text = category,
                         modifier = Modifier.clip(RoundedCornerShape(50)).background(if (selected) EmeraldDim else LocalLockedInPalette.current.surface)
                             .border(1.dp, if (selected) EmeraldFocus else SlateBorder, RoundedCornerShape(50))
-                            .clickable { selectedRoomCategory = category }.padding(horizontal = Motion.SPACE_12, vertical = Dimens.space2),
+                            .hapticClickable { selectedRoomCategory = category }.padding(horizontal = Motion.SPACE_12, vertical = Dimens.space2),
                         color = if (selected) EmeraldFocus else TextSecondary,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
@@ -2245,7 +2247,7 @@ private fun CreateRoomDialog(
                                     if (selected) EmeraldFocus else SlateBorder,
                                     RoundedCornerShape(50)
                                 )
-                                .clickable {
+                                .hapticClickable {
                                     selectedStreamId = stream.id
                                 }
                                 .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
@@ -2286,7 +2288,7 @@ private fun CreateRoomDialog(
                                     if (selected) LocalLockedInPalette.current.primaryBright else SlateBorder,
                                     RoundedCornerShape(50)
                                 )
-                                .clickable { subject = tag }
+                                .hapticClickable { subject = tag }
                                 .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                         ) {
                             Text(

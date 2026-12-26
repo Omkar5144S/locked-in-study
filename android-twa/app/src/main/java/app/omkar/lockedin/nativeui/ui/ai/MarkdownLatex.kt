@@ -41,7 +41,6 @@ import app.omkar.lockedin.nativeui.ui.math.FormulaRenderer
 import app.omkar.lockedin.nativeui.ui.math.TextOrFormulaSegment
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTypography
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
@@ -257,7 +256,7 @@ fun FormattedMarkdownAnswer(
                 ) {
                     FormulaCanvas(
                         latex = mathLines.joinToString(" "),
-                        color = IndigoBright,
+                        color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright,
                         fontSizeSp = 17f
                     )
                 }
@@ -267,7 +266,7 @@ fun FormattedMarkdownAnswer(
                     text = parseInlineMarkdown(heading),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = IndigoBright
+                    color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright
                 )
             } else if (trimmed.isNotEmpty()) {
                 InlineMarkdownLatexText(text = trimmed)
@@ -286,7 +285,7 @@ fun InlineMarkdownLatexText(
     text: String,
     modifier: Modifier = Modifier,
     textColor: Color = TextPrimary,
-    formulaColor: Color = IndigoBright,
+    formulaColor: Color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright,
     fontSizeSp: Float = 15f
 ) {
     val trimmed = remember(text) { text.trim() }

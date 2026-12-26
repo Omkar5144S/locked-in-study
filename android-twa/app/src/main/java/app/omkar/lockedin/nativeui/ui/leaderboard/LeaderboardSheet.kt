@@ -58,8 +58,6 @@ import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
-import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.PremiumRankBadge
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
@@ -120,7 +118,7 @@ fun LeaderboardSheet(
                     }
                 }
                 IconButton(onClick = { reload(period) }) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = "Refresh leaderboard", tint = IndigoBright)
+                    Icon(Icons.Rounded.Refresh, contentDescription = "Refresh leaderboard", tint = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright)
                 }
             }
 
@@ -162,8 +160,8 @@ fun LeaderboardSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(Dimens.radiusMd))
-                        .background(Brush.linearGradient(listOf(IndigoDim.copy(alpha = 0.45f), EmeraldDim.copy(alpha = 0.25f))))
-                        .border(1.dp, IndigoBright.copy(alpha = 0.4f), RoundedCornerShape(Dimens.radiusMd))
+                        .background(Brush.linearGradient(listOf(app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryDim.copy(alpha = 0.45f), EmeraldDim.copy(alpha = 0.25f))))
+                        .border(1.dp, app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright.copy(alpha = 0.4f), RoundedCornerShape(Dimens.radiusMd))
                         .padding(horizontal = 14.dp, vertical = Dimens.space3),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -172,7 +170,7 @@ fun LeaderboardSheet(
                         Text(
                             text = "${period.label.uppercase()} PERSONAL RANK",
                             style = MaterialTheme.typography.labelSmall,
-                            color = IndigoBright,
+                            color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
@@ -232,10 +230,10 @@ private fun LeaderboardRow(rank: Int, entry: LeaderboardEntry, showMaxTierBadge:
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radiusSm))
-            .background(if (entry.isSelf) IndigoDim.copy(alpha = 0.35f) else SlateElevated)
+            .background(if (entry.isSelf) app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryDim.copy(alpha = 0.35f) else SlateElevated)
             .border(
                 1.dp,
-                if (entry.isSelf) IndigoBright.copy(alpha = 0.55f) else SlateBorder,
+                if (entry.isSelf) app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright.copy(alpha = 0.55f) else SlateBorder,
                 RoundedCornerShape(Dimens.radiusSm)
             )
             .padding(horizontal = Dimens.space3, vertical = 10.dp),

@@ -92,8 +92,6 @@ import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
-import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
@@ -502,14 +500,14 @@ fun DocumentImportSheet(
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = IndigoBright)
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright)
                             Text(busyMessage.ifBlank { "Working..." }, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
                         }
                         pdfProgress?.let { p ->
                             LinearProgressIndicator(
                                 progress = { p.progressFraction },
                                 modifier = Modifier.fillMaxWidth(),
-                                color = IndigoBright,
+                                color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright,
                                 trackColor = SlateElevated
                             )
                         }
@@ -544,7 +542,7 @@ fun DocumentImportSheet(
                 ImportStage.SOURCE -> {
                     // Explicit Gemini privacy/BYOK disclosure
                     Surface(
-                        color = IndigoDim.copy(alpha = 0.25f),
+                        color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryDim.copy(alpha = 0.25f),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth().border(1.dp, LocalLockedInPalette.current.primary.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
                     ) {
@@ -649,7 +647,7 @@ fun DocumentImportSheet(
                                                 stage = ImportStage.OCR_TEXT
                                             }
                                         ) {
-                                            Icon(Icons.Rounded.Refresh, contentDescription = "Retry pending extraction", tint = IndigoBright)
+                                            Icon(Icons.Rounded.Refresh, contentDescription = "Retry pending extraction", tint = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright)
                                         }
                                         IconButton(
                                             onClick = {
@@ -876,7 +874,7 @@ fun DocumentImportSheet(
                                             Text(
                                                 text = "Q${idx + 1} • ${draft.subject} • ${draft.chapter}",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = IndigoBright,
+                                                color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -1118,7 +1116,7 @@ private fun InstantPracticeRunner(
             Text(
                 text = "Question ${index + 1} / ${questions.size} • ${current.subject}",
                 style = MaterialTheme.typography.labelMedium,
-                color = IndigoBright,
+                color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright,
                 fontWeight = FontWeight.Bold
             )
             TextButton(onClick = onBackToReview) {
@@ -1147,7 +1145,7 @@ private fun InstantPracticeRunner(
                             selectedOpt == null -> SlateBorder
                             current.isAnswerConfirmed && isCorrect -> EmeraldFocus
                             isSelected && current.isAnswerConfirmed && !isCorrect -> CrimsonAlert
-                            isSelected -> IndigoBright
+                            isSelected -> app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright
                             else -> SlateBorder
                         }
                         Row(

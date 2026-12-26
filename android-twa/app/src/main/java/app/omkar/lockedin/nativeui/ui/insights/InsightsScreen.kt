@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.insights
+
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import app.omkar.lockedin.nativeui.motion.Motion
 
 import androidx.annotation.StringRes
@@ -245,7 +247,7 @@ fun InsightsScreen(
                                     color = if (selected) roles.primary else roles.outline,
                                     shape = RoundedCornerShape(radius.l)
                                 )
-                                .clickable {
+                                .hapticClickable {
                                     runCatching { Haptics.select(view) }
                                     onSelectTab(seg)
                                 }
@@ -345,7 +347,7 @@ private fun InsightsSegmentedControl(
                     modifier = itemModifier
                         .clip(RoundedCornerShape(radius.m))
                         .background(if (selected) primaryColor else Color.Transparent)
-                        .clickable { onSelectTab(seg) }
+                        .hapticClickable { onSelectTab(seg) }
                         .padding(horizontal = Motion.SPACE_4),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically

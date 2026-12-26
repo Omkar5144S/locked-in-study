@@ -60,7 +60,6 @@ import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
@@ -120,7 +119,7 @@ fun CbtAutopsyView(
                 Text(
                     text = "Avg Pace: ${report.avgSecondsPerQuestion}s/Q • Total Active: ${report.totalActiveSeconds / 60}m ${report.totalActiveSeconds % 60}s",
                     style = MaterialTheme.typography.bodySmall,
-                    color = IndigoBright
+                    color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright
                 )
                 if (report.score != null && report.accuracyPercent != null) {
                     Text(
@@ -292,7 +291,7 @@ fun CbtAutopsyView(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(16.dp)) // decorative
+                    Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, tint = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright, modifier = Modifier.size(16.dp)) // decorative
                     Text(
                         text = "3-Session Repair Plan",
                         style = MaterialTheme.typography.titleSmall,
@@ -426,7 +425,7 @@ private fun CbtReviewQuestionRow(
             Text(
                 text = "Q${q.number} • ${q.subjectName} • ${q.chapter}",
                 style = MaterialTheme.typography.labelSmall,
-                color = IndigoBright,
+                color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

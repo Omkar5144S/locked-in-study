@@ -288,8 +288,6 @@ import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
-import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
@@ -837,7 +835,7 @@ internal fun DrawScope.renderStudioStroke(
                 cornerRadius = CornerRadius(12f, 12f)
             )
             drawRoundRect(
-                color = IndigoBright.copy(alpha = 0.7f),
+                color = VividTokens.current.accentPrimary.copy(alpha = 0.7f),
                 topLeft = Offset(left, top),
                 size = Size(rw, rh),
                 cornerRadius = CornerRadius(12f, 12f),
@@ -865,7 +863,7 @@ internal fun DrawScope.renderStudioStroke(
             )
             drawText(
                 textLayoutResult = pillRes,
-                color = IndigoBright,
+                color = VividTokens.current.accentPrimary,
                 topLeft = Offset(
                     left + (rw - pillRes.size.width) / 2f,
                     top + (rh - pillRes.size.height) / 2f
@@ -910,7 +908,7 @@ internal fun DrawScope.renderStudioStroke(
         )
         drawText(
             textLayoutResult = pillRes,
-            color = if (hidden) IndigoBright else color,
+            color = if (hidden) VividTokens.current.accentPrimary else color,
             topLeft = Offset(bx + padX, by + padY)
         )
         return
@@ -1227,14 +1225,14 @@ internal fun InfiniteCanvasMinimap(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(Dimens.radiusXs))
-                    .background(IndigoDim.copy(alpha = 0.75f))
+                    .background(app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryDim.copy(alpha = 0.75f))
                     .clickable(onClick = onFitView)
                     .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = "Fit View",
                     style = MaterialTheme.typography.labelSmall,
-                    color = IndigoBright,
+                    color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright,
                     fontWeight = FontWeight.Bold
                 )
             }

@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.home
+
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 import app.omkar.lockedin.CrashLogger
 import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
@@ -196,8 +198,6 @@ import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
-import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
@@ -681,7 +681,7 @@ fun FocusHomeScreen(
                         if (zenLandscapeEnabled) palette.primary.copy(alpha = 0.7f) else palette.border,
                         RoundedCornerShape(50)
                     )
-                    .clickable {
+                    .hapticClickable {
                         val next = ZenLandscapePolicy.toggle(zenLandscapeEnabled)
                         zenLandscapeEnabled = next
                         ZenLandscapePolicy.setEnabled(context, next)
@@ -879,7 +879,7 @@ fun FocusHomeScreen(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .weight(1f)
-                        .clickable {
+                        .hapticClickable {
                             val prefill = LastSessionResumeLogic.prefill(resumeChip)
                             onResumeFromChip(prefill.subject, prefill.minutes)
                         }
@@ -906,7 +906,7 @@ fun FocusHomeScreen(
                     .clip(RoundedCornerShape(Dimens.radiusSm))
                     .background(VividTokens.Dark.elevation)
                     .border(1.dp, VividTokens.Dark.elevationBorder, RoundedCornerShape(Dimens.radiusSm))
-                    .clickable { showParkingReview = true }
+                    .hapticClickable { showParkingReview = true }
                     .padding(horizontal = 12.dp, vertical = Motion.SPACE_8),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -1016,7 +1016,7 @@ fun FocusHomeScreen(
                     text = stringResource(R.string.mentor_dismiss),
                     style = MaterialTheme.typography.labelSmall,
                     color = palette.textMuted,
-                    modifier = Modifier.clickable {
+                    modifier = Modifier.hapticClickable {
                         AiMentorLogic.dismissToday(context, todayDateKey)
                         mentorDismissed = true
                     }
@@ -1068,7 +1068,7 @@ fun FocusHomeScreen(
                         .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(palette.surface1)
                         .border(1.dp, palette.border.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusSm))
-                        .clickable { showFormulaSprint = true }
+                        .hapticClickable { showFormulaSprint = true }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -1445,7 +1445,7 @@ fun FocusHomeScreen(
                     if (zenLandscapeEnabled) palette.primary.copy(alpha = 0.7f) else palette.border,
                     RoundedCornerShape(50)
                 )
-                .clickable {
+                .hapticClickable {
                     val next = ZenLandscapePolicy.toggle(zenLandscapeEnabled)
                     zenLandscapeEnabled = next
                     ZenLandscapePolicy.setEnabled(context, next)
@@ -1471,7 +1471,7 @@ fun FocusHomeScreen(
                         .clip(RoundedCornerShape(50))
                         .background(palette.surface2)
                         .border(1.dp, palette.border, RoundedCornerShape(50))
-                        .clickable {
+                        .hapticClickable {
                             showTemplatesSheet = true
                             pillScope.launch {
                                 val dao = app.omkar.lockedin.data.db.AppDatabase.build(context).sessionTemplateDao()
@@ -1693,7 +1693,7 @@ fun FocusHomeScreen(
                     templateNameDraft = app.omkar.lockedin.nativeui.data.SessionTemplateRepository.defaultName(uiState.subjectTag, mins)
                     showSaveTemplateDialog = true
                 }) {
-                    Text(stringResource(R.string.focus_save_as_template), style = MaterialTheme.typography.labelSmall, color = IndigoBright)
+                    Text(stringResource(R.string.focus_save_as_template), style = MaterialTheme.typography.labelSmall, color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright)
                 }
             }
         }
@@ -1783,9 +1783,9 @@ fun FocusHomeScreen(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(50))
-                            .background(if (uiState.isLectureSession) IndigoDim.copy(alpha = 0.55f) else LocalLockedInPalette.current.surface)
-                            .border(1.dp, if (uiState.isLectureSession) IndigoBright else SlateBorder, RoundedCornerShape(50))
-                            .clickable { onToggleLectureSession(!uiState.isLectureSession) }
+                            .background(if (uiState.isLectureSession) app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryDim.copy(alpha = 0.55f) else LocalLockedInPalette.current.surface)
+                            .border(1.dp, if (uiState.isLectureSession) app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright else SlateBorder, RoundedCornerShape(50))
+                            .hapticClickable { onToggleLectureSession(!uiState.isLectureSession) }
                             .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_8),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
@@ -1793,7 +1793,7 @@ fun FocusHomeScreen(
                         Icon(
                             Icons.Rounded.MenuBook,
                             contentDescription = null, // decorative
-                            tint = if (uiState.isLectureSession) IndigoBright else TextSecondary,
+                            tint = if (uiState.isLectureSession) app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright else TextSecondary,
                             modifier = Modifier.size(15.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
@@ -1832,9 +1832,9 @@ fun FocusHomeScreen(
                     .padding(bottom = Motion.SPACE_8)
                     .tactilePressResistance()
                     .clip(RoundedCornerShape(Dimens.radiusMd))
-                    .background(IndigoDim.copy(alpha = 0.45f))
-                    .border(1.dp, IndigoBright.copy(alpha = 0.6f), RoundedCornerShape(Dimens.radiusMd))
-                    .clickable {
+                    .background(app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryDim.copy(alpha = 0.45f))
+                    .border(1.dp, app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright.copy(alpha = 0.6f), RoundedCornerShape(Dimens.radiusMd))
+                    .hapticClickable {
                         haptics.confirm()
                         onLogLectureCheckpoint()
                     }
@@ -1843,7 +1843,7 @@ fun FocusHomeScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Rounded.BookmarkAdd, contentDescription = stringResource(R.string.focus_cd_recall_checkpoint), tint = IndigoBright, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.BookmarkAdd, contentDescription = stringResource(R.string.focus_cd_recall_checkpoint), tint = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = stringResource(R.string.focus_recall_checkpoint_text, uiState.lectureCheckpointsCount),
@@ -1879,7 +1879,7 @@ fun FocusHomeScreen(
                             if (uiState.questionLapOverTwoMinutes) AmberStreak else SlateBorder,
                             RoundedCornerShape(50)
                         )
-                        .clickable {
+                        .hapticClickable {
                             haptics.confirm()
                             onLogQuestionLap()
                         }
@@ -1910,7 +1910,7 @@ fun FocusHomeScreen(
                         .clip(RoundedCornerShape(50))
                         .background(SlateElevated)
                         .border(1.dp, SlateBorder, RoundedCornerShape(50))
-                        .clickable {
+                        .hapticClickable {
                             mistakeNoteInput = ""
                             showMistakeDialog = true
                         }
@@ -1945,7 +1945,7 @@ fun FocusHomeScreen(
                     .clip(RoundedCornerShape(50))
                     .background(SlateElevated)
                     .border(1.dp, SlateBorder, RoundedCornerShape(50))
-                    .clickable {
+                    .hapticClickable {
                         parkingDraft = ""
                         showParkingSheet = true
                     }
@@ -1987,13 +1987,13 @@ fun FocusHomeScreen(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(if (uiState.strictModeEnabled) EmeraldDim else IndigoDim.copy(alpha = 0.5f)),
+                        .background(if (uiState.strictModeEnabled) EmeraldDim else app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryDim.copy(alpha = 0.5f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Shield,
                         contentDescription = null, // decorative
-                        tint = if (uiState.strictModeEnabled) EmeraldFocus else IndigoBright,
+                        tint = if (uiState.strictModeEnabled) EmeraldFocus else app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -2015,7 +2015,7 @@ fun FocusHomeScreen(
                             stringResource(R.string.focus_strict_setup_desc)
                         },
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (uiState.accessibilityEnabled) TextSecondary else IndigoBright
+                        color = if (uiState.accessibilityEnabled) TextSecondary else app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright
                     )
                 }
             }
@@ -2190,7 +2190,7 @@ fun FocusHomeScreen(
                             if (isVoiceRecording) MaterialTheme.colorScheme.error else LocalLockedInPalette.current.primary.copy(alpha = 0.4f),
                             RoundedCornerShape(50)
                         )
-                        .clickable {
+                        .hapticClickable {
                             pillExpanded = false
                             if (VoiceCaptureHelper.hasRecordAudioPermission(context)) {
                                 beginVoiceCapture()
@@ -2213,7 +2213,7 @@ fun FocusHomeScreen(
                             .clip(RoundedCornerShape(50))
                             .background(SlateElevated)
                             .border(1.dp, LocalLockedInPalette.current.primary.copy(alpha = 0.4f), RoundedCornerShape(50))
-                            .clickable {
+                            .hapticClickable {
                                 pillExpanded = false
                                 when (action) {
                                     FloatingPillLogic.PillAction.DUMP_THOUGHT -> {
@@ -2310,7 +2310,7 @@ fun FocusHomeScreen(
                 .clip(RoundedCornerShape(50))
                 .background(palette.primary)
                 .border(1.dp, palette.primaryBright.copy(alpha = 0.65f), RoundedCornerShape(50))
-                .clickable { pillExpanded = !pillExpanded }
+                .hapticClickable { pillExpanded = !pillExpanded }
                 .padding(horizontal = Motion.SPACE_12, vertical = Motion.SPACE_8)
         ) {
             Text(
@@ -2353,7 +2353,7 @@ fun FocusHomeScreen(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(Dimens.radiusSm))
                                 .background(LocalLockedInPalette.current.surface)
-                                .clickable {
+                                .hapticClickable {
                                     onSubjectChange(tpl.subject)
                                     val delta = tpl.workMin - (uiState.totalDurationMs / 60_000L).toInt()
                                     if (delta != 0) onAdjustDurationMinutes(delta)
@@ -2997,8 +2997,8 @@ fun FocusHomeScreen(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(50))
                                     .background(if (selected) LocalLockedInPalette.current.primary else SlateElevated)
-                                    .border(1.dp, if (selected) IndigoBright else SlateBorder, RoundedCornerShape(50))
-                                    .clickable { selectedErrorClass = errClass }
+                                    .border(1.dp, if (selected) app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright else SlateBorder, RoundedCornerShape(50))
+                                    .hapticClickable { selectedErrorClass = errClass }
                                     .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                             ) {
                                 Text(
@@ -3367,13 +3367,13 @@ private fun PermissionStepRow(
             modifier = Modifier
                 .size(34.dp)
                 .clip(CircleShape)
-                .background(if (granted) EmeraldDim else IndigoDim.copy(alpha = 0.5f)),
+                .background(if (granted) EmeraldDim else app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryDim.copy(alpha = 0.5f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null, // decorative
-                tint = if (granted) EmeraldFocus else IndigoBright,
+                tint = if (granted) EmeraldFocus else app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright,
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -3537,7 +3537,7 @@ private fun ContinueLearningCard(
         Icon(
             imageVector = if (hasLecture) Icons.Rounded.PlayArrow else Icons.Rounded.School,
             contentDescription = null, // decorative
-            tint = IndigoBright,
+            tint = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright,
             modifier = Modifier.size(22.dp)
         )
         Column(modifier = Modifier.weight(1f)) {
@@ -3806,7 +3806,7 @@ private fun CrashLogBanner(
             .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(AmberStreak.copy(alpha = 0.14f))
             .border(1.dp, AmberStreak.copy(alpha = 0.5f), RoundedCornerShape(Dimens.radiusMd))
-            .clickable {
+            .hapticClickable {
                 if (!CrashLogger.shareLatestCrash(context)) {
                     android.widget.Toast.makeText(
                         context,

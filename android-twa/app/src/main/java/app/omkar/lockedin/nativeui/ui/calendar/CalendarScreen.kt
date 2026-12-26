@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.calendar
+
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import app.omkar.lockedin.nativeui.motion.Motion
 import app.omkar.lockedin.nativeui.ui.state.EmptyState
 import app.omkar.lockedin.nativeui.ui.state.NumberTicker
@@ -824,7 +826,7 @@ private fun ViewModeToggle(
                     .weight(1f)
                     .clip(RoundedCornerShape(Dimens.radiusSm))
                     .background(if (selected) palette.primary else Color.Transparent)
-                    .clickable { onSelectMode(mode) }
+                    .hapticClickable { onSelectMode(mode) }
                     .padding(vertical = Dimens.space2),
                 contentAlignment = Alignment.Center
             ) {
@@ -923,7 +925,7 @@ private fun TwelveWeekHeatmapCard(
                                         },
                                         shape = RoundedCornerShape(4.dp)
                                     )
-                                    .clickable { onSelectDate(cell) }
+                                    .hapticClickable { onSelectDate(cell) }
                             )
                         }
                     }
@@ -1048,7 +1050,7 @@ private fun MonthlyCalendarCard(
                                     },
                                     shape = RoundedCornerShape(Dimens.radiusSm)
                                 )
-                                .clickable { onSelectDate(dateKey) },
+                                .hapticClickable { onSelectDate(dateKey) },
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -1357,7 +1359,7 @@ fun MistakeLogCard(
                         .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(if (active) LocalLockedInPalette.current.primary else SlateElevated)
                         .border(1.dp, if (active) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
-                        .clickable { onSelectSubject(subject) }
+                        .hapticClickable { onSelectSubject(subject) }
                         .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_4)
                 ) {
                     Text(
@@ -1682,7 +1684,7 @@ private fun QuickLogSessionDialog(
                                 .clip(RoundedCornerShape(Dimens.radiusSm))
                                 .background(if (active) LocalLockedInPalette.current.primary else SlateElevated)
                                 .border(1.dp, if (active) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
-                                .clickable {
+                                .hapticClickable {
                                     selectedMinutes = mins
                                     customMinutesText = mins.toString()
                                 }
@@ -1734,7 +1736,7 @@ private fun QuickLogSessionDialog(
                                 .clip(RoundedCornerShape(Dimens.radiusSm))
                                 .background(if (active) LocalLockedInPalette.current.primary else SlateElevated)
                                 .border(1.dp, if (active) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
-                                .clickable { subjectText = tag }
+                                .hapticClickable { subjectText = tag }
                                 .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                         ) {
                             Text(

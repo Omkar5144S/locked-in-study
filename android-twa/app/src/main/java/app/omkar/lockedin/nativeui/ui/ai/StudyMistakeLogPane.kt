@@ -42,7 +42,6 @@ import app.omkar.lockedin.nativeui.data.FlaggedMistakeEntry
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
 import app.omkar.lockedin.nativeui.ui.calendar.MistakeLogCard
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import java.io.File
@@ -308,7 +307,7 @@ fun StudyMistakeLogPane(
             },
             confirmButton = {
                 TextButton(onClick = { previewPhotoPath = null }) {
-                    Text(stringResource(R.string.nb_close), color = IndigoBright)
+                    Text(stringResource(R.string.nb_close), color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright)
                 }
             }
         )

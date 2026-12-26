@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.rooms
+
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import app.omkar.lockedin.R
 import androidx.compose.ui.res.stringResource
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTypography
@@ -489,7 +491,7 @@ internal fun ImmersiveFloatingPenPill(
                                         .clip(CircleShape)
                                         .background(if (colorThicknessMenuExpanded) palette.primaryDim else SlateElevated)
                                         .border(1.5.dp, Color(selectedColorArgb).copy(alpha = 0.85f), CircleShape)
-                                        .clickable { colorThicknessMenuExpanded = !colorThicknessMenuExpanded },
+                                        .hapticClickable { colorThicknessMenuExpanded = !colorThicknessMenuExpanded },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Box(
@@ -519,7 +521,7 @@ internal fun ImmersiveFloatingPenPill(
                                                         .clip(CircleShape)
                                                         .background(Color(argb))
                                                         .border(if (sel) 2.2.dp else 1.dp, if (sel) palette.primaryBright else Color.White.copy(alpha = 0.45f), CircleShape)
-                                                        .clickable {
+                                                        .hapticClickable {
                                                             onSelectColor(argb)
                                                             colorThicknessMenuExpanded = false
                                                         }
@@ -535,7 +537,7 @@ internal fun ImmersiveFloatingPenPill(
                                                     modifier = Modifier
                                                         .clip(RoundedCornerShape(Dimens.radiusXs))
                                                         .background(if (sel) palette.primaryDim else SlateElevated)
-                                                        .clickable {
+                                                        .hapticClickable {
                                                             onSelectThickness(preset)
                                                             colorThicknessMenuExpanded = false
                                                         }
@@ -564,7 +566,7 @@ internal fun ImmersiveFloatingPenPill(
                                             color = if (selected) palette.primaryBright else Color.White.copy(alpha = 0.45f),
                                             shape = CircleShape
                                         )
-                                        .clickable { onSelectColor(argb) }
+                                        .hapticClickable { onSelectColor(argb) }
                                 )
                             }
 
@@ -588,7 +590,7 @@ internal fun ImmersiveFloatingPenPill(
                                             color = if (selected) palette.primaryBright else Color.Transparent,
                                             shape = CircleShape
                                         )
-                                        .clickable { onSelectThickness(preset) },
+                                        .hapticClickable { onSelectThickness(preset) },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Box(
@@ -647,7 +649,7 @@ internal fun ImmersiveFloatingPenPill(
                                         if (moreMenuExpanded || anySecondaryActive) palette.primaryBright.copy(alpha = 0.7f) else palette.border,
                                         CircleShape
                                     )
-                                    .clickable { moreMenuExpanded = !moreMenuExpanded },
+                                    .hapticClickable { moreMenuExpanded = !moreMenuExpanded },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -737,7 +739,7 @@ internal fun ImmersiveFloatingPenPill(
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(Dimens.radiusXs))
                                                     .background(if (sel) palette.primaryDim else SlateElevated)
-                                                    .clickable {
+                                                    .hapticClickable {
                                                         onSelectTool(shapeTool)
                                                         moreMenuExpanded = false
                                                     }
@@ -793,7 +795,7 @@ internal fun ImmersiveFloatingPenPill(
                                                         if (active) palette.primaryBright else palette.border.copy(alpha = 0.6f),
                                                         RoundedCornerShape(Dimens.radiusXs)
                                                     )
-                                                    .clickable {
+                                                    .hapticClickable {
                                                         if (mode != gridMode) {
                                                             onSelectGridMode(mode)
                                                         } else {
@@ -839,7 +841,7 @@ internal fun ImmersiveFloatingPenPill(
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(Dimens.radiusXs))
                                                     .background(if (sel) palette.primaryDim else SlateElevated)
-                                                    .clickable {
+                                                    .hapticClickable {
                                                         onSelectTool(shapeTool)
                                                         moreMenuExpanded = false
                                                     }

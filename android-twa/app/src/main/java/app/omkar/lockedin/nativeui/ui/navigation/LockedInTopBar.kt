@@ -52,7 +52,6 @@ import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldDim
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
@@ -136,7 +135,7 @@ fun LockedInTopBar(
                 Icon(
                     imageVector = Icons.Rounded.Search,
                     contentDescription = stringResource(R.string.today_search),
-                    tint = IndigoBright,
+                    tint = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -236,7 +235,7 @@ fun LockedInTopBar(
                             Icon(
                                 Icons.Rounded.Headphones,
                                 contentDescription = null, // decorative
-                                tint = if (isSoundscapePlaying) EmeraldFocus else IndigoBright
+                                tint = if (isSoundscapePlaying) EmeraldFocus else app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright
                             )
                         },
                         onClick = {

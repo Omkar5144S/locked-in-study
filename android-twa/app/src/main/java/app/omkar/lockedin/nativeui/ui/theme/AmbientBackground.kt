@@ -73,7 +73,7 @@ private val AmbientBlueSecondary = LockedInColors.Indigo500
 private val AmbientAmberPrimary = LockedInColors.AmberStreak
 private val AmbientAmberSecondary = LockedInColors.Orange400
 private val AmbientVioletPrimary = LockedInColors.Purple500
-private val AmbientVioletSecondary = LockedInColors.IndigoBright
+private val AmbientVioletSecondary = LockedInColors.Indigo300
 
 private val AmbientDeepBluePrimary = LockedInColors.Blue700
 private val AmbientDeepBlueSecondary = LockedInColors.Indigo900

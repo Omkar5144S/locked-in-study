@@ -115,7 +115,6 @@ import app.omkar.lockedin.nativeui.ui.ai.companion.CompanionZone
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInMotion
 import app.omkar.lockedin.nativeui.ui.theme.adaptiveLayoutMetrics
@@ -679,7 +678,7 @@ private fun subjectColor(subject: String): Color = when (subject.trim().lowercas
     "physics" -> VividTokens.current.accentPrimary
     "chemistry" -> EmeraldFocus
     "maths", "mathematics" -> AmberStreak
-    "biology" -> IndigoBright
+    "biology" -> VividTokens.current.deepFocus
     else -> VividTokens.current.accentPrimary
 }
 

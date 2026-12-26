@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.notebook
+
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import app.omkar.lockedin.nativeui.motion.Motion
 import app.omkar.lockedin.nativeui.ui.state.EmptyState
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
@@ -1171,7 +1173,7 @@ internal fun ProNotebookStudio(
                                 .clip(RoundedCornerShape(Dimens.radiusSm))
                                 .background(if (selected) LocalLockedInPalette.current.primaryDim.copy(alpha = 0.65f) else palette.surface)
                                 .border(1.dp, if (selected) LocalLockedInPalette.current.primaryBright.copy(alpha = 0.6f) else palette.border, RoundedCornerShape(Dimens.radiusSm))
-                                .clickable { exportScope = idx }
+                                .hapticClickable { exportScope = idx }
                                 .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_8),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(Dimens.space2)
@@ -3297,7 +3299,7 @@ internal fun ProNotebookStudio(
                         shape = RoundedCornerShape(50),
                         color = palette.surface.copy(alpha = 0.92f),
                         border = BorderStroke(1.dp, if (showInkPenPicker) palette.primaryBright else palette.border),
-                        modifier = Modifier.clickable { showInkPenPicker = !showInkPenPicker }
+                        modifier = Modifier.hapticClickable { showInkPenPicker = !showInkPenPicker }
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -3323,7 +3325,7 @@ internal fun ProNotebookStudio(
                         shape = RoundedCornerShape(50),
                         color = palette.surface.copy(alpha = 0.92f),
                         border = BorderStroke(1.dp, if (showPageTemplateSheet) palette.primaryBright else palette.border),
-                        modifier = Modifier.clickable { showPageTemplateSheet = !showPageTemplateSheet }
+                        modifier = Modifier.hapticClickable { showPageTemplateSheet = !showPageTemplateSheet }
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -3349,7 +3351,7 @@ internal fun ProNotebookStudio(
                         shape = RoundedCornerShape(50),
                         color = palette.surface.copy(alpha = 0.92f),
                         border = BorderStroke(1.dp, if (showAddBlockSheet) palette.primaryBright else palette.border),
-                        modifier = Modifier.clickable { showAddBlockSheet = !showAddBlockSheet }
+                        modifier = Modifier.hapticClickable { showAddBlockSheet = !showAddBlockSheet }
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -3575,7 +3577,7 @@ internal fun ProNotebookStudio(
                                         shape = RoundedCornerShape(8.dp),
                                         color = if (selected) palette.primaryDim else Color.Transparent,
                                         border = BorderStroke(1.dp, if (selected) palette.primaryBright else palette.border),
-                                        modifier = Modifier.clickable {
+                                        modifier = Modifier.hapticClickable {
                                             localPageTemplate = tpl
                                             attachedVm?.setCurrentPageTemplate(tpl.name)
                                             showPageTemplateSheet = false
@@ -3694,7 +3696,7 @@ internal fun ProNotebookStudio(
                         .background(palette.primaryDim.copy(alpha = 0.96f))
                         .border(1.5.dp, palette.primaryBright, RoundedCornerShape(50))
                         .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        .clickable {
+                        .hapticClickable {
                             onCommitText(suggestion.anchor.x, suggestion.anchor.y, "= ${suggestion.answer}")
                             equationSuggestion = null
                         }
@@ -3810,7 +3812,7 @@ internal fun ProNotebookStudio(
                     style = MaterialTheme.typography.labelSmall,
                     color = if (lectureCaptureRunning) EmeraldFocus else TextSecondary,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { lectureCaptureRunning = !lectureCaptureRunning }
+                    modifier = Modifier.hapticClickable { lectureCaptureRunning = !lectureCaptureRunning }
                 )
                 listOf("Formula" to "∑", "Question" to "?", "Key Idea" to "★").forEach { (tag, glyph) ->
                     val drawerOpenForTag = annotationsDrawerCategory == tag
@@ -3822,7 +3824,7 @@ internal fun ProNotebookStudio(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(if (drawerOpenForTag) LocalLockedInPalette.current.primary else LocalLockedInPalette.current.primaryDim.copy(alpha = 0.55f))
-                            .clickable {
+                            .hapticClickable {
                                 annotationsDrawerCategory = if (drawerOpenForTag) null else tag
                             }
                             .padding(horizontal = Motion.SPACE_4, vertical = 2.dp)
@@ -3890,7 +3892,7 @@ internal fun ProNotebookStudio(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(50))
                                         .background(if (selected) LocalLockedInPalette.current.primary else SlateElevated)
-                                        .clickable { annotationsDrawerCategory = cat }
+                                        .hapticClickable { annotationsDrawerCategory = cat }
                                         .padding(horizontal = Dimens.space2, vertical = 4.dp)
                                 ) {
                                     Text(
@@ -3916,7 +3918,7 @@ internal fun ProNotebookStudio(
                                 .clip(RoundedCornerShape(Dimens.radiusSm))
                                 .background(LocalLockedInPalette.current.primaryDim.copy(alpha = 0.65f))
                                 .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.5f), RoundedCornerShape(Dimens.radiusSm))
-                                .clickable {
+                                .hapticClickable {
                                     val lecMin = lectureElapsedSec / 60
                                     val lecSec = lectureElapsedSec % 60
                                     pendingTextInput = "[%02d:%02d] %s %s: ".format(lecMin, lecSec, activeGlyph, activeCat)
@@ -3934,7 +3936,7 @@ internal fun ProNotebookStudio(
                                     .clip(RoundedCornerShape(Dimens.radiusSm))
                                     .background(AmberDim.copy(alpha = 0.5f))
                                     .border(1.dp, AmberStreak.copy(alpha = 0.5f), RoundedCornerShape(Dimens.radiusSm))
-                                    .clickable {
+                                    .hapticClickable {
                                         val deckBuilt = RevisionDeckStore.createFlashcardsFromNotebookElements(context, uiState.selectedFolder, taggedItems)
                                         onLaunchFlashcards(deckBuilt)
                                     }
@@ -3969,7 +3971,7 @@ internal fun ProNotebookStudio(
                                         .clip(RoundedCornerShape(Dimens.radiusSm))
                                         .background(palette.elevated)
                                         .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
-                                        .clickable {
+                                        .hapticClickable {
                                             selectedStrokeId = item.id
                                             annotationsDrawerCategory = null
                                         }
@@ -3989,7 +3991,7 @@ internal fun ProNotebookStudio(
                                             style = MaterialTheme.typography.labelSmall,
                                             color = LocalLockedInPalette.current.primaryBright,
                                             fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.clickable {
+                                            modifier = Modifier.hapticClickable {
                                                 onSetPinnedFormula(item.text)
                                                 formulaStripExpanded = true
                                                 gestureToastText = "Pinned to Strip"
@@ -4000,7 +4002,7 @@ internal fun ProNotebookStudio(
                                             style = MaterialTheme.typography.labelSmall,
                                             color = EmeraldFocus,
                                             fontWeight = FontWeight.SemiBold,
-                                            modifier = Modifier.clickable {
+                                            modifier = Modifier.hapticClickable {
                                                 selectedStrokeId = item.id
                                                 annotationsDrawerCategory = null
                                             }
@@ -4031,7 +4033,7 @@ internal fun ProNotebookStudio(
                             .clip(RoundedCornerShape(50))
                             .background(palette.surface.copy(alpha = 0.94f))
                             .border(1.dp, EmeraldFocus.copy(alpha = 0.7f), RoundedCornerShape(50))
-                            .clickable { attachedVm?.recognizeDppImageOcr(photo.imageUri) }
+                            .hapticClickable { attachedVm?.recognizeDppImageOcr(photo.imageUri) }
                             .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                     ) {
                         Text(
@@ -4073,7 +4075,7 @@ internal fun ProNotebookStudio(
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.secondary,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clickable {
+                        modifier = Modifier.hapticClickable {
                             onUpdateZoomViewfinder(WhiteboardModel.advanceZoomViewfinderNextLine(zoomViewfinder, unrestricted = isInfiniteBoard))
                         }
                     )
@@ -4082,7 +4084,7 @@ internal fun ProNotebookStudio(
                         style = MaterialTheme.typography.labelSmall,
                         color = EmeraldFocus,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable { attachedVm?.toggleZoomWindowMinimized() }
+                        modifier = Modifier.hapticClickable { attachedVm?.toggleZoomWindowMinimized() }
                     )
                     Icon(
                         imageVector = Icons.Rounded.Close,
@@ -4090,7 +4092,7 @@ internal fun ProNotebookStudio(
                         tint = palette.textSecondary,
                         modifier = Modifier
                             .size(15.dp)
-                            .clickable { onToggleZoomWindow() }
+                            .hapticClickable { onToggleZoomWindow() }
                     )
                 }
             }
@@ -4153,7 +4155,7 @@ internal fun ProNotebookStudio(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(50))
                                         .background(AmberDim.copy(alpha = 0.55f))
-                                        .clickable {
+                                        .hapticClickable {
                                             commitLassoOverlayToModel(true)
                                             val targets = wbState.personalStrokes.filter { it.id in lassoSelectedIds }
                                             onFlagLassoMistake(errClass, targets)
@@ -4192,7 +4194,7 @@ internal fun ProNotebookStudio(
                                 .clip(RoundedCornerShape(50))
                                 .background(palette.surface1)
                                 .border(1.dp, palette.border, RoundedCornerShape(50))
-                                .clickable {
+                                .hapticClickable {
                                     selectionMode = if (selectionMode == app.omkar.lockedin.nativeui.ink.SelectionMode.LASSO) {
                                         app.omkar.lockedin.nativeui.ink.SelectionMode.RECTANGLE
                                     } else {
@@ -4215,7 +4217,7 @@ internal fun ProNotebookStudio(
                                 .clip(RoundedCornerShape(50))
                                 .background(MaterialTheme.colorScheme.error.copy(alpha = 0.16f))
                                 .border(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f), RoundedCornerShape(50))
-                                .clickable {
+                                .hapticClickable {
                                     attachedVm?.deleteWhiteboardStrokeGroup(lassoSelectedIds)
                                     lassoSelectedIds = emptySet()
                                     lassoPreviewColorArgb = null
@@ -4237,7 +4239,7 @@ internal fun ProNotebookStudio(
                                     .clip(CircleShape)
                                     .background(Color(argb))
                                     .border(if (swatchSelected) 2.dp else 1.dp, if (swatchSelected) LocalLockedInPalette.current.primaryBright else palette.border, CircleShape)
-                                    .clickable {
+                                    .hapticClickable {
                                         lassoPreviewColorArgb = argb
                                         lassoOverlayTick++
                                     }

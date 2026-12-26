@@ -5,9 +5,12 @@ import android.os.Build
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.View
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.platform.LocalView
 
 /**
@@ -91,4 +94,23 @@ val LocalHaptics = compositionLocalOf { HapticsController { null } }
 fun rememberHapticsController(): HapticsController {
     val view = LocalView.current
     return remember(view) { HapticsController { view } }
+}
+
+/**
+ * Tactile clickable modifier (v3.4.1.8 G6): fires [Haptics.select] on tap before [onClick].
+ * Respects system haptic feedback settings automatically.
+ */
+fun Modifier.hapticClickable(
+    enabled: Boolean = true,
+    onClickLabel: String? = null,
+    onClick: () -> Unit
+): Modifier = composed {
+    val view = LocalView.current
+    this.clickable(
+        enabled = enabled,
+        onClickLabel = onClickLabel
+    ) {
+        runCatching { Haptics.select(view) }
+        onClick()
+    }
 }

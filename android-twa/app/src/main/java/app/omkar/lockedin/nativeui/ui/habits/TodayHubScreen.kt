@@ -1,5 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.habits
 
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -98,6 +100,11 @@ fun TodayHubScreen(
     var snapshot by remember { mutableStateOf(TodayHubSnapshot()) }
     var loaded by remember { mutableStateOf(false) }
     var aiSuggestion by remember { mutableStateOf(senseiSuggestion) }
+    var showAchievementsSheet by remember { mutableStateOf(false) }
+
+    if (showAchievementsSheet) {
+        AchievementsDetailSheet(onDismiss = { showAchievementsSheet = false })
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -195,6 +202,9 @@ fun TodayHubScreen(
                     )
                     .clip(heroShape)
                     .heroGradientWash(deltaFraction = 0.03f)
+                    .hapticClickable {
+                        showAchievementsSheet = true
+                    }
             ) {
                 NoiseOverlay(
                     modifier = Modifier.matchParentSize(),
@@ -405,7 +415,7 @@ fun TodayHubScreen(
                             surfaceColor = roles.surface,
                             borderColor = roles.outline
                         )
-                        .clickable { onOpenChapter(next.chapterId) }
+                        .hapticClickable { onOpenChapter(next.chapterId) }
                 ) {
                     Row(
                         modifier = Modifier

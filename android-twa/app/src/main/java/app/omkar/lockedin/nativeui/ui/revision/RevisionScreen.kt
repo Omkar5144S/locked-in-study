@@ -71,8 +71,6 @@ import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
-import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
@@ -178,11 +176,11 @@ fun RevisionScreen(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(RoundedCornerShape(Dimens.radiusSm))
-                            .background(IndigoDim.copy(alpha = 0.4f))
+                            .background(app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryDim.copy(alpha = 0.4f))
                             .border(1.dp, LocalLockedInPalette.current.primary.copy(alpha = 0.4f), RoundedCornerShape(Dimens.radiusSm)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.Style, contentDescription = null, tint = IndigoBright) // decorative
+                        Icon(Icons.Rounded.Style, contentDescription = null, tint = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright) // decorative
                     }
                     Column {
                         Text(
@@ -258,7 +256,7 @@ fun RevisionScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (deck.cards.isEmpty()) {
                                 TextButton(onClick = onDismiss) {
-                                    Text(stringResource(R.string.rev_back_to_library), color = IndigoBright)
+                                    Text(stringResource(R.string.rev_back_to_library), color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright)
                                 }
                             }
                             if (deck.cards.isNotEmpty()) {
@@ -362,7 +360,7 @@ fun RevisionScreen(
                                     text = activeCard.subject.uppercase(),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = IndigoBright
+                                    color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright
                                 )
                                 Text(
                                     text = "PROMPT",
@@ -468,10 +466,10 @@ fun RevisionScreen(
                             ReviewGrade.AGAIN to CrimsonAlert,
                             ReviewGrade.HARD to AmberStreak,
                             ReviewGrade.GOOD to EmeraldFocus,
-                            ReviewGrade.EASY to IndigoBright
+                            ReviewGrade.EASY to app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright
                         )
                         ReviewGrade.entries.forEach { grade ->
-                            val accent = gradeColors[grade] ?: IndigoBright
+                            val accent = gradeColors[grade] ?: app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright
                             val step = ReviewScheduler.previewIntervalLabel(activeCard, grade)
                             Column(
                                 modifier = Modifier

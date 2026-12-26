@@ -293,7 +293,7 @@ internal object CompanionAnimationPolicy {
 
     fun speciesGlowColors(petId: StudyPetId): Pair<Color, Color> = when (petId) {
         StudyPetId.EMBER_FOX -> LockedInColors.TranslucentAmber500 to LockedInColors.TranslucentRose500
-        StudyPetId.ASTRO_AXOLOTL -> LockedInColors.Pink400 to LockedInColors.IndigoBright
+        StudyPetId.ASTRO_AXOLOTL -> LockedInColors.Pink400 to LockedInColors.Indigo300
         StudyPetId.ZEN_OWL -> LockedInColors.Emerald400 to LockedInColors.Sky500
         StudyPetId.MECHA_CUBE -> LockedInColors.Cyan400 to LockedInColors.Sky400
         StudyPetId.SPROUT_DRAGON -> LockedInColors.Green400 to LockedInColors.Emerald600
@@ -1644,7 +1644,7 @@ private fun DrawScope.drawAxolotl3D(
         drawPath(
             path = tailFin,
             brush = Brush.linearGradient(
-                colors = listOf(LockedInColors.Pink200, LockedInColors.Pink400, LockedInColors.IndigoBright),
+                colors = listOf(LockedInColors.Pink200, LockedInColors.Pink400, LockedInColors.Indigo300),
                 start = Offset(cx + r * 0.7f, acy + r * 0.15f),
                 end = Offset(cx + r * 1.5f, acy + r * 0.78f)
             )

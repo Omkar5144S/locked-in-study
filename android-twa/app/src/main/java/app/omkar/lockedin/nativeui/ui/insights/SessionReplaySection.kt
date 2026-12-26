@@ -34,7 +34,6 @@ import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -127,7 +126,7 @@ fun SessionReplaySection(modifier: Modifier = Modifier) {
                     ) {
                         replay.segments.forEach { seg ->
                             val color = when (seg.type) {
-                                SessionReplayLogic.SegmentType.FOCUS -> IndigoBright
+                                SessionReplayLogic.SegmentType.FOCUS -> app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright
                                 SessionReplayLogic.SegmentType.QUESTION -> EmeraldFocus
                                 SessionReplayLogic.SegmentType.MISTAKE -> CrimsonAlert
                                 SessionReplayLogic.SegmentType.BREAK -> AmberStreak

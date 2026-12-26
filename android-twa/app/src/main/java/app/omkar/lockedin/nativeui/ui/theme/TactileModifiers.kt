@@ -175,8 +175,8 @@ fun Modifier.ergonomicFocusAndHoverRing(
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isFocused by interactionSource.collectIsFocusedAsState()
     val ringColor = when {
-        isFocused -> IndigoBright
-        isHovered -> IndigoBright.copy(alpha = 0.45f)
+        isFocused -> app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright
+        isHovered -> app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright.copy(alpha = 0.45f)
         else -> Color.Transparent
     }
     this

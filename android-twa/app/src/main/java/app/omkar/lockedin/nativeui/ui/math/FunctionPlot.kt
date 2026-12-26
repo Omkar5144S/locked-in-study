@@ -58,7 +58,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
@@ -429,7 +428,7 @@ fun InteractiveFunctionPlotterDialog(
                             Text(
                                 text = preset,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (expression == preset) IndigoBright else TextSecondary
+                                color = if (expression == preset) app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright else TextSecondary
                             )
                         }
                     }

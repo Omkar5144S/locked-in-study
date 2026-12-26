@@ -1,4 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.ai
+
+import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 import androidx.compose.ui.res.stringResource
 import app.omkar.lockedin.R
@@ -1045,7 +1047,7 @@ private fun SmartTenPyqView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
-                    .clickable { onOpenQuestion(item, smartSet) }
+                    .hapticClickable { onOpenQuestion(item, smartSet) }
             ) {
                 Row(
                     modifier = Modifier.padding(12.dp),
@@ -1193,7 +1195,7 @@ private fun BrowsePyqView(
                         modifier = Modifier
                             .fillMaxWidth()
                             .border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
-                            .clickable { onOpenQuestion(item, filtered) }
+                            .hapticClickable { onOpenQuestion(item, filtered) }
                     ) {
                         Row(
                             modifier = Modifier.padding(12.dp),
@@ -2060,7 +2062,7 @@ private fun TimedPyqView(
                                 else -> SlateElevated
                             }
                         )
-                        .clickable { currentIdx = idx },
+                        .hapticClickable { currentIdx = idx },
                     contentAlignment = Alignment.Center
                 ) {
                     Text("${idx + 1}", style = MaterialTheme.typography.labelSmall, color = TextPrimary)
@@ -2087,7 +2089,7 @@ private fun TimedPyqView(
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (isSelected) LocalLockedInPalette.current.primaryDim.copy(alpha = 0.5f) else LocalLockedInPalette.current.surface1)
                     .border(1.dp, if (isSelected) LocalLockedInPalette.current.primary else SlateBorder, RoundedCornerShape(12.dp))
-                    .clickable {
+                    .hapticClickable {
                         answers[currentIdx] = optIdx
                         val shownAt = currentQuestionShownAtMs
                         answerTimeMs[currentIdx] = if (shownAt != null) {

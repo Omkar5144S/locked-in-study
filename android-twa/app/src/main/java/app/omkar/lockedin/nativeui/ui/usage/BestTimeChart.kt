@@ -20,7 +20,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInRaised
 import app.omkar.lockedin.nativeui.ui.theme.tabular
@@ -60,7 +59,7 @@ fun BestTimeChart(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusSm))
                     .background(LocalLockedInPalette.current.primary.copy(alpha = 0.14f))
-                    .border(1.dp, IndigoBright.copy(alpha = 0.35f), RoundedCornerShape(Dimens.radiusSm))
+                    .border(1.dp, app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright.copy(alpha = 0.35f), RoundedCornerShape(Dimens.radiusSm))
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 val enoughSessions = stats.hasData && stats.sessionCount >= 5
@@ -71,7 +70,7 @@ fun BestTimeChart(
                         "Not enough data — ${stats.sessionCount} sessions so far (need 5)"
                     },
                     style = MaterialTheme.typography.bodyMedium.tabular(),
-                    color = if (enoughSessions) IndigoBright else palette.textSecondary,
+                    color = if (enoughSessions) app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright else palette.textSecondary,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -90,7 +89,7 @@ fun BestTimeChart(
                             .background(if (selected) LocalLockedInPalette.current.primary.copy(alpha = 0.22f) else palette.surface2)
                             .border(
                                 1.dp,
-                                if (selected) IndigoBright else palette.border,
+                                if (selected) app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright else palette.border,
                                 RoundedCornerShape(Dimens.radiusPill)
                             )
                             .clickable { onSelectRange(range) }
@@ -121,7 +120,7 @@ fun BestTimeChart(
                     val barHeight = (6f + ratio * 74f).dp
                     val isPeak = stats.hasData && hour in peakHours
                     val barColor = when {
-                        isPeak -> IndigoBright
+                        isPeak -> app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright
                         avg > 0f -> LocalLockedInPalette.current.primary.copy(alpha = 0.55f)
                         else -> palette.surface2
                     }

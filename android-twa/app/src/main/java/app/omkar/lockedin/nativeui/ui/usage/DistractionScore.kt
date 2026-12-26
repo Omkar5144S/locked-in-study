@@ -40,7 +40,6 @@ import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.DisplayTimerStyle
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.GlassModalBottomSheet
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInRaised
 import app.omkar.lockedin.nativeui.ui.theme.tabular
@@ -58,7 +57,7 @@ fun DistractionScoreCard(
     val scoreColor = when {
         !report.hasSufficientData -> palette.textMuted
         report.score >= 80 -> EmeraldFocus
-        report.score >= 50 -> IndigoBright
+        report.score >= 50 -> app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright
         else -> AmberStreak
     }
 
@@ -197,7 +196,7 @@ fun DistractionScoreCard(
                     MetricChip(
                         label = "App opens",
                         value = "${report.distractingOpensCount}",
-                        accent = IndigoBright,
+                        accent = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright,
                         modifier = Modifier.weight(1f)
                     )
                 }

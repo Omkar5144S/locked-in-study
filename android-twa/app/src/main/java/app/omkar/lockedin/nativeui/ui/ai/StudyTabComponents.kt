@@ -1,5 +1,8 @@
 package app.omkar.lockedin.nativeui.ui.ai
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -283,9 +286,13 @@ fun StudyDoubtsHistoryPane(
         }
         items(history, key = { it.id }) { entry ->
             val isSelected = windowSize.supportsTwoPane && selectedEntry?.id == entry.id
+            val reducedMotion = app.omkar.lockedin.nativeui.motion.LocalReducedMotion.current
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .animateContentSize(
+                        animationSpec = if (reducedMotion) snap() else spring()
+                    )
                     .clip(RoundedCornerShape(radius.l))
                     .background(if (isSelected) roles.primary.copy(alpha = 0.10f) else roles.surface)
                     .border(

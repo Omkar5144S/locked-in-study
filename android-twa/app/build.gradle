@@ -64,8 +64,8 @@ android {
         applicationId "app.omkar.lockedin"
         minSdkVersion 26
         targetSdkVersion 35
-        versionCode 343
-        versionName "3.4.1.7"
+        versionCode 344
+        versionName "3.4.1.8"
         buildConfigField "String", "TURN_URLS", "\"${turnUrls.replace('\\', '\\\\').replace('"', '\\"')}\""
         buildConfigField "String", "TURN_USERNAME", "\"${turnUsername.replace('\\', '\\\\').replace('"', '\\"')}\""
         buildConfigField "String", "TURN_PASSWORD", "\"${turnPassword.replace('\\', '\\\\').replace('"', '\\"')}\""
@@ -161,6 +161,12 @@ android {
                     testTask.jvmArgs '-XX:+UseG1GC'
                     if (project.findProperty("screenshotsOnly") == "true") {
                         testTask.include '**/screenshots/**'
+                        testTask.forkEvery = 1
+                        testTask.testLogging {
+                            events "passed", "skipped", "failed", "standardError"
+                            exceptionFormat "full"
+                            showStackTraces true
+                        }
                         testTask.filter {
                             includeTestsMatching "app.omkar.lockedin.screenshots.*"
                         }

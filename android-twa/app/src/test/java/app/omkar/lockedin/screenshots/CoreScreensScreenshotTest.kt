@@ -79,6 +79,7 @@ abstract class BaseCoreScreensScreenshotTest(
                 }
             }
         }
+        composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage(
             filePath = "src/test/screenshots/${name}_${configLabel}.png"
         )
@@ -275,11 +276,11 @@ abstract class BaseCoreScreensScreenshotTest(
     }
 }
 
-@Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w360dp-h800dp-xxhdpi")
 class CoreScreensPhonePortraitTest : BaseCoreScreensScreenshotTest("phone_360x800", 360, 800)
 
-@Config(sdk = [34], qualifiers = "w800dp-h360dp-land-xxhdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w800dp-h360dp-land-xxhdpi")
 class CoreScreensPhoneLandscapeTest : BaseCoreScreensScreenshotTest("land_800x360", 800, 360)
 
-@Config(sdk = [34], qualifiers = "w1280dp-h800dp-land-xhdpi")
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w1280dp-h800dp-land-xhdpi")
 class CoreScreensTabletLandscapeTest : BaseCoreScreensScreenshotTest("tablet_1280x800", 1280, 800)

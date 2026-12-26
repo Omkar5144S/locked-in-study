@@ -373,7 +373,7 @@ fun CheerVectorGlyph(
     modifier: Modifier = Modifier,
     size: Dp = 14.dp,
     amberTint: Color = AmberStreak,
-    indigoTint: Color = IndigoBright,
+    indigoTint: Color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright,
     emeraldTint: Color = EmeraldFocus
 ) {
     Canvas(modifier = modifier.size(size)) {

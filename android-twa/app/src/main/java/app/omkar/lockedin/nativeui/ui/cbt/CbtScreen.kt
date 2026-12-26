@@ -82,8 +82,6 @@ import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
-import app.omkar.lockedin.nativeui.ui.theme.IndigoBright
-import app.omkar.lockedin.nativeui.ui.theme.IndigoDim
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTypography
 import app.omkar.lockedin.nativeui.ui.theme.ObsidianBg
 import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
@@ -282,7 +280,7 @@ fun CbtScreen(
                     horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Rounded.Quiz, contentDescription = null, tint = IndigoBright) // decorative
+                    Icon(Icons.Rounded.Quiz, contentDescription = null, tint = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright) // decorative
                     Column {
                         Text(
                             text = "Exam Arena • CBT 2.0",
@@ -358,7 +356,7 @@ fun CbtScreen(
             when {
                 isLoading -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = IndigoBright)
+                        CircularProgressIndicator(color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright)
                     }
                 }
                 currentSession == null -> {
@@ -646,7 +644,7 @@ private fun CbtLauncherLobby(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(Icons.Rounded.History, contentDescription = null, tint = IndigoBright, modifier = Modifier.size(18.dp)) // decorative
+                    Icon(Icons.Rounded.History, contentDescription = null, tint = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright, modifier = Modifier.size(18.dp)) // decorative
                     Text(
                         text = "Past Mock Tests (${history.size})",
                         style = MaterialTheme.typography.titleSmall,
@@ -742,8 +740,8 @@ private fun CbtActiveRunner(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(Dimens.radiusSm))
-                    .background(if (isActive) IndigoDim else SlateElevated)
-                    .border(1.dp, if (isActive) IndigoBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
+                    .background(if (isActive) app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryDim else SlateElevated)
+                    .border(1.dp, if (isActive) app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
                     .clickable { onUpdateSession(CbtSessionStore.selectQuestion(session, startQ)) }
                     .padding(horizontal = 10.dp, vertical = Dimens.space2),
                 contentAlignment = Alignment.Center
@@ -752,7 +750,7 @@ private fun CbtActiveRunner(
                     text = "$secName ($startQ-$endQ) • %02d:%02d".format(secMin, secSec),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = if (isActive) IndigoBright else TextSecondary,
+                    color = if (isActive) app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright else TextSecondary,
                     maxLines = 1
                 )
             }
@@ -791,7 +789,7 @@ private fun CbtActiveRunner(
                 Text(
                     text = "${activeQ.subjectName} • ${activeQ.chapter} · ${activeQ.activeSeconds}s",
                     style = MaterialTheme.typography.labelSmall,
-                    color = IndigoBright,
+                    color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -825,7 +823,7 @@ private fun CbtActiveRunner(
                                 text = "$letter.",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = if (selected) EmeraldFocus else IndigoBright
+                                color = if (selected) EmeraldFocus else app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright
                             )
                             InlineMarkdownLatexText(
                                 text = optText,
