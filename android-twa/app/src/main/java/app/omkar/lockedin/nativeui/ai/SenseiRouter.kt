@@ -137,10 +137,15 @@ object SenseiRouter {
         mode: TutorMode,
         question: String,
         systemPrompt: String = "You are Sensei, a concise JEE/NEET study tutor.",
-        taskHint: TaskHint = taskHintForMode(mode)
+        taskHint: TaskHint = taskHintForMode(mode),
+        studentContextSummary: String? = null
     ): AiRestResponse {
         val isOnline = !app.omkar.lockedin.nativeui.data.OfflineStateManager.isOffline.value
         val authUser = runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser }.getOrNull()
+        val effectiveSystemPrompt = SenseiContextAssembler.appendToSystemPrompt(
+            systemPrompt,
+            studentContextSummary.orEmpty()
+        )
         return when (selectRoute(hasByokKey = config.isConfigured, isSignedIn = authUser != null, isOnline = isOnline)) {
             Route.BYOK_STREAMING -> AiRestClient.solveDoubt(
                 config = config,
@@ -148,6 +153,7 @@ object SenseiRouter {
                 subject = subject,
                 mode = mode,
                 question = question,
+                studentContextSummary = studentContextSummary,
                 taskHint = taskHint
             )
             Route.FREE_PROXY -> {
@@ -163,7 +169,7 @@ object SenseiRouter {
                     projectId = projectId,
                     idToken = idToken,
                     prompt = question,
-                    systemPrompt = systemPrompt
+                    systemPrompt = effectiveSystemPrompt
                 )
                 if (proxy.ok && proxy.text.isNotBlank()) {
                     AiRestResponse(ok = true, text = proxy.text)

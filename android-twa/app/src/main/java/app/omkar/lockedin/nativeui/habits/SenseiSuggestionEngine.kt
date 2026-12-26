@@ -71,12 +71,7 @@ object SenseiSuggestionEngine {
         if (!config.isConfigured && authUser == null) return null
 
         val contextBlock = runCatching {
-            SenseiContextAssembler.assemble(
-                chapterStages = ChapterStageStore.getAllStages(context),
-                cards = RevisionDeckStore.loadAllDecks(context).flatMap { it.cards },
-                retros = MicroRetroRingBufferStore.load(context),
-                nowMs = nowMs
-            )
+            SenseiContextAssembler.loadLiveBlock(context, nowMs = nowMs)
         }.getOrDefault("")
 
         return try {
@@ -86,9 +81,10 @@ object SenseiSuggestionEngine {
                 streamName = "Study",
                 subject = "General",
                 mode = TutorMode.QUICK_FORMULA,
-                question = if (contextBlock.isBlank()) PROMPT else "$contextBlock\n\n$PROMPT",
+                question = PROMPT,
                 systemPrompt = "You are Sensei. Reply with one short actionable sentence under 20 words.",
-                taskHint = TaskHint.CLASSIFY
+                taskHint = TaskHint.CLASSIFY,
+                studentContextSummary = contextBlock.takeIf { it.isNotBlank() }
             )
             if (response.ok && response.text.isNotBlank()) {
                 val clean = SenseiSuggestionCache.sanitizeSuggestion(response.text)

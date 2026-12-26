@@ -604,6 +604,11 @@ fun ConstellationScreen(
                                 isGeneratingSummary = true
                                 clusterSummaryError = null
                                 val cfg = withContext(Dispatchers.IO) { ByokVault.getConfig(context) }
+                                val contextBlock = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        app.omkar.lockedin.nativeui.ai.SenseiContextAssembler.loadLiveBlock(context)
+                                    }.getOrDefault("")
+                                }
                                 val prompt = ConstellationEngine.buildClusterSummaryPrompt(node)
                                 val res = app.omkar.lockedin.nativeui.ai.SenseiRouter.solveDoubtWithFallback(
                                     context = context,
@@ -611,7 +616,8 @@ fun ConstellationScreen(
                                     streamName = "JEE / NEET",
                                     subject = node.subject,
                                     mode = TutorMode.STEP_BY_STEP,
-                                    question = prompt
+                                    question = prompt,
+                                    studentContextSummary = contextBlock.takeIf { it.isNotBlank() }
                                 )
                                 if (res.ok && res.text.isNotBlank()) {
                                     clusterSummary = res.text

@@ -476,20 +476,10 @@ HAVING SUM(minutes) >= 120;
                     task = task,
                     studentContextSummary = studentCtx?.take(400)
                 )
-                // v3.4.0 Slice 1: offline live context wiring (chapters, due error tags, latest 3 retros).
+                // v3.4.1.9 G4: deepened offline live context wiring (chapters, due/overdue cards,
+                // 7d error tags, streak/today minutes, PYQ accuracy, latest 3 retros).
                 val contextBlock = withContext(Dispatchers.IO) {
-                    val chapterStages = runCatching { ChapterStageStore.getAllStages(appContext) }
-                        .getOrDefault(emptyMap())
-                    val cards = runCatching { RevisionDeckStore.loadAllDecks(appContext).flatMap { it.cards } }
-                        .getOrDefault(emptyList())
-                    val retros = runCatching { MicroRetroRingBufferStore.load(appContext) }
-                        .getOrDefault(emptyList())
-                    val snapshot = SenseiContextAssembler.snapshot(
-                        chapterStages = chapterStages,
-                        cards = cards,
-                        retros = retros
-                    )
-                    SenseiContextAssembler.formatBlock(snapshot)
+                    SenseiContextAssembler.loadLiveBlock(appContext)
                 }
                 val systemPrompt = SenseiContextAssembler.appendToSystemPrompt(baseSystemPrompt, contextBlock)
                 // M7: pass last 3 prior Q/A pairs (6 messages) from the same subject as conversation memory.

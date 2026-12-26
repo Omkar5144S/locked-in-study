@@ -1469,6 +1469,9 @@ private fun ConceptOfTheDayCard(
                     isOnline = isOnline
                 )
                 if (route != app.omkar.lockedin.nativeui.ai.SenseiRouter.Route.OFFLINE_FALLBACK) {
+                    val contextBlock = runCatching {
+                        app.omkar.lockedin.nativeui.ai.SenseiContextAssembler.loadLiveBlock(ctx)
+                    }.getOrDefault("")
                     val prompt = "Explain the core concept of ${base.chapter} (${base.subject}) in at most 3 concise lines for exam revision."
                     val resp = runCatching {
                         app.omkar.lockedin.nativeui.ai.SenseiRouter.solveDoubtWithFallback(
@@ -1477,7 +1480,8 @@ private fun ConceptOfTheDayCard(
                             streamName = StudyHistoryStore.getExamLabel(ctx).ifBlank { "JEE Main" },
                             subject = base.subject,
                             mode = TutorMode.QUICK_FORMULA,
-                            question = prompt
+                            question = prompt,
+                            studentContextSummary = contextBlock.takeIf { it.isNotBlank() }
                         )
                     }.getOrNull()
                     val text = resp?.takeIf { it.ok }?.text?.trim().orEmpty()
