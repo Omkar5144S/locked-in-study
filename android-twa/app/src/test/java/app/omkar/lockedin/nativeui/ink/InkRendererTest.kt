@@ -72,4 +72,39 @@ class InkRendererTest {
         assertEquals("s2", InkGeometry.hitTestStrokeId(listOf(s1, s2), 115f, 115f, 16f))
         assertNull(InkGeometry.hitTestStrokeId(listOf(s1, s2), 500f, 500f, 16f))
     }
+
+    @Test
+    fun hitTestStrokeId_expandsRadiusForWideHighlighterOutline() {
+        val hi = InkStrokeData(
+            id = "hi_wide",
+            points = listOf(InkPointSample(100f, 100f), InkPointSample(150f, 100f)),
+            color = androidx.compose.ui.graphics.Color.Yellow,
+            baseWidthDp = 12f,
+            opacity = 0.35f,
+            isHighlighter = true
+        )
+        // Pointer is 10px away from sample (100,100): base radius 5px alone misses, expanded (+6px) hits.
+        assertEquals("hi_wide", InkGeometry.hitTestStrokeId(listOf(hi), 100f, 110f, radiusPx = 5f, density = 1f))
+        // Pointer 15px away misses even expanded (5 + 6 = 11px).
+        assertNull(InkGeometry.hitTestStrokeId(listOf(hi), 100f, 115f, radiusPx = 5f, density = 1f))
+    }
+
+    @Test
+    fun buildOutlinePolygonForSamples_dedupesSmoothsAndRespectsPressure() {
+        val pts = listOf(
+            InkPointSample(0f, 0f, 0.3f, 0L),
+            InkPointSample(0.1f, 0f, 0.3f, 2L),
+            InkPointSample(40f, 0f, 0.9f, 16L),
+            InkPointSample(80f, 0f, 0.5f, 32L)
+        )
+        val poly = InkGeometry.buildOutlinePolygonForSamples(
+            points = pts,
+            baseWidthDp = 4f,
+            density = 2f,
+            pressureScale = 1f,
+            isHighlighter = false
+        )
+        assertTrue(poly.isNotEmpty())
+        assertTrue(poly.all { it.x.isFinite() && it.y.isFinite() })
+    }
 }

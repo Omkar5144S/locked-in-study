@@ -895,52 +895,43 @@ internal fun ProNotebookStudio(
             val argb = Color(wbState.selectedColorArgb).toArgb()
             frontPaint.color = if (isHi) (argb and 0x00FFFFFF) or (107 shl 24) else argb
             frontPaint.pathEffect = null
-            if (pts.size == 1) {
-                frontPaint.style = android.graphics.Paint.Style.FILL
-                canvas.drawCircle(mx(pts[0].x), my(pts[0].y), baseWidth * 0.55f, frontPaint)
-                frontPaint.style = android.graphics.Paint.Style.STROKE
-                return
+            // v3.5.0 G3: Render live front-buffer freehand ink via filled outline polygons
+            // so wet strokes visually match the baked OutlineInk renderer.
+            val rawSamples = ArrayList<app.omkar.lockedin.nativeui.ink.OutlineInk.Sample>(pts.size)
+            val rawBuf = liveRawInkPointsBuffer
+            for (i in pts.indices) {
+                val force = if (isHi) 0.5f else rawBuf.getOrNull(i)?.pressure ?: 0.5f
+                rawSamples.add(app.omkar.lockedin.nativeui.ink.OutlineInk.Sample(mx(pts[i].x), my(pts[i].y), force))
             }
-            frontPaint.strokeWidth = baseWidth
-            val widths = liveWidthsBuffer
-            val useWidths = !isHi && wbState.penStyle != PenStyle.BALLPOINT &&
-                widths.size == srcPts.size && srcPts.size >= 2
-            if (useWidths && pts.size == 2) {
-                frontPaint.strokeWidth = (((widths[0] + widths[1]) * 0.5f)).coerceAtLeast(0.8f)
-                canvas.drawLine(mx(pts[0].x), my(pts[0].y), mx(pts[1].x), my(pts[1].y), frontPaint)
-            } else if (useWidths) {
-                var prevMidX = mx(pts[0].x)
-                var prevMidY = my(pts[0].y)
-                for (i in 1 until pts.lastIndex) {
-                    val curX = mx(pts[i].x)
-                    val curY = my(pts[i].y)
-                    val midX = (curX + mx(pts[i + 1].x)) * 0.5f
-                    val midY = (curY + my(pts[i + 1].y)) * 0.5f
-                    val wPrev = widths.getOrElse(i - 1) { baseWidth }
-                    val wCur = widths.getOrElse(i) { baseWidth }
-                    val wNext = widths.getOrElse(i + 1) { baseWidth }
-                    frontPaint.strokeWidth = (((wPrev + wCur * 2f + wNext) * 0.25f)).coerceAtLeast(0.8f)
-                    frontPath.rewind()
-                    frontPath.moveTo(prevMidX, prevMidY)
-                    frontPath.quadTo(curX, curY, midX, midY)
-                    canvas.drawPath(frontPath, frontPaint)
-                    prevMidX = midX
-                    prevMidY = midY
-                }
-                frontPaint.strokeWidth = (widths.lastOrNull() ?: baseWidth).coerceAtLeast(0.8f)
-                canvas.drawLine(prevMidX, prevMidY, mx(pts.last().x), my(pts.last().y), frontPaint)
-            } else {
+            val minDistPx = app.omkar.lockedin.nativeui.ink.OutlineInk.mmToPx(
+                app.omkar.lockedin.nativeui.ink.OutlineInk.DEDUPE_MIN_DIST_MM,
+                density.density
+            )
+            val prepared = app.omkar.lockedin.nativeui.ink.OutlineInk.smoothSamples(
+                app.omkar.lockedin.nativeui.ink.OutlineInk.dedupeSamples(rawSamples, minDistPx),
+                app.omkar.lockedin.nativeui.ink.OutlineInk.DEFAULT_SMOOTHING
+            )
+            val sensitivity = when {
+                isHi -> 0f
+                wbState.penStyle == PenStyle.BALLPOINT -> 0f
+                wbState.penStyle == PenStyle.PENCIL -> 0.3f
+                wbState.penStyle == PenStyle.BRUSH -> 0.2f
+                else -> 1f
+            }
+            val radii = prepared.map { s ->
+                app.omkar.lockedin.nativeui.ink.OutlineInk.strokeRadius(baseWidth, s.force, sensitivity)
+            }
+            val polygon = app.omkar.lockedin.nativeui.ink.OutlineInk.buildOutlinePolygon(prepared, radii)
+            if (polygon.isNotEmpty()) {
                 frontPath.rewind()
-                frontPath.moveTo(mx(pts[0].x), my(pts[0].y))
-                for (i in 1 until pts.lastIndex) {
-                    val cx = mx(pts[i].x)
-                    val cy = my(pts[i].y)
-                    val midX = (cx + mx(pts[i + 1].x)) * 0.5f
-                    val midY = (cy + my(pts[i + 1].y)) * 0.5f
-                    frontPath.quadTo(cx, cy, midX, midY)
+                frontPath.moveTo(polygon[0].x, polygon[0].y)
+                for (i in 1 until polygon.size) {
+                    frontPath.lineTo(polygon[i].x, polygon[i].y)
                 }
-                frontPath.lineTo(mx(pts.last().x), my(pts.last().y))
+                frontPath.close()
+                frontPaint.style = android.graphics.Paint.Style.FILL
                 canvas.drawPath(frontPath, frontPaint)
+                frontPaint.style = android.graphics.Paint.Style.STROKE
             }
         } finally {
             runCatching { holder.unlockCanvasAndPost(canvas) }

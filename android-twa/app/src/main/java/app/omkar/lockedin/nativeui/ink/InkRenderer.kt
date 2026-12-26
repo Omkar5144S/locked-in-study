@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -173,17 +174,80 @@ object InkGeometry {
     }
 
     /**
-     * Returns the ID of the first stroke that has any point within [radiusPx] of ([px], [py]).
+     * Converts a pure-Kotlin outline polygon into a closed Compose [Path].
+     */
+    fun buildOutlineComposePath(polygon: List<OutlineInk.OutlinePoint>): Path {
+        val path = Path()
+        if (polygon.isEmpty()) return path
+        path.moveTo(polygon[0].x, polygon[0].y)
+        for (i in 1 until polygon.size) {
+            path.lineTo(polygon[i].x, polygon[i].y)
+        }
+        path.close()
+        return path
+    }
+
+    /**
+     * Pipeline for outline-rendered freehand strokes:
+     * raw samples -> dedupe (0.08mm) -> smooth (0.5 / lerp 0.7) -> pressure radii -> polygon.
+     */
+    fun buildOutlinePolygonForSamples(
+        points: List<InkPointSample>,
+        baseWidthDp: Float,
+        density: Float,
+        pressureScale: Float,
+        isHighlighter: Boolean = false
+    ): List<OutlineInk.OutlinePoint> {
+        if (points.isEmpty()) return emptyList()
+        val raw = points.map { pt ->
+            OutlineInk.Sample(
+                x = pt.x,
+                y = pt.y,
+                force = if (isHighlighter) 0.5f else pt.pressure
+            )
+        }
+        val minDistPx = OutlineInk.mmToPx(OutlineInk.DEDUPE_MIN_DIST_MM, density)
+        val prepared = OutlineInk.smoothSamples(
+            OutlineInk.dedupeSamples(raw, minDistPx),
+            OutlineInk.DEFAULT_SMOOTHING
+        )
+        if (prepared.isEmpty()) return emptyList()
+        val baseWidthPx = (baseWidthDp * density).coerceAtLeast(0.8f)
+        val sensitivity = if (isHighlighter) 0f else pressureScale.coerceIn(0f, 1f)
+        val radii = prepared.map { s -> OutlineInk.strokeRadius(baseWidthPx, s.force, sensitivity) }
+        return OutlineInk.buildOutlinePolygon(prepared, radii)
+    }
+
+    /**
+     * Strategy (b) expanded hit radius: keeps fast centerline hit-testing while accounting
+     * for outline polygon thickness extending beyond the centerline by max stroke radius.
+     */
+    fun expandedHitRadiusPx(
+        baseRadiusPx: Float,
+        stroke: InkStrokeData,
+        density: Float = 1f
+    ): Float {
+        val safeBase = baseRadiusPx.coerceAtLeast(0f)
+        if (!OutlineInk.isOutlineApplicable(stroke)) return safeBase
+        val baseWidthPx = (stroke.baseWidthDp * density).coerceAtLeast(0.8f)
+        val sensitivity = if (stroke.isHighlighter) 0f else stroke.pressureScale.coerceIn(0f, 1f)
+        return safeBase + OutlineInk.strokeRadius(baseWidthPx, force = 1f, sensitivity = sensitivity)
+    }
+
+    /**
+     * Returns the ID of the first stroke that has any point within [expandedHitRadiusPx] of ([px], [py]).
      */
     fun hitTestStrokeId(
         strokes: List<InkStrokeData>,
         px: Float,
         py: Float,
-        radiusPx: Float
+        radiusPx: Float,
+        density: Float = 1f
     ): String? {
-        val radiusSq = radiusPx * radiusPx
         for (i in strokes.indices.reversed()) {
             val stroke = strokes[i]
+            val effectiveRadius = expandedHitRadiusPx(radiusPx, stroke, density)
+            val radiusSq = effectiveRadius * effectiveRadius
             for (pt in stroke.points) {
                 val dx = pt.x - px
                 val dy = pt.y - py
@@ -289,6 +353,7 @@ fun InkRenderer(
 
     val activePoints = remember { mutableStateListOf<InkPointSample>() }
     var activeTick by remember { mutableIntStateOf(0) }
+    val wetCache = remember { WetOutlinePathCache() }
 
     val latestColor by rememberUpdatedState(color)
     val latestBaseWidthDp by rememberUpdatedState(baseWidthDp)
@@ -301,7 +366,11 @@ fun InkRenderer(
         if (canvasSize.width <= 0 || canvasSize.height <= 0) return@LaunchedEffect
         val bitmap = ImageBitmap(canvasSize.width, canvasSize.height)
         val canvas = ComposeCanvas(bitmap)
-        val paint = androidx.compose.ui.graphics.Paint().apply {
+        val fillPaint = androidx.compose.ui.graphics.Paint().apply {
+            isAntiAlias = true
+            style = androidx.compose.ui.graphics.PaintingStyle.Fill
+        }
+        val strokePaint = androidx.compose.ui.graphics.Paint().apply {
             isAntiAlias = true
             style = androidx.compose.ui.graphics.PaintingStyle.Stroke
             strokeCap = StrokeCap.Round
@@ -309,17 +378,31 @@ fun InkRenderer(
         }
         for (stroke in strokes) {
             if (stroke.points.isEmpty()) continue
-            val avgPressure = InkGeometry.averagePressure(stroke.points)
-            val widthPx = InkGeometry.computeStrokeWidthPx(
-                baseWidthDp = stroke.baseWidthDp,
-                density = density,
-                pressure = avgPressure,
-                pressureScale = stroke.pressureScale
-            )
-            paint.color = stroke.color.copy(alpha = (stroke.color.alpha * stroke.opacity).coerceIn(0f, 1f))
-            paint.strokeWidth = widthPx
-            val path = InkGeometry.buildSmoothPath(stroke.points)
-            canvas.drawPath(path, paint)
+            val drawColor = stroke.color.copy(alpha = (stroke.color.alpha * stroke.opacity).coerceIn(0f, 1f))
+            if (OutlineInk.isOutlineApplicable(stroke)) {
+                val polygon = InkGeometry.buildOutlinePolygonForSamples(
+                    points = stroke.points,
+                    baseWidthDp = stroke.baseWidthDp,
+                    density = density,
+                    pressureScale = stroke.pressureScale,
+                    isHighlighter = stroke.isHighlighter
+                )
+                if (polygon.isNotEmpty()) {
+                    fillPaint.color = drawColor
+                    canvas.drawPath(InkGeometry.buildOutlineComposePath(polygon), fillPaint)
+                }
+            } else {
+                val avgPressure = InkGeometry.averagePressure(stroke.points)
+                val widthPx = InkGeometry.computeStrokeWidthPx(
+                    baseWidthDp = stroke.baseWidthDp,
+                    density = density,
+                    pressure = avgPressure,
+                    pressureScale = stroke.pressureScale
+                )
+                strokePaint.color = drawColor
+                strokePaint.strokeWidth = widthPx
+                canvas.drawPath(InkGeometry.buildSmoothPath(stroke.points), strokePaint)
+            }
         }
         bakedBitmap = bitmap
     }
@@ -391,25 +474,28 @@ fun InkRenderer(
             drawImage(bmp)
         }
 
-        // Layer 2: wet in-flight stroke drawn per frame while pointer is down (0fps when focus-frozen).
+        // Layer 2: wet in-flight stroke rendered as outline polygon with dirty-flag cache.
         if (!focusFrozen && activeTick >= 0 && activePoints.isNotEmpty()) {
-            val wetPath = InkGeometry.buildSmoothPath(activePoints)
-            val avgPressure = InkGeometry.averagePressure(activePoints)
+            val wetPath = wetCache.getOrBuild(
+                points = activePoints,
+                baseWidthDp = latestBaseWidthDp,
+                density = density,
+                pressureScale = latestPressureScale,
+                isHighlighter = latestOpacity < 0.6f
+            )
             val wetWidthPx = InkGeometry.computeStrokeWidthPx(
                 baseWidthDp = latestBaseWidthDp,
                 density = density,
-                pressure = avgPressure,
+                pressure = InkGeometry.averagePressure(activePoints),
                 pressureScale = latestPressureScale
             )
-            drawPath(
-                path = wetPath,
-                color = latestColor.copy(alpha = (latestColor.alpha * latestOpacity).coerceIn(0f, 1f)),
-                style = Stroke(
-                    width = wetWidthPx,
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round
+            if (wetPath != null) {
+                drawPath(
+                    path = wetPath,
+                    color = latestColor.copy(alpha = (latestColor.alpha * latestOpacity).coerceIn(0f, 1f)),
+                    style = Fill
                 )
-            )
+            }
 
             // Layer 2b: 16ms velocity prediction ghost line (skipped under reduced motion, low battery, or disabled).
             if (InkPowerPolicy.isPredictionEnabled(enablePrediction, reducedMotion, batteryThrottled) && activePoints.size >= 2) {
@@ -689,6 +775,7 @@ fun InkRenderer(
 
     val activePoints = remember { mutableStateListOf<InkPointSample>() }
     var activeTick by remember { mutableIntStateOf(0) }
+    val wetCache = remember { WetOutlinePathCache() }
     var eraserCursor by remember { mutableStateOf<Offset?>(null) }
     var erasedInGesture by remember { mutableStateOf(emptySet<String>()) }
 
@@ -729,7 +816,11 @@ fun InkRenderer(
                 existing.height == canvasSize.height
         )
 
-        val paint = androidx.compose.ui.graphics.Paint().apply {
+        val fillPaint = androidx.compose.ui.graphics.Paint().apply {
+            isAntiAlias = true
+            style = androidx.compose.ui.graphics.PaintingStyle.Fill
+        }
+        val strokePaint = androidx.compose.ui.graphics.Paint().apply {
             isAntiAlias = true
             style = androidx.compose.ui.graphics.PaintingStyle.Stroke
             strokeCap = StrokeCap.Round
@@ -739,29 +830,30 @@ fun InkRenderer(
         fun drawStrokeToCanvas(canvas: ComposeCanvas, stroke: InkStrokeData) {
             if (stroke.points.isEmpty()) return
             val renderPoints = InkViewportCulling.applyLod(stroke.points, zoomScale)
-            val avgPressure = InkGeometry.averagePressure(renderPoints)
-            val widthPx = InkGeometry.computeStrokeWidthPx(
-                baseWidthDp = stroke.baseWidthDp,
-                density = density,
-                pressure = avgPressure,
-                pressureScale = stroke.pressureScale
-            )
-            paint.color = stroke.color.copy(alpha = (stroke.color.alpha * stroke.opacity).coerceIn(0f, 1f))
-            if (stroke.isFountain && renderPoints.size >= 3) {
-                val total = renderPoints.size
-                val fountainPreset = PenStyle.fountain(stroke.color).copy(baseWidthDp = stroke.baseWidthDp)
-                for (i in 1 until total) {
-                    val prev = renderPoints[i - 1]
-                    val curr = renderPoints[i]
-                    val vel = fountainPreset.computeVelocity(prev, curr)
-                    val baseMod = fountainPreset.computeFountainWidth(stroke.baseWidthDp, vel)
-                    val tapered = fountainPreset.applyFountainTaper(baseMod, i, total)
-                    paint.strokeWidth = (tapered * density).coerceAtLeast(0.8f)
-                    canvas.drawLine(Offset(prev.x, prev.y), Offset(curr.x, curr.y), paint)
+            val drawColor = stroke.color.copy(alpha = (stroke.color.alpha * stroke.opacity).coerceIn(0f, 1f))
+            if (OutlineInk.isOutlineApplicable(stroke)) {
+                val polygon = InkGeometry.buildOutlinePolygonForSamples(
+                    points = renderPoints,
+                    baseWidthDp = stroke.baseWidthDp,
+                    density = density,
+                    pressureScale = stroke.pressureScale,
+                    isHighlighter = stroke.isHighlighter
+                )
+                if (polygon.isNotEmpty()) {
+                    fillPaint.color = drawColor
+                    canvas.drawPath(InkGeometry.buildOutlineComposePath(polygon), fillPaint)
                 }
             } else {
-                paint.strokeWidth = widthPx
-                canvas.drawPath(InkGeometry.buildSmoothPath(renderPoints), paint)
+                val avgPressure = InkGeometry.averagePressure(renderPoints)
+                val widthPx = InkGeometry.computeStrokeWidthPx(
+                    baseWidthDp = stroke.baseWidthDp,
+                    density = density,
+                    pressure = avgPressure,
+                    pressureScale = stroke.pressureScale
+                )
+                strokePaint.color = drawColor
+                strokePaint.strokeWidth = widthPx
+                canvas.drawPath(InkGeometry.buildSmoothPath(renderPoints), strokePaint)
             }
         }
 
@@ -813,7 +905,7 @@ fun InkRenderer(
                             val pos = primary.position
                             eraserCursor = pos
                             val radiusPx = style.baseWidthDp * density
-                            val hitId = InkGeometry.hitTestStrokeId(latestStrokes, pos.x, pos.y, radiusPx)
+                            val hitId = InkGeometry.hitTestStrokeId(latestStrokes, pos.x, pos.y, radiusPx, density)
                             if (hitId != null && hitId !in erasedInGesture) {
                                 erasedInGesture = erasedInGesture + hitId
                                 latestOnEraseStroke?.invoke(hitId)
@@ -906,23 +998,27 @@ fun InkRenderer(
         }
 
         if (!focusFrozen && activeTick >= 0 && activePoints.isNotEmpty()) {
-            val wetPath = InkGeometry.buildSmoothPath(activePoints)
-            val avgPressure = InkGeometry.averagePressure(activePoints)
+            val isHi = style.type == PenType.HIGHLIGHTER
+            val wetPath = wetCache.getOrBuild(
+                points = activePoints,
+                baseWidthDp = style.baseWidthDp,
+                density = density,
+                pressureScale = style.pressureScale,
+                isHighlighter = isHi
+            )
             val wetWidthPx = InkGeometry.computeStrokeWidthPx(
                 baseWidthDp = style.baseWidthDp,
                 density = density,
-                pressure = avgPressure,
+                pressure = InkGeometry.averagePressure(activePoints),
                 pressureScale = style.pressureScale
             )
-            drawPath(
-                path = wetPath,
-                color = style.color.copy(alpha = (style.color.alpha * style.opacity).coerceIn(0f, 1f)),
-                style = Stroke(
-                    width = wetWidthPx,
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round
+            if (wetPath != null) {
+                drawPath(
+                    path = wetPath,
+                    color = style.color.copy(alpha = (style.color.alpha * style.opacity).coerceIn(0f, 1f)),
+                    style = Fill
                 )
-            )
+            }
             if (InkPowerPolicy.isPredictionEnabled(style.type.supportsPrediction, reducedMotion, batteryThrottled) && activePoints.size >= 2) {
                 InkGeometry.predictNextPoint(activePoints, horizonMs = 16f)?.let { predicted ->
                     val lastPt = activePoints.last()
@@ -937,5 +1033,63 @@ fun InkRenderer(
                 }
             }
         }
+    }
+}
+
+/**
+ * Dirty-flag cache for the in-flight wet outline polygon so frames without new samples
+ * skip polygon reconstruction on lower-end devices.
+ */
+private class WetOutlinePathCache {
+    private var lastCount: Int = -1
+    private var lastX: Float = Float.NaN
+    private var lastY: Float = Float.NaN
+    private var lastPressure: Float = Float.NaN
+    private var lastBaseWidthDp: Float = Float.NaN
+    private var lastDensity: Float = Float.NaN
+    private var lastPressureScale: Float = Float.NaN
+    private var lastIsHighlighter: Boolean = false
+    private var cachedPath: Path? = null
+
+    fun getOrBuild(
+        points: List<InkPointSample>,
+        baseWidthDp: Float,
+        density: Float,
+        pressureScale: Float,
+        isHighlighter: Boolean
+    ): Path? {
+        if (points.isEmpty()) {
+            lastCount = 0
+            cachedPath = null
+            return null
+        }
+        val tail = points.last()
+        val dirty = points.size != lastCount ||
+            tail.x != lastX ||
+            tail.y != lastY ||
+            tail.pressure != lastPressure ||
+            baseWidthDp != lastBaseWidthDp ||
+            density != lastDensity ||
+            pressureScale != lastPressureScale ||
+            isHighlighter != lastIsHighlighter
+        if (!dirty) return cachedPath
+
+        val polygon = InkGeometry.buildOutlinePolygonForSamples(
+            points = points,
+            baseWidthDp = baseWidthDp,
+            density = density,
+            pressureScale = pressureScale,
+            isHighlighter = isHighlighter
+        )
+        cachedPath = if (polygon.isEmpty()) null else InkGeometry.buildOutlineComposePath(polygon)
+        lastCount = points.size
+        lastX = tail.x
+        lastY = tail.y
+        lastPressure = tail.pressure
+        lastBaseWidthDp = baseWidthDp
+        lastDensity = density
+        lastPressureScale = pressureScale
+        lastIsHighlighter = isHighlighter
+        return cachedPath
     }
 }
