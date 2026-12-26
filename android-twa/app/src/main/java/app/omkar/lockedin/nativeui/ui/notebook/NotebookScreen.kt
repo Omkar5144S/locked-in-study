@@ -826,14 +826,41 @@ internal fun ProNotebookStudio(
 
     // Compose overlay is skipped only when the surface is actually present to draw.
     val frontBufferInUse: Boolean = frontBufferActive() && frontBufferHolder.value != null
+    // v3.4.1.5 G5: battery-aware prediction skip + focus-freeze idle tracking for front buffer
+    val batteryThrottled by app.omkar.lockedin.nativeui.ink.rememberBatteryThrottledState()
+    val inkFocusRunning by app.omkar.lockedin.nativeui.ink.rememberFocusRunningState()
+    val latestReducedMotionForInk = app.omkar.lockedin.nativeui.motion.LocalReducedMotion.current
+    var inkLastTouchMs by remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
+    var inkWetFrameCounter by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var inkFocusFrozen by remember { mutableStateOf(false) }
+    LaunchedEffect(inkFocusRunning, inkLastTouchMs) {
+        if (!inkFocusRunning) {
+            inkFocusFrozen = false
+            return@LaunchedEffect
+        }
+        inkFocusFrozen = app.omkar.lockedin.nativeui.ink.InkPowerPolicy.shouldFreezeWetLayer(
+            true, System.currentTimeMillis(), inkLastTouchMs
+        )
+        while (!inkFocusFrozen && inkFocusRunning) {
+            delay(5_000L)
+            inkFocusFrozen = app.omkar.lockedin.nativeui.ink.InkPowerPolicy.shouldFreezeWetLayer(
+                true, System.currentTimeMillis(), inkLastTouchMs
+            )
+        }
+    }
 
     fun drawFrontBufferStroke() {
         val holder = frontBufferHolder.value ?: return
+        val srcPts = livePointsBuffer
+        // Skip every 2nd active frame while battery-throttled without clearing the prior live stroke.
+        if (srcPts.isNotEmpty() && !inkFocusFrozen && frontBufferActive()) {
+            inkWetFrameCounter++
+            if (app.omkar.lockedin.nativeui.ink.InkPowerPolicy.shouldSkipFrame(batteryThrottled, inkWetFrameCounter)) return
+        }
         val canvas = runCatching { holder.lockHardwareCanvas() }.getOrNull() ?: return
         try {
             canvas.drawColor(android.graphics.Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
-            if (!frontBufferActive()) return
-            val srcPts = livePointsBuffer
+            if (!frontBufferActive() || inkFocusFrozen) return
             if (srcPts.isEmpty()) return
             val w = canvas.width.toFloat()
             val h = canvas.height.toFloat()
@@ -847,8 +874,12 @@ internal fun ProNotebookStudio(
             } else {
                 wbState.strokeThickness.coerceIn(1f, 24f)
             }
-            // R2 Step 1a: append predicted points (render-only) to the live path.
-            val predicted = WhiteboardModel.predictStrokePoints(srcPts, unrestricted = isInfiniteBoard)
+            // R2 Step 1a + v3.4.1.5 G5: append predicted points unless throttled/reduced-motion.
+            val predicted = if (app.omkar.lockedin.nativeui.ink.InkPowerPolicy.isPredictionEnabled(true, latestReducedMotionForInk, batteryThrottled)) {
+                WhiteboardModel.predictStrokePoints(srcPts, unrestricted = isInfiniteBoard)
+            } else {
+                emptyList()
+            }
             val pts: List<NormalizedPoint> = if (predicted.isNotEmpty()) srcPts + predicted.drop(1) else srcPts
             fun mx(nx: Float) = nx * w
             fun my(ny: Float) = ny * h
@@ -2118,6 +2149,8 @@ internal fun ProNotebookStudio(
                         }
                     }
                     .pointerInteropFilter(disallowIntercept) { event ->
+                        inkLastTouchMs = System.currentTimeMillis()
+                        if (inkFocusFrozen) inkFocusFrozen = false
                         val action = event.actionMasked
                         if (action == MotionEvent.ACTION_HOVER_ENTER ||
                             action == MotionEvent.ACTION_HOVER_MOVE ||

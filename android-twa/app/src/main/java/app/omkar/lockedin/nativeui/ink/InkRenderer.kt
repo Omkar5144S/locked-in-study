@@ -267,6 +267,22 @@ fun InkRenderer(
     }
 
     val reducedMotion = LocalReducedMotion.current
+    val batteryThrottled by rememberBatteryThrottledState()
+    val focusRunning by rememberFocusRunningState()
+    var lastTouchMs by remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
+    var wetFrameCounter by remember { mutableIntStateOf(0) }
+    var focusFrozen by remember { mutableStateOf(false) }
+    LaunchedEffect(focusRunning, lastTouchMs) {
+        if (!focusRunning) {
+            focusFrozen = false
+            return@LaunchedEffect
+        }
+        focusFrozen = InkPowerPolicy.shouldFreezeWetLayer(true, System.currentTimeMillis(), lastTouchMs)
+        while (!focusFrozen && focusRunning) {
+            kotlinx.coroutines.delay(5_000L)
+            focusFrozen = InkPowerPolicy.shouldFreezeWetLayer(true, System.currentTimeMillis(), lastTouchMs)
+        }
+    }
     val density = LocalDensity.current.density
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var bakedBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -325,6 +341,8 @@ fun InkRenderer(
                         val primary = changes.firstOrNull() ?: continue
 
                         if (primary.pressed) {
+                            lastTouchMs = System.currentTimeMillis()
+                            focusFrozen = false
                             // Read batched historical samples first (zero extra latency).
                             for (hist in primary.historical) {
                                 activePoints.add(
@@ -344,9 +362,14 @@ fun InkRenderer(
                                     timeMs = primary.uptimeMillis
                                 )
                             )
-                            activeTick++
+                            wetFrameCounter++
+                            if (!InkPowerPolicy.shouldSkipFrame(batteryThrottled, wetFrameCounter)) {
+                                activeTick++
+                            }
                             primary.consume()
                         } else if (activePoints.isNotEmpty()) {
+                            lastTouchMs = System.currentTimeMillis()
+                            focusFrozen = false
                             val completed = InkStrokeData(
                                 points = activePoints.toList(),
                                 color = latestColor,
@@ -368,8 +391,8 @@ fun InkRenderer(
             drawImage(bmp)
         }
 
-        // Layer 2: wet in-flight stroke drawn per frame while pointer is down.
-        if (activeTick >= 0 && activePoints.isNotEmpty()) {
+        // Layer 2: wet in-flight stroke drawn per frame while pointer is down (0fps when focus-frozen).
+        if (!focusFrozen && activeTick >= 0 && activePoints.isNotEmpty()) {
             val wetPath = InkGeometry.buildSmoothPath(activePoints)
             val avgPressure = InkGeometry.averagePressure(activePoints)
             val wetWidthPx = InkGeometry.computeStrokeWidthPx(
@@ -388,8 +411,8 @@ fun InkRenderer(
                 )
             )
 
-            // Layer 2b: 16ms velocity prediction ghost line (skipped under reduced motion or when disabled).
-            if (enablePrediction && !reducedMotion && activePoints.size >= 2) {
+            // Layer 2b: 16ms velocity prediction ghost line (skipped under reduced motion, low battery, or disabled).
+            if (InkPowerPolicy.isPredictionEnabled(enablePrediction, reducedMotion, batteryThrottled) && activePoints.size >= 2) {
                 val predicted = InkGeometry.predictNextPoint(activePoints, horizonMs = 16f)
                 if (predicted != null) {
                     val lastPt = activePoints.last()
@@ -639,6 +662,22 @@ fun InkRenderer(
     }
 
     val reducedMotion = LocalReducedMotion.current
+    val batteryThrottled by rememberBatteryThrottledState()
+    val focusRunning by rememberFocusRunningState()
+    var lastTouchMs by remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
+    var wetFrameCounter by remember { mutableIntStateOf(0) }
+    var focusFrozen by remember { mutableStateOf(false) }
+    LaunchedEffect(focusRunning, lastTouchMs) {
+        if (!focusRunning) {
+            focusFrozen = false
+            return@LaunchedEffect
+        }
+        focusFrozen = InkPowerPolicy.shouldFreezeWetLayer(true, System.currentTimeMillis(), lastTouchMs)
+        while (!focusFrozen && focusRunning) {
+            kotlinx.coroutines.delay(5_000L)
+            focusFrozen = InkPowerPolicy.shouldFreezeWetLayer(true, System.currentTimeMillis(), lastTouchMs)
+        }
+    }
     val density = LocalDensity.current.density
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var bakedBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -768,6 +807,8 @@ fun InkRenderer(
                     val isEraser = style.type == PenType.ERASER
 
                     if (primary.pressed) {
+                        lastTouchMs = System.currentTimeMillis()
+                        focusFrozen = false
                         if (isEraser) {
                             val pos = primary.position
                             eraserCursor = pos
@@ -795,7 +836,10 @@ fun InkRenderer(
                                 timeMs = primary.uptimeMillis
                             )
                             activePoints.add(style.applyJitter(rawCurr))
-                            activeTick++
+                            wetFrameCounter++
+                            if (!InkPowerPolicy.shouldSkipFrame(batteryThrottled, wetFrameCounter)) {
+                                activeTick++
+                            }
                             primary.consume()
                         }
                     } else {
@@ -803,6 +847,8 @@ fun InkRenderer(
                             eraserCursor = null
                             erasedInGesture = emptySet()
                         } else if (activePoints.isNotEmpty()) {
+                            lastTouchMs = System.currentTimeMillis()
+                            focusFrozen = false
                             val completed = style.toStrokeData(activePoints.toList())
                             activePoints.clear()
                             activeTick++
@@ -859,7 +905,7 @@ fun InkRenderer(
             return@Canvas
         }
 
-        if (activeTick >= 0 && activePoints.isNotEmpty()) {
+        if (!focusFrozen && activeTick >= 0 && activePoints.isNotEmpty()) {
             val wetPath = InkGeometry.buildSmoothPath(activePoints)
             val avgPressure = InkGeometry.averagePressure(activePoints)
             val wetWidthPx = InkGeometry.computeStrokeWidthPx(
@@ -877,7 +923,7 @@ fun InkRenderer(
                     join = StrokeJoin.Round
                 )
             )
-            if (style.type.supportsPrediction && !reducedMotion && activePoints.size >= 2) {
+            if (InkPowerPolicy.isPredictionEnabled(style.type.supportsPrediction, reducedMotion, batteryThrottled) && activePoints.size >= 2) {
                 InkGeometry.predictNextPoint(activePoints, horizonMs = 16f)?.let { predicted ->
                     val lastPt = activePoints.last()
                     drawLine(
