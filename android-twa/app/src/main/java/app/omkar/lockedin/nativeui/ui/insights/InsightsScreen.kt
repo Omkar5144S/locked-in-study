@@ -127,6 +127,7 @@ fun InsightsScreen(
     onPracticeChapter: (subject: String, chapter: String) -> Unit = { _, _ -> },
     onOpenNotes: () -> Unit = {},
     onOpenFormulaBank: () -> Unit = {},
+    onOpenCheatSheet: () -> Unit = {},
     onAskDoubt: (subject: String, chapter: String) -> Unit = { _, _ -> },
     onStartMock: () -> Unit = {},
     onOpenMockResult: (mockTestId: String) -> Unit = {},
@@ -160,6 +161,7 @@ fun InsightsScreen(
                 footerContent = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         FormulaBankEntryCard(onClick = onOpenFormulaBank)
+                        CheatSheetEntryCard(onClick = onOpenCheatSheet)
                         ConceptGraphSection()
                         RoughWorkHistorySection()
                         SessionReplaySection()

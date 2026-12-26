@@ -38,8 +38,10 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Quiz
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.Checkbox
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.text.style.TextOverflow
@@ -310,8 +312,9 @@ fun FormulaEditorDialog(
     initialLatex: String = "",
     initialSubject: String = "",
     initialChapter: String = "",
+    initialOnRevisionSheet: Boolean = false,
     isEditing: Boolean = false,
-    onSave: (latex: String, subject: String?, chapter: String?) -> Unit,
+    onSave: (latex: String, subject: String?, chapter: String?, isOnRevisionSheet: Boolean) -> Unit,
     onDelete: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
@@ -319,6 +322,7 @@ fun FormulaEditorDialog(
     var latex by remember(initialLatex) { mutableStateOf(initialLatex) }
     var subject by remember(initialSubject) { mutableStateOf(initialSubject) }
     var chapter by remember(initialChapter) { mutableStateOf(initialChapter) }
+    var onRevisionSheet by remember(initialOnRevisionSheet) { mutableStateOf(initialOnRevisionSheet) }
     val preview = remember(latex) { ExtraBlock.formatDisplayLatex(latex) }
 
     AlertDialog(
@@ -375,6 +379,23 @@ fun FormulaEditorDialog(
                         modifier = Modifier.weight(1f)
                     )
                 }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onRevisionSheet = !onRevisionSheet },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Checkbox(
+                        checked = onRevisionSheet,
+                        onCheckedChange = { onRevisionSheet = it }
+                    )
+                    Text(
+                        text = stringResource(R.string.cheat_sheet_add_toggle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textPrimary
+                    )
+                }
             }
         },
         confirmButton = {
@@ -384,7 +405,8 @@ fun FormulaEditorDialog(
                         onSave(
                             latex.trim(),
                             subject.trim().ifBlank { null },
-                            chapter.trim().ifBlank { null }
+                            chapter.trim().ifBlank { null },
+                            onRevisionSheet
                         )
                     }
                 },
@@ -703,25 +725,67 @@ fun ExtraBlocksOverlay(
                                         valueRange = 12f..32f,
                                         modifier = Modifier.height(18.dp)
                                     )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        textColorPresets.forEach { preset ->
-                                            val argb = (preset.value shr 32).toLong()
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(16.dp)
-                                                    .clip(CircleShape)
-                                                    .background(preset)
-                                                    .border(
-                                                        if (draftColor == argb) 2.dp else 1.dp,
-                                                        if (draftColor == argb) palette.textPrimary else palette.border,
-                                                        CircleShape
-                                                    )
-                                                    .clickable { draftColor = argb }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            textColorPresets.forEach { preset ->
+                                                val argb = (preset.value shr 32).toLong()
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(16.dp)
+                                                        .clip(CircleShape)
+                                                        .background(preset)
+                                                        .border(
+                                                            if (draftColor == argb) 2.dp else 1.dp,
+                                                            if (draftColor == argb) palette.textPrimary else palette.border,
+                                                            CircleShape
+                                                        )
+                                                        .clickable { draftColor = argb }
+                                                )
+                                            }
+                                        }
+                                        Row(
+                                            modifier = Modifier.clickable {
+                                                onUpdateBlock(
+                                                    block.copy(
+                                                        content = draftValue.text,
+                                                        fontSizeSp = draftSize,
+                                                        colorHex = draftColor,
+                                                        masks = draftMasks,
+                                                        isOnRevisionSheet = !block.isOnRevisionSheet
+                                                    ),
+                                                    true
+                                                )
+                                            },
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Star,
+                                                contentDescription = stringResource(R.string.cheat_sheet_add_toggle),
+                                                tint = if (block.isOnRevisionSheet) palette.secondary else palette.textSecondary.copy(alpha = 0.5f),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.cheat_sheet_star_short),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (block.isOnRevisionSheet) palette.secondary else palette.textSecondary
                                             )
                                         }
                                     }
                                 }
                             } else {
+                                if (block.isOnRevisionSheet) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Star,
+                                        contentDescription = stringResource(R.string.cheat_sheet_starred_cd),
+                                        tint = palette.secondary,
+                                        modifier = Modifier.align(Alignment.TopEnd).size(14.dp)
+                                    )
+                                }
                                 val displayText = when {
                                     block.content.isBlank() -> stringResource(R.string.block_edit_text)
                                     block.masks.isNotEmpty() && !maskRevealed ->
@@ -758,6 +822,17 @@ fun ExtraBlocksOverlay(
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
+                            if (block.isOnRevisionSheet && !isSelected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Star,
+                                    contentDescription = stringResource(R.string.cheat_sheet_starred_cd),
+                                    tint = palette.secondary,
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(4.dp)
+                                        .size(16.dp)
+                                )
+                            }
                             if (isSelected) {
                                 Row(
                                     modifier = Modifier
@@ -767,6 +842,19 @@ fun ExtraBlocksOverlay(
                                         .background(palette.surface.copy(alpha = 0.88f)),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    IconButton(
+                                        onClick = {
+                                            onUpdateBlock(block.copy(isOnRevisionSheet = !block.isOnRevisionSheet), true)
+                                        },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Star,
+                                            contentDescription = stringResource(R.string.cheat_sheet_add_toggle),
+                                            tint = if (block.isOnRevisionSheet) palette.secondary else palette.textSecondary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
                                     IconButton(
                                         onClick = { lockAspect = !lockAspect },
                                         modifier = Modifier.size(28.dp)
@@ -834,13 +922,26 @@ fun ExtraBlocksOverlay(
                                 }
                                 .padding(12.dp)
                         ) {
-                            Text(
-                                text = "Σ",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = palette.primary,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.align(Alignment.TopEnd)
-                            )
+                            Row(
+                                modifier = Modifier.align(Alignment.TopEnd),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                if (block.isOnRevisionSheet) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Star,
+                                        contentDescription = stringResource(R.string.cheat_sheet_starred_cd),
+                                        tint = palette.secondary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                                Text(
+                                    text = "Σ",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.primary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                             Text(
                                 text = block.displayLatex.ifBlank { block.latex },
                                 style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),

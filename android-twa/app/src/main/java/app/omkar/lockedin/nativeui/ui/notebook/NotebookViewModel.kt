@@ -410,7 +410,8 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         y: Float = 0.30f,
         latex: String,
         subject: String? = _state.value.activeDeck?.folderName,
-        chapter: String? = _state.value.activeDeck?.title
+        chapter: String? = _state.value.activeDeck?.title,
+        isOnRevisionSheet: Boolean = false
     ): ExtraBlock.FormulaBlock {
         val clean = latex.trim()
         val block = ExtraBlock.FormulaBlock(
@@ -422,7 +423,8 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             displayLatex = ExtraBlock.formatDisplayLatex(clean),
             createdAtMs = System.currentTimeMillis(),
             subject = subject?.takeIf { it.isNotBlank() },
-            chapter = chapter?.takeIf { it.isNotBlank() }
+            chapter = chapter?.takeIf { it.isNotBlank() },
+            isOnRevisionSheet = isOnRevisionSheet
         )
         mutatePageBlocks(pageId) { it + block }
         app.omkar.lockedin.nativeui.ink.FormulaBlockChangeBus.notifyChanged()
@@ -1117,6 +1119,28 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
                     notesShelfLevel = NotesShelfLevel.NOTEBOOKS
                 )
             }
+        }
+    }
+
+    private val _pendingSelectedBlockId = MutableStateFlow<String?>(null)
+    val pendingSelectedBlockId: StateFlow<String?> = _pendingSelectedBlockId.asStateFlow()
+
+    fun consumePendingSelectedBlockId(): String? {
+        val id = _pendingSelectedBlockId.value
+        _pendingSelectedBlockId.value = null
+        return id
+    }
+
+    /** v3.4.1.5 G6: Opens the source note deck at [pageIndex] and selects [blockId]. */
+    fun openDeckAtBlock(deckId: String, pageIndex: Int, blockId: String) {
+        val ctx = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            val deck = NotesStorage.loadAllExistingDecks(ctx, hydrateAllPages = true)
+                .firstOrNull { it.id == deckId } ?: return@launch
+            val safeIdx = pageIndex.coerceIn(0, (deck.pages.size - 1).coerceAtLeast(0))
+            val targetDeck = deck.copy(currentPageIndex = safeIdx)
+            _pendingSelectedBlockId.value = blockId
+            openNotebookDeck(targetDeck)
         }
     }
 

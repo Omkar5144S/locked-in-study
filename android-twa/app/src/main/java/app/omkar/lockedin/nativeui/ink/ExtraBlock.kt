@@ -30,7 +30,8 @@ sealed class ExtraBlock {
         val content: String = "",
         val fontSizeSp: Float = 16f,
         val colorHex: Long = 0xFFE5E7EBL,
-        val masks: List<MaskRange> = emptyList()
+        val masks: List<MaskRange> = emptyList(),
+        val isOnRevisionSheet: Boolean = false
     ) : ExtraBlock()
 
     data class ImageBlock(
@@ -40,7 +41,8 @@ sealed class ExtraBlock {
         override val width: Float = 0.48f,
         override val height: Float = 0.32f,
         val uri: String,
-        val aspectRatio: Float = 1.5f
+        val aspectRatio: Float = 1.5f,
+        val isOnRevisionSheet: Boolean = false
     ) : ExtraBlock()
 
     data class FormulaBlock(
@@ -53,7 +55,8 @@ sealed class ExtraBlock {
         val displayLatex: String = formatDisplayLatex(latex),
         val createdAtMs: Long = System.currentTimeMillis(),
         val subject: String? = null,
-        val chapter: String? = null
+        val chapter: String? = null,
+        val isOnRevisionSheet: Boolean = false
     ) : ExtraBlock()
 
     /** v3.4.1.3 G3: Cross-link chip pointing to a lecture checkpoint. */
@@ -183,6 +186,7 @@ sealed class ExtraBlock {
                     put("content", block.content)
                     put("fontSizeSp", block.fontSizeSp.toDouble())
                     put("colorHex", block.colorHex)
+                    if (block.isOnRevisionSheet) put("isOnRevisionSheet", true)
                     if (block.masks.isNotEmpty()) {
                         val masksArr = JSONArray()
                         block.masks.forEach { m ->
@@ -195,6 +199,7 @@ sealed class ExtraBlock {
                     put("type", TYPE_IMAGE)
                     put("uri", block.uri)
                     put("aspectRatio", block.aspectRatio.toDouble())
+                    if (block.isOnRevisionSheet) put("isOnRevisionSheet", true)
                 }
                 is FormulaBlock -> {
                     put("type", TYPE_FORMULA)
@@ -203,6 +208,7 @@ sealed class ExtraBlock {
                     put("createdAtMs", block.createdAtMs)
                     if (!block.subject.isNullOrBlank()) put("subject", block.subject)
                     if (!block.chapter.isNullOrBlank()) put("chapter", block.chapter)
+                    if (block.isOnRevisionSheet) put("isOnRevisionSheet", true)
                 }
                 is CheckpointBlock -> {
                     put("type", TYPE_CHECKPOINT)
@@ -265,7 +271,8 @@ sealed class ExtraBlock {
                         content = content,
                         fontSizeSp = obj.optDouble("fontSizeSp", 16.0).toFloat().coerceIn(12f, 32f),
                         colorHex = obj.optLong("colorHex", 0xFFE5E7EBL),
-                        masks = masks
+                        masks = masks,
+                        isOnRevisionSheet = obj.optBoolean("isOnRevisionSheet", false)
                     )
                 }
                 TYPE_IMAGE -> {
@@ -278,7 +285,8 @@ sealed class ExtraBlock {
                         width = width,
                         height = height,
                         uri = uri,
-                        aspectRatio = obj.optDouble("aspectRatio", 1.5).toFloat().coerceAtLeast(0.1f)
+                        aspectRatio = obj.optDouble("aspectRatio", 1.5).toFloat().coerceAtLeast(0.1f),
+                        isOnRevisionSheet = obj.optBoolean("isOnRevisionSheet", false)
                     )
                 }
                 TYPE_FORMULA -> {
@@ -295,7 +303,8 @@ sealed class ExtraBlock {
                         displayLatex = display,
                         createdAtMs = obj.optLong("createdAtMs", 0L),
                         subject = obj.optString("subject", "").ifBlank { null },
-                        chapter = obj.optString("chapter", "").ifBlank { null }
+                        chapter = obj.optString("chapter", "").ifBlank { null },
+                        isOnRevisionSheet = obj.optBoolean("isOnRevisionSheet", false)
                     )
                 }
                 TYPE_CHECKPOINT -> {

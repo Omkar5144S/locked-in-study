@@ -1169,6 +1169,15 @@
   <string name="ocr_preview_title">%1$d अक्षर पहचाने गए — डालें?</string>
   <string name="ocr_insert_action">डालें</string>
   <string name="notes_convert_to_text">टेक्स्ट में बदलें</string>
+  <string name="cheat_sheet_open">परीक्षा पूर्व चीट शीट</string>
+  <string name="cheat_sheet_open_hint">अध्यायवार समूहित सभी तारांकित टेक्स्ट, सूत्र और चित्र</string>
+  <string name="cheat_sheet_header_subject">परीक्षा पूर्व — %1$s</string>
+  <string name="cheat_sheet_all_subjects">सभी विषय</string>
+  <string name="cheat_sheet_export_pdf">PDF निर्यात</string>
+  <string name="cheat_sheet_empty">अपनी चीट शीट बनाने के लिए नोट्स में किसी टेक्स्ट, सूत्र या चित्र ब्लॉक पर तारा लगाएँ।</string>
+  <string name="cheat_sheet_add_toggle">रिवीजन शीट में जोड़ें</string>
+  <string name="cheat_sheet_star_short">शीट</string>
+  <string name="cheat_sheet_starred_cd">रिवीजन शीट में शामिल</string>
   <string name="notes_reverted_to_last_save">अंतिम सहेजे गए संस्करण पर लौटा (%1$d बदलाव)</string>
   <string name="notes_version_history">संस्करण इतिहास</string>
   <string name="notes_version_history_empty">अभी कोई स्नैपशॉट सहेजा नहीं गया</string>

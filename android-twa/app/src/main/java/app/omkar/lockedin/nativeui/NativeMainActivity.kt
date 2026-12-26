@@ -597,6 +597,7 @@ class NativeMainActivity : ComponentActivity() {
                 var settingsSheetTitleRes by remember { mutableIntStateOf(R.string.settings_title) }
                 var showSettingsHub by remember { mutableStateOf(false) }
                 var showFormulaBank by remember { mutableStateOf(false) }
+                var showCheatSheet by remember { mutableStateOf(false) }
                 var formulaBankEntries by remember {
                     mutableStateOf<List<app.omkar.lockedin.data.db.FormulaBankEntryEntity>>(emptyList())
                 }
@@ -669,7 +670,7 @@ class NativeMainActivity : ComponentActivity() {
                     isFocusing = uiState.isRunning
                 )
                 val anyModalOrDialogOpen = showOnboardingAuth || showFirstWin || showCommandPalette || showCaptureSheet ||
-                    showSettings || showSettingsHub || showFormulaBank ||
+                    showSettings || showSettingsHub || showFormulaBank || showCheatSheet ||
                     showAboutSheet || showAppearanceSheet || showAccountSheet || showProfileSheet ||
                     showSoundscapesSheet || showStoreSheet || showWardrobeSheet || showLeaderboardSheet ||
                     showCbtSimulator || showMockTest || activeRevisionDeck != null || showAccessibilityRationale || topBarDialogOpen ||
@@ -1078,6 +1079,7 @@ class NativeMainActivity : ComponentActivity() {
                                         currentDestination = LockedInDestination.Notes
                                     },
                                     onOpenFormulaBank = { showFormulaBank = true },
+                                    onOpenCheatSheet = { showCheatSheet = true },
                                     onAskDoubt = { subj, chap ->
                                         aiDoubtViewModel.selectSubject(subj)
                                         aiDoubtViewModel.updateQuestion("Explain key concepts and traps in $chap ($subj)")
@@ -1579,6 +1581,7 @@ class NativeMainActivity : ComponentActivity() {
                             showAccountSheet -> showAccountSheet = false
                             showSettingsHub -> showSettingsHub = false
                             showFormulaBank -> showFormulaBank = false
+                            showCheatSheet -> showCheatSheet = false
                             showSettings -> showSettings = false
                             showProfileSheet -> showProfileSheet = false
                             showSoundscapesSheet -> showSoundscapesSheet = false
@@ -2074,6 +2077,21 @@ class NativeMainActivity : ComponentActivity() {
 
                     if (showAccountSheet) {
                         AccountScreen(onBack = { showAccountSheet = false })
+                    }
+
+                    if (showCheatSheet) {
+                        app.omkar.lockedin.nativeui.ui.insights.CheatSheetScreen(
+                            onBack = { showCheatSheet = false },
+                            onOpenEntry = { entry ->
+                                showCheatSheet = false
+                                currentDestination = LockedInDestination.Notes
+                                notebookViewModel.openDeckAtBlock(
+                                    deckId = entry.deckId,
+                                    pageIndex = entry.pageIndex,
+                                    blockId = entry.blockId
+                                )
+                            }
+                        )
                     }
 
                     if (showFormulaBank) {

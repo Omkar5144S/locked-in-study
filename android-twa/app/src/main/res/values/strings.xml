@@ -1209,6 +1209,15 @@
   <string name="ocr_preview_title">Recognized %1$d chars — insert?</string>
   <string name="ocr_insert_action">Insert</string>
   <string name="notes_convert_to_text">Convert to text</string>
+  <string name="cheat_sheet_open">Exam Eve Cheat Sheet</string>
+  <string name="cheat_sheet_open_hint">All starred text, formulas, and images grouped by chapter</string>
+  <string name="cheat_sheet_header_subject">Exam Eve — %1$s</string>
+  <string name="cheat_sheet_all_subjects">All subjects</string>
+  <string name="cheat_sheet_export_pdf">Export PDF</string>
+  <string name="cheat_sheet_empty">Star any text, formula, or image block in Notes to build your Exam Eve cheat sheet.</string>
+  <string name="cheat_sheet_add_toggle">Add to revision sheet</string>
+  <string name="cheat_sheet_star_short">Sheet</string>
+  <string name="cheat_sheet_starred_cd">On revision sheet</string>
   <string name="notes_reverted_to_last_save">Reverted to last save (%1$d changes)</string>
   <string name="notes_version_history">Version history</string>
   <string name="notes_version_history_empty">No snapshots saved yet</string>

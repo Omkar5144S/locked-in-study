@@ -614,6 +614,13 @@ internal fun ProNotebookStudio(
     var editingFormulaBlock by remember { mutableStateOf<ExtraBlock.FormulaBlock?>(null) }
     var showNewFormulaDialog by remember { mutableStateOf(false) }
     val activePageBlocks = uiState.activeDeck?.activePage?.extraBlocks ?: emptyList()
+    LaunchedEffect(activePageBlocks, attachedVm) {
+        val vm = attachedVm ?: return@LaunchedEffect
+        val pendingId = vm.pendingSelectedBlockId.value ?: return@LaunchedEffect
+        if (activePageBlocks.any { it.id == pendingId }) {
+            selectedExtraBlockId = vm.consumePendingSelectedBlockId()
+        }
+    }
     val blockPickerContext = LocalContext.current
     val blockPickerScope = rememberCoroutineScope()
     val blockImagePickerLauncher = rememberLauncherForActivityResult(
@@ -3492,14 +3499,15 @@ internal fun ProNotebookStudio(
                         initialSubject = activeDeckForFormula?.folderName.orEmpty(),
                         initialChapter = activeDeckForFormula?.title.orEmpty(),
                         isEditing = false,
-                        onSave = { latex, subject, chapter ->
+                        onSave = { latex, subject, chapter, isOnRevisionSheet ->
                             val pageId = activeDeckForFormula?.activePage?.pageId
                             if (pageId != null) {
                                 val created = attachedVm?.addFormulaBlock(
                                     pageId = pageId,
                                     latex = latex,
                                     subject = subject,
-                                    chapter = chapter
+                                    chapter = chapter,
+                                    isOnRevisionSheet = isOnRevisionSheet
                                 )
                                 selectedExtraBlockId = created?.id
                             }
@@ -3514,8 +3522,9 @@ internal fun ProNotebookStudio(
                         initialLatex = existingFormula.latex,
                         initialSubject = existingFormula.subject.orEmpty(),
                         initialChapter = existingFormula.chapter.orEmpty(),
+                        initialOnRevisionSheet = existingFormula.isOnRevisionSheet,
                         isEditing = true,
-                        onSave = { latex, subject, chapter ->
+                        onSave = { latex, subject, chapter, isOnRevisionSheet ->
                             if (activePageId != null) {
                                 attachedVm?.updateBlock(
                                     activePageId,
@@ -3523,7 +3532,8 @@ internal fun ProNotebookStudio(
                                         latex = latex,
                                         displayLatex = ExtraBlock.formatDisplayLatex(latex),
                                         subject = subject,
-                                        chapter = chapter
+                                        chapter = chapter,
+                                        isOnRevisionSheet = isOnRevisionSheet
                                     ),
                                     recordUndo = true
                                 )

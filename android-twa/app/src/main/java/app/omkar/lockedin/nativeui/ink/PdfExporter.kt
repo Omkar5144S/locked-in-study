@@ -249,15 +249,156 @@ object PdfExporter {
     }
 
     /**
-     * Signature reserved in G2; full implementation lands in G6.
+     * v3.4.1.5 G6: Exports Exam Eve cheat sheet entries grouped by chapter to an A4 print-ready PDF.
      */
-    @Suppress("UNUSED_PARAMETER")
     fun exportCheatSheetToPdf(
         context: Context,
         cheatsheetEntries: List<CheatSheetEntry>,
         outputFile: File,
         subject: String = "All Subjects"
-    ): Boolean = false
+    ): Boolean {
+        val pdf = PdfDocument()
+        return try {
+            outputFile.parentFile?.let { if (!it.exists()) it.mkdirs() }
+            val contentWidth = (A4_WIDTH_PT - (MARGIN_PT * 2f)).toInt().coerceAtLeast(100)
+            val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                textSize = 18f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(71, 85, 105)
+                textSize = 10f
+            }
+            val chapterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(30, 41, 59)
+                textSize = 13f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                textSize = 11f
+            }
+            val formulaPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(15, 23, 42)
+                textSize = 11.5f
+                typeface = Typeface.MONOSPACE
+            }
+            val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(100, 116, 139)
+                textSize = 8.5f
+            }
+            val cardBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(248, 250, 252)
+                style = Paint.Style.FILL
+            }
+            val cardBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(203, 213, 225)
+                style = Paint.Style.STROKE
+                strokeWidth = 0.9f
+            }
+            val divider = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(226, 232, 240)
+                strokeWidth = 1f
+            }
+
+            var pageNumber = 1
+            var page = pdf.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH_PT, A4_HEIGHT_PT, pageNumber).create())
+            var canvas = page.canvas
+            canvas.drawColor(Color.WHITE)
+
+            fun drawHeader(label: String, pageNo: Int): Float {
+                val heading = "Exam Eve — ${label.ifBlank { "All Subjects" }}"
+                canvas.drawText(heading.take(72), MARGIN_PT, MARGIN_PT + 18f, titlePaint)
+                canvas.drawText("Page $pageNo", A4_WIDTH_PT - MARGIN_PT - 42f, MARGIN_PT + 18f, subPaint)
+                val lineY = MARGIN_PT + 28f
+                canvas.drawLine(MARGIN_PT, lineY, A4_WIDTH_PT - MARGIN_PT, lineY, divider)
+                return lineY + 18f
+            }
+
+            fun newPageIfNeeded(currentY: Float, requiredHeight: Float): Float {
+                if (currentY + requiredHeight <= A4_HEIGHT_PT - FOOTER_RESERVED_PT) return currentY
+                pdf.finishPage(page)
+                pageNumber++
+                page = pdf.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH_PT, A4_HEIGHT_PT, pageNumber).create())
+                canvas = page.canvas
+                canvas.drawColor(Color.WHITE)
+                return drawHeader(subject, pageNumber)
+            }
+
+            var y = drawHeader(subject, pageNumber)
+            val grouped = CheatSheetLogic.groupByChapter(cheatsheetEntries)
+            if (grouped.isEmpty()) {
+                canvas.drawText("No items starred for revision sheet.", MARGIN_PT, y + 18f, subPaint)
+            } else {
+                for ((chapter, items) in grouped) {
+                    y = newPageIfNeeded(y, 26f)
+                    canvas.drawText(chapter.take(80), MARGIN_PT, y + 14f, chapterPaint)
+                    y += 22f
+                    for (entry in items) {
+                        val ref = "${entry.subject.orEmpty().ifBlank { "Notes" }} · ${entry.noteTitle.ifBlank { "Note" }} (p.${entry.pageIndex + 1})"
+                        when (entry.type) {
+                            ExtraBlock.TYPE_IMAGE -> {
+                                val bmp = entry.imageUri?.let { decodeBitmapForPdf(context, it, 640) }
+                                val imgH = if (bmp != null) 120f else 28f
+                                val cardH = imgH + 28f
+                                y = newPageIfNeeded(y, cardH + 8f)
+                                val rect = RectF(MARGIN_PT, y, A4_WIDTH_PT - MARGIN_PT, y + cardH)
+                                canvas.drawRoundRect(rect, 6f, 6f, cardBg)
+                                canvas.drawRoundRect(rect, 6f, 6f, cardBorder)
+                                if (bmp != null) {
+                                    try {
+                                        val aspect = (bmp.width.toFloat() / bmp.height.coerceAtLeast(1)).coerceIn(0.4f, 3.0f)
+                                        val drawH = imgH
+                                        val drawW = (drawH * aspect).coerceAtMost(contentWidth - 20f)
+                                        val dst = RectF(MARGIN_PT + 10f, y + 8f, MARGIN_PT + 10f + drawW, y + 8f + drawH)
+                                        canvas.drawBitmap(bmp, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                                    } finally {
+                                        bmp.recycle()
+                                    }
+                                } else {
+                                    canvas.drawText("[Image] ${entry.content.take(70)}", MARGIN_PT + 10f, y + 20f, bodyPaint)
+                                }
+                                canvas.drawText(ref.take(90), MARGIN_PT + 10f, y + cardH - 7f, metaPaint)
+                                y += cardH + 8f
+                            }
+                            else -> {
+                                val isFormula = entry.type == ExtraBlock.TYPE_FORMULA
+                                val text = entry.content.ifBlank { "(empty)" }
+                                val tp = if (isFormula) formulaPaint else bodyPaint
+                                val layout = StaticLayout.Builder
+                                    .obtain(text, 0, text.length, tp, contentWidth - 20)
+                                    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                                    .setLineSpacing(2f, 1.15f)
+                                    .build()
+                                val cardH = layout.height + 30f
+                                y = newPageIfNeeded(y, cardH + 8f)
+                                val rect = RectF(MARGIN_PT, y, A4_WIDTH_PT - MARGIN_PT, y + cardH)
+                                canvas.drawRoundRect(rect, 6f, 6f, cardBg)
+                                canvas.drawRoundRect(rect, 6f, 6f, cardBorder)
+                                canvas.save()
+                                canvas.translate(MARGIN_PT + 10f, y + 9f)
+                                layout.draw(canvas)
+                                canvas.restore()
+                                canvas.drawText(ref.take(90), MARGIN_PT + 10f, y + cardH - 7f, metaPaint)
+                                y += cardH + 8f
+                            }
+                        }
+                    }
+                    y += 8f
+                }
+            }
+            pdf.finishPage(page)
+            outputFile.outputStream().use { out -> pdf.writeTo(out) }
+            outputFile.exists() && outputFile.length() > 0L
+        } catch (t: Throwable) {
+            Log.e(TAG, "exportCheatSheetToPdf failed for ${outputFile.name}", t)
+            runCatching { if (outputFile.exists()) outputFile.delete() }
+            false
+        } finally {
+            runCatching { pdf.close() }
+        }
+    }
 
     fun sharePdfWithFeedback(
         context: Context,
