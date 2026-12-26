@@ -34,7 +34,7 @@ object VoiceTutorHelper {
         if (!enabled || tts == null || text.isBlank()) return
         val clean = text.take(400)
         runCatching {
-            tts.language = Locale("en", "IN")
+            tts.language = Locale.Builder().setLanguage("en").setRegion("IN").build()
             tts.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "voice_tutor_reply")
         }
     }

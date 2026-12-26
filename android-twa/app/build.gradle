@@ -156,6 +156,15 @@ android {
                     project.findProperty("roborazzi.test.verify") == "true"
                 if (!includeScreenshots) {
                     testTask.exclude '**/screenshots/**'
+                } else {
+                    testTask.maxHeapSize = "3g"
+                    testTask.jvmArgs '-XX:+UseG1GC'
+                    if (project.findProperty("screenshotsOnly") == "true") {
+                        testTask.include '**/screenshots/**'
+                        testTask.filter {
+                            includeTestsMatching "app.omkar.lockedin.screenshots.*"
+                        }
+                    }
                 }
             }
         }

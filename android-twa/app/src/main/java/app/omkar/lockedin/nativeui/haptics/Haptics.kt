@@ -16,17 +16,23 @@ import androidx.compose.ui.platform.LocalView
  * Rules:
  * - Call only on the UI thread in response to user interactions or discrete state transitions.
  * - Never fire on every recomposition.
- * - Respects [Settings.System.HAPTIC_FEEDBACK_ENABLED].
+ * - Respects system haptic feedback settings (delegated to OS on API 33+, checked via Settings.System on API < 33).
  */
 object Haptics {
 
-    internal fun isSystemHapticEnabled(context: Context): Boolean = runCatching {
-        Settings.System.getInt(
-            context.contentResolver,
-            Settings.System.HAPTIC_FEEDBACK_ENABLED,
-            1
-        ) != 0
-    }.getOrDefault(true)
+    internal fun isSystemHapticEnabled(context: Context): Boolean {
+        // On API 33+, Settings.System.HAPTIC_FEEDBACK_ENABLED is deprecated and
+        // View.performHapticFeedback() respects the system setting natively without FLAG_IGNORE_GLOBAL_SETTING.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return true
+        return runCatching {
+            @Suppress("DEPRECATION")
+            Settings.System.getInt(
+                context.contentResolver,
+                Settings.System.HAPTIC_FEEDBACK_ENABLED,
+                1
+            ) != 0
+        }.getOrDefault(true)
+    }
 
     internal fun confirmConstantForApi(sdkInt: Int): Int =
         if (sdkInt >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM

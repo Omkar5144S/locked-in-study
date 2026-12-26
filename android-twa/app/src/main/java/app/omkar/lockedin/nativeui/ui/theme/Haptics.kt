@@ -20,7 +20,9 @@ import androidx.compose.ui.platform.LocalView
 class LockedInHaptics(private val view: View) {
     private fun isEnabled(): Boolean {
         if (!app.omkar.lockedin.nativeui.audio.UiSoundPlayer.isHapticsSettingEnabled(view.context)) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return true
         return runCatching {
+            @Suppress("DEPRECATION")
             Settings.System.getInt(
                 view.context.contentResolver,
                 Settings.System.HAPTIC_FEEDBACK_ENABLED,

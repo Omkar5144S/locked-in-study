@@ -27,7 +27,7 @@ jobs:
 
       - name: Record Roborazzi screenshots (10 screens x 3 configs)
         working-directory: android-twa
-        run: ./gradlew :app:recordRoborazziDebug -PincludeScreenshots=true --no-daemon --console=plain
+        run: ./gradlew :app:recordRoborazziDebug -PincludeScreenshots=true -PscreenshotsOnly=true --no-daemon --console=plain
 
       - name: Upload screenshot goldens and diffs
         if: always()

@@ -170,7 +170,7 @@ fun AiDoubtScreen(
         var instance: TextToSpeech? = null
         instance = TextToSpeech(context.applicationContext) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                instance?.language = Locale("en", "IN")
+                instance?.language = Locale.Builder().setLanguage("en").setRegion("IN").build()
                 instance?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) { isSpeaking = true }
                     override fun onDone(utteranceId: String?) { isSpeaking = false }
