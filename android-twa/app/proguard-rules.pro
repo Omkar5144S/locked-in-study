@@ -38,8 +38,10 @@
 -keep class app.omkar.lockedin.nativeui.NativeMainActivity { *; }
 -keep class app.omkar.lockedin.nativeui.NativeMainActivity$* { *; }
 
-# Synthetic lambda classes (root cause of both crashes)
--keep,allowoptimization class **$* { *; }
+# Synthetic lambda classes (narrowed to app + Compose + lifecycle in v3.4.1.11 G0)
+-keep,allowoptimization class app.omkar.lockedin.**$* { *; }
+-keep,allowoptimization class androidx.compose.**$* { *; }
+-keep,allowoptimization class androidx.lifecycle.**$* { *; }
 
 # Attributes for type identity
 -keepattributes InnerClasses,EnclosingMethod,Signature,Synthetic,RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault
@@ -50,6 +52,3 @@
 -keep,allowoptimization class * implements androidx.compose.material3.** { *; }
 
 -dontwarn java.lang.invoke.StringConcatFactory
-# Optional compile-only deps referenced by kept Tink inner class KeysDownloader$Builder
--dontwarn com.google.api.client.http.**
--dontwarn org.joda.time.**

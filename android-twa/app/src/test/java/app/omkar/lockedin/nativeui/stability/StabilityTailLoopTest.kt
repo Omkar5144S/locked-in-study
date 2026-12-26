@@ -48,7 +48,9 @@ class StabilityTailLoopTest {
             "-keep interface app.omkar.lockedin.nativeui.ui.notebook.** { *; }",
             "-keep class app.omkar.lockedin.nativeui.NativeMainActivity { *; }",
             "-keep class app.omkar.lockedin.nativeui.NativeMainActivity\$* { *; }",
-            "-keep,allowoptimization class **\$* { *; }",
+            "-keep,allowoptimization class app.omkar.lockedin.**\$* { *; }",
+            "-keep,allowoptimization class androidx.compose.**\$* { *; }",
+            "-keep,allowoptimization class androidx.lifecycle.**\$* { *; }",
             "-keepclassmembers class ** { <init>(...); }",
             "-keepattributes InnerClasses,EnclosingMethod,Signature,Synthetic,RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault",
             "-keep,allowoptimization class * implements androidx.compose.ui.window.** { *; }",
@@ -57,6 +59,18 @@ class StabilityTailLoopTest {
         required.forEach { rule ->
             assertTrue("Missing R8 keep rule: $rule", text.contains(rule))
         }
+        assertFalse(
+            "Broad **\$* keep rule must remain narrowed",
+            Regex("""(?m)^\s*-keep,allowoptimization\s+class\s+\*\*\$\*\s*\{""").containsMatchIn(text)
+        )
+        assertFalse(
+            "Tink -dontwarn com.google.api.client.http.** should stay removed when narrowed",
+            text.contains("-dontwarn com.google.api.client.http.**")
+        )
+        assertFalse(
+            "Tink -dontwarn org.joda.time.** should stay removed when narrowed",
+            text.contains("-dontwarn org.joda.time.**")
+        )
         assertFalse("Must not disable optimization", text.contains("-dontoptimize"))
         assertFalse("Must not disable obfuscation", text.contains("-dontobfuscate"))
     }
