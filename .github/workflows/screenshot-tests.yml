@@ -1,0 +1,40 @@
+name: Screenshot Regression Tests (Non-Blocking)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    # Non-blocking for v3.4.1.7; flip to blocking in v3.4.1.8 once goldens are verified & committed.
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Record Roborazzi screenshots (10 screens x 3 configs)
+        working-directory: android-twa
+        run: ./gradlew :app:recordRoborazziDebug -PincludeScreenshots=true --no-daemon --console=plain
+
+      - name: Upload screenshot goldens and diffs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: roborazzi-screenshots
+          path: |
+            android-twa/app/src/test/screenshots/
+            android-twa/app/build/reports/roborazzi/
+          if-no-files-found: warn
