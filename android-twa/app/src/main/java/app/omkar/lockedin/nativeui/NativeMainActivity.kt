@@ -209,6 +209,12 @@ class NativeMainActivity : ComponentActivity() {
         pendingMediaAction = null
     }
 
+    private val habitNotifPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {
+        app.omkar.lockedin.nativeui.habits.HabitNotificationScheduler.rescheduleAll(this)
+    }
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLanguageManager.wrapContext(newBase))
     }
@@ -231,6 +237,10 @@ class NativeMainActivity : ComponentActivity() {
             PresenceAuth.configure(this, LeaderboardRepository.WEB_API_KEY)
         }
         pendingRouteFromIntent = intent?.getStringExtra(FocusOverlayService.EXTRA_OPEN_DESTINATION)
+        intent?.getStringExtra(app.omkar.lockedin.nativeui.habits.HabitNotificationPolicy.EXTRA_OPEN_HABIT_DEST)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { pendingRouteFromIntent = it }
+        app.omkar.lockedin.nativeui.habits.HabitNotificationScheduler.rescheduleAll(this)
         if (intent?.getBooleanExtra(DailyPyqScheduler.EXTRA_OPEN_PYQ_DAILY, false) == true) {
             pendingRouteFromIntent = LockedInDestination.Study.route
             openPyqDailyTrigger++
@@ -396,6 +406,19 @@ class NativeMainActivity : ComponentActivity() {
                             )
                         }
                     )
+                }
+                LaunchedEffect(showOnboardingPager) {
+                    if (!showOnboardingPager && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val granted = ContextCompat.checkSelfPermission(
+                            this@NativeMainActivity,
+                            Manifest.permission.POST_NOTIFICATIONS
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (!granted) {
+                            runCatching {
+                                habitNotifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        }
+                    }
                 }
                 if (showOnboardingPager) {
                     app.omkar.lockedin.nativeui.ui.onboarding.OnboardingPagerScreen(
@@ -2407,6 +2430,9 @@ class NativeMainActivity : ComponentActivity() {
         setIntent(intent)
         pendingRouteFromIntent = intent.getStringExtra(FocusOverlayService.EXTRA_OPEN_DESTINATION)
             ?: intent.getStringExtra(FocusOverlayActivity.EXTRA_OPEN_DESTINATION)
+        intent.getStringExtra(app.omkar.lockedin.nativeui.habits.HabitNotificationPolicy.EXTRA_OPEN_HABIT_DEST)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { pendingRouteFromIntent = it }
         if (intent.getBooleanExtra(DailyPyqScheduler.EXTRA_OPEN_PYQ_DAILY, false)) {
             pendingRouteFromIntent = LockedInDestination.Study.route
             openPyqDailyTrigger++

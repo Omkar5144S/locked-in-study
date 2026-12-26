@@ -196,6 +196,20 @@ fun NativeSettingsSheet(
     var weeklyReportNotifEnabled by remember {
         mutableStateOf(StudyHistoryStore.isWeeklyReportNotificationEnabled(context))
     }
+    var habitMorningEnabled by remember {
+        mutableStateOf(app.omkar.lockedin.nativeui.habits.HabitNotificationScheduler.isMorningEnabled(context))
+    }
+    var habitMorningTime by remember {
+        mutableStateOf(app.omkar.lockedin.nativeui.habits.HabitNotificationScheduler.getMorningTime(context))
+    }
+    var habitEveningEnabled by remember {
+        mutableStateOf(app.omkar.lockedin.nativeui.habits.HabitNotificationScheduler.isEveningEnabled(context))
+    }
+    var habitEveningTime by remember {
+        mutableStateOf(app.omkar.lockedin.nativeui.habits.HabitNotificationScheduler.getEveningTime(context))
+    }
+    var showHabitMorningPicker by remember { mutableStateOf(false) }
+    var showHabitEveningPicker by remember { mutableStateOf(false) }
     var showReminderTimePicker by remember { mutableStateOf(false) }
     var showAdminPyqEditor by remember { mutableStateOf(false) }
     var showAdminDiagnostics by remember { mutableStateOf(false) }
@@ -437,6 +451,83 @@ fun NativeSettingsSheet(
                             StudyHistoryStore.setWeeklyReportNotificationEnabled(context, enabled)
                         }
                     )
+                }
+                // v3.4.1.6 G3: Habit cadence (morning digest + evening streak nudge)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_habit_morning_toggle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Switch(
+                        checked = habitMorningEnabled,
+                        onCheckedChange = { enabled ->
+                            habitMorningEnabled = enabled
+                            app.omkar.lockedin.nativeui.habits.HabitNotificationScheduler.setMorningEnabled(context, enabled)
+                        }
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .alpha(if (habitMorningEnabled) 1f else 0.4f),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_habit_morning_time),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary
+                    )
+                    OutlinedButton(
+                        onClick = { showHabitMorningPicker = true },
+                        enabled = habitMorningEnabled,
+                        shape = RoundedCornerShape(Dimens.radiusXs)
+                    ) {
+                        Text(habitMorningTime)
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_habit_evening_toggle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Switch(
+                        checked = habitEveningEnabled,
+                        onCheckedChange = { enabled ->
+                            habitEveningEnabled = enabled
+                            app.omkar.lockedin.nativeui.habits.HabitNotificationScheduler.setEveningEnabled(context, enabled)
+                        }
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .alpha(if (habitEveningEnabled) 1f else 0.4f),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_habit_evening_time),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary
+                    )
+                    OutlinedButton(
+                        onClick = { showHabitEveningPicker = true },
+                        enabled = habitEveningEnabled,
+                        shape = RoundedCornerShape(Dimens.radiusXs)
+                    ) {
+                        Text(habitEveningTime)
+                    }
                 }
             }
 
@@ -1391,6 +1482,62 @@ fun NativeSettingsSheet(
     }
     if (showAdminStudyApps) {
         AdminStudyAppsDialog(onDismiss = { showAdminStudyApps = false })
+    }
+
+    if (showHabitMorningPicker) {
+        val (initH, initM) = app.omkar.lockedin.nativeui.habits.HabitNotificationPolicy.parseTime(habitMorningTime, 8, 0)
+        val tpState = rememberTimePickerState(initialHour = initH, initialMinute = initM, is24Hour = true)
+        GlassAlertDialog(
+            onDismissRequest = { showHabitMorningPicker = false },
+            containerColor = palette.surface,
+            title = { Text(stringResource(R.string.settings_habit_morning_time), fontWeight = FontWeight.Bold) },
+            text = { TimePicker(state = tpState) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        habitMorningTime = app.omkar.lockedin.nativeui.habits.HabitNotificationPolicy.formatTime(tpState.hour, tpState.minute)
+                        app.omkar.lockedin.nativeui.habits.HabitNotificationScheduler.setMorningTime(context, tpState.hour, tpState.minute)
+                        showHabitMorningPicker = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
+                ) {
+                    Text(stringResource(R.string.settings_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showHabitMorningPicker = false }) {
+                    Text(stringResource(R.string.settings_cancel), color = TextSecondary)
+                }
+            }
+        )
+    }
+
+    if (showHabitEveningPicker) {
+        val (initH, initM) = app.omkar.lockedin.nativeui.habits.HabitNotificationPolicy.parseTime(habitEveningTime, 20, 0)
+        val tpState = rememberTimePickerState(initialHour = initH, initialMinute = initM, is24Hour = true)
+        GlassAlertDialog(
+            onDismissRequest = { showHabitEveningPicker = false },
+            containerColor = palette.surface,
+            title = { Text(stringResource(R.string.settings_habit_evening_time), fontWeight = FontWeight.Bold) },
+            text = { TimePicker(state = tpState) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        habitEveningTime = app.omkar.lockedin.nativeui.habits.HabitNotificationPolicy.formatTime(tpState.hour, tpState.minute)
+                        app.omkar.lockedin.nativeui.habits.HabitNotificationScheduler.setEveningTime(context, tpState.hour, tpState.minute)
+                        showHabitEveningPicker = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
+                ) {
+                    Text(stringResource(R.string.settings_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showHabitEveningPicker = false }) {
+                    Text(stringResource(R.string.settings_cancel), color = TextSecondary)
+                }
+            }
+        )
     }
 
     if (showReminderTimePicker) {

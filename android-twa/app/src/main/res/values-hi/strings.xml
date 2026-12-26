@@ -1213,4 +1213,12 @@
   <string name="today_hub_quick_cheat_sheet">शीट</string>
   <string name="today_hub_quick_sensei">सेंसेई</string>
   <string name="today_hub_empty_title">स्वागत है — अपना पहला फ़ोकस सत्र शुरू करें</string>
+  <string name="notif_channel_study_reminders">अध्ययन अनुस्मारक</string>
+  <string name="notif_channel_study_reminders_desc">सुबह कार्ड सारांश और दैनिक अध्ययन संकेत</string>
+  <string name="notif_channel_streak_alerts">लय चेतावनी</string>
+  <string name="notif_channel_streak_alerts_desc">शाम को लय टूटने का जोखिम होने पर सूचना</string>
+  <string name="settings_habit_morning_toggle">दैनिक अध्ययन अनुस्मारक (सुबह)</string>
+  <string name="settings_habit_morning_time">सुबह का समय</string>
+  <string name="settings_habit_evening_toggle">लय संकेत (शाम)</string>
+  <string name="settings_habit_evening_time">शाम का समय</string>
 </resources>

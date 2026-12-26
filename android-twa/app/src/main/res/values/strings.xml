@@ -1253,4 +1253,12 @@
   <string name="today_hub_quick_cheat_sheet">Sheet</string>
   <string name="today_hub_quick_sensei">Sensei</string>
   <string name="today_hub_empty_title">Welcome — start your first focus session</string>
+  <string name="notif_channel_study_reminders">Study Reminders</string>
+  <string name="notif_channel_study_reminders_desc">Morning card digest and daily study prompts</string>
+  <string name="notif_channel_streak_alerts">Streak Alerts</string>
+  <string name="notif_channel_streak_alerts_desc">Evening nudges when your streak is at risk</string>
+  <string name="settings_habit_morning_toggle">Daily study reminder (morning)</string>
+  <string name="settings_habit_morning_time">Morning reminder time</string>
+  <string name="settings_habit_evening_toggle">Streak nudge (evening)</string>
+  <string name="settings_habit_evening_time">Evening nudge time</string>
 </resources>
