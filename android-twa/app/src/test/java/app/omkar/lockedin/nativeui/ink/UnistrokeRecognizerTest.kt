@@ -1,5 +1,6 @@
 package app.omkar.lockedin.nativeui.ink
 
+import app.omkar.lockedin.nativeui.ui.notebook.buildUnistrokeUndoCommands
 import app.omkar.lockedin.nativeui.ui.rooms.NormalizedPoint
 import app.omkar.lockedin.nativeui.ui.rooms.SharedStroke
 import org.junit.Assert.assertEquals
@@ -114,5 +115,50 @@ class UnistrokeRecognizerTest {
         assertEquals("✓", after.strokes.single().text)
         assertEquals(before, cmd.reverse(after))
         assertEquals(id, cmd.reverse(after).strokes.single().id)
+    }
+
+    @Test
+    fun commitUnistrokeMatchUndoParityRestoresRawThenDeletes() {
+        val rawId = UUID.randomUUID().toString()
+        val rawCheck = SharedStroke(
+            id = rawId,
+            colorArgb = 0xFFFFFFFFL,
+            thickness = 3f,
+            points = listOf(
+                NormalizedPoint(0.20f, 0.25f),
+                NormalizedPoint(0.23f, 0.29f),
+                NormalizedPoint(0.26f, 0.26f),
+                NormalizedPoint(0.30f, 0.21f)
+            ),
+            shape = "freehand"
+        )
+        val match = UnistrokeMatch(UnistrokeSymbol.CHECK, 0.08f)
+        val symbolStroke = UnistrokeRecognizer.toSharedStroke(rawCheck, match, 1000f, 1000f)
+
+        val (addRawCmd, convertCmd) = buildUnistrokeUndoCommands(
+            existingStrokes = emptyList(),
+            rawStroke = rawCheck,
+            symbolStroke = symbolStroke
+        )
+        val committed = NoteCommandState(strokes = convertCmd.newStrokes, blocks = emptyList())
+        assertEquals("text", committed.strokes.single().shape)
+        assertEquals("✓", committed.strokes.single().text)
+        assertEquals(rawId, committed.strokes.single().id)
+
+        // Undo #1 restores exact raw ink stroke (not deleted).
+        val afterUndo1 = convertCmd.reverse(committed)
+        assertEquals(1, afterUndo1.strokes.size)
+        assertEquals("freehand", afterUndo1.strokes.single().shape)
+        assertEquals(rawCheck, afterUndo1.strokes.single())
+
+        // Undo #2 deletes the stroke completely.
+        val afterUndo2 = addRawCmd.reverse(afterUndo1)
+        assertTrue(afterUndo2.strokes.isEmpty())
+
+        // Redo restores raw ink then symbol.
+        val afterRedo1 = addRawCmd.apply(afterUndo2)
+        assertEquals(rawCheck, afterRedo1.strokes.single())
+        val afterRedo2 = convertCmd.apply(afterRedo1)
+        assertEquals("✓", afterRedo2.strokes.single().text)
     }
 }

@@ -1,9 +1,11 @@
 package app.omkar.lockedin.nativeui.ink
 
+import androidx.compose.ui.text.style.TextDecoration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class ExtraBlockSerializationTest {
 
@@ -60,5 +62,29 @@ class ExtraBlockSerializationTest {
         assertTrue(arr.getJSONObject(0).getString("type") == ExtraBlock.TYPE_TEXT)
         assertTrue(arr.getJSONObject(1).getString("type") == ExtraBlock.TYPE_IMAGE)
         assertTrue(arr.getJSONObject(2).getString("type") == ExtraBlock.TYPE_FORMULA)
+    }
+
+    @Test
+    fun textBlockDecorationAppliesUnderlineAndStrikeThroughInSelectedAndUnselectedStates() {
+        assertEquals(TextDecoration.None, textBlockDecoration(isUnderlined = false, isStruckThrough = false))
+        assertEquals(TextDecoration.Underline, textBlockDecoration(isUnderlined = true, isStruckThrough = false))
+        assertEquals(TextDecoration.LineThrough, textBlockDecoration(isUnderlined = false, isStruckThrough = true))
+        assertEquals(
+            TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough)),
+            textBlockDecoration(isUnderlined = true, isStruckThrough = true)
+        )
+
+        val candidates = listOf(
+            File("src/main/java/app/omkar/lockedin/nativeui/ink/ExtraBlockOverlay.kt"),
+            File("app/src/main/java/app/omkar/lockedin/nativeui/ink/ExtraBlockOverlay.kt"),
+            File("android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ink/ExtraBlockOverlay.kt")
+        )
+        val overlay = candidates.firstOrNull { it.exists() }
+            ?: error("Could not locate ExtraBlockOverlay.kt from ${File(".").absolutePath}")
+        val source = overlay.readText()
+        val callCount = Regex("""textDecoration\s*=\s*textBlockDecoration\(""").findAll(source).count()
+        assertTrue("Expected textBlockDecoration used in selected BasicTextField", callCount >= 1)
+        val helperCalls = Regex("""textBlockDecoration\(block\.isUnderlined,\s*block\.isStruckThrough\)""").findAll(source).count()
+        assertEquals("Expected both selected BasicTextField and unselected Text to use textBlockDecoration", 2, helperCalls)
     }
 }

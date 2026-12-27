@@ -46,19 +46,33 @@ class StabilityTailLoopTest {
             "-keep class androidx.lifecycle.ViewModelStore { *; }",
             "-keep class app.omkar.lockedin.nativeui.ui.notebook.** { *; }",
             "-keep interface app.omkar.lockedin.nativeui.ui.notebook.** { *; }",
+            "-keep class app.omkar.lockedin.nativeui.ui.rooms.** { *; }",
+            "-keep interface app.omkar.lockedin.nativeui.ui.rooms.** { *; }",
             "-keep class app.omkar.lockedin.nativeui.NativeMainActivity { *; }",
             "-keep class app.omkar.lockedin.nativeui.NativeMainActivity\$* { *; }",
-            "-keep,allowoptimization class app.omkar.lockedin.**\$* { *; }",
+            "-keep class app.omkar.lockedin.**\$* { *; }",
             "-keep,allowoptimization class androidx.compose.**\$* { *; }",
             "-keep,allowoptimization class androidx.lifecycle.**\$* { *; }",
             "-keepclassmembers class ** { <init>(...); }",
-            "-keepattributes InnerClasses,EnclosingMethod,Signature,Synthetic,RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault",
+            "-keepattributes InnerClasses,EnclosingMethod,Signature,Synthetic,RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault,StackMapTable,Exceptions",
             "-keep,allowoptimization class * implements androidx.compose.ui.window.** { *; }",
             "-keep,allowoptimization class * implements androidx.compose.material3.** { *; }"
         )
         required.forEach { rule ->
             assertTrue("Missing R8 keep rule: $rule", text.contains(rule))
         }
+        assertFalse(
+            "App lambda keep must NOT use allowoptimization (causes VerifyError)",
+            Regex("""(?m)^\s*-keep,allowoptimization\s+class\s+app\.omkar\.lockedin\.\*\*\$\*\s*\{""").containsMatchIn(text)
+        )
+        assertTrue(
+            "keepattributes must include StackMapTable",
+            Regex("""(?m)^\s*-keepattributes\s+.*\bStackMapTable\b""").containsMatchIn(text)
+        )
+        assertTrue(
+            "keepattributes must include Exceptions",
+            Regex("""(?m)^\s*-keepattributes\s+.*\bExceptions\b""").containsMatchIn(text)
+        )
         assertFalse(
             "Broad **\$* keep rule must remain narrowed",
             Regex("""(?m)^\s*-keep,allowoptimization\s+class\s+\*\*\$\*\s*\{""").containsMatchIn(text)
