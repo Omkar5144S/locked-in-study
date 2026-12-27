@@ -4,7 +4,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -15,6 +19,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -354,6 +359,135 @@ abstract class BaseCoreScreensScreenshotTest(
                     style = Stroke(width = 4f)
                 )
             }
+        }
+    }
+
+    @Test
+    fun notebookEditorChromeCanvasFirst() = renderAndCapture("12_editor_chrome") {
+        val palette = LocalLockedInPalette.current
+        Column(modifier = Modifier.fillMaxSize().background(palette.bg).padding(4.dp)) {
+            app.omkar.lockedin.nativeui.ui.notebook.CompactEditorTopBar(
+                title = "Physics Notes",
+                pageNum = 1,
+                pageCount = 4,
+                isInfiniteBoard = false,
+                zoomScale = 1f,
+                canUndo = true,
+                canRedo = false,
+                syncStatusLabel = "Synced",
+                palmGuardEnabled = false,
+                gridModeLabel = "Dot Grid",
+                showTabStrip = false,
+                showResetZoom = false,
+                isExportingPdf = false,
+                applyStatusBarsPadding = false,
+                onBack = {}, onRenameClick = {}, onToggleTabs = {}, onOpenPageGrid = {},
+                onPrevPage = {}, onNextPage = {}, onAddPage = {}, onResetZoom = {},
+                onUndo = {}, onUndoToLastSave = {}, onRedo = {}, onPresent = {},
+                onVersionHistory = {}, onAudio = {}, onScan = {}, onMergeCloud = {},
+                onTogglePalmGuard = {}, onToggleRoughSheet = {}, onEnterFullscreen = {},
+                onOpenSettings = {}, onSearchNotes = {}, onImportPdf = {}, onExportPdf = {},
+                onSharePdf = {}, onAddToSheet = {}, onAddToSensei = {}, onOcrExtract = {},
+                onPlotFunction = {}, onMindMap = {}, onToggleRecallView = {},
+                recallViewEnabled = false, onFlashcards = {}, onAddTextBox = {},
+                onAttachPhoto = {}, onSnapShape = {}, onInkToText = {}, onOpenPaperGrid = {},
+                onClearPage = {}
+            )
+            Spacer(modifier = Modifier.padding(top = 4.dp))
+            app.omkar.lockedin.nativeui.ui.notebook.UnifiedEditorToolDock(
+                activeTool = app.omkar.lockedin.nativeui.ui.rooms.WhiteboardTool.PEN,
+                penStyle = app.omkar.lockedin.nativeui.ui.rooms.PenStyle.FOUNTAIN,
+                eraserMode = app.omkar.lockedin.nativeui.ui.rooms.EraserMode.PARTIAL_PIXEL,
+                selectedColorArgb = 0xFF38BDF8L,
+                paletteColors = listOf(0xFF1E293BL, 0xFF38BDF8L, 0xFFEF4444L, 0xFF10B981L),
+                customSwatches = emptyList(),
+                strokeThickness = 4f,
+                smartInkEnabled = true,
+                gridMode = app.omkar.lockedin.nativeui.ui.rooms.WhiteboardGridMode.DOTS,
+                paperBgColor = Color(0xFFFAF8F5),
+                activeFlyout = app.omkar.lockedin.nativeui.ui.notebook.EditorFlyout.NONE,
+                onSetFlyout = {}, onSelectTool = {}, onSelectColor = {}, onOpenCustomColor = {},
+                onSelectPenStyle = {}, onSelectEraserMode = {}, onChangeThickness = {},
+                onOpenSizeSlider = {}, onToggleSmartInk = {}, onOpenPaperDialog = {},
+                onInsertFormula = {}, onInsertText = {}, onInsertImageOrOcr = {},
+                onInsertAudio = {}, onInsertPdf = {}, onInsertScratchpad = {},
+                onInsertDiagram = {}, onInsertPlot = {}, onInsertMindMap = {}
+            )
+            Spacer(modifier = Modifier.padding(top = 4.dp))
+            app.omkar.lockedin.nativeui.ui.notebook.CollapsibleFormulaCapsule(
+                formulaText = "τ = Iα • L = Iω • KE_rot = ½Iω² • g = 9.8 m/s²",
+                expanded = false,
+                onToggleExpanded = {},
+                onCollapse = {},
+                onEdit = {}
+            )
+            Box(modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 4.dp).background(Color(0xFFFAF8F5))) {
+                app.omkar.lockedin.nativeui.ui.notebook.FloatingStudyCapsuleBar(
+                    lectureElapsedSec = 125,
+                    lectureRunning = false,
+                    activeCategory = null,
+                    formulaCount = 2,
+                    questionCount = 1,
+                    keyIdeaCount = 0,
+                    onToggleLectureTimer = {},
+                    onSelectCategory = {},
+                    modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
+                )
+            }
+        }
+    }
+
+    @Test
+    fun notebookDockPenFlyoutOpen() = renderAndCapture("13_dock_pen_flyout") {
+        val palette = LocalLockedInPalette.current
+        Box(modifier = Modifier.fillMaxSize().background(palette.bg).padding(8.dp), contentAlignment = Alignment.BottomCenter) {
+            app.omkar.lockedin.nativeui.ui.notebook.UnifiedEditorToolDock(
+                activeTool = app.omkar.lockedin.nativeui.ui.rooms.WhiteboardTool.PEN,
+                penStyle = app.omkar.lockedin.nativeui.ui.rooms.PenStyle.FOUNTAIN,
+                eraserMode = app.omkar.lockedin.nativeui.ui.rooms.EraserMode.PARTIAL_PIXEL,
+                selectedColorArgb = 0xFF38BDF8L,
+                paletteColors = listOf(0xFF1E293BL, 0xFF38BDF8L, 0xFFEF4444L, 0xFF10B981L, 0xFFF59E0BL),
+                customSwatches = emptyList(),
+                strokeThickness = 4f,
+                smartInkEnabled = true,
+                gridMode = app.omkar.lockedin.nativeui.ui.rooms.WhiteboardGridMode.DOTS,
+                paperBgColor = Color(0xFFFAF8F5),
+                activeFlyout = app.omkar.lockedin.nativeui.ui.notebook.EditorFlyout.PEN,
+                onSetFlyout = {}, onSelectTool = {}, onSelectColor = {}, onOpenCustomColor = {},
+                onSelectPenStyle = {}, onSelectEraserMode = {}, onChangeThickness = {},
+                onOpenSizeSlider = {}, onToggleSmartInk = {}, onOpenPaperDialog = {},
+                onInsertFormula = {}, onInsertText = {}, onInsertImageOrOcr = {},
+                onInsertAudio = {}, onInsertPdf = {}, onInsertScratchpad = {},
+                onInsertDiagram = {}, onInsertPlot = {}, onInsertMindMap = {}
+            )
+        }
+    }
+
+    @Test
+    fun notebookFormulaStripCollapsed() = renderAndCapture("14_formula_collapsed") {
+        val palette = LocalLockedInPalette.current
+        Box(modifier = Modifier.fillMaxSize().background(palette.bg).padding(12.dp), contentAlignment = Alignment.TopCenter) {
+            app.omkar.lockedin.nativeui.ui.notebook.CollapsibleFormulaCapsule(
+                formulaText = "τ = Iα • L = Iω • KE_rot = ½Iω² • g = 9.8 m/s²",
+                expanded = false,
+                onToggleExpanded = {},
+                onCollapse = {},
+                onEdit = {}
+            )
+        }
+    }
+
+    @Test
+    fun notebookFormulaStripExpanded() = renderAndCapture("15_formula_expanded") {
+        val palette = LocalLockedInPalette.current
+        Box(modifier = Modifier.fillMaxSize().background(palette.bg).padding(12.dp), contentAlignment = Alignment.TopCenter) {
+            app.omkar.lockedin.nativeui.ui.notebook.CollapsibleFormulaCapsule(
+                formulaText = "τ = Iα • L = Iω • KE_rot = ½Iω² • g = 9.8 m/s²",
+                expanded = true,
+                onToggleExpanded = {},
+                onCollapse = {},
+                onEdit = {}
+            )
         }
     }
 }
