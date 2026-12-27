@@ -507,6 +507,7 @@ fun ExtraBlocksOverlay(
     onOpenCrossLink: (ExtraBlock) -> Unit = {},
     onCreateClozeCard: (ExtraBlock.TextBlock, ExtraBlock.MaskRange) -> Unit = { _, _ -> },
     onOpenClozeCard: (ExtraBlock.TextBlock, ExtraBlock.MaskRange) -> Unit = { _, _ -> },
+    onHighlightSourceStrokes: (List<java.util.UUID>) -> Unit = {},
     zoomScale: Float = 1f,
     panOffsetX: Float = 0f,
     panOffsetY: Float = 0f,
@@ -625,7 +626,7 @@ fun ExtraBlocksOverlay(
                                         }
                                     },
                                     onLongClick = {
-                                        if (!isSelected && block.masks.isNotEmpty()) {
+                                        if (!isSelected) {
                                             showMaskMenu = true
                                         }
                                     }
@@ -636,13 +637,34 @@ fun ExtraBlocksOverlay(
                                 expanded = showMaskMenu,
                                 onDismissRequest = { showMaskMenu = false }
                             ) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.block_unmask_action)) },
-                                    onClick = {
-                                        showMaskMenu = false
-                                        onUpdateBlock(block.copy(masks = emptyList()), true)
-                                    }
-                                )
+                                if (block.strokeIds.isNotEmpty()) {
+                                    DropdownMenuItem(
+                                        text = { Text("Show linked ink (${block.strokeIds.size})") },
+                                        onClick = {
+                                            showMaskMenu = false
+                                            onHighlightSourceStrokes(block.strokeIds)
+                                        }
+                                    )
+                                }
+                                if (block.masks.isNotEmpty()) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.block_unmask_action)) },
+                                        onClick = {
+                                            showMaskMenu = false
+                                            onUpdateBlock(block.copy(masks = emptyList()), true)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.block_mask_open_card)) },
+                                        onClick = {
+                                            showMaskMenu = false
+                                            val firstMask = block.masks.firstOrNull()
+                                            if (firstMask != null) {
+                                                onOpenClozeCard(block, firstMask)
+                                            }
+                                        }
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.block_edit_text)) },
                                     onClick = {
@@ -651,18 +673,34 @@ fun ExtraBlocksOverlay(
                                     }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.block_mask_open_card)) },
+                                    text = { Text(stringResource(R.string.block_delete), color = MaterialTheme.colorScheme.error) },
                                     onClick = {
                                         showMaskMenu = false
-                                        val firstMask = block.masks.firstOrNull()
-                                        if (firstMask != null) {
-                                            onOpenClozeCard(block, firstMask)
-                                        }
+                                        onDeleteBlock(block.id)
                                     }
                                 )
                             }
                             if (isSelected) {
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    if (block.strokeIds.isNotEmpty()) {
+                                        Row(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(50))
+                                                .background(palette.primaryDim.copy(alpha = 0.65f))
+                                                .border(1.dp, palette.primaryBright.copy(alpha = 0.6f), RoundedCornerShape(50))
+                                                .hapticClickable { onHighlightSourceStrokes(block.strokeIds) }
+                                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            Text(
+                                                text = "Ink • ${block.strokeIds.size}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = palette.primaryBright,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
                                     BasicTextField(
                                         value = draftValue,
                                         onValueChange = { draftValue = it },
@@ -797,6 +835,25 @@ fun ExtraBlocksOverlay(
                                     }
                                 }
                             } else {
+                                if (block.strokeIds.isNotEmpty()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .align(Alignment.TopStart)
+                                            .clip(RoundedCornerShape(50))
+                                            .background(palette.primaryDim.copy(alpha = 0.8f))
+                                            .border(1.dp, palette.primaryBright.copy(alpha = 0.65f), RoundedCornerShape(50))
+                                            .hapticClickable { onHighlightSourceStrokes(block.strokeIds) }
+                                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Ink",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = palette.primaryBright,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
                                 if (block.isOnRevisionSheet) {
                                     Icon(
                                         imageVector = Icons.Rounded.Star,
@@ -818,7 +875,8 @@ fun ExtraBlocksOverlay(
                                         fontSize = block.fontSizeSp.sp,
                                         color = Color(block.colorHex),
                                         textDecoration = decoration
-                                    )
+                                    ),
+                                    modifier = if (block.strokeIds.isNotEmpty()) Modifier.padding(top = 14.dp) else Modifier
                                 )
                             }
                         }

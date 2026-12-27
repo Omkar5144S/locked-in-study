@@ -711,6 +711,13 @@ class NativeMainActivity : ComponentActivity() {
                 var pyqInitialSubject by remember { mutableStateOf<String?>(null) }
                 var pyqInitialChapter by remember { mutableStateOf<String?>(null) }
                 var isNotesImmersive by rememberSaveable { mutableStateOf(false) }
+                val globalNotebookState by notebookViewModel.state.collectAsStateWithLifecycle()
+                val hideGlobalTopBarForNotebookEditor =
+                    app.omkar.lockedin.nativeui.ui.notebook.NotebookEditorChromeLogic.shouldHideGlobalTopBar(
+                        isNotesTab = currentDestination == LockedInDestination.Notes,
+                        shelfLevel = globalNotebookState.notesShelfLevel,
+                        isImmersive = isNotesImmersive
+                    )
                 var topBarDialogOpen by remember { mutableStateOf(false) }
                 val copilotScope = rememberCoroutineScope()
                 val copilotController = remember { CopilotController(this@NativeMainActivity, copilotScope) }
@@ -936,7 +943,7 @@ class NativeMainActivity : ComponentActivity() {
                                         elapsedMs = tick.elapsedMs
                                     )
                                 }
-                            } else if (!isNotesImmersive) {
+                            } else if (!hideGlobalTopBarForNotebookEditor) {
                                 LockedInTopBar(
                                     initials = uiState.studentInitials,
                                     streakDays = uiState.streakDays,
@@ -1485,7 +1492,6 @@ class NativeMainActivity : ComponentActivity() {
                     }
 
                     val globalRoomsState by roomsViewModel.uiState.collectAsStateWithLifecycle()
-                    val globalNotebookState by notebookViewModel.state.collectAsStateWithLifecycle()
                     val globalLaserPulses by roomsViewModel.laserPulsesState.collectAsStateWithLifecycle()
                     val anySheetOrModalOpen = showOnboardingAuth || showSettings || showSettingsHub ||
                         showAboutSheet || showAppearanceSheet || showAccountSheet || showProfileSheet ||

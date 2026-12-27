@@ -1601,6 +1601,89 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         _state.update { it.copy(pinnedFormulaText = formulaText?.trim()?.takeIf(String::isNotBlank)) }
     }
 
+    /** v3.5.4 G1: Rename the currently active notebook deck in place and persist it. */
+    fun renameActiveDeck(newTitle: String) {
+        val clean = newTitle.trim()
+        if (clean.isEmpty()) return
+        val deck = _state.value.activeDeck ?: return
+        val ctx = getApplication<Application>()
+        val updated = deck.copy(title = clean, updatedAtMs = System.currentTimeMillis())
+        NotesStorage.saveDeck(ctx, updated)
+        _state.update { st ->
+            st.copy(
+                activeDeck = updated,
+                decks = st.decks.map { if (it.id == updated.id) updated else it }
+            )
+        }
+    }
+
+    /** v3.5.4 G2: Duplicate selected strokes slightly offset as one undoable command. */
+    fun duplicateWhiteboardStrokeGroup(strokeIds: Set<String>): Set<String> {
+        if (strokeIds.isEmpty()) return emptySet()
+        val wb = _whiteboardState.value
+        val targets = wb.personalStrokes.filter { it.id in strokeIds }
+        if (targets.isEmpty()) return emptySet()
+        val clones = targets.map { src ->
+            src.copy(
+                id = java.util.UUID.randomUUID().toString(),
+                points = src.points.map { pt -> pt.copy(x = (pt.x + 0.025f).coerceIn(0f, 1f), y = (pt.y + 0.025f).coerceIn(0f, 1f)) },
+                rawPoints = src.rawPoints.map { pt -> pt.copy(x = (pt.x + 0.025f).coerceIn(0f, 1f), y = (pt.y + 0.025f).coerceIn(0f, 1f)) }
+            )
+        }
+        val nextList = wb.personalStrokes + clones
+        if (wb.mode == WhiteboardMode.PERSONAL) {
+            pushCommand(
+                app.omkar.lockedin.nativeui.ink.NoteCommand.BulkStrokeCommand(
+                    oldStrokes = wb.personalStrokes,
+                    newStrokes = nextList
+                )
+            )
+            _whiteboardState.update {
+                it.copy(personalStrokes = nextList, personalRedoStack = emptyList(), hasPersonalRedo = false)
+            }
+            if (_state.value.isNotebookOpen || _state.value.activeDeck != null) {
+                syncActiveDeckFromPersonalBoard()
+            }
+            persistPersonalWhiteboard()
+        }
+        return clones.map { it.id }.toSet()
+    }
+
+    /** v3.5.4 G2: Override a stroke's shape key (or revert to "freehand") atomically. */
+    fun overrideStrokeShape(strokeId: String, targetShapeKey: String): Boolean {
+        val wb = _whiteboardState.value
+        val existing = wb.personalStrokes.firstOrNull { it.id == strokeId } ?: return false
+        val normalized = targetShapeKey.trim().lowercase()
+        val nextStroke = if (normalized == "freehand") {
+            val restoredPts = existing.rawPoints.takeIf { it.isNotEmpty() }
+                ?.map { NormalizedPoint(it.x, it.y) }
+                ?: existing.points
+            existing.copy(shape = "freehand", points = restoredPts, isDashed = false)
+        } else {
+            existing.copy(
+                shape = if (normalized == "dashed_line") "dashed_line" else normalized,
+                isDashed = normalized == "dashed_line"
+            )
+        }
+        val nextList = wb.personalStrokes.map { if (it.id == strokeId) nextStroke else it }
+        if (wb.mode == WhiteboardMode.PERSONAL) {
+            pushCommand(
+                app.omkar.lockedin.nativeui.ink.NoteCommand.BulkStrokeCommand(
+                    oldStrokes = wb.personalStrokes,
+                    newStrokes = nextList
+                )
+            )
+            _whiteboardState.update {
+                it.copy(personalStrokes = nextList, personalRedoStack = emptyList(), hasPersonalRedo = false)
+            }
+            if (_state.value.isNotebookOpen || _state.value.activeDeck != null) {
+                syncActiveDeckFromPersonalBoard()
+            }
+            persistPersonalWhiteboard()
+        }
+        return true
+    }
+
     fun openNotebookMode() {
         loadNotebooksState()
         val deck = _state.value.activeDeck

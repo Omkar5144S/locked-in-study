@@ -609,6 +609,16 @@ internal fun ProNotebookStudio(
     var showInkPenPicker by remember { mutableStateOf(false) }
     var inkSnapToastShape by remember { mutableStateOf<DetectedShape?>(null) }
     var inkSnapToastMessage by remember { mutableStateOf<String?>(null) }
+    var activeDockFlyout by remember { mutableStateOf(EditorFlyout.NONE) }
+    var conversionToast by remember { mutableStateOf<ConversionToastState?>(null) }
+    var showRenameNotebookDialog by remember { mutableStateOf(false) }
+    var highlightedSourceStrokeIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    LaunchedEffect(highlightedSourceStrokeIds) {
+        if (highlightedSourceStrokeIds.isNotEmpty()) {
+            delay(2200L)
+            highlightedSourceStrokeIds = emptySet()
+        }
+    }
     var dwellShapeJob by remember { mutableStateOf<Job?>(null) }
     DisposableEffect(Unit) {
         onDispose { dwellShapeJob?.cancel() }
@@ -2002,6 +2012,13 @@ internal fun ProNotebookStudio(
                                         ) == true
                                         if (committed) {
                                             inkSnapToastMessage = label
+                                            conversionToast = ConversionToastState(
+                                                strokeId = wbState.personalStrokes.lastOrNull()?.id.orEmpty(),
+                                                label = label,
+                                                detectedKind = decision.match.symbol.name,
+                                                alternates = emptyList(),
+                                                isSymbol = true
+                                            )
                                         } else if (committedWidths.size == committedPts.size) {
                                             onCommitStrokeWithWidths(committedPts, committedWidths, committedRaw)
                                         } else {
@@ -2071,6 +2088,13 @@ internal fun ProNotebookStudio(
                                                 withContext(Dispatchers.Main) {
                                                     if (attachedVm.convertStrokeAtomically(capturedId, converted, label)) {
                                                         inkSnapToastMessage = label
+                                                        conversionToast = ConversionToastState(
+                                                            strokeId = capturedId,
+                                                            label = label,
+                                                            detectedKind = shape.shapeKey,
+                                                            alternates = NotebookEditorChromeLogic.shapeAlternatesFor(shape.shapeKey),
+                                                            isSymbol = false
+                                                        )
                                                     }
                                                 }
                                             }
@@ -3188,6 +3212,30 @@ internal fun ProNotebookStudio(
                             drawCircle(palette.secondary, radius = handleRadius * 0.85f, center = centerPt)
                         }
 
+                        // v3.5.4 G2.3d: Temporary highlight halos for source strokes linked to a TextBlock Ink badge
+                        if (highlightedSourceStrokeIds.isNotEmpty()) {
+                            wbState.personalStrokes.forEach { st ->
+                                if (st.id in highlightedSourceStrokeIds) {
+                                    val sb = WhiteboardModel.strokeBounds(st) ?: return@forEach
+                                    val hx = sb.left * w
+                                    val hy = sb.top * h
+                                    val hw = ((sb.right - sb.left) * w).coerceAtLeast(14f)
+                                    val hh = ((sb.bottom - sb.top) * h).coerceAtLeast(14f)
+                                    drawRect(
+                                        color = AmberStreak.copy(alpha = 0.22f),
+                                        topLeft = Offset(hx - 4f, hy - 4f),
+                                        size = Size(hw + 8f, hh + 8f)
+                                    )
+                                    drawRect(
+                                        color = AmberStreak,
+                                        topLeft = Offset(hx - 4f, hy - 4f),
+                                        size = Size(hw + 8f, hh + 8f),
+                                        style = Stroke(width = 2.8f / wbState.zoomScale.coerceIn(0.5f, 4f))
+                                    )
+                                }
+                            }
+                        }
+
                         // Noteshelf / GoodNotes Close-Up Zoom Viewfinder Frame on Page
                         if (zoomWindowEnabled) {
                             val vx = zoomViewfinder.left * w
@@ -3354,6 +3402,18 @@ internal fun ProNotebookStudio(
                             )
                         }
                     },
+                    onHighlightSourceStrokes = { uuids ->
+                        val uuidSet = uuids.map { it.toString() }.toSet()
+                        val matched = wbState.personalStrokes
+                            .filter { it.id in uuidSet || OiiXBinding.toUUID(it.id) in uuids }
+                            .map { it.id }
+                            .toSet()
+                        if (matched.isNotEmpty()) {
+                            highlightedSourceStrokeIds = matched
+                        } else {
+                            gestureToastText = "Linked to ${uuids.size} ink stroke(s)"
+                        }
+                    },
                     zoomScale = wbState.zoomScale,
                     panOffsetX = wbState.panOffsetX,
                     panOffsetY = wbState.panOffsetY,
@@ -3376,8 +3436,8 @@ internal fun ProNotebookStudio(
                 )
             }
 
-            // v3.4.1.1 G1: InkPenPickerBar toggle + expandable picker at top of canvas
-            Column(
+            // v3.4.1.1 G1: InkPenPickerBar toggle + expandable picker (hidden in portrait where UnifiedEditorToolDock replaces it)
+            if (isLandscape || isImmersiveFullscreen) Column(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = 6.dp, start = 10.dp, end = 10.dp),
@@ -3714,7 +3774,7 @@ internal fun ProNotebookStudio(
                         }
                     )
                 }
-                InkSnapToast(
+                if (conversionToast == null) InkSnapToast(
                     shape = inkSnapToastShape,
                     messageOverride = inkSnapToastMessage,
                     onUndo = {
@@ -3891,50 +3951,94 @@ internal fun ProNotebookStudio(
                 )
             }
 
-            // 2x Lecture Companion Quick-Capture Pill (opens Formula / Questions / Key Ideas drawers)
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(Dimens.space2)
-                    .clip(RoundedCornerShape(50))
-                    .background(LockedInColors.TranslucentBlue9005)
-                    .border(1.dp, SlateBorder, RoundedCornerShape(50))
-                    .padding(horizontal = Dimens.space2, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
-            ) {
-                val lecMin = lectureElapsedSec / 60
-                val lecSec = lectureElapsedSec % 60
-                Text(
-                    text = if (lectureCaptureRunning) "● %02d:%02d".format(lecMin, lecSec) else "▶ %02d:%02d".format(lecMin, lecSec),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (lectureCaptureRunning) EmeraldFocus else TextSecondary,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.hapticClickable { lectureCaptureRunning = !lectureCaptureRunning }
+            // G2.2 — Lecture Companion moved out of canvas top to bottom-start capsule (keeps ink space & bottom-right Sensei clear)
+            val formulaCount = remember(wbState.personalStrokes) {
+                wbState.personalStrokes.count { it.text.contains("∑ Formula", ignoreCase = true) || it.shape == "cloze" || it.text.contains("∑") }
+            }
+            val questionCount = remember(wbState.personalStrokes) {
+                wbState.personalStrokes.count { it.text.contains("? Question", ignoreCase = true) }
+            }
+            val keyIdeaCount = remember(wbState.personalStrokes) {
+                wbState.personalStrokes.count { it.text.contains("★ Key Idea", ignoreCase = true) }
+            }
+            if (lassoSelectedIds.isEmpty() && conversionToast == null) {
+                FloatingStudyCapsuleBar(
+                    lectureElapsedSec = lectureElapsedSec,
+                    lectureRunning = lectureCaptureRunning,
+                    activeCategory = annotationsDrawerCategory,
+                    formulaCount = formulaCount,
+                    questionCount = questionCount,
+                    keyIdeaCount = keyIdeaCount,
+                    onToggleLectureTimer = { lectureCaptureRunning = !lectureCaptureRunning },
+                    onSelectCategory = { tag ->
+                        annotationsDrawerCategory = if (annotationsDrawerCategory == tag) null else tag
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = Dimens.space2, bottom = Dimens.space2)
                 )
-                listOf("Formula" to "∑", "Question" to "?", "Key Idea" to "★").forEach { (tag, glyph) ->
-                    val drawerOpenForTag = annotationsDrawerCategory == tag
-                    val tagCount = wbState.personalStrokes.count {
-                        it.text.contains("$glyph $tag", ignoreCase = true) ||
-                            (tag == "Formula" && (it.shape == "cloze" || it.text.contains("∑")))
+            }
+
+            // G2.3a — Conversion feedback toast/capsule for dwell shape & $1 unistroke matches
+            ConversionFeedbackChip(
+                toast = conversionToast,
+                onUndo = {
+                    inkSnapToastShape = null
+                    inkSnapToastMessage = null
+                    handleStudioUndo()
+                },
+                onOverrideShape = { strokeId, targetShapeKey ->
+                    attachedVm?.overrideStrokeShape(strokeId, targetShapeKey)
+                    gestureToastText = "Switched to ${targetShapeKey.replace('_', ' ')}"
+                },
+                onKeepAsInk = {
+                    conversionToast?.strokeId?.takeIf { it.isNotBlank() }?.let { sid ->
+                        attachedVm?.overrideStrokeShape(sid, "freehand")
                     }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (drawerOpenForTag) LocalLockedInPalette.current.primary else LocalLockedInPalette.current.primaryDim.copy(alpha = 0.55f))
-                            .hapticClickable {
-                                annotationsDrawerCategory = if (drawerOpenForTag) null else tag
-                            }
-                            .padding(horizontal = Motion.SPACE_4, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = if (tagCount > 0) "$glyph $tag ($tagCount)" else "$glyph $tag",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (drawerOpenForTag) TextPrimary else LocalLockedInPalette.current.primaryBright,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
+                },
+                onDismiss = { conversionToast = null },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = Dimens.space2, start = Dimens.space2, end = Dimens.space2)
+            )
+
+            // G2.3b/c — Single selected stroke action capsule (Convert to Shape ▾ / Revert to ink / Color / Link / Duplicate / Delete)
+            val singleSelectedStroke = remember(selectedStrokeId, wbState.personalStrokes) {
+                selectedStrokeId?.let { id -> wbState.personalStrokes.firstOrNull { it.id == id } }
+            }
+            if (singleSelectedStroke != null && lassoSelectedIds.isEmpty() && conversionToast == null) {
+                SingleStrokeActionCapsule(
+                    strokeShape = singleSelectedStroke.shape,
+                    paletteColors = paletteColors,
+                    currentColorArgb = singleSelectedStroke.colorArgb,
+                    onChangeShape = { targetShape ->
+                        attachedVm?.overrideStrokeShape(singleSelectedStroke.id, targetShape)
+                        gestureToastText = "Converted to ${targetShape.replace('_', ' ')}"
+                    },
+                    onRevertToInk = {
+                        attachedVm?.overrideStrokeShape(singleSelectedStroke.id, "freehand")
+                        gestureToastText = "Reverted to ink"
+                    },
+                    onChangeColor = { argb ->
+                        onUpdateStroke(singleSelectedStroke.copy(colorArgb = argb))
+                    },
+                    onDuplicate = {
+                        val clonedIds = attachedVm?.duplicateWhiteboardStrokeGroup(setOf(singleSelectedStroke.id)).orEmpty()
+                        if (clonedIds.isNotEmpty()) selectedStrokeId = clonedIds.first()
+                    },
+                    onLinkFlashcard = {
+                        lassoSelectedIds = setOf(singleSelectedStroke.id)
+                        showLassoMistakePicker = true
+                    },
+                    onDelete = {
+                        attachedVm?.deleteWhiteboardStrokeGroup(setOf(singleSelectedStroke.id))
+                        selectedStrokeId = null
+                    },
+                    onDone = { selectedStrokeId = null },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 48.dp, start = Dimens.space2, end = Dimens.space2)
+                )
             }
 
             // Upgraded Slide-Over Formula / Questions / Key Ideas Drawer
@@ -4277,6 +4381,7 @@ internal fun ProNotebookStudio(
                             .clip(RoundedCornerShape(50))
                             .background(palette.surface.copy(alpha = 0.94f))
                             .border(1.dp, palette.primaryBright.copy(alpha = 0.6f), RoundedCornerShape(50))
+                            .horizontalScroll(rememberScrollState())
                             .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
@@ -4308,6 +4413,26 @@ internal fun ProNotebookStudio(
                                 ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.textPrimary
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(SlateElevated)
+                                .border(1.dp, palette.border, RoundedCornerShape(50))
+                                .hapticClickable {
+                                    commitLassoOverlayToModel(true)
+                                    val cloned = attachedVm?.duplicateWhiteboardStrokeGroup(lassoSelectedIds).orEmpty()
+                                    if (cloned.isNotEmpty()) lassoSelectedIds = cloned
+                                    gestureToastText = "Duplicated ${cloned.size} item(s)"
+                                }
+                                .padding(horizontal = Dimens.space2, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = "Duplicate",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textPrimary,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                         Box(
@@ -6736,16 +6861,15 @@ internal fun ProNotebookStudio(
                         }
                     }
                 } else {
-        val isShapeTool = wbState.tool in setOf(
-            WhiteboardTool.LINE,
-            WhiteboardTool.DASHED_LINE,
-            WhiteboardTool.ARROW,
-            WhiteboardTool.RECTANGLE,
-            WhiteboardTool.CIRCLE,
-            WhiteboardTool.CLOZE,
-            WhiteboardTool.TAPE,
-            WhiteboardTool.LASER
-        )
+        val defaultFormula = when (uiState.selectedFolder) {
+            "Physics" -> "τ = Iα • L = Iω • KE_rot = ½Iω² • g = 9.8 m/s²"
+            "Chemistry" -> "pH = pKa + log([A⁻]/[HA]) • ΔG° = -RT ln K"
+            "Maths" -> "∫u dv = uv - ∫v du • sin²θ + cos²θ = 1"
+            else -> "SELECT * FROM table WHERE cond ORDER BY col DESC;"
+        }
+        val stripText = uiState.pinnedFormulaText ?: defaultFormula
+        val smartInkEnabled = uiState.activeDeck?.smartInkRefinement
+            ?: uiState.notebookPreferences.smartInkRefinement
 
         Column(
             modifier = Modifier
@@ -6754,605 +6878,144 @@ internal fun ProNotebookStudio(
                 .padding(horizontal = Motion.SPACE_4, vertical = Dimens.space1),
             verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
         ) {
-            // Row 1: Top Navigation Bar (Back to Shelf + Page/Infinite + Undo/Redo + Rough Sheet + Zoom 2.5x + Tools ⋮)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(Dimens.radiusSm))
-                    .clipToBounds()
-                    .background(palette.surface)
-                    .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
-                    .padding(horizontal = Dimens.space2, vertical = Motion.SPACE_4),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.space1)
-                ) {
-                    IconButton(onClick = onNavigateBackInShelf, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back to Shelf", tint = palette.primaryBright, modifier = Modifier.size(16.dp))
-                    }
-                    if (isInfiniteBoard) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(EmeraldDim.copy(alpha = 0.45f))
-                                .border(1.dp, EmeraldFocus.copy(alpha = 0.55f), RoundedCornerShape(50))
-                                .padding(horizontal = Dimens.space2, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = "∞ ${(wbState.zoomScale * 100).toInt()}%",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = EmeraldFocus,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
+            // G1.2 — Single compact ~48dp editor top bar (replaces global topbar + stacked page nav card + power bar)
+            CompactEditorTopBar(
+                title = uiState.activeDeck?.title ?: uiState.selectedFolder,
+                pageNum = pageNum,
+                pageCount = pageCount,
+                isInfiniteBoard = isInfiniteBoard,
+                zoomScale = wbState.zoomScale,
+                canUndo = wbState.canUndo || lassoPreviewColorArgb != null,
+                canRedo = wbState.canRedo,
+                syncStatusLabel = NotesPowerSync.statusLabel(uiState.syncStatus.state),
+                palmGuardEnabled = palmGuardEnabled,
+                gridModeLabel = wbState.gridMode.label,
+                showTabStrip = showTabStrip,
+                showResetZoom = wbState.zoomScale != 1f || wbState.panOffsetX != 0f || wbState.panOffsetY != 0f,
+                isExportingPdf = isExportingPdf,
+                applyStatusBarsPadding = !isLandscape,
+                onBack = onNavigateBackInShelf,
+                onRenameClick = { showRenameNotebookDialog = true },
+                onToggleTabs = { showTabStrip = !showTabStrip },
+                onOpenPageGrid = { showPageGridDialog = true },
+                onPrevPage = onPrevPage,
+                onNextPage = onNextPage,
+                onAddPage = onAddPage,
+                onResetZoom = onResetZoom,
+                onUndo = handleStudioUndo,
+                onUndoToLastSave = handleStudioUndoToLastSave,
+                onRedo = handleStudioRedo,
+                onPresent = { showPresentation = true },
+                onVersionHistory = {
+                    versionHistorySnapshots = attachedVm?.getActivePageSnapshots().orEmpty()
+                    previewSnapshot = null
+                    showVersionHistoryDialog = true
+                },
+                onAudio = { showAudioPanel = true },
+                onScan = { showDocScan = true },
+                onMergeCloud = { attachedVm?.mergeNotebookFromCloud() },
+                onTogglePalmGuard = onTogglePalmGuard,
+                onToggleRoughSheet = { showRoughSheetDrawer = !showRoughSheetDrawer },
+                onEnterFullscreen = { onToggleImmersiveFullscreen(true) },
+                onOpenSettings = { setNotebookSettingsVisible(true) },
+                onSearchNotes = {
+                    noteSearchQuery = ""
+                    noteSearchResults = app.omkar.lockedin.nativeui.ink.NoteSearchIndex.search("")
+                    showNoteSearchDialog = true
+                },
+                onImportPdf = { pdfPicker.launch(arrayOf("application/pdf")) },
+                onExportPdf = { exportCurrentNotePdf() },
+                onSharePdf = { exportAndSharePdf() },
+                onAddToSheet = { showEditPinnedFormulaDialog = true },
+                onAddToSensei = {
+                    onNavigateRoute("study", uiState.activeDeck?.title ?: uiState.selectedFolder, uiState.activeDeck?.id)
+                },
+                onOcrExtract = {
+                    val photoUri = wbState.personalStrokes.lastOrNull { it.shape == "photo" && it.imageUri.isNotBlank() }?.imageUri
+                    if (photoUri != null) {
+                        attachedVm?.recognizeDppImageOcr(photoUri)
                     } else {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(SlateElevated)
-                                .border(1.dp, palette.primaryBright.copy(alpha = 0.45f), RoundedCornerShape(50))
-                                .hapticClickable { showPageGridDialog = true }
-                                .padding(horizontal = Dimens.space2, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = "P$pageNum/$pageCount",
-                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                color = palette.textPrimary,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(SlateElevated)
-                                .clickable(enabled = pageNum > 1, onClick = onPrevPage)
-                                .padding(horizontal = Motion.SPACE_4, vertical = Dimens.space1)
-                        ) {
-                            Icon(Icons.Rounded.ChevronLeft, contentDescription = "Previous page", tint = if (pageNum > 1) palette.textPrimary else TextMuted, modifier = Modifier.size(15.dp))
-                        }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(SlateElevated)
-                                .clickable(enabled = pageNum < pageCount, onClick = onNextPage)
-                                .padding(horizontal = Motion.SPACE_4, vertical = Dimens.space1)
-                        ) {
-                            Icon(Icons.Rounded.ChevronRight, contentDescription = "Next page", tint = if (pageNum < pageCount) palette.textPrimary else TextMuted, modifier = Modifier.size(15.dp))
-                        }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(EmeraldDim.copy(alpha = 0.45f))
-                                .border(1.dp, EmeraldFocus.copy(alpha = 0.5f), RoundedCornerShape(50))
-                                .clickable(onClick = onAddPage)
-                                .padding(horizontal = Motion.SPACE_4, vertical = Dimens.space1)
-                        ) {
-                            Text(
-                                text = "+Pg",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = EmeraldFocus,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
-                        }
+                        Toast.makeText(context, "Import a DPP PDF or photo first", Toast.LENGTH_SHORT).show()
                     }
+                },
+                onPlotFunction = { showPlotterDialog = true },
+                onMindMap = {
+                    val existingTexts = wbState.personalStrokes.filter { it.shape == "text" && it.text.isNotBlank() }.map { it.text }
+                    if (mindMapHubInput.isBlank()) mindMapHubInput = uiState.selectedFolder
+                    if (mindMapBranchesInput.isBlank() && existingTexts.isNotEmpty()) {
+                        mindMapBranchesInput = existingTexts.take(6).joinToString("\n")
+                    }
+                    showMindMapDialog = true
+                },
+                onToggleRecallView = onToggleRecallView,
+                recallViewEnabled = recallViewEnabled,
+                onFlashcards = {
+                    val items = wbState.personalStrokes.filter {
+                        it.shape in setOf("text", "cloze", "mindmap_hub", "mindmap_branch") && it.text.isNotBlank()
+                    }
+                    val cardDeck = RevisionDeckStore.createFlashcardsFromNotebookElements(context, uiState.selectedFolder, items)
+                    onLaunchFlashcards(cardDeck)
+                },
+                onAddTextBox = { showTextDialog = true },
+                onAttachPhoto = { photoPicker.launch("image/*") },
+                onSnapShape = onSnapShape,
+                onInkToText = { onRecognizeInk(canvasSize.width.toFloat(), canvasSize.height.toFloat()) },
+                onOpenPaperGrid = { showPaperGridDialog = true },
+                onClearPage = {
+                    selectedStrokeId = null
+                    lassoSelectedIds = emptySet()
+                    lassoPreviewColorArgb = null
+                    showLassoMistakePicker = false
+                    onClear()
                 }
-
-                // R3 power features — present / history / audio / split + sync state.
-                NotesPowerBar(
-                    syncStatus = uiState.syncStatus,
-                    onMerge = { attachedVm?.mergeNotebookFromCloud() },
-                    onPresent = { showPresentation = true },
-                    onVersions = { showVersionHistory = true },
-                    onAudio = { showAudioPanel = true },
-                    onSplit = if (isLandscape) ({ showSplitView = true }) else null,
-                    onScan = { showDocScan = true },
-                    modifier = Modifier.padding(horizontal = Dimens.space1)
-                )
-
-                // Center: Pinned Undo & Redo
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .combinedClickable(
-                                onClick = handleStudioUndo,
-                                onLongClick = handleStudioUndoToLastSave
-                            )
-                    ) {
-                        Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = "Undo", tint = TextPrimary, modifier = Modifier.size(16.dp))
-                    }
-                    IconButton(onClick = handleStudioRedo, enabled = wbState.canRedo, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.AutoMirrored.Rounded.Redo, contentDescription = "Redo", tint = if (wbState.canRedo) TextPrimary else TextMuted, modifier = Modifier.size(16.dp))
-                    }
-                }
-
-                // Right: Reset 100% + Rough Sheet + Zoom 2.5x + Tools (⋮)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.space1)
-                ) {
-                    if (wbState.zoomScale != 1f || wbState.panOffsetX != 0f || wbState.panOffsetY != 0f) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(LocalLockedInPalette.current.primaryDim)
-                                .clickable(onClick = onResetZoom)
-                                .padding(horizontal = Motion.SPACE_4, vertical = Dimens.space1)
-                        ) {
-                            Text("100%", style = MaterialTheme.typography.labelSmall, color = LocalLockedInPalette.current.primaryBright, maxLines = 1, softWrap = false)
-                        }
-                    }
-                    IconButton(
-                        onClick = { showRoughSheetDrawer = !showRoughSheetDrawer },
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(if (showRoughSheetDrawer) LocalLockedInPalette.current.primaryDim else SlateElevated)
-                    ) {
-                        Icon(Icons.Rounded.EditNote, contentDescription = "Rough Sheet", tint = if (showRoughSheetDrawer) LocalLockedInPalette.current.primaryBright else TextPrimary, modifier = Modifier.size(16.dp))
-                    }
-                    if (showTabletOnlyTools) Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (zoomWindowEnabled) palette.secondaryDim else SlateElevated)
-                            .border(1.dp, if (zoomWindowEnabled) palette.secondary else SlateBorder, RoundedCornerShape(50))
-                            .hapticClickable { onToggleZoomWindow() }
-                            .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
-                    ) {
-                        Text(
-                            text = if (zoomWindowEnabled) "Zoom ON" else "Zoom 2.5×",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (zoomWindowEnabled) palette.secondary else palette.primaryBright,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                    IconButton(
-                        onClick = { onToggleImmersiveFullscreen(true) },
-                        modifier = Modifier.size(28.dp)
-                    ) {
-                        Icon(Icons.Rounded.Fullscreen, contentDescription = "Immersive Fullscreen", tint = palette.primaryBright, modifier = Modifier.size(18.dp))
-                    }
-                    Box {
-                        IconButton(onClick = { toolsMenuExpanded = true }, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Rounded.MoreVert, contentDescription = "Tools", tint = TextPrimary, modifier = Modifier.size(17.dp))
-                        }
-                        androidx.compose.material3.DropdownMenu(
-                            expanded = toolsMenuExpanded,
-                            onDismissRequest = { toolsMenuExpanded = false },
-                            properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)
-                        ) {
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(stringResource(R.string.nb_settings_title)) },
-                                onClick = {
-                                    toolsMenuExpanded = false
-                                    setNotebookSettingsVisible(true)
-                                }
-                            )
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(stringResource(R.string.notes_version_history)) },
-                                onClick = {
-                                    toolsMenuExpanded = false
-                                    versionHistorySnapshots = attachedVm?.getActivePageSnapshots().orEmpty()
-                                    previewSnapshot = null
-                                    showVersionHistoryDialog = true
-                                }
-                            )
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(stringResource(R.string.notes_search_title)) },
-                                onClick = {
-                                    toolsMenuExpanded = false
-                                    noteSearchQuery = ""
-                                    noteSearchResults = app.omkar.lockedin.nativeui.ink.NoteSearchIndex.search("")
-                                    showNoteSearchDialog = true
-                                }
-                            )
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(stringResource(R.string.nb_import_pdf), color = AmberStreak) },
-                                onClick = {
-                                    toolsMenuExpanded = false
-                                    pdfPicker.launch(arrayOf("application/pdf"))
-                                }
-                            )
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(stringResource(R.string.nb_ocr_extract_wide), color = EmeraldFocus) },
-                                onClick = {
-                                    toolsMenuExpanded = false
-                                    val photoUri = wbState.personalStrokes.lastOrNull { it.shape == "photo" && it.imageUri.isNotBlank() }?.imageUri
-                                    if (photoUri != null) {
-                                        attachedVm?.recognizeDppImageOcr(photoUri)
-                                    } else {
-                                        Toast.makeText(context, "Import a DPP PDF or photo first", Toast.LENGTH_SHORT).show()
-                                    }
-                                }
-                            )
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(stringResource(R.string.nb_export_note_pdf), color = EmeraldFocus) },
-                                enabled = !isExportingPdf,
-                                onClick = {
-                                    toolsMenuExpanded = false
-                                    exportCurrentNotePdf()
-                                }
-                            )
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(if (isExportingPdf) "Exporting PDF…" else "Share PDF", color = EmeraldFocus) },
-                                enabled = !isExportingPdf,
-                                onClick = {
-                                    toolsMenuExpanded = false
-                                    exportAndSharePdf()
-                                }
-                            )
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(stringResource(R.string.nb_plot_function), color = LockedInColors.CyberObsidianAccent) },
-                                onClick = {
-                                    toolsMenuExpanded = false
-                                    showPlotterDialog = true
-                                }
-                            )
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(stringResource(R.string.nb_mind_map), color = LocalLockedInPalette.current.primaryBright) },
-                                onClick = {
-                                    toolsMenuExpanded = false
-                                    val existingTexts = wbState.personalStrokes.filter { it.shape == "text" && it.text.isNotBlank() }.map { it.text }
-                                    if (mindMapHubInput.isBlank()) mindMapHubInput = uiState.selectedFolder
-                                    if (mindMapBranchesInput.isBlank() && existingTexts.isNotEmpty()) {
-                                        mindMapBranchesInput = existingTexts.take(6).joinToString("\n")
-                                    }
-                                    showMindMapDialog = true
-                                }
-                            )
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = {
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(stringResource(R.string.nb_active_recall), color = if (recallViewEnabled) EmeraldFocus else TextPrimary)
-                                        Text(stringResource(R.string.nb_active_recall_hint), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
-                                    }
-                                },
-                                onClick = {
-                                    toolsMenuExpanded = false
-                                    onToggleRecallView()
-                                }
-                            )
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(stringResource(R.string.nb_flashcards), color = AmberStreak) },
-                                onClick = {
-                                    toolsMenuExpanded = false
-                                    val items = wbState.personalStrokes.filter {
-                                        it.shape in setOf("text", "cloze", "mindmap_hub", "mindmap_branch") && it.text.isNotBlank()
-                                    }
-                                    val cardDeck = RevisionDeckStore.createFlashcardsFromNotebookElements(context, uiState.selectedFolder, items)
-                                    onLaunchFlashcards(cardDeck)
-                                }
-                            )
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(stringResource(R.string.nb_add_text_box)) },
-                                onClick = {
-                                    toolsMenuExpanded = false
-                                    showTextDialog = true
-                                }
-                            )
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(stringResource(R.string.nb_attach_photo)) },
-                                onClick = {
-                                    toolsMenuExpanded = false
-                                    photoPicker.launch("image/*")
-                                }
-                            )
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(stringResource(R.string.nb_snap_shape)) },
-                                onClick = {
-                                    toolsMenuExpanded = false
-                                    onSnapShape()
-                                }
-                            )
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(stringResource(R.string.nb_ink_to_text)) },
-                                onClick = {
-                                    toolsMenuExpanded = false
-                                    onRecognizeInk(canvasSize.width.toFloat(), canvasSize.height.toFloat())
-                                }
-                            )
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(stringResource(R.string.nb_paper_grid, wbState.gridMode.label)) },
-                                onClick = {
-                                    toolsMenuExpanded = false
-                                    showPaperGridDialog = true
-                                }
-                            )
-                            if (!showTabStrip) {
-                                androidx.compose.material3.DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.nb_show_tabs), color = LocalLockedInPalette.current.primaryBright) },
-                                    onClick = {
-                                        toolsMenuExpanded = false
-                                        showTabStrip = true
-                                    }
-                                )
-                            }
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(stringResource(R.string.nb_clear_page), color = CrimsonAlert) },
-                                onClick = {
-                                    toolsMenuExpanded = false
-                                    selectedStrokeId = null
-                                    lassoSelectedIds = emptySet()
-                                    lassoPreviewColorArgb = null
-                                    showLassoMistakePicker = false
-                                    onClear()
-                                }
-                            )
-                        }
-                    }
-                }
-            }
+            )
 
             notebookTabStripComposable()
 
-            // Row 2: Primary Ink Dock (Single-line, zero-wrapping row)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(Dimens.radiusSm))
-                    .background(palette.surface)
-                    .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = Dimens.space2, vertical = Motion.SPACE_4),
-                horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                (paletteColors + wbState.customColorSwatches).distinct().forEach { argb ->
-                    val selected = wbState.selectedColorArgb == argb
-                    Box(
-                        modifier = Modifier
-                            .size(20.dp)
-                            .clip(CircleShape)
-                            .background(Color(argb))
-                            .border(if (selected) 2.5.dp else 1.dp, if (selected) LocalLockedInPalette.current.primaryBright else Color.White.copy(alpha = 0.25f), CircleShape)
-                            .hapticClickable { onSelectColor(argb) }
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(SlateElevated)
-                        .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.7f), CircleShape)
-                        .hapticClickable { showCustomColorDialog = true },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.Palette, contentDescription = "Custom Color", tint = LocalLockedInPalette.current.primaryBright, modifier = Modifier.size(12.dp))
-                }
-                Box {
-                    val active = wbState.tool == WhiteboardTool.PEN
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
-                            .border(1.dp, if (active) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(50))
-                            .hapticClickable {
-                                if (active && attachedVm != null) penStyleMenuExpanded = true else onSelectTool(WhiteboardTool.PEN)
-                            }
-                            .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
-                    ) {
-                        Text(
-                            text = if (active) "${wbState.penStyle.label} ▾" else "Pen",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (active) LocalLockedInPalette.current.primaryBright else TextPrimary,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+            // G1.3 — Unified icon-first tool dock with flyouts above dock (Palm Guard & Dot Grid moved out of permanent row)
+            UnifiedEditorToolDock(
+                activeTool = wbState.tool,
+                penStyle = wbState.penStyle,
+                eraserMode = wbState.eraserMode,
+                selectedColorArgb = wbState.selectedColorArgb,
+                paletteColors = paletteColors,
+                customSwatches = wbState.customColorSwatches,
+                strokeThickness = wbState.strokeThickness,
+                smartInkEnabled = smartInkEnabled,
+                gridMode = wbState.gridMode,
+                paperBgColor = paperBgColor,
+                activeFlyout = activeDockFlyout,
+                onSetFlyout = { activeDockFlyout = it },
+                onSelectTool = onSelectTool,
+                onSelectColor = onSelectColor,
+                onOpenCustomColor = { showCustomColorDialog = true },
+                onSelectPenStyle = { style -> attachedVm?.setPenStyle(style) },
+                onSelectEraserMode = { mode -> attachedVm?.setEraserMode(mode) },
+                onChangeThickness = { t ->
+                    if (attachedVm != null) attachedVm.setStrokeThickness(t) else onCycleThickness()
+                },
+                onOpenSizeSlider = { showSizeSliderPopover = !showSizeSliderPopover },
+                onToggleSmartInk = { enabled ->
+                    onUpdateNotebookPreferences(uiState.notebookPreferences.copy(smartInkRefinement = enabled))
+                },
+                onOpenPaperDialog = { showPaperGridDialog = true },
+                onInsertFormula = { showNewFormulaDialog = true },
+                onInsertText = { showTextDialog = true },
+                onInsertImageOrOcr = { showPhotoOcrSourceDialog = true },
+                onInsertAudio = { showAudioPanel = true },
+                onInsertPdf = { pdfPicker.launch(arrayOf("application/pdf")) },
+                onInsertScratchpad = { showRoughSheetDrawer = true },
+                onInsertDiagram = { showDiagramBrowser = true },
+                onInsertPlot = { showPlotterDialog = true },
+                onInsertMindMap = {
+                    val existingTexts = wbState.personalStrokes.filter { it.shape == "text" && it.text.isNotBlank() }.map { it.text }
+                    if (mindMapHubInput.isBlank()) mindMapHubInput = uiState.selectedFolder
+                    if (mindMapBranchesInput.isBlank() && existingTexts.isNotEmpty()) {
+                        mindMapBranchesInput = existingTexts.take(6).joinToString("\n")
                     }
-                    androidx.compose.material3.DropdownMenu(
-                        expanded = penStyleMenuExpanded,
-                        onDismissRequest = { penStyleMenuExpanded = false },
-                        properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)
-                    ) {
-                        PenStyle.entries.forEach { style ->
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = if (wbState.penStyle == style) "✓ ${style.label}" else style.label,
-                                        fontWeight = if (wbState.penStyle == style) FontWeight.Bold else FontWeight.Normal
-                                    )
-                                },
-                                onClick = {
-                                    attachedVm?.setPenStyle(style)
-                                    penStyleMenuExpanded = false
-                                }
-                            )
-                        }
-                    }
+                    showMindMapDialog = true
                 }
-                listOf(
-                    WhiteboardTool.HIGHLIGHTER to "Highlighter",
-                    WhiteboardTool.LASSO to "Lasso"
-                ).forEach { (tool, label) ->
-                    val active = wbState.tool == tool
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
-                            .border(1.dp, if (active) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(50))
-                            .hapticClickable { onSelectTool(tool) }
-                            .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
-                    ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (active) LocalLockedInPalette.current.primaryBright else TextPrimary,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
-                Box {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (isShapeTool) LocalLockedInPalette.current.primaryDim else SlateElevated)
-                            .border(1.dp, if (isShapeTool) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(50))
-                            .hapticClickable { shapesMenuExpanded = true }
-                            .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
-                    ) {
-                        Text(
-                            text = "Shapes",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (isShapeTool) LocalLockedInPalette.current.primaryBright else TextPrimary,
-                            fontWeight = if (isShapeTool) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                    androidx.compose.material3.DropdownMenu(
-                        expanded = shapesMenuExpanded,
-                        onDismissRequest = { shapesMenuExpanded = false },
-                        properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)
-                    ) {
-                        listOf(
-                            WhiteboardTool.LINE to "Line",
-                            WhiteboardTool.DASHED_LINE to "Dashed Line",
-                            WhiteboardTool.ARROW to "Arrow",
-                            WhiteboardTool.RECTANGLE to "Rectangle",
-                            WhiteboardTool.CIRCLE to "Circle",
-                            WhiteboardTool.CLOZE to "Formula Cloze",
-                            WhiteboardTool.TAPE to "Tape (tap to reveal)",
-                            WhiteboardTool.LASER to "Laser Pointer"
-                        ).forEach { (shapeTool, shapeLabel) ->
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = if (wbState.tool == shapeTool) "✓ $shapeLabel" else shapeLabel,
-                                        fontWeight = if (wbState.tool == shapeTool) FontWeight.Bold else FontWeight.Normal
-                                    )
-                                },
-                                onClick = {
-                                    onSelectTool(shapeTool)
-                                    shapesMenuExpanded = false
-                                }
-                            )
-                        }
-                    }
-                }
-                Box {
-                    val eraserActive = wbState.tool == WhiteboardTool.ERASER
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (eraserActive) CrimsonAlert.copy(alpha = 0.25f) else SlateElevated)
-                            .border(1.dp, if (eraserActive) CrimsonAlert else SlateBorder, RoundedCornerShape(50))
-                            .hapticClickable {
-                                if (eraserActive && attachedVm != null) eraserModeMenuExpanded = true else onSelectTool(WhiteboardTool.ERASER)
-                            }
-                            .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
-                    ) {
-                        Text(
-                            text = if (eraserActive) "Eraser (${if (wbState.eraserMode == EraserMode.PARTIAL_PIXEL) "Partial" else "Whole"}) ▾" else "Eraser",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (eraserActive) CrimsonAlert else TextPrimary,
-                            fontWeight = if (eraserActive) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                    androidx.compose.material3.DropdownMenu(
-                        expanded = eraserModeMenuExpanded,
-                        onDismissRequest = { eraserModeMenuExpanded = false },
-                        properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)
-                    ) {
-                        EraserMode.entries.forEach { mode ->
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = if (wbState.eraserMode == mode) "✓ ${mode.label}" else mode.label,
-                                        fontWeight = if (wbState.eraserMode == mode) FontWeight.Bold else FontWeight.Normal
-                                    )
-                                },
-                                onClick = {
-                                    attachedVm?.setEraserMode(mode)
-                                    eraserModeMenuExpanded = false
-                                }
-                            )
-                        }
-                    }
-                }
-                val strokeSizeLabel = "${wbState.strokeThickness.roundToInt()}px ▾"
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(if (showSizeSliderPopover) LocalLockedInPalette.current.primaryDim else SlateElevated)
-                        .border(1.dp, if (showSizeSliderPopover) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(50))
-                        .hapticClickable {
-                            if (attachedVm != null) showSizeSliderPopover = !showSizeSliderPopover else onCycleThickness()
-                        }
-                        .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
-                ) {
-                    Text(
-                        text = strokeSizeLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = AmberStreak,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(SlateElevated)
-                        .border(1.dp, SlateBorder, RoundedCornerShape(50))
-                        .hapticClickable { showPaperGridDialog = true }
-                        .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space1)) {
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(paperBgColor)
-                                .border(1.dp, palette.border, CircleShape)
-                        )
-                        Text(
-                            text = wbState.gridMode.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextPrimary,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(if (palmGuardEnabled) palette.secondaryDim else SlateElevated)
-                        .border(1.dp, if (palmGuardEnabled) palette.secondary else SlateBorder, RoundedCornerShape(50))
-                        .clickable(onClick = onTogglePalmGuard)
-                        .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1)
-                ) {
-                    Text(
-                        text = if (palmGuardEnabled) "Palm Guard ON" else "Palm Guard",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (palmGuardEnabled) palette.secondary else TextSecondary,
-                        fontWeight = if (palmGuardEnabled) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
+            )
 
             ContinuousStrokeWidthPopover(
                 visible = showSizeSliderPopover,
@@ -7363,84 +7026,30 @@ internal fun ProNotebookStudio(
                 onDismiss = { showSizeSliderPopover = false }
             )
 
-            // Upgraded Collapsible & Editable Pin Reference / Formula Strip
-            val defaultFormula = when (uiState.selectedFolder) {
-                "Physics" -> "τ = Iα  •  L = Iω  •  KE_rot = ½Iω²  •  g = 9.8 m/s²"
-                "Chemistry" -> "pH = pKa + log([A⁻]/[HA])  •  ΔG° = -RT ln K"
-                "Maths" -> "∫u dv = uv - ∫v du  •  sin²θ + cos²θ = 1"
-                else -> "SELECT * FROM table WHERE cond ORDER BY col DESC;"
-            }
-            val stripText = uiState.pinnedFormulaText ?: defaultFormula
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(Dimens.radiusSm))
-                    .background(palette.surface.copy(alpha = 0.88f))
-                    .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.28f), RoundedCornerShape(Dimens.radiusSm))
-                    .animateContentSize(animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow))
-                    .hapticClickable { formulaStripExpanded = !formulaStripExpanded }
-                    .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
-                    ) {
-                        Icon(Icons.Rounded.PushPin, contentDescription = null, tint = LocalLockedInPalette.current.primaryBright, modifier = Modifier.size(13.dp)) // decorative
-                        Text(
-                            text = if (formulaStripExpanded) "Pinned Formula Strip" else stripText,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = LocalLockedInPalette.current.primaryBright,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
-                        Text(
-                            text = "Edit",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.secondary,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .hapticClickable { showEditPinnedFormulaDialog = true }
-                                .padding(horizontal = Motion.SPACE_4, vertical = 2.dp)
-                        )
-                        Icon(
-                            if (formulaStripExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                            contentDescription = null, // decorative
-                            tint = palette.textSecondary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-                if (formulaStripExpanded) {
-                    Text(
-                        text = stripText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.textPrimary,
-                        modifier = Modifier.padding(top = Dimens.space1)
-                    )
-                }
-            }
-
-            if (!uiState.inkStatusMessage.isNullOrBlank()) {
-                Text(
-                    text = uiState.inkStatusMessage,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = EmeraldFocus,
-                    modifier = Modifier.padding(horizontal = Dimens.space1)
-                )
-            }
+            // G2.1 — Sleek collapsible formula capsule (tap expands, tap outside collapses)
+            CollapsibleFormulaCapsule(
+                formulaText = stripText,
+                expanded = formulaStripExpanded,
+                onToggleExpanded = { formulaStripExpanded = !formulaStripExpanded },
+                onCollapse = { formulaStripExpanded = false },
+                onEdit = { showEditPinnedFormulaDialog = true }
+            )
 
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 canvasComposable(Modifier.fillMaxSize())
+                if (formulaStripExpanded || activeDockFlyout != EditorFlyout.NONE) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                formulaStripExpanded = false
+                                activeDockFlyout = EditorFlyout.NONE
+                            }
+                    )
+                }
 
                 // 1-tap "Rough Sheet" Slide-Over Drawer (ephemeral scratchpad overlay)
                 androidx.compose.animation.AnimatedVisibility(
@@ -8213,6 +7822,36 @@ internal fun ProNotebookStudio(
                 attachedVm?.setPaperBackgroundColor(argb)
             },
             onDismiss = { showPaperGridDialog = false }
+        )
+    }
+
+    if (showRenameNotebookDialog) {
+        var renameInput by remember(uiState.activeDeck?.id, uiState.activeDeck?.title) {
+            mutableStateOf(uiState.activeDeck?.title.orEmpty())
+        }
+        GlassAlertDialog(
+            onDismissRequest = { showRenameNotebookDialog = false },
+            containerColor = palette.surface,
+            title = { Text("Rename notebook", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                OutlinedTextField(
+                    value = renameInput,
+                    onValueChange = { renameInput = it },
+                    label = { Text("Title") },
+                    singleLine = true,
+                    colors = roomFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    attachedVm?.renameActiveDeck(renameInput)
+                    showRenameNotebookDialog = false
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRenameNotebookDialog = false }) { Text("Cancel") }
+            }
         )
     }
 
