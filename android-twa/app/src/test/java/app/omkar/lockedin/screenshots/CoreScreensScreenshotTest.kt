@@ -2,6 +2,7 @@ package app.omkar.lockedin.screenshots
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -9,6 +10,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -33,6 +36,7 @@ import app.omkar.lockedin.nativeui.habits.AchievementToastHost
 import app.omkar.lockedin.nativeui.ink.InkPointSample
 import app.omkar.lockedin.nativeui.ink.InkRenderer
 import app.omkar.lockedin.nativeui.ink.InkStrokeData
+import app.omkar.lockedin.nativeui.ink.drawPageTemplate
 import app.omkar.lockedin.nativeui.ink.PageTemplate
 import app.omkar.lockedin.nativeui.ink.PenStyle as InkEnginePenStyle
 import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
@@ -487,6 +491,80 @@ abstract class BaseCoreScreensScreenshotTest(
                 onToggleExpanded = {},
                 onCollapse = {},
                 onEdit = {}
+            )
+        }
+    }
+
+    @Test
+    fun notebookPageFrameCornellSheet() = renderAndCapture("16_page_frame_sheet") {
+        val stageBg = Color(0xFF141821)
+        val paperBg = Color(0xFFFDF8EC)
+        val lineInk = Color(0xFF1E293B)
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize().background(stageBg)
+        ) {
+            val pageDims = app.omkar.lockedin.nativeui.ui.notebook.PageFrameLogic.computePageSize(
+                stageWidth = maxWidth.value,
+                stageHeight = maxHeight.value,
+                aspectRatio = 595f / 842f,
+                margin = 16f
+            )
+            val sheetShape = RoundedCornerShape(6.dp)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(pageDims.width.dp, pageDims.height.dp)
+                    .background(paperBg, sheetShape)
+                    .border(1.5.dp, Color.Black.copy(alpha = 0.25f), sheetShape)
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawPageTemplate(
+                        template = PageTemplate.CORNELL,
+                        lineColor = lineInk,
+                        density = density
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun notebookImmersiveDockFixed() = renderAndCapture("17_immersive_dock_fixed") {
+        val palette = LocalLockedInPalette.current
+        Box(modifier = Modifier.fillMaxSize().background(palette.bg)) {
+            app.omkar.lockedin.nativeui.ui.rooms.ImmersiveFloatingPenPill(
+                activeTool = app.omkar.lockedin.nativeui.ui.rooms.WhiteboardTool.PEN,
+                selectedColorArgb = 0xFFFFFFFFL,
+                strokeThickness = 4f,
+                canUndo = true,
+                canRedo = false,
+                paletteColors = listOf(0xFFFFFFFFL, 0xFF38BDF8L, 0xFFF59E0BL),
+                gridMode = app.omkar.lockedin.nativeui.ui.rooms.WhiteboardGridMode.RULED,
+                showMinimap = false,
+                rulerEnabled = false,
+                isCanvasDrawing = false,
+                onSelectTool = {},
+                onSelectColor = {},
+                onUndo = {},
+                onRedo = {},
+                onCycleGrid = {},
+                onToggleMinimap = {},
+                onToggleRuler = {},
+                onExitFullscreen = {}
+            )
+        }
+    }
+
+    @Test
+    fun notebookZoomIndicatorVisible() = renderAndCapture("18_zoom_indicator") {
+        val palette = LocalLockedInPalette.current
+        Box(
+            modifier = Modifier.fillMaxSize().background(palette.bg).padding(16.dp),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            app.omkar.lockedin.nativeui.ui.notebook.ZoomIndicatorPill(
+                visible = true,
+                zoomScale = 1.5f
             )
         }
     }

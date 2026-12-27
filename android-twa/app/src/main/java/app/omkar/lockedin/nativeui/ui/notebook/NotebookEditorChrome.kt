@@ -237,8 +237,11 @@ object NotebookEditorChromeLogic {
             when (block) {
                 is ExtraBlock.TextBlock -> block.content.trim().takeIf { it.isNotBlank() }?.let(parts::add)
                 is ExtraBlock.FormulaBlock -> block.latex.trim().takeIf { it.isNotBlank() }?.let { parts.add("Formula: $it") }
-                is ExtraBlock.ImageBlock -> Unit
-                is ExtraBlock.RetroBlock -> Unit
+                is ExtraBlock.ImageBlock,
+                is ExtraBlock.RetroBlock,
+                is ExtraBlock.CheckpointBlock,
+                is ExtraBlock.ErrorTagBlock,
+                is ExtraBlock.PyqBlock -> Unit
             }
         }
         for (stroke in page.strokes) {

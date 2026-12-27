@@ -89,8 +89,14 @@ class StabilityTailLoopTest {
             "v3.5.5 G0: proguard-rules.pro must include -dontoptimize to prevent Compose VerifyError regressions",
             Regex("""(?m)^\s*-dontoptimize\s*$""").containsMatchIn(text)
         )
-        assertFalse("Must not disable obfuscation", text.contains("-dontobfuscate"))
-        assertFalse("Must not disable shrinking", text.contains("-dontshrink"))
+        assertFalse(
+            "Must not disable obfuscation",
+            Regex("""(?m)^\s*-dontobfuscate\b""").containsMatchIn(text)
+        )
+        assertFalse(
+            "Must not disable shrinking",
+            Regex("""(?m)^\s*-dontshrink\b""").containsMatchIn(text)
+        )
         val buildGradleCandidates = listOf(
             File("build.gradle"),
             File("app/build.gradle"),

@@ -570,7 +570,6 @@ internal fun ProNotebookStudio(
     var showCreateNotebookDialog by remember { mutableStateOf(false) }
     val skeletonCache = remember { app.omkar.lockedin.nativeui.ink.StrokeSkeletonCache() }
     val reducedMotion = LocalReducedMotion.current
-    val hostView = LocalView.current
     var showSummarizeByokDialog by remember { mutableStateOf(false) }
     var showZoomPill by remember { mutableStateOf(false) }
     var lastObservedZoom by remember { mutableFloatStateOf(wbState.zoomScale) }
@@ -594,23 +593,6 @@ internal fun ProNotebookStudio(
                 pageTurnOffset.animateTo(0f, animationSpec = Motion.springSnappy)
             } else {
                 pageTurnOffset.snapTo(0f)
-            }
-        }
-    }
-    val handleSummarizeNote: () -> Unit = {
-        val noteText = NotebookEditorChromeLogic.extractNoteTextForSummary(uiState.activeDeck?.activePage)
-        if (noteText.isBlank()) {
-            Toast.makeText(context, "No text found in this note — add a text block or run OCR", Toast.LENGTH_LONG).show()
-        } else {
-            val hasByok = app.omkar.lockedin.nativeui.ai.ByokVault.getConfig(context).isConfigured
-            if (!hasByok) {
-                showSummarizeByokDialog = true
-            } else {
-                val prompt = NotebookEditorChromeLogic.buildSummarizePrompt(
-                    noteTitle = uiState.activeDeck?.title ?: uiState.selectedFolder,
-                    noteText = noteText
-                )
-                onSummarizeWithSensei(prompt)
             }
         }
     }
@@ -1167,6 +1149,23 @@ internal fun ProNotebookStudio(
     }
     val exportAndSharePdf: () -> Unit = { showExportDialog = true }
     val hostView = LocalView.current
+    val handleSummarizeNote: () -> Unit = {
+        val noteText = NotebookEditorChromeLogic.extractNoteTextForSummary(uiState.activeDeck?.activePage)
+        if (noteText.isBlank()) {
+            Toast.makeText(context, "No text found in this note — add a text block or run OCR", Toast.LENGTH_LONG).show()
+        } else {
+            val hasByok = app.omkar.lockedin.nativeui.ai.ByokVault.getConfig(context).isConfigured
+            if (!hasByok) {
+                showSummarizeByokDialog = true
+            } else {
+                val prompt = NotebookEditorChromeLogic.buildSummarizePrompt(
+                    noteTitle = uiState.activeDeck?.title ?: uiState.selectedFolder,
+                    noteText = noteText
+                )
+                onSummarizeWithSensei(prompt)
+            }
+        }
+    }
     val exportCurrentNotePdf: () -> Unit = {
         if (!isExportingPdf) {
             isExportingPdf = true
