@@ -36,11 +36,11 @@ data class UnistrokeMatch(
  * 1. Resample stroke to 32 equidistant points.
  * 2. Scale uniformly so bounding box fits inside unit square (`max(w, h) = 1`) and center centroid at `(0, 0)`.
  * 3. Compute mean point-to-point Euclidean distance against each normalized 32-point template.
- * 4. Accept if minimum distance < [MATCH_THRESHOLD] (`0.32f`).
+ * 4. Accept if minimum distance < [MATCH_THRESHOLD] (`0.28f`).
  */
 object UnistrokeRecognizer {
     const val NUM_POINTS = 32
-    const val MATCH_THRESHOLD = 0.32f
+    const val MATCH_THRESHOLD = 0.28f
     const val MIN_SAMPLES = 4
     const val MAX_SHORT_SAMPLES = 20
     const val MAX_SHORT_MM = 60f
@@ -71,7 +71,7 @@ object UnistrokeRecognizer {
     }
 
     /**
-     * Eligible for immediate $1 recognition when short (`< 20` samples OR `< 60mm` path length)
+     * Eligible for immediate $1 recognition when short (`< 20` samples AND `< 60mm` path length)
      * and containing at least 4 samples.
      */
     fun isEligible(points: List<InkPointSample>, density: Float = 1f): Boolean {
@@ -80,7 +80,7 @@ object UnistrokeRecognizer {
         val bounds = DwellShapeConverter.computeBounds(points)
         if (bounds.maxDim < 1f) return false
         val maxShortPx = OutlineInk.mmToPx(MAX_SHORT_MM, density.coerceAtLeast(0.5f))
-        return points.size < MAX_SHORT_SAMPLES || DwellShapeConverter.pathLength(points) < maxShortPx
+        return points.size < MAX_SHORT_SAMPLES && DwellShapeConverter.pathLength(points) < maxShortPx
     }
 
     /**

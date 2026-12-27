@@ -761,8 +761,6 @@ internal fun ProNotebookStudio(
     var showTabPickerMenu by remember { mutableStateOf(false) }
     val openNotebookTabs = remember { mutableStateListOf<NoteDeck>() }
     var allSavedDecks by remember { mutableStateOf<List<NoteDeck>>(emptyList()) }
-    var holdSnapPreview by remember { mutableStateOf<Pair<String, List<NormalizedPoint>>?>(null) }
-    var holdSnapJob by remember { mutableStateOf<Job?>(null) }
     var viewportSettled by remember { mutableStateOf(true) }
     var viewportBakeGeneration by remember { mutableIntStateOf(0) }
     var gestureToastText by remember { mutableStateOf<String?>(null) }
@@ -1636,9 +1634,7 @@ internal fun ProNotebookStudio(
             }
 
             fun abortActiveCanvasGesture() {
-                holdSnapJob?.cancel()
                 dwellShapeJob?.cancel()
-                holdSnapPreview = null
                 if (pointerState.isErasingGesture) {
                     attachedVm?.endEraseGesture()
                     eraserCursorNorm = null
@@ -1668,25 +1664,6 @@ internal fun ProNotebookStudio(
                 pointerState.mode = StudioGestureMode.NONE
                 isCanvasDrawing = false
                 disallowIntercept.invoke(false)
-            }
-
-            fun scheduleHoldToSnapIfEligible() {
-                holdSnapJob?.cancel()
-                if (pointerState.activeRulerEdgeSign == null &&
-                    pointerState.effectiveTool == WhiteboardTool.PEN &&
-                    !pointerState.barrelLasso
-                ) {
-                    holdSnapJob = ioScope.launch {
-                        delay(450L)
-                        if (pointerState.mode == StudioGestureMode.INK_DRAW &&
-                            pointerState.activePointerId != -1 &&
-                            livePointsBuffer.size >= 8 &&
-                            SystemClock.uptimeMillis() - pointerState.lastSignificantMoveMs >= 420L
-                        ) {
-                            holdSnapPreview = WhiteboardModel.classifyHoldToSnapShape(livePointsBuffer.toList(), unrestricted = latestIsInfiniteBoard)
-                        }
-                    }
-                }
             }
 
             fun startInkDrawingFromPointer(ev: MotionEvent, pIdx: Int) {
@@ -1752,8 +1729,6 @@ internal fun ProNotebookStudio(
 
                 livePointsBuffer.clear()
                 liveWidthsBuffer.clear()
-                holdSnapPreview = null
-                holdSnapJob?.cancel()
                 dwellShapeJob?.cancel()
 
                 if (isErasing) {
@@ -1782,7 +1757,6 @@ internal fun ProNotebookStudio(
                     if (resolvedTool == WhiteboardTool.LASER) {
                         onEmitLaser(snappedStart.x, snappedStart.y)
                     }
-                    scheduleHoldToSnapIfEligible()
                 }
                 liveStrokeTick++
                 isCanvasDrawing = true
@@ -1802,8 +1776,6 @@ internal fun ProNotebookStudio(
                 if (sigDist > 6f) {
                     pointerState.lastSignificantMovePos = Offset(sx, sy)
                     pointerState.lastSignificantMoveMs = eventTimeMs
-                    if (holdSnapPreview != null) holdSnapPreview = null
-                    scheduleHoldToSnapIfEligible()
                 }
 
                 val isShape = pointerState.effectiveTool in setOf(
@@ -1890,15 +1862,8 @@ internal fun ProNotebookStudio(
             }
 
             fun finishInkDrawingGesture(ev: MotionEvent) {
-                holdSnapJob?.cancel()
                 val isQuickTap = pointerState.movedDistancePx < 28f && (ev.eventTime - pointerState.downTimeMs) < 250L
                 val tapPt = mapScreenPoint(pointerState.downPos.x, pointerState.downPos.y)
-                if (pointerState.effectiveTool == WhiteboardTool.PEN && livePointsBuffer.size >= 8 &&
-                    holdSnapPreview == null && (ev.eventTime - pointerState.lastSignificantMoveMs) >= 400L &&
-                    pointerState.activeRulerEdgeSign == null
-                ) {
-                    holdSnapPreview = WhiteboardModel.classifyHoldToSnapShape(livePointsBuffer.toList(), unrestricted = latestIsInfiniteBoard)
-                }
                 eraserCursorNorm = null
 
                 if (isQuickTap) {
@@ -1917,7 +1882,6 @@ internal fun ProNotebookStudio(
                         livePointsBuffer.clear()
                         liveWidthsBuffer.clear()
                         liveRawInkPointsBuffer.clear()
-                        holdSnapPreview = null
                         liveStrokeTick++
                         return
                     }
@@ -1932,7 +1896,6 @@ internal fun ProNotebookStudio(
                         livePointsBuffer.clear()
                         liveWidthsBuffer.clear()
                         liveRawInkPointsBuffer.clear()
-                        holdSnapPreview = null
                         liveStrokeTick++
                         return
                     } else {
@@ -1944,7 +1907,6 @@ internal fun ProNotebookStudio(
                 if (pointerState.isErasingGesture) {
                     attachedVm?.endEraseGesture()
                 } else if (livePointsBuffer.isNotEmpty() && pointerState.effectiveTool != WhiteboardTool.LASER) {
-                    val snapped = holdSnapPreview
                     if (pointerState.effectiveTool == WhiteboardTool.LASSO || pointerState.barrelLasso) {
                         val hits = if (selectionMode == app.omkar.lockedin.nativeui.ink.SelectionMode.RECTANGLE && livePointsBuffer.size >= 2) {
                             val start = livePointsBuffer.first()
@@ -1969,9 +1931,6 @@ internal fun ProNotebookStudio(
                         if (lassoSelectedIds.isNotEmpty()) {
                             selectedStrokeId = null
                         }
-                    } else if (snapped != null && pointerState.effectiveTool == WhiteboardTool.PEN) {
-                        onCommitSnappedStroke(livePointsBuffer.toList(), liveWidthsBuffer.toList(), snapped.first, snapped.second)
-                        gestureToastText = "Snapped: ${snapped.first}"
                     } else {
                         val isTapOnly = livePointsBuffer.size == 1 && isQuickTap
                         if (pointerState.activeRulerEdgeSign != null && livePointsBuffer.size >= 2) {
@@ -1998,7 +1957,12 @@ internal fun ProNotebookStudio(
                                     canvasWidthPx = cw,
                                     canvasHeightPx = ch
                                 )
-                                when (val decision = InkGestureDetector.evaluatePenUp(samplePts, targets, density.density)) {
+                                when (val decision = InkGestureDetector.evaluatePenUp(
+                                    points = samplePts,
+                                    targets = targets,
+                                    density = density.density,
+                                    autoConvertShapes = latestPrefs.autoConvertShapes
+                                )) {
                                     is PenUpDecision.UnistrokeMatched -> {
                                         val label = context.getString(R.string.ink_converted_to_symbol, decision.match.symbol.symbol)
                                         val committed = attachedVm?.commitUnistrokeMatch(
@@ -2117,7 +2081,6 @@ internal fun ProNotebookStudio(
                     val advanced = WhiteboardModel.carriageReturnAdvance(latestViewfinder, strokeRight, unrestricted = latestIsInfiniteBoard)
                     if (advanced != latestViewfinder) onUpdateZoomViewfinder(advanced)
                 }
-                holdSnapPreview = null
                 livePointsBuffer.clear()
                 liveWidthsBuffer.clear()
                 liveRawInkPointsBuffer.clear()
@@ -2129,8 +2092,7 @@ internal fun ProNotebookStudio(
                     pointerState.suppressMultiTapUndoRedo = true
                 }
                 if (pointerState.mode == StudioGestureMode.INK_DRAW) {
-                    holdSnapJob?.cancel()
-                    holdSnapPreview = null
+                    dwellShapeJob?.cancel()
                     if (pointerState.isErasingGesture) {
                         attachedVm?.endEraseGesture()
                         eraserCursorNorm = null
@@ -2877,28 +2839,18 @@ internal fun ProNotebookStudio(
                     strokes = inkRendererStrokes,
                     penStyle = inkEnginePenStyle,
                     onStrokeComplete = { completed ->
+                        // v3.5.5 G1: Eager pen-up ShapeSnapper removed — strokes always commit as ink.
+                        // Manual "Snap Shape" remains available in selection/overflow menu.
                         val w = canvasSize.width.toFloat().coerceAtLeast(1f)
                         val h = canvasSize.height.toFloat().coerceAtLeast(1f)
-                        val detected = ShapeSnapper.detectShape(completed.points, density.density)
-                        if (detected != null) {
-                            val cleanNorm = InkStrokeAdapter.toNormalizedPoints(
-                                ShapeSnapper.toCleanPoints(detected),
-                                w,
-                                h
-                            )
-                            val rawNorm = InkStrokeAdapter.toNormalizedPoints(completed.points, w, h)
-                            onCommitSnappedStroke(rawNorm, emptyList(), detected.labelKey, cleanNorm)
-                            inkSnapToastShape = detected
-                        } else {
-                            val normPts = InkStrokeAdapter.toNormalizedPoints(completed.points, w, h)
-                            val inkPts = InkStrokeAdapter.toInkPoints(completed.points, w, h)
-                            onCommitStrokeWithWidths(normPts, emptyList(), inkPts)
-                            val lastPt = normPts.lastOrNull()
-                            if (lastPt != null) {
-                                MathSolver.solveIfEquationAsync(completed.points, w, h) { answer ->
-                                    if (answer != null) {
-                                        inkMathAnswer = answer to lastPt
-                                    }
+                        val normPts = InkStrokeAdapter.toNormalizedPoints(completed.points, w, h)
+                        val inkPts = InkStrokeAdapter.toInkPoints(completed.points, w, h)
+                        onCommitStrokeWithWidths(normPts, emptyList(), inkPts)
+                        val lastPt = normPts.lastOrNull()
+                        if (lastPt != null && latestPrefs.autoSolveMathEnabled) {
+                            MathSolver.solveIfEquationAsync(completed.points, w, h) { answer ->
+                                if (answer != null) {
+                                    inkMathAnswer = answer to lastPt
                                 }
                             }
                         }
@@ -3053,31 +3005,8 @@ internal fun ProNotebookStudio(
                             )
                         }
 
-                        // Live Active Stroke / Hold-to-Snap / Lasso (Zero-Allocation Native Path + Paint)
-                        val activeHoldSnap = holdSnapPreview
-                        if (activeHoldSnap != null && wbState.tool == WhiteboardTool.PEN) {
-                            renderStudioStroke(
-                                strokeId = "hold_snap_preview",
-                                pts = activeHoldSnap.second,
-                                color = Color(wbState.selectedColorArgb),
-                                width = wbState.strokeThickness,
-                                shape = activeHoldSnap.first,
-                                isDashed = false,
-                                text = "",
-                                imageUri = "",
-                                pointWidths = emptyList(),
-                                penStyleId = wbState.penStyle.id,
-                                w = w,
-                                h = h,
-                                textMeasurer = textMeasurer,
-                                textPaint = textPaint,
-                                reusablePath = reusablePath,
-                                densityScale = density.density,
-                                photoBitmaps = photoBitmaps,
-                                revealedItemIds = revealSnapshot,
-                                recallViewEnabled = recallViewEnabled
-                            )
-                        } else if (livePointsBuffer.isNotEmpty() && !frontBufferInUse) {
+                        // Live Active Stroke / Lasso (Zero-Allocation Native Path + Paint)
+                        if (livePointsBuffer.isNotEmpty() && !frontBufferInUse) {
                             // R2 Step 1b: PEN/HIGHLIGHTER live ink is drawn by the front-buffer SurfaceView.
                             val isLasso = wbState.tool == WhiteboardTool.LASSO || pointerState.barrelLasso
                             val isRectMarquee = isLasso && selectionMode == app.omkar.lockedin.nativeui.ink.SelectionMode.RECTANGLE

@@ -103,7 +103,7 @@ sealed class DwellShape {
  * match the outline ink pipeline across screen densities.
  */
 object DwellShapeConverter {
-    const val DWELL_DELAY_MS = 420L
+    const val DWELL_DELAY_MS = 650L
 
     const val RDP_EPSILON_RATIO = 0.055f
     const val RDP_EPSILON_MIN_MM = 1.2f
@@ -156,7 +156,7 @@ object DwellShapeConverter {
     }
 
     /**
-     * Classifies a finished freehand stroke after the 420ms dwell window.
+     * Classifies a finished freehand stroke after the 650ms dwell window.
      * Returns `null` when the stroke should remain freehand ink.
      */
     fun classify(

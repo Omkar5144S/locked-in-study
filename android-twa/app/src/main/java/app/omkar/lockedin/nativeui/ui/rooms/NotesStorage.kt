@@ -63,7 +63,7 @@ enum class NotebookCanvasFormat(val id: String, val label: String, val aspectRat
 
 data class NotebookUserPreferences(
     val smartInkRefinement: Boolean = true,
-    val autoConvertShapes: Boolean = true,
+    val autoConvertShapes: Boolean = false,
     val autoSolveMathEnabled: Boolean = true,
     val barrelPrimaryAction: String = "Eraser",
     val barrelHoldAction: String = "Lasso",
@@ -184,9 +184,17 @@ object NotesStorage {
         val rawSwatches = prefs.getString(KEY_CUSTOM_SWATCHES, "") ?: ""
         val swatches = rawSwatches.split(',').mapNotNull { it.trim().toLongOrNull() }.distinct().take(12)
         val doubleTap = prefs.getString(KEY_BARREL_DOUBLE_TAP, "Pen ↔ Eraser") ?: "Pen ↔ Eraser"
+        val hasAutoConvertKey = prefs.contains(KEY_AUTO_CONVERT_SHAPES)
+        val autoConvertShapes = if (hasAutoConvertKey) {
+            prefs.getBoolean(KEY_AUTO_CONVERT_SHAPES, false).also { saved ->
+                if (saved) android.util.Log.d("NotesStorage", "auto_convert_shapes kept enabled from existing pref")
+            }
+        } else {
+            false
+        }
         return NotebookUserPreferences(
             smartInkRefinement = prefs.getBoolean(KEY_SMART_INK, true),
-            autoConvertShapes = prefs.getBoolean(KEY_AUTO_CONVERT_SHAPES, true),
+            autoConvertShapes = autoConvertShapes,
             autoSolveMathEnabled = prefs.getBoolean(KEY_AUTO_SOLVE_MATH, true),
             barrelPrimaryAction = prefs.getString(KEY_BARREL_PRIMARY, "Eraser") ?: "Eraser",
             barrelHoldAction = prefs.getString(KEY_BARREL_HOLD, "Lasso") ?: "Lasso",

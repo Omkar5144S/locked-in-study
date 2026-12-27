@@ -194,33 +194,39 @@ object InkGestureDetector {
 
     /**
      * Exact pen-up arbitration order:
-     * 1. $1 unistroke (immediate) — non-`MINUS` symbols win first; `MINUS` yields to `Underline`/`StrikeThrough`.
-     * 2. Ink gestures (immediate) — if any target matches, apply gesture and cancel dwell timer.
-     * 3. Otherwise keep raw ink and start the 420ms dwell timer.
+     * 1. When [autoConvertShapes] is `false` (default), NO $1 unistroke conversion runs.
+     * 2. When [autoConvertShapes] is `true`, non-`MINUS` $1 symbols win first; `MINUS` yields to gestures.
+     * 3. Ink gestures (immediate) — if any target matches, apply gesture and cancel dwell timer.
+     * 4. Otherwise keep raw ink (and caller schedules the 650ms dwell timer only when [autoConvertShapes] is `true`).
      */
     fun evaluatePenUp(
         points: List<InkPointSample>,
         targets: List<ElementRect>,
-        density: Float = 1f
+        density: Float = 1f,
+        autoConvertShapes: Boolean = false
     ): PenUpDecision {
-        val nonMinus = UnistrokeRecognizer.recognize(
-            points = points,
-            density = density,
-            excludedSymbols = setOf(UnistrokeSymbol.MINUS)
-        )
-        if (nonMinus != null) return PenUpDecision.UnistrokeMatched(nonMinus)
+        if (autoConvertShapes) {
+            val nonMinus = UnistrokeRecognizer.recognize(
+                points = points,
+                density = density,
+                excludedSymbols = setOf(UnistrokeSymbol.MINUS)
+            )
+            if (nonMinus != null) return PenUpDecision.UnistrokeMatched(nonMinus)
+        }
 
         if (targets.isNotEmpty()) {
             val gesture = detect(points, targets, density)
             if (gesture != null) return PenUpDecision.GestureMatched(gesture)
         }
 
-        val minusOnly = UnistrokeRecognizer.recognize(
-            points = points,
-            density = density,
-            excludedSymbols = UnistrokeSymbol.entries.filterNot { it == UnistrokeSymbol.MINUS }.toSet()
-        )
-        if (minusOnly != null) return PenUpDecision.UnistrokeMatched(minusOnly)
+        if (autoConvertShapes) {
+            val minusOnly = UnistrokeRecognizer.recognize(
+                points = points,
+                density = density,
+                excludedSymbols = UnistrokeSymbol.entries.filterNot { it == UnistrokeSymbol.MINUS }.toSet()
+            )
+            if (minusOnly != null) return PenUpDecision.UnistrokeMatched(minusOnly)
+        }
 
         return PenUpDecision.KeepInkAndScheduleDwell
     }

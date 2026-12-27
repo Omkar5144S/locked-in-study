@@ -569,8 +569,8 @@
   <string name="nb_canvas_format">Canvas Format</string>
   <string name="nb_paper_template">Paper Template</string>
   <string name="nb_smart_ink">Smart Ink Refinement</string>
-  <string name="nb_auto_convert_shapes">Auto-convert shapes</string>
-  <string name="nb_auto_convert_shapes_hint">Convert held freehand shapes after a 420ms pause</string>
+  <string name="nb_auto_convert_shapes">Smart Ink Shapes (hold to snap)</string>
+  <string name="nb_auto_convert_shapes_hint">Hold still after drawing a shape (650ms) to convert to clean geometry. Off by default — normal writing stays ink.</string>
   <string name="nb_create">Create</string>
   <string name="nb_auto_solve_math">Auto-Solve Math (=)</string>
   <string name="nb_auto_solve_hint">Show a tappable answer when a handwritten equation ends with =</string>

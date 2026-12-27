@@ -94,23 +94,43 @@ class InkGestureDetectorTest {
             InkPointSample(120f, 230f), InkPointSample(135f, 250f),
             InkPointSample(150f, 232f), InkPointSample(170f, 208f)
         )
-        val d1 = InkGestureDetector.evaluatePenUp(check, listOf(blockTarget), density)
+        val d1 = InkGestureDetector.evaluatePenUp(check, listOf(blockTarget), density, autoConvertShapes = true)
         assertTrue("Expected UnistrokeMatched, got $d1", d1 is PenUpDecision.UnistrokeMatched)
 
         // 2. Horizontal line under a block triggers Underline gesture instead of $1 MINUS.
         val underLine = (0..6).map { i -> InkPointSample(110f + i * 40f, 292f) }
-        val d2 = InkGestureDetector.evaluatePenUp(underLine, listOf(blockTarget), density)
+        val d2 = InkGestureDetector.evaluatePenUp(underLine, listOf(blockTarget), density, autoConvertShapes = true)
         assertTrue("Expected Underline gesture, got $d2", d2 is PenUpDecision.GestureMatched && d2.gesture is InkGesture.Underline)
 
         // 3. Long shape in empty space falls through to dwell timer.
         val longLine = (0..25).map { i -> InkPointSample(500f + i * 20f, 600f) }
-        val d3 = InkGestureDetector.evaluatePenUp(longLine, listOf(blockTarget), density)
+        val d3 = InkGestureDetector.evaluatePenUp(longLine, listOf(blockTarget), density, autoConvertShapes = true)
         assertEquals(PenUpDecision.KeepInkAndScheduleDwell, d3)
 
         // 4. Standalone short horizontal stroke (no target nearby) still matches $1 MINUS.
         val standaloneMinus = (0..5).map { i -> InkPointSample(600f + i * 16f, 700f) }
-        val d4 = InkGestureDetector.evaluatePenUp(standaloneMinus, listOf(blockTarget), density)
+        val d4 = InkGestureDetector.evaluatePenUp(standaloneMinus, listOf(blockTarget), density, autoConvertShapes = true)
         assertTrue("Expected MINUS unistroke, got $d4", d4 is PenUpDecision.UnistrokeMatched && d4.match.symbol == UnistrokeSymbol.MINUS)
+    }
+
+    @Test
+    fun autoConvertShapesOffPreventsAllUnistrokeConversions() {
+        val check = listOf(
+            InkPointSample(120f, 230f), InkPointSample(135f, 250f),
+            InkPointSample(150f, 232f), InkPointSample(170f, 208f)
+        )
+        val line = (0..5).map { i -> InkPointSample(600f + i * 16f, 700f) }
+        val circle = (0..18).map { i ->
+            val a = 2.0 * kotlin.math.PI * i / 18.0
+            InkPointSample(300f + (35f * kotlin.math.cos(a)).toFloat(), 300f + (35f * kotlin.math.sin(a)).toFloat())
+        }
+        assertEquals(PenUpDecision.KeepInkAndScheduleDwell, InkGestureDetector.evaluatePenUp(check, emptyList(), density, autoConvertShapes = false))
+        assertEquals(PenUpDecision.KeepInkAndScheduleDwell, InkGestureDetector.evaluatePenUp(line, emptyList(), density, autoConvertShapes = false))
+        assertEquals(PenUpDecision.KeepInkAndScheduleDwell, InkGestureDetector.evaluatePenUp(circle, emptyList(), density, autoConvertShapes = false))
+        // Default parameter is OFF.
+        assertEquals(PenUpDecision.KeepInkAndScheduleDwell, InkGestureDetector.evaluatePenUp(check, emptyList(), density))
+        assertEquals(650L, DwellShapeConverter.DWELL_DELAY_MS)
+        assertEquals(0.28f, UnistrokeRecognizer.MATCH_THRESHOLD, 1e-4f)
     }
 
     @Test
