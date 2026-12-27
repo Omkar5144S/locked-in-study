@@ -34,17 +34,21 @@
 -keep class app.omkar.lockedin.nativeui.ui.notebook.** { *; }
 -keep interface app.omkar.lockedin.nativeui.ui.notebook.** { *; }
 
+# Rooms package (NotesShelfLevel enum lives here; referenced by ProNotebookStudio)
+-keep class app.omkar.lockedin.nativeui.ui.rooms.** { *; }
+-keep interface app.omkar.lockedin.nativeui.ui.rooms.** { *; }
+
 # NativeMainActivity + inner classes (the $147$1 lambda lives here)
 -keep class app.omkar.lockedin.nativeui.NativeMainActivity { *; }
 -keep class app.omkar.lockedin.nativeui.NativeMainActivity$* { *; }
 
-# Synthetic lambda classes (narrowed to app + Compose + lifecycle in v3.4.1.11 G0)
--keep,allowoptimization class app.omkar.lockedin.**$* { *; }
+# Synthetic lambda classes (v3.5.2 G1: remove allowoptimization from app lambdas to fix VerifyError)
+-keep class app.omkar.lockedin.**$* { *; }
 -keep,allowoptimization class androidx.compose.**$* { *; }
 -keep,allowoptimization class androidx.lifecycle.**$* { *; }
 
-# Attributes for type identity
--keepattributes InnerClasses,EnclosingMethod,Signature,Synthetic,RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault
+# Attributes for type identity and Android bytecode verifier
+-keepattributes InnerClasses,EnclosingMethod,Signature,Synthetic,RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault,StackMapTable,Exceptions
 
 # Constructor keep + Compose implementer keeps
 -keepclassmembers class ** { <init>(...); }
