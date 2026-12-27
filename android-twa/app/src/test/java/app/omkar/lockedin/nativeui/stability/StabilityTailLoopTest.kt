@@ -87,6 +87,28 @@ class StabilityTailLoopTest {
         )
         assertFalse("Must not disable optimization", text.contains("-dontoptimize"))
         assertFalse("Must not disable obfuscation", text.contains("-dontobfuscate"))
+        val requiredOptimizationsRule =
+            "-optimizations !class/unboxing/enum,!class/merging/*,!code/simplification/cast,!code/allocation/variable,!code/merging/*"
+        assertTrue(
+            "Missing targeted R8 -optimizations disable rule: $requiredOptimizationsRule",
+            text.contains(requiredOptimizationsRule)
+        )
+        val gradlePropsCandidates = listOf(
+            File("../gradle.properties"),
+            File("android-twa/gradle.properties"),
+            File("gradle.properties")
+        )
+        val gradlePropsFile = gradlePropsCandidates.firstOrNull { it.exists() }
+            ?: error("Could not locate gradle.properties from ${File(".").absolutePath}")
+        val gradlePropsText = gradlePropsFile.readText()
+        assertTrue(
+            "gradle.properties must set android.enableR8.fullMode=false",
+            Regex("""(?m)^\s*android\.enableR8\.fullMode=false\s*$""").containsMatchIn(gradlePropsText)
+        )
+        assertFalse(
+            "gradle.properties must not set android.enableR8.fullMode=true",
+            Regex("""(?m)^\s*android\.enableR8\.fullMode=true\s*$""").containsMatchIn(gradlePropsText)
+        )
     }
 
     @Test

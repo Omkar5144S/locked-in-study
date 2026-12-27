@@ -1,3 +1,8 @@
+## [3.5.3] — 2026-12-27 (versionCode 351) — R8 Full Mode Disable (VerifyError Fix)
+
+- **G1 Disable R8 Full Mode + Targeted Optimization Disables (`android-twa/gradle.properties`, `android-twa/app/proguard-rules.pro`)**: Set `android.enableR8.fullMode=false` (line 16) and added `-optimizations !class/unboxing/enum,!class/merging/*,!code/simplification/cast,!code/allocation/variable,!code/merging/*` to stop R8 bytecode rewriting inside kept Compose lambda classes (`NotebookScreenKt$ProNotebookStudio$51` `VerifyError` at `0x37B`); kept shrinking, obfuscation, existing keep rules, and omitted `-dontoptimize`.
+- **G2 Tests & Bump (`StabilityTailLoopTest.kt`, `app/build.gradle`, `CHANGELOG.md`)**: Expanded R8 regression test to require `android.enableR8.fullMode=false` and the exact `-optimizations` disable line while still forbidding `-dontoptimize`; bumped `versionCode` 350 → 351 (`versionName "3.5.3"`).
+
 ## [3.5.2] — 2026-12-27 (versionCode 350) — R8 VerifyError Fix
 
 - **G1 R8 Keep Rules (`android-twa/app/proguard-rules.pro`)**: Removed `allowoptimization` from `-keep class app.omkar.lockedin.**$* { *; }` to stop R8 bytecode corruption (`VerifyError` in `NotebookScreenKt$ProNotebookStudio$51` on Android 17 SDK 37); kept `allowoptimization` on `androidx.compose.**$*` and `androidx.lifecycle.**$*` library keeps; added `ui.rooms.**` class/interface keeps covering `NotesShelfLevel`; added `StackMapTable,Exceptions` to `-keepattributes`.
