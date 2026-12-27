@@ -6759,6 +6759,7 @@ internal fun ProNotebookStudio(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusSm))
+                    .clipToBounds()
                     .background(palette.surface)
                     .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
                     .padding(horizontal = Dimens.space2, vertical = Motion.SPACE_4),

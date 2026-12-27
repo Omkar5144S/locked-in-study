@@ -722,25 +722,26 @@ fun NotesPowerBar(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
+    val compactPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 2.dp)
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         NotesSyncChip(syncStatus, onMerge, Modifier.padding(end = 2.dp))
-        TextButton(onClick = onPresent, contentPadding = androidx.compose.material3.ButtonDefaults.TextButtonContentPadding) {
-            Text(stringResource(R.string.notes_action_present), style = MaterialTheme.typography.labelSmall, color = palette.primaryBright)
+        TextButton(onClick = onPresent, contentPadding = compactPadding) {
+            Text(stringResource(R.string.notes_action_present), style = MaterialTheme.typography.labelSmall, color = palette.primaryBright, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
-        TextButton(onClick = onVersions, contentPadding = androidx.compose.material3.ButtonDefaults.TextButtonContentPadding) {
-            Text(stringResource(R.string.notes_action_history), style = MaterialTheme.typography.labelSmall, color = palette.primaryBright)
+        TextButton(onClick = onVersions, contentPadding = compactPadding) {
+            Text(stringResource(R.string.notes_action_history), style = MaterialTheme.typography.labelSmall, color = palette.primaryBright, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
-        TextButton(onClick = onAudio, contentPadding = androidx.compose.material3.ButtonDefaults.TextButtonContentPadding) {
-            Text(stringResource(R.string.notes_action_audio), style = MaterialTheme.typography.labelSmall, color = palette.primaryBright)
+        TextButton(onClick = onAudio, contentPadding = compactPadding) {
+            Text(stringResource(R.string.notes_action_audio), style = MaterialTheme.typography.labelSmall, color = palette.primaryBright, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         if (onSplit != null) {
-            TextButton(onClick = onSplit, contentPadding = androidx.compose.material3.ButtonDefaults.TextButtonContentPadding) {
-                Text(stringResource(R.string.notes_action_split), style = MaterialTheme.typography.labelSmall, color = palette.primaryBright)
+            TextButton(onClick = onSplit, contentPadding = compactPadding) {
+                Text(stringResource(R.string.notes_action_split), style = MaterialTheme.typography.labelSmall, color = palette.primaryBright, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
         if (onScan != null) {
-            TextButton(onClick = onScan, contentPadding = androidx.compose.material3.ButtonDefaults.TextButtonContentPadding) {
-                Text("Scan", style = MaterialTheme.typography.labelSmall, color = palette.primaryBright, maxLines = 1, softWrap = false)
+            TextButton(onClick = onScan, contentPadding = compactPadding) {
+                Text("Scan", style = MaterialTheme.typography.labelSmall, color = palette.primaryBright, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
     }

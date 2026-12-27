@@ -87,6 +87,7 @@ class StabilityTailLoopTest {
         )
         assertFalse("Must not disable optimization", text.contains("-dontoptimize"))
         assertFalse("Must not disable obfuscation", text.contains("-dontobfuscate"))
+        assertFalse("Must not disable shrinking", text.contains("-dontshrink"))
         val requiredOptimizationsRule =
             "-optimizations !class/unboxing/enum,!class/merging/*,!code/simplification/cast,!code/allocation/variable,!code/merging/*"
         assertTrue(
