@@ -207,6 +207,54 @@ object RevisionDeckStore {
         return deck
     }
 
+    /** Convenience card constructor aligned with RevisionDeckStore storage invariants. */
+    fun newCard(
+        deckId: String,
+        subject: String,
+        front: String,
+        back: String,
+        sourceTag: String = "Offline",
+        sourceId: String? = null,
+        nowMs: Long = System.currentTimeMillis()
+    ): FlashcardItem = app.omkar.lockedin.nativeui.study.OfflineStudyEngine.newCard(
+        deckId = deckId,
+        subject = subject,
+        front = front,
+        back = back,
+        sourceTag = sourceTag,
+        sourceId = sourceId,
+        nowMs = nowMs
+    )
+
+    /** Appends generated offline cards (deduped by sourceId/front) to the subject notebook deck. */
+    fun addOfflineCards(
+        context: Context,
+        subject: String,
+        cards: List<FlashcardItem>
+    ): Pair<RevisionDeck, Int> {
+        val deckId = "notebook_${safeId(subject)}"
+        val existing = loadDeck(context, deckId)
+        val merged = existing?.cards?.toMutableList() ?: mutableListOf()
+        val seenKeys = merged.mapNotNull { it.sourceId ?: it.front.lowercase() }.toMutableSet()
+        var added = 0
+        for (card in cards) {
+            val key = card.sourceId ?: card.front.lowercase()
+            if (seenKeys.add(key)) {
+                merged.add(card.copy(deckId = deckId, subject = subject))
+                added++
+            }
+        }
+        val deck = RevisionDeck(
+            deckId = deckId,
+            title = "$subject Flashcards",
+            subject = subject,
+            cards = merged,
+            updatedAtMs = System.currentTimeMillis()
+        )
+        saveDeck(context, deck)
+        return deck to added
+    }
+
     fun gradeCard(
         context: Context,
         deckId: String,

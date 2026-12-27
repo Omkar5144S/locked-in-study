@@ -956,6 +956,7 @@ private fun AskAiTab(
         onOpenHistoryEntry = aiViewModel::openHistoryEntry,
         onClearHistory = aiViewModel::clearHistory,
         onOpenByokSettings = onOpenByokSettings,
+        onToggleSearchAllNotesOffline = aiViewModel::setSearchAllNotesOffline,
         modifier = modifier
     )
 }

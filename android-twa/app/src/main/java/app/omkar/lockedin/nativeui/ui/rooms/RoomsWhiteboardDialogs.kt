@@ -605,7 +605,9 @@ internal fun PaperAndGridDialog(
     currentPaperArgb: Long,
     onSelectGrid: (WhiteboardGridMode) -> Unit,
     onSelectPaperArgb: (Long) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    currentCanvasFormat: NotebookCanvasFormat? = null,
+    onSelectCanvasFormat: ((NotebookCanvasFormat) -> Unit)? = null
 ) {
     val palette = LocalLockedInPalette.current
     val paperPresets = listOf(
@@ -662,6 +664,24 @@ internal fun PaperAndGridDialog(
                                     .border(1.dp, palette.border, CircleShape)
                             )
                             Text(label, style = MaterialTheme.typography.labelSmall, color = if (active) palette.primaryBright else TextPrimary)
+                        }
+                    }
+                }
+                if (currentCanvasFormat != null && onSelectCanvasFormat != null) {
+                    Text(
+                        "Page Size & Orientation (this notebook)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textSecondary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        NotebookCanvasFormat.entries.forEach { fmt ->
+                            LockedInChip(
+                                selected = currentCanvasFormat == fmt,
+                                onClick = { onSelectCanvasFormat(fmt) },
+                                label = fmt.label
+                            )
                         }
                     }
                 }

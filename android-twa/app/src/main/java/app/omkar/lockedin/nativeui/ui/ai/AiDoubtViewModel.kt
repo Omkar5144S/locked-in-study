@@ -107,7 +107,10 @@ data class AiDoubtUiState(
     val history: List<DoubtHistoryEntry> = emptyList(),
     val byokConfig: ByokConfig = ByokConfig(),
     val videoContext: VideoContextMetadata? = null,
-    val attachedImageLabel: String? = null
+    val attachedImageLabel: String? = null,
+    /** v3.5.6 G2: offline fallback options when BYOK is not configured. */
+    val searchAllNotesOffline: Boolean = false,
+    val currentNoteSource: String? = null
 )
 
 class AiDoubtViewModel(application: Application) : AndroidViewModel(application) {
@@ -294,6 +297,16 @@ HAVING SUM(minutes) >= 120;
         _uiState.update { it.copy(attachedImageLabel = null) }
     }
 
+    /** v3.5.6 G2: toggle cross-notebook retrieval for offline Ask fallback. */
+    fun setSearchAllNotesOffline(enabled: Boolean) {
+        _uiState.update { it.copy(searchAllNotesOffline = enabled) }
+    }
+
+    /** v3.5.6 G2: supply active notebook plain text for single-note offline Ask. */
+    fun setCurrentNoteSource(source: String?) {
+        _uiState.update { it.copy(currentNoteSource = source) }
+    }
+
     fun explainThisMoment() {
         val ctx = _uiState.value.videoContext ?: return
         if (_uiState.value.isLoading) return
@@ -423,12 +436,86 @@ HAVING SUM(minutes) >= 120;
 
         val config = ByokVault.getConfig(appContext)
         if (!config.isConfigured) {
-            _uiState.update {
-                it.copy(
-                    byokConfig = config,
-                    statusMessage = null,
-                    errorMessage = "Add your API key in Settings -> AI Key / BYOK first."
+            // v3.5.6 G2: offline retrieval fallback (zero key, zero network)
+            activeJob?.cancel()
+            activeJob = viewModelScope.launch {
+                _uiState.update {
+                    it.copy(
+                        byokConfig = config,
+                        isLoading = true,
+                        errorMessage = null,
+                        statusMessage = "Searching notes offline…"
+                    )
+                }
+                val answer = withContext(Dispatchers.IO) {
+                    val useAllNotes = state.searchAllNotesOffline || state.currentNoteSource.isNullOrBlank()
+                    if (!useAllNotes) {
+                        app.omkar.lockedin.nativeui.study.OfflineStudyEngine.localAsk(
+                            question = cleanQuestion,
+                            source = state.currentNoteSource.orEmpty()
+                        )
+                    } else {
+                        val decks = app.omkar.lockedin.nativeui.ui.rooms.NotesStorage.loadAllExistingDecks(
+                            context = appContext,
+                            hydrateAllPages = true
+                        )
+                        val notePairs = ArrayList<Pair<String, String>>()
+                        val titles = HashMap<String, String>()
+                        for (deck in decks) {
+                            val combined = deck.pages.mapNotNull { page ->
+                                app.omkar.lockedin.nativeui.ui.notebook.NotebookEditorChromeLogic
+                                    .extractNoteTextForSummary(page)
+                                    .takeIf { it.isNotBlank() }
+                            }.joinToString("\n")
+                            if (combined.isNotBlank()) {
+                                notePairs.add(deck.id to combined)
+                                titles[deck.id] = deck.title.ifBlank { deck.folderName }
+                            }
+                        }
+                        if (state.searchAllNotesOffline) {
+                            app.omkar.lockedin.nativeui.study.OfflineStudyEngine.localAskAllNotes(
+                                question = cleanQuestion,
+                                currentNoteSource = state.currentNoteSource,
+                                notes = notePairs,
+                                noteTitles = titles
+                            )
+                        } else if (notePairs.isEmpty()) {
+                            app.omkar.lockedin.nativeui.study.OfflineStudyEngine.MSG_ASK_EMPTY_SOURCE
+                        } else {
+                            app.omkar.lockedin.nativeui.study.OfflineStudyEngine.localAskAllNotes(
+                                question = cleanQuestion,
+                                currentNoteSource = null,
+                                notes = notePairs,
+                                noteTitles = titles
+                            )
+                        }
+                    }
+                }
+                val now = System.currentTimeMillis()
+                val entry = DoubtHistoryEntry(
+                    id = "offline_$now",
+                    timestampMs = now,
+                    streamName = state.streamName,
+                    subject = state.selectedSubject,
+                    mode = state.selectedMode,
+                    question = cleanQuestion,
+                    answer = answer,
+                    providerName = "Offline",
+                    modelName = "extractive-v1"
                 )
+                val updatedHistory = (listOf(entry) + state.history).take(MAX_HISTORY)
+                saveHistory(updatedHistory)
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        questionInput = "",
+                        activeEntry = entry,
+                        history = updatedHistory,
+                        errorMessage = null,
+                        statusMessage = "Offline retrieval answer",
+                        byokConfig = config
+                    )
+                }
             }
             return
         }

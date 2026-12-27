@@ -153,6 +153,7 @@ fun AiDoubtScreen(
     onOpenSampleDoubt: (SampleSolvedDoubt) -> Unit = {},
     onClearHistory: () -> Unit,
     onOpenByokSettings: () -> Unit,
+    onToggleSearchAllNotesOffline: (Boolean) -> Unit = {},
     focusInputTrigger: Int = 0,
     modifier: Modifier = Modifier
 ) {
@@ -694,6 +695,47 @@ fun AiDoubtScreen(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
+                }
+
+                if (!uiState.byokConfig.isConfigured) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val allNotesOn = uiState.searchAllNotesOffline
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    if (allNotesOn) LocalLockedInPalette.current.primaryDim
+                                    else LocalLockedInPalette.current.surface1
+                                )
+                                .border(
+                                    1.dp,
+                                    if (allNotesOn) LocalLockedInPalette.current.primaryBright else SlateBorder,
+                                    RoundedCornerShape(50)
+                                )
+                                .hapticClickable { onToggleSearchAllNotesOffline(!allNotesOn) }
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = if (allNotesOn) "✓ Search all notes (offline)" else "Search all notes (offline)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (allNotesOn) LocalLockedInPalette.current.primaryBright else TextSecondary,
+                                fontWeight = if (allNotesOn) FontWeight.Bold else FontWeight.Normal,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                        Text(
+                            text = "Zero key needed",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextMuted,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
 
                 if (!uiState.errorMessage.isNullOrBlank()) {

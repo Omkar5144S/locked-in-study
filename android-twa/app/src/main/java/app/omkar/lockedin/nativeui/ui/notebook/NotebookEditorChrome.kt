@@ -412,6 +412,8 @@ internal fun CompactEditorTopBar(
     onFlashcards: () -> Unit,
     onAddTextBox: () -> Unit,
     onAttachPhoto: () -> Unit,
+    onInsertImageOrOcr: () -> Unit = onAttachPhoto,
+    savePulseCount: Int = 0,
     onSnapShape: () -> Unit,
     onInkToText: () -> Unit,
     onOpenPaperGrid: () -> Unit,
@@ -420,8 +422,22 @@ internal fun CompactEditorTopBar(
 ) {
     val palette = LocalLockedInPalette.current
     val view = LocalView.current
+    val reducedMotion = LocalReducedMotion.current
     var titleMenuExpanded by remember { mutableStateOf(false) }
     var overflowExpanded by remember { mutableStateOf(false) }
+    var savePulseActive by remember { mutableStateOf(false) }
+    LaunchedEffect(savePulseCount) {
+        if (savePulseCount > 0 && !reducedMotion) {
+            savePulseActive = true
+            delay(260L)
+            savePulseActive = false
+        }
+    }
+    val saveDotScale by animateFloatAsState(
+        targetValue = if (savePulseActive) 1.38f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "save_pulse_scale"
+    )
 
     Row(
         modifier = modifier
@@ -464,6 +480,16 @@ internal fun CompactEditorTopBar(
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
+                )
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .graphicsLayer {
+                            scaleX = saveDotScale
+                            scaleY = saveDotScale
+                        }
+                        .clip(CircleShape)
+                        .background(if (savePulseActive) EmeraldFocus else EmeraldFocus.copy(alpha = 0.55f))
                 )
                 Icon(
                     Icons.Rounded.ExpandMore,
@@ -700,7 +726,7 @@ internal fun CompactEditorTopBar(
                         overflowExpanded = false; onAddTextBox()
                     }
                     OverflowActionItem("Image / OCR", Icons.Rounded.PhotoLibrary) {
-                        overflowExpanded = false; onAttachPhoto()
+                        overflowExpanded = false; onInsertImageOrOcr()
                     }
                     OverflowActionItem("Audio clip", Icons.Rounded.Mic) {
                         overflowExpanded = false; onAudio()

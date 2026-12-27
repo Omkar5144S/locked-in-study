@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -566,6 +567,85 @@ abstract class BaseCoreScreensScreenshotTest(
                 visible = true,
                 zoomScale = 1.5f
             )
+        }
+    }
+
+    @Test
+    fun offlineSummaryDialogPreview() = renderAndCapture("19_offline_summary_dialog") {
+        val palette = LocalLockedInPalette.current
+        Box(modifier = Modifier.fillMaxSize().background(palette.bg).padding(12.dp)) {
+            app.omkar.lockedin.nativeui.ui.notebook.OfflineSummaryDialog(
+                summaryMarkdown = "## Big picture\nPhotosynthesis converts sunlight into chemical energy inside chloroplasts.\n\n## Key points\n- Chlorophyll absorbs blue and red wavelengths of light.\n\n## Key terms to know\n- **Photosynthesis** — converts sunlight into chemical energy.\n\n> Offline extractive summary. Add a free AI key in ⚙ Settings for structured, exam-focused notes.",
+                hasByok = false,
+                onCopy = {},
+                onInsertAsTextBlock = {},
+                onRegenerate = {},
+                onOpenAiSettings = {},
+                onDismiss = {}
+            )
+        }
+    }
+
+    @Test
+    fun askOfflineFallbackPreview() = renderAndCapture("20_ask_offline_fallback") {
+        val palette = LocalLockedInPalette.current
+        androidx.compose.foundation.layout.Column(
+            modifier = Modifier.fillMaxSize().background(palette.bg).padding(12.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+        ) {
+            androidx.compose.material3.Text(
+                text = "Search all notes (offline) • Zero key needed",
+                style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                color = palette.primaryBright
+            )
+            androidx.compose.material3.Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = palette.surface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, palette.border),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(modifier = Modifier.padding(12.dp)) {
+                    app.omkar.lockedin.nativeui.ui.notebook.OfflineMarkdownBody(
+                        "Here's what your notes say about that:\n\n- From **Biology Ch 1**: Photosynthesis converts sunlight into chemical energy inside chloroplasts.\n\n*Offline retrieval answer — quoted from your notes.*"
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun pageSizePickerPreview() = renderAndCapture("21_page_size_picker") {
+        app.omkar.lockedin.nativeui.ui.rooms.PaperAndGridDialog(
+            currentGridMode = app.omkar.lockedin.nativeui.ui.rooms.WhiteboardGridMode.DOTS,
+            currentPaperArgb = 0xFFFDF8ECL,
+            onSelectGrid = {},
+            onSelectPaperArgb = {},
+            currentCanvasFormat = app.omkar.lockedin.nativeui.ui.rooms.NotebookCanvasFormat.A4_PORTRAIT,
+            onSelectCanvasFormat = {},
+            onDismiss = {}
+        )
+    }
+
+    @Test
+    fun notebookEmptyStatePreview() = renderAndCapture("22_notebook_empty_state") {
+        val palette = LocalLockedInPalette.current
+        Box(modifier = Modifier.fillMaxSize().background(Color(0xFF0A0D14))) {
+            val pageShape = RoundedCornerShape(6.dp)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .fillMaxWidth(0.76f)
+                    .height(260.dp)
+                    .background(Color(0xFFFDF8EC), pageShape)
+                    .border(1.5.dp, Color.Black.copy(alpha = 0.25f), pageShape)
+            ) {
+                androidx.compose.material3.Text(
+                    text = "Draw, insert, or type to start",
+                    style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFF1F2937).copy(alpha = 0.42f),
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
         }
     }
 }

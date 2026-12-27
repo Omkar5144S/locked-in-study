@@ -481,6 +481,9 @@ internal fun FullScreenNotebookDialog(
             onDuplicatePage = { dialogVm?.duplicateNotePage(it) },
             onInsertPageAfter = { dialogVm?.insertNotePageAfter(it) },
             onDeletePage = { dialogVm?.deleteNotePage(it) },
+            onMovePage = { from, to -> dialogVm?.moveNotePage(from, to) },
+            onSetPageTemplateAt = { idx, tpl -> dialogVm?.setPageTemplateAt(idx, tpl) },
+            onSetCanvasFormat = { fmt -> dialogVm?.setCanvasFormat(fmt) },
             onFlagLassoMistake = { err, strokes -> dialogVm?.flagLassoSelectionAsMistake(err, strokes) },
             onOpenFolderInShelf = { dialogVm?.openFolderInShelf(it) },
             onOpenNotebookDeck = { dialogVm?.openNotebookDeck(it) },
@@ -539,6 +542,9 @@ internal fun ProNotebookStudio(
     onDuplicatePage: (Int) -> Unit = {},
     onInsertPageAfter: (Int) -> Unit = {},
     onDeletePage: (Int) -> Unit = {},
+    onMovePage: (Int, Int) -> Unit = { _, _ -> },
+    onSetPageTemplateAt: (Int, String) -> Unit = { _, _ -> },
+    onSetCanvasFormat: (NotebookCanvasFormat) -> Unit = {},
     onFlagLassoMistake: (MistakeErrorClass, List<SharedStroke>) -> Unit = { _, _ -> },
     onOpenFolderInShelf: (String) -> Unit = {},
     onOpenNotebookDeck: (NoteDeck) -> Unit = {},
@@ -571,6 +577,13 @@ internal fun ProNotebookStudio(
     val skeletonCache = remember { app.omkar.lockedin.nativeui.ink.StrokeSkeletonCache() }
     val reducedMotion = LocalReducedMotion.current
     var showSummarizeByokDialog by remember { mutableStateOf(false) }
+    var showOfflineSummaryDialog by remember { mutableStateOf(false) }
+    var offlineSummaryText by remember { mutableStateOf("") }
+    var offlineSummaryPrompt by remember { mutableStateOf("") }
+    var offlineSummaryHasByok by remember { mutableStateOf(false) }
+    var pendingDeletePageIndex by remember { mutableStateOf<Int?>(null) }
+    var templateTargetPageIndex by remember { mutableStateOf<Int?>(null) }
+    var noteSearchCurrentOnly by remember { mutableStateOf(true) }
     var showZoomPill by remember { mutableStateOf(false) }
     var lastObservedZoom by remember { mutableFloatStateOf(wbState.zoomScale) }
     LaunchedEffect(wbState.zoomScale) {
@@ -603,10 +616,15 @@ internal fun ProNotebookStudio(
     var showNoteSearchDialog by remember { mutableStateOf(false) }
     var noteSearchQuery by remember { mutableStateOf("") }
     var noteSearchResults by remember { mutableStateOf<List<app.omkar.lockedin.nativeui.ink.NoteSearchResult>>(emptyList()) }
-    LaunchedEffect(showNoteSearchDialog, noteSearchQuery) {
+    LaunchedEffect(showNoteSearchDialog, noteSearchQuery, noteSearchCurrentOnly, uiState.activeDeck?.id) {
         if (showNoteSearchDialog) {
             if (noteSearchQuery.isNotBlank()) delay(200L)
-            noteSearchResults = app.omkar.lockedin.nativeui.ink.NoteSearchIndex.search(noteSearchQuery)
+            val deckId = uiState.activeDeck?.id
+            noteSearchResults = if (noteSearchCurrentOnly && deckId != null) {
+                app.omkar.lockedin.nativeui.ink.NoteSearchIndex.searchInDeck(deckId, noteSearchQuery)
+            } else {
+                app.omkar.lockedin.nativeui.ink.NoteSearchIndex.search(noteSearchQuery)
+            }
         }
     }
     var localNotebookSettingsDialog by remember { mutableStateOf(false) }
@@ -1149,20 +1167,74 @@ internal fun ProNotebookStudio(
     }
     val exportAndSharePdf: () -> Unit = { showExportDialog = true }
     val hostView = LocalView.current
+    val runOfflineSummary: (String) -> Unit = { noteText ->
+        try {
+            offlineSummaryText = app.omkar.lockedin.nativeui.study.OfflineStudyEngine.localSummary(noteText)
+            offlineSummaryHasByok = app.omkar.lockedin.nativeui.ai.ByokVault.getConfig(context).isConfigured
+            offlineSummaryPrompt = NotebookEditorChromeLogic.buildSummarizePrompt(
+                noteTitle = uiState.activeDeck?.title ?: uiState.selectedFolder,
+                noteText = noteText
+            )
+            showOfflineSummaryDialog = true
+        } catch (e: IllegalArgumentException) {
+            Toast.makeText(
+                context,
+                e.message ?: "Add some writing or a text block to summarize",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
     val handleSummarizeNote: () -> Unit = {
         val noteText = NotebookEditorChromeLogic.extractNoteTextForSummary(uiState.activeDeck?.activePage)
         if (noteText.isBlank()) {
-            Toast.makeText(context, "No text found in this note — add a text block or run OCR", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, "Add some writing or a text block to summarize", Toast.LENGTH_LONG).show()
         } else {
             val hasByok = app.omkar.lockedin.nativeui.ai.ByokVault.getConfig(context).isConfigured
+            offlineSummaryHasByok = hasByok
+            offlineSummaryPrompt = NotebookEditorChromeLogic.buildSummarizePrompt(
+                noteTitle = uiState.activeDeck?.title ?: uiState.selectedFolder,
+                noteText = noteText
+            )
             if (!hasByok) {
-                showSummarizeByokDialog = true
+                runOfflineSummary(noteText)
             } else {
-                val prompt = NotebookEditorChromeLogic.buildSummarizePrompt(
-                    noteTitle = uiState.activeDeck?.title ?: uiState.selectedFolder,
-                    noteText = noteText
+                showSummarizeByokDialog = true
+            }
+        }
+    }
+    val handleGenerateFlashcards: () -> Unit = {
+        val noteText = NotebookEditorChromeLogic.extractNoteTextForSummary(uiState.activeDeck?.activePage)
+        val strokeItems = wbState.personalStrokes.filter {
+            it.shape in setOf("text", "cloze", "mindmap_hub", "mindmap_branch") && it.text.isNotBlank()
+        }
+        val offlineCards = if (noteText.isNotBlank()) {
+            runCatching {
+                app.omkar.lockedin.nativeui.study.OfflineStudyEngine.localCards(
+                    source = noteText,
+                    count = 10,
+                    subject = uiState.selectedFolder
                 )
-                onSummarizeWithSensei(prompt)
+            }.getOrDefault(emptyList())
+        } else emptyList()
+        when {
+            offlineCards.isNotEmpty() -> {
+                val (deckBuilt, added) = RevisionDeckStore.addOfflineCards(
+                    context = context,
+                    subject = uiState.selectedFolder,
+                    cards = offlineCards
+                )
+                if (strokeItems.isNotEmpty()) {
+                    RevisionDeckStore.createFlashcardsFromNotebookElements(context, uiState.selectedFolder, strokeItems)
+                }
+                Toast.makeText(context, "Added $added cards to revision deck", Toast.LENGTH_SHORT).show()
+                onLaunchFlashcards(deckBuilt)
+            }
+            strokeItems.isNotEmpty() -> {
+                val cardDeck = RevisionDeckStore.createFlashcardsFromNotebookElements(context, uiState.selectedFolder, strokeItems)
+                onLaunchFlashcards(cardDeck)
+            }
+            else -> {
+                Toast.makeText(context, "Add some writing or a text block to summarize", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -3348,10 +3420,86 @@ internal fun ProNotebookStudio(
                     },
                     modifier = Modifier.fillMaxSize()
                 )
+                // v3.5.6 G3: Subtle empty-page hint when no ink or blocks exist yet.
+                if (wbState.personalStrokes.isEmpty() && activePageBlocks.isEmpty()) {
+                    Text(
+                        text = "Draw, insert, or type to start",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = (if (isLightPaper) Color(0xFF1F2937) else palette.textSecondary).copy(alpha = 0.42f),
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
+
+                // v3.5.6 G4: ExtraBlocksOverlay placed inside the pageSheet Box so typed/formula
+                // blocks clip and translate identically to ink on landscape zoom-out.
+                val sheetPageIdForBlocks = uiState.activeDeck?.activePage?.pageId
+                if (sheetPageIdForBlocks != null && activePageBlocks.isNotEmpty()) {
+                    ExtraBlocksOverlay(
+                        blocks = activePageBlocks,
+                        selectedBlockId = selectedExtraBlockId,
+                        onSelectBlock = { selectedExtraBlockId = it },
+                        onUpdateBlock = { updated, recordUndo ->
+                            attachedVm?.updateBlock(sheetPageIdForBlocks, updated, recordUndo = recordUndo)
+                        },
+                        onDeleteBlock = { blockId ->
+                            attachedVm?.deleteBlock(sheetPageIdForBlocks, blockId)
+                            if (selectedExtraBlockId == blockId) selectedExtraBlockId = null
+                        },
+                        onEditFormula = { formulaBlock ->
+                            editingFormulaBlock = formulaBlock
+                        },
+                        onOpenCrossLink = { linkBlock ->
+                            val route = app.omkar.lockedin.nativeui.ink.ExtraBlock.resolveCrossLinkRoute(linkBlock)
+                            val label = app.omkar.lockedin.nativeui.ink.ExtraBlock.resolveCrossLinkLabel(linkBlock)
+                            val entityId = app.omkar.lockedin.nativeui.ink.ExtraBlock.resolveCrossLinkEntityId(linkBlock)
+                            if (route != null) {
+                                onNavigateRoute(route, label, entityId)
+                            }
+                        },
+                        onOpenClozeCard = { textBlock, _ ->
+                            onNavigateRoute("study", textBlock.content.take(40), null)
+                        },
+                        onCreateClozeCard = { textBlock, mask ->
+                            val wire = app.omkar.lockedin.nativeui.ink.ClozeMaskLogic.toRevisionDeckClozeWire(textBlock.content, mask)
+                            if (wire != null) {
+                                val subject = uiState.activeDeck?.folderName?.ifBlank { "Notes" } ?: "Notes"
+                                val clozeStroke = SharedStroke(
+                                    id = "cloze_${textBlock.id}_${mask.start}_${mask.end}",
+                                    colorArgb = 0xFFFFFFFFL,
+                                    thickness = 1f,
+                                    points = emptyList(),
+                                    shape = "cloze",
+                                    text = wire
+                                )
+                                app.omkar.lockedin.nativeui.data.RevisionDeckStore.createFlashcardsFromNotebookElements(
+                                    context = context,
+                                    subject = subject,
+                                    elements = listOf(clozeStroke)
+                                )
+                            }
+                        },
+                        onHighlightSourceStrokes = { uuids ->
+                            val uuidSet = uuids.map { it.toString() }.toSet()
+                            val matched = wbState.personalStrokes
+                                .filter { it.id in uuidSet || OiiXBinding.toUUID(it.id) in uuids }
+                                .map { it.id }
+                                .toSet()
+                            if (matched.isNotEmpty()) {
+                                highlightedSourceStrokeIds = matched
+                            } else {
+                                gestureToastText = "Linked to ${uuids.size} ink stroke(s)"
+                            }
+                        },
+                        zoomScale = wbState.zoomScale,
+                        panOffsetX = wbState.panOffsetX,
+                        panOffsetY = wbState.panOffsetY,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             } // end inner page sheet Box
             } // end BoxWithConstraints stage wrapper
 
-            // v3.4.1.2 G2-G5 / v3.4.1.3 G1+G3: Typed extra blocks overlay rendered ABOVE the ink canvas
+            // v3.4.1.2 G2-G5 / v3.4.1.3 G1+G3: cross-link picker state and orphan cleanup
             val activePageIdForBlocks = uiState.activeDeck?.activePage?.pageId
             var activeCrossLinkPicker by remember {
                 mutableStateOf<app.omkar.lockedin.nativeui.ink.CrossLinkPickerType?>(null)
@@ -3371,69 +3519,6 @@ internal fun ProNotebookStudio(
                 onDispose {
                     app.omkar.lockedin.nativeui.ink.ImageOrphanCleanup.sweepPendingDeletes(context.filesDir)
                 }
-            }
-            if (activePageIdForBlocks != null && activePageBlocks.isNotEmpty()) {
-                ExtraBlocksOverlay(
-                    blocks = activePageBlocks,
-                    selectedBlockId = selectedExtraBlockId,
-                    onSelectBlock = { selectedExtraBlockId = it },
-                    onUpdateBlock = { updated, recordUndo ->
-                        attachedVm?.updateBlock(activePageIdForBlocks, updated, recordUndo = recordUndo)
-                    },
-                    onDeleteBlock = { blockId ->
-                        attachedVm?.deleteBlock(activePageIdForBlocks, blockId)
-                        if (selectedExtraBlockId == blockId) selectedExtraBlockId = null
-                    },
-                    onEditFormula = { formulaBlock ->
-                        editingFormulaBlock = formulaBlock
-                    },
-                    onOpenCrossLink = { linkBlock ->
-                        val route = app.omkar.lockedin.nativeui.ink.ExtraBlock.resolveCrossLinkRoute(linkBlock)
-                        val label = app.omkar.lockedin.nativeui.ink.ExtraBlock.resolveCrossLinkLabel(linkBlock)
-                        val entityId = app.omkar.lockedin.nativeui.ink.ExtraBlock.resolveCrossLinkEntityId(linkBlock)
-                        if (route != null) {
-                            onNavigateRoute(route, label, entityId)
-                        }
-                    },
-                    onOpenClozeCard = { textBlock, _ ->
-                        onNavigateRoute("study", textBlock.content.take(40), null)
-                    },
-                    onCreateClozeCard = { textBlock, mask ->
-                        val wire = app.omkar.lockedin.nativeui.ink.ClozeMaskLogic.toRevisionDeckClozeWire(textBlock.content, mask)
-                        if (wire != null) {
-                            val subject = uiState.activeDeck?.folderName?.ifBlank { "Notes" } ?: "Notes"
-                            val clozeStroke = SharedStroke(
-                                id = "cloze_${textBlock.id}_${mask.start}_${mask.end}",
-                                colorArgb = 0xFFFFFFFFL,
-                                thickness = 1f,
-                                points = emptyList(),
-                                shape = "cloze",
-                                text = wire
-                            )
-                            app.omkar.lockedin.nativeui.data.RevisionDeckStore.createFlashcardsFromNotebookElements(
-                                context = context,
-                                subject = subject,
-                                elements = listOf(clozeStroke)
-                            )
-                        }
-                    },
-                    onHighlightSourceStrokes = { uuids ->
-                        val uuidSet = uuids.map { it.toString() }.toSet()
-                        val matched = wbState.personalStrokes
-                            .filter { it.id in uuidSet || OiiXBinding.toUUID(it.id) in uuids }
-                            .map { it.id }
-                            .toSet()
-                        if (matched.isNotEmpty()) {
-                            highlightedSourceStrokeIds = matched
-                        } else {
-                            gestureToastText = "Linked to ${uuids.size} ink stroke(s)"
-                        }
-                    },
-                    zoomScale = wbState.zoomScale,
-                    panOffsetX = wbState.panOffsetX,
-                    panOffsetY = wbState.panOffsetY,
-                    modifier = Modifier.fillMaxSize()
-                )
             }
             activeCrossLinkPicker?.let { pickerType ->
                 app.omkar.lockedin.nativeui.ink.CrossLinkPickerDialog(
@@ -3998,13 +4083,7 @@ internal fun ProNotebookStudio(
                         annotationsDrawerCategory = if (annotationsDrawerCategory == tag) null else tag
                     },
                     onSummarizeNote = handleSummarizeNote,
-                    onOpenFlashcards = {
-                        val items = wbState.personalStrokes.filter {
-                            it.shape in setOf("text", "cloze", "mindmap_hub", "mindmap_branch") && it.text.isNotBlank()
-                        }
-                        val cardDeck = RevisionDeckStore.createFlashcardsFromNotebookElements(context, uiState.selectedFolder, items)
-                        onLaunchFlashcards(cardDeck)
-                    },
+                    onOpenFlashcards = handleGenerateFlashcards,
                     onToggleActiveRecall = onToggleRecallView,
                     recallViewEnabled = recallViewEnabled,
                     modifier = Modifier
@@ -6958,7 +7037,12 @@ internal fun ProNotebookStudio(
                 onOpenSettings = { setNotebookSettingsVisible(true) },
                 onSearchNotes = {
                     noteSearchQuery = ""
-                    noteSearchResults = app.omkar.lockedin.nativeui.ink.NoteSearchIndex.search("")
+                    val deckId = uiState.activeDeck?.id
+                    noteSearchResults = if (noteSearchCurrentOnly && deckId != null) {
+                        app.omkar.lockedin.nativeui.ink.NoteSearchIndex.searchInDeck(deckId, "")
+                    } else {
+                        app.omkar.lockedin.nativeui.ink.NoteSearchIndex.search("")
+                    }
                     showNoteSearchDialog = true
                 },
                 onImportPdf = { pdfPicker.launch(arrayOf("application/pdf")) },
@@ -6987,15 +7071,11 @@ internal fun ProNotebookStudio(
                 },
                 onToggleRecallView = onToggleRecallView,
                 recallViewEnabled = recallViewEnabled,
-                onFlashcards = {
-                    val items = wbState.personalStrokes.filter {
-                        it.shape in setOf("text", "cloze", "mindmap_hub", "mindmap_branch") && it.text.isNotBlank()
-                    }
-                    val cardDeck = RevisionDeckStore.createFlashcardsFromNotebookElements(context, uiState.selectedFolder, items)
-                    onLaunchFlashcards(cardDeck)
-                },
+                onFlashcards = handleGenerateFlashcards,
                 onAddTextBox = { showTextDialog = true },
                 onAttachPhoto = { photoPicker.launch("image/*") },
+                onInsertImageOrOcr = { showPhotoOcrSourceDialog = true },
+                savePulseCount = uiState.savePulseCount,
                 onSnapShape = onSnapShape,
                 onInkToText = { onRecognizeInk(canvasSize.width.toFloat(), canvasSize.height.toFloat()) },
                 onOpenPaperGrid = { showPaperGridDialog = true },
@@ -7243,6 +7323,39 @@ internal fun ProNotebookStudio(
             title = { Text(stringResource(R.string.notes_search_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val hasDeck = uiState.activeDeck != null
+                        if (hasDeck) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (noteSearchCurrentOnly) palette.primaryDim else palette.surface1,
+                                border = BorderStroke(1.dp, if (noteSearchCurrentOnly) palette.primaryBright else palette.border),
+                                modifier = Modifier.hapticClickable { noteSearchCurrentOnly = true }
+                            ) {
+                                Text(
+                                    text = "This notebook",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (noteSearchCurrentOnly) palette.primaryBright else palette.textSecondary,
+                                    fontWeight = if (noteSearchCurrentOnly) FontWeight.Bold else FontWeight.Normal,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (!noteSearchCurrentOnly || !hasDeck) palette.primaryDim else palette.surface1,
+                            border = BorderStroke(1.dp, if (!noteSearchCurrentOnly || !hasDeck) palette.primaryBright else palette.border),
+                            modifier = Modifier.hapticClickable { noteSearchCurrentOnly = false }
+                        ) {
+                            Text(
+                                text = "All notebooks",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (!noteSearchCurrentOnly || !hasDeck) palette.primaryBright else palette.textSecondary,
+                                fontWeight = if (!noteSearchCurrentOnly || !hasDeck) FontWeight.Bold else FontWeight.Normal,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                     OutlinedTextField(
                         value = noteSearchQuery,
                         onValueChange = { noteSearchQuery = it },
@@ -7280,7 +7393,7 @@ internal fun ProNotebookStudio(
                                 ) {
                                     Column(modifier = Modifier.padding(8.dp)) {
                                         Text(
-                                            text = result.title.ifBlank { "Untitled" },
+                                            text = "${result.title.ifBlank { "Untitled" }} • Page ${result.pageIndex + 1}",
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.SemiBold,
                                             color = palette.textPrimary
@@ -7859,6 +7972,10 @@ internal fun ProNotebookStudio(
             onSelectPaperArgb = { argb ->
                 attachedVm?.setPaperBackgroundColor(argb)
             },
+            currentCanvasFormat = uiState.activeDeck?.canvasFormat,
+            onSelectCanvasFormat = { fmt ->
+                onSetCanvasFormat(fmt)
+            },
             onDismiss = { showPaperGridDialog = false }
         )
     }
@@ -8011,16 +8128,48 @@ internal fun ProNotebookStudio(
     }
 
 
+    if (showOfflineSummaryDialog) {
+        OfflineSummaryDialog(
+            summaryMarkdown = offlineSummaryText,
+            hasByok = offlineSummaryHasByok,
+            onCopy = {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                cm?.setPrimaryClip(ClipData.newPlainText("Summary", offlineSummaryText))
+                Toast.makeText(context, "Copied summary", Toast.LENGTH_SHORT).show()
+            },
+            onInsertAsTextBlock = {
+                onCommitText(0.08f, 0.14f, offlineSummaryText)
+                showOfflineSummaryDialog = false
+                Toast.makeText(context, "Inserted summary onto page", Toast.LENGTH_SHORT).show()
+            },
+            onRegenerate = {
+                val noteText = NotebookEditorChromeLogic.extractNoteTextForSummary(uiState.activeDeck?.activePage)
+                runOfflineSummary(noteText)
+            },
+            onOpenAiSettings = {
+                showOfflineSummaryDialog = false
+                onOpenAiSettings()
+            },
+            onUseSensei = if (offlineSummaryHasByok && offlineSummaryPrompt.isNotBlank()) {
+                {
+                    showOfflineSummaryDialog = false
+                    onSummarizeWithSensei(offlineSummaryPrompt)
+                }
+            } else null,
+            onDismiss = { showOfflineSummaryDialog = false }
+        )
+    }
+
     if (showSummarizeByokDialog) {
         GlassAlertDialog(
             onDismissRequest = { showSummarizeByokDialog = false },
             containerColor = palette.surface,
             title = {
-                Text("Summarize with Sensei", color = palette.textPrimary, fontWeight = FontWeight.Bold)
+                Text("Summarize Note", color = palette.textPrimary, fontWeight = FontWeight.Bold)
             },
             text = {
                 Text(
-                    "Add a free AI key in Settings → AI to summarize this note into concise exam-ready bullet points.\n\nOffline extractive summaries arrive in v3.5.6.",
+                    "Choose Sensei (BYOK AI) for structured exam notes, or generate an instant offline extractive summary with no network.",
                     color = palette.textSecondary,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -8028,14 +8177,26 @@ internal fun ProNotebookStudio(
             confirmButton = {
                 TextButton(onClick = {
                     showSummarizeByokDialog = false
-                    onOpenAiSettings()
+                    if (offlineSummaryHasByok && offlineSummaryPrompt.isNotBlank()) {
+                        onSummarizeWithSensei(offlineSummaryPrompt)
+                    } else {
+                        onOpenAiSettings()
+                    }
                 }) {
-                    Text("Open AI Settings", color = palette.primaryBright, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (offlineSummaryHasByok) "Summarize with Sensei" else "Open AI Settings",
+                        color = palette.primaryBright,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showSummarizeByokDialog = false }) {
-                    Text("Cancel", color = palette.textSecondary)
+                TextButton(onClick = {
+                    showSummarizeByokDialog = false
+                    val noteText = NotebookEditorChromeLogic.extractNoteTextForSummary(uiState.activeDeck?.activePage)
+                    runOfflineSummary(noteText)
+                }) {
+                    Text("Use offline (no network)", color = palette.textSecondary)
                 }
             }
         )
@@ -8128,10 +8289,15 @@ internal fun ProNotebookStudio(
                                     color = if (isCurrent) palette.primaryBright else palette.border,
                                     shape = RoundedCornerShape(Dimens.radiusMd)
                                 )
-                                .hapticClickable {
-                                    onJumpToPage(idx)
-                                    showPageGridDialog = false
-                                }
+                                .combinedClickable(
+                                    onClick = {
+                                        onJumpToPage(idx)
+                                        showPageGridDialog = false
+                                    },
+                                    onLongClick = {
+                                        templateTargetPageIndex = idx
+                                    }
+                                )
                                 .padding(Dimens.space2),
                             verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                         ) {
@@ -8212,7 +8378,7 @@ internal fun ProNotebookStudio(
                                     }
                                 }
                                 Text(
-                                    text = "P${idx + 1}",
+                                    text = if (page.template != "BLANK") "P${idx + 1} · ${page.template.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }}" else "P${idx + 1}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (isCurrent) palette.primaryBright else palette.textSecondary,
                                     fontWeight = FontWeight.Bold,
@@ -8229,6 +8395,24 @@ internal fun ProNotebookStudio(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                Text(
+                                    text = "◀",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (idx > 0) palette.textPrimary else TextMuted,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(Dimens.radiusXs))
+                                        .clickable(enabled = idx > 0) { onMovePage(idx, idx - 1) }
+                                        .padding(horizontal = 3.dp, vertical = 3.dp)
+                                )
+                                Text(
+                                    text = "▶",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (idx < deck.pages.lastIndex) palette.textPrimary else TextMuted,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(Dimens.radiusXs))
+                                        .clickable(enabled = idx < deck.pages.lastIndex) { onMovePage(idx, idx + 1) }
+                                        .padding(horizontal = 3.dp, vertical = 3.dp)
+                                )
                                 Text(
                                     text = "Dup",
                                     style = MaterialTheme.typography.labelSmall,
@@ -8256,7 +8440,13 @@ internal fun ProNotebookStudio(
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(Dimens.radiusXs))
-                                        .clickable(enabled = deck.pages.size > 1) { onDeletePage(idx) }
+                                        .clickable(enabled = deck.pages.size > 1) {
+                                            if (page.strokes.isNotEmpty() || page.extraBlocks.isNotEmpty()) {
+                                                pendingDeletePageIndex = idx
+                                            } else {
+                                                onDeletePage(idx)
+                                            }
+                                        }
                                         .padding(horizontal = Motion.SPACE_4, vertical = 3.dp)
                                 )
                             }
@@ -8265,6 +8455,67 @@ internal fun ProNotebookStudio(
                 }
             }
         }
+    }
+
+    pendingDeletePageIndex?.let { delIdx ->
+        GlassAlertDialog(
+            onDismissRequest = { pendingDeletePageIndex = null },
+            containerColor = palette.surface,
+            title = { Text("Delete Page ${delIdx + 1}?", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
+            text = { Text("This page contains ink or blocks. Delete it permanently?", color = palette.textSecondary) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDeletePageIndex = null
+                    onDeletePage(delIdx)
+                }) {
+                    Text("Delete", color = CrimsonAlert, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeletePageIndex = null }) {
+                    Text("Cancel", color = palette.textSecondary)
+                }
+            }
+        )
+    }
+
+    templateTargetPageIndex?.let { tplIdx ->
+        val currentTpl = deck?.pages?.getOrNull(tplIdx)?.template ?: "BLANK"
+        GlassAlertDialog(
+            onDismissRequest = { templateTargetPageIndex = null },
+            containerColor = palette.surface,
+            title = { Text("Change template — Page ${tplIdx + 1}", color = palette.textPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PageTemplate.entries.forEach { tpl ->
+                        val selected = tpl.name.equals(currentTpl, ignoreCase = true)
+                        Surface(
+                            shape = RoundedCornerShape(Dimens.radiusSm),
+                            color = if (selected) palette.primaryDim else palette.surface1,
+                            border = BorderStroke(1.dp, if (selected) palette.primaryBright else palette.border),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .hapticClickable {
+                                    onSetPageTemplateAt(tplIdx, tpl.name)
+                                    templateTargetPageIndex = null
+                                }
+                        ) {
+                            Text(
+                                text = stringResource(tpl.labelResId),
+                                color = if (selected) palette.primaryBright else palette.textPrimary,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { templateTargetPageIndex = null }) {
+                    Text("Close", color = palette.textSecondary)
+                }
+            }
+        )
     }
 
     if (showNewFolderDialog) {

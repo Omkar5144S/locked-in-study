@@ -71,7 +71,9 @@ data class NotebookUiState(
     val trashedDecks: List<NoteDeck> = emptyList(),
     val librarySortMode: LibrarySortMode = LibrarySortMode.RECENT,
     /** R3 Step 7: visible Drive sync state in the notebook header. */
-    val syncStatus: NotesSyncStatus = NotesSyncStatus()
+    val syncStatus: NotesSyncStatus = NotesSyncStatus(),
+    /** v3.5.6 G4: monotonically increasing pulse counter bumped after each saved write. */
+    val savePulseCount: Int = 0
 )
 
 /**
@@ -235,15 +237,35 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
     /** v3.4.1.1 G2: persist PageTemplate on the active NotePage. */
     fun setCurrentPageTemplate(templateName: String) {
         val deck = _state.value.activeDeck ?: return
-        val idx = deck.safePageIndex
-        if (idx !in deck.pages.indices) return
+        setPageTemplateAt(deck.safePageIndex, templateName)
+    }
+
+    /** v3.5.6 G3: persist PageTemplate override on any page [index] in the active deck. */
+    fun setPageTemplateAt(index: Int, templateName: String) {
+        val deck = _state.value.activeDeck ?: return
+        if (index !in deck.pages.indices) return
         val updatedPages = deck.pages.toMutableList()
-        val page = updatedPages[idx]
+        val page = updatedPages[index]
         if (page.template == templateName) return
-        updatedPages[idx] = page.copy(template = templateName, updatedAtMs = System.currentTimeMillis())
+        updatedPages[index] = page.copy(template = templateName, updatedAtMs = System.currentTimeMillis())
         val updatedDeck = deck.copy(pages = updatedPages, updatedAtMs = System.currentTimeMillis())
         NotesStorage.saveDeck(getApplication(), updatedDeck)
-        _state.update { it.copy(activeDeck = updatedDeck) }
+        _state.update { it.copy(activeDeck = updatedDeck, savePulseCount = it.savePulseCount + 1) }
+    }
+
+    /** v3.5.6 G3: persist per-notebook page size / orientation format. */
+    fun setCanvasFormat(format: NotebookCanvasFormat) {
+        val deck = _state.value.activeDeck ?: return
+        if (deck.canvasFormat == format) return
+        val updatedDeck = deck.copy(canvasFormat = format, updatedAtMs = System.currentTimeMillis())
+        NotesStorage.saveDeck(getApplication(), updatedDeck)
+        _state.update {
+            it.copy(
+                activeDeck = updatedDeck,
+                inkStatusMessage = "Paper: ${format.label}",
+                savePulseCount = it.savePulseCount + 1
+            )
+        }
     }
 
     // ---- v3.4.1.2 G2 + v3.4.1.4 G2: Mixed-Mode Extra Blocks unified onto NoteCommandStack ----
@@ -1796,6 +1818,36 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         commandStack.clear()
         _whiteboardState.update { it.copy(personalStrokes = emptyList(), personalRedoStack = emptyList(), hasPersonalRedo = false) }
         scheduleDeckWrite(updatedDeck)
+    }
+
+    /** v3.5.6 G3: reorder a page within the active deck. */
+    fun moveNotePage(fromIndex: Int, toIndex: Int) {
+        val deck = _state.value.activeDeck ?: return
+        if (fromIndex == toIndex) return
+        if (fromIndex !in deck.pages.indices || toIndex !in deck.pages.indices) return
+        val currentIdx = deck.safePageIndex
+        val mutable = deck.pages.toMutableList()
+        val moved = mutable.removeAt(fromIndex)
+        mutable.add(toIndex, moved)
+        val newCurrent = when (currentIdx) {
+            fromIndex -> toIndex
+            in (fromIndex + 1)..toIndex -> currentIdx - 1
+            in toIndex until fromIndex -> currentIdx + 1
+            else -> currentIdx
+        }
+        val updatedDeck = deck.copy(
+            pages = mutable,
+            currentPageIndex = newCurrent.coerceIn(0, mutable.lastIndex),
+            updatedAtMs = System.currentTimeMillis()
+        )
+        NotesStorage.saveDeck(getApplication(), updatedDeck)
+        _state.update {
+            it.copy(
+                activeDeck = updatedDeck,
+                inkStatusMessage = "Moved Page ${fromIndex + 1} → ${toIndex + 1}",
+                savePulseCount = it.savePulseCount + 1
+            )
+        }
     }
 
     fun deleteNotePage(index: Int) {

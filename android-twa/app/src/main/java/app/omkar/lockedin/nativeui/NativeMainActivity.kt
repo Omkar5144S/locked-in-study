@@ -1488,6 +1488,7 @@ class NativeMainActivity : ComponentActivity() {
                                                 settingsSheetTitleRes = R.string.settings_byok_title
                                                 showSettings = true
                                             },
+                                            onToggleSearchAllNotesOffline = aiDoubtViewModel::setSearchAllNotesOffline,
                                             focusInputTrigger = focusAiInputTrigger,
                                             modifier = Modifier.weight(1f)
                                         )

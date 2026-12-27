@@ -215,4 +215,74 @@ class NotebookEditorChromeTest {
         assertEquals(300f, cx, 0.01f)
         assertEquals(-450f, cy, 0.01f)
     }
+
+    @Test
+    fun canvasFormatSupportsA4A5LetterPortraitAndLandscape() {
+        val formats = app.omkar.lockedin.nativeui.ui.rooms.NotebookCanvasFormat.entries
+        assertTrue(formats.any { it.id == "a4_portrait" && it.aspectRatio!! < 1f })
+        assertTrue(formats.any { it.id == "a4_landscape" && it.aspectRatio!! > 1f })
+        assertTrue(formats.any { it.id == "a5_portrait" && it.aspectRatio!! < 1f })
+        assertTrue(formats.any { it.id == "a5_landscape" && it.aspectRatio!! > 1f })
+        assertTrue(formats.any { it.id == "letter_portrait" && it.aspectRatio!! < 1f })
+        assertTrue(formats.any { it.id == "letter_landscape" && it.aspectRatio!! > 1f })
+        assertEquals(
+            app.omkar.lockedin.nativeui.ui.rooms.NotebookCanvasFormat.A4_PORTRAIT,
+            app.omkar.lockedin.nativeui.ui.rooms.NotebookCanvasFormat.fromId("unknown")
+        )
+    }
+
+    @Test
+    fun noteSearchIndexScopesToSingleNotebookAndIncludesStrokeText() {
+        app.omkar.lockedin.nativeui.ink.NoteSearchIndex.clear()
+        val pageA = app.omkar.lockedin.nativeui.ui.rooms.NotePage(
+            pageId = "pA1",
+            extraBlocks = listOf(
+                ExtraBlock.TextBlock(id = "t1", x = 0f, y = 0f, width = 0.2f, height = 0.1f, content = "Photosynthesis converts sunlight")
+            )
+        )
+        val pageB = app.omkar.lockedin.nativeui.ui.rooms.NotePage(
+            pageId = "pB1",
+            strokes = listOf(
+                app.omkar.lockedin.nativeui.ui.rooms.SharedStroke(
+                    id = "sB1",
+                    colorArgb = 0xFFFFFFFFL,
+                    thickness = 2f,
+                    points = emptyList(),
+                    shape = "text",
+                    text = "Photosynthesis happens in chloroplasts"
+                )
+            )
+        )
+        app.omkar.lockedin.nativeui.ink.NoteSearchIndex.indexPage("deckA", "Biology A", 0, pageA)
+        app.omkar.lockedin.nativeui.ink.NoteSearchIndex.indexPage("deckB", "Biology B", 0, pageB)
+
+        val scoped = app.omkar.lockedin.nativeui.ink.NoteSearchIndex.searchInDeck("deckA", "photosynthesis")
+        assertEquals(1, scoped.size)
+        assertEquals("deckA", scoped[0].deckId)
+
+        val all = app.omkar.lockedin.nativeui.ink.NoteSearchIndex.search("chloroplasts")
+        assertEquals(1, all.size)
+        assertEquals("deckB", all[0].deckId)
+        app.omkar.lockedin.nativeui.ink.NoteSearchIndex.clear()
+    }
+
+    @Test
+    fun extractNoteTextFeedsOfflineStudyEngineEndToEnd() {
+        val page = app.omkar.lockedin.nativeui.ui.rooms.NotePage(
+            recognizedText = "Photosynthesis is the process by which green plants convert sunlight into chemical energy inside chloroplasts.",
+            extraBlocks = listOf(
+                ExtraBlock.TextBlock(
+                    id = "tb1", x = 0f, y = 0f, width = 0.5f, height = 0.2f,
+                    content = "Chlorophyll is the green pigment that absorbs blue and red wavelengths of light during reactions."
+                )
+            )
+        )
+        val text = NotebookEditorChromeLogic.extractNoteTextForSummary(page)
+        val summary = app.omkar.lockedin.nativeui.study.OfflineStudyEngine.localSummary(text)
+        assertTrue(summary.contains("## Big picture"))
+        val cards = app.omkar.lockedin.nativeui.study.OfflineStudyEngine.localCards(text, 5)
+        assertTrue(cards.isNotEmpty())
+        val answer = app.omkar.lockedin.nativeui.study.OfflineStudyEngine.localAsk("What is photosynthesis?", text)
+        assertTrue(answer.contains("Photosynthesis"))
+    }
 }

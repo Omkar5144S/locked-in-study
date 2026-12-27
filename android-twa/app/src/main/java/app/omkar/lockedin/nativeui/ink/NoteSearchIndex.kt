@@ -60,9 +60,13 @@ object NoteSearchIndex {
     fun isAllFoldersIndexed(): Boolean = allFoldersIndexed.get()
 
     fun indexPage(deckId: String, title: String, pageIndex: Int, page: NotePage) {
-        val textContent = page.extraBlocks
+        val blockText = page.extraBlocks
             .filterIsInstance<ExtraBlock.TextBlock>()
             .joinToString(" ") { it.content }
+        val strokeText = page.strokes
+            .filter { it.shape in setOf("text", "cloze", "mindmap_hub", "mindmap_branch") && it.text.isNotBlank() }
+            .joinToString(" ") { it.text.trim() }
+        val textContent = listOf(blockText, strokeText).filter { it.isNotBlank() }.joinToString(" ")
         val formulaContent = page.extraBlocks
             .filterIsInstance<ExtraBlock.FormulaBlock>()
             .joinToString(" ") { "${it.displayLatex} ${it.latex}".trim() }
@@ -91,12 +95,26 @@ object NoteSearchIndex {
         index.remove(pageId)
     }
 
-    fun search(query: String, limit: Int = 20): List<NoteSearchResult> {
+    fun search(query: String, limit: Int = 20): List<NoteSearchResult> =
+        searchInternal(query = query, deckIdFilter = null, limit = limit)
+
+    /** Search strictly within a single notebook [deckId]. */
+    fun searchInDeck(deckId: String, query: String, limit: Int = 20): List<NoteSearchResult> =
+        searchInternal(query = query, deckIdFilter = deckId, limit = limit)
+
+    private fun searchInternal(query: String, deckIdFilter: String?, limit: Int): List<NoteSearchResult> {
         val q = query.trim().lowercase()
-        val entries = index.values
+        val entries = if (deckIdFilter != null) {
+            index.values.filter { it.deckId == deckIdFilter }
+        } else {
+            index.values
+        }
         if (q.isEmpty()) {
             return entries
-                .sortedByDescending { it.updatedAtMs }
+                .sortedWith(
+                    if (deckIdFilter != null) compareBy { it.pageIndex }
+                    else compareByDescending { it.updatedAtMs }
+                )
                 .take(limit)
                 .map { e ->
                     NoteSearchResult(
@@ -116,7 +134,10 @@ object NoteSearchIndex {
                     e.ocrContent.lowercase().contains(q) ||
                     e.formulaContent.lowercase().contains(q)
             }
-            .sortedByDescending { it.updatedAtMs }
+            .sortedWith(
+                if (deckIdFilter != null) compareBy { it.pageIndex }
+                else compareByDescending { it.updatedAtMs }
+            )
             .take(limit)
             .map { e ->
                 NoteSearchResult(

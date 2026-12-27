@@ -51,6 +51,11 @@ import androidx.core.net.toUri
 
 enum class NotebookCanvasFormat(val id: String, val label: String, val aspectRatio: Float?) {
     A4_PORTRAIT("a4_portrait", "A4 Portrait", 595f / 842f),
+    A4_LANDSCAPE("a4_landscape", "A4 Landscape", 842f / 595f),
+    A5_PORTRAIT("a5_portrait", "A5 Portrait", 420f / 595f),
+    A5_LANDSCAPE("a5_landscape", "A5 Landscape", 595f / 420f),
+    LETTER_PORTRAIT("letter_portrait", "Letter Portrait", 612f / 792f),
+    LETTER_LANDSCAPE("letter_landscape", "Letter Landscape", 792f / 612f),
     LECTURE_16_9("lecture_16_9", "16:9 Lecture", 16f / 9f),
     FLASHCARD_COMPACT("flashcard_compact", "Compact Flashcard", 3f / 2f),
     INFINITE_BOARD("infinite_board", "Infinite Canvas Board", null);
