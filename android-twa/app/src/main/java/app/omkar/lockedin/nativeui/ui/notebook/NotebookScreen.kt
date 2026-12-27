@@ -305,7 +305,6 @@ import app.omkar.lockedin.nativeui.ink.InkGestureDetector
 import app.omkar.lockedin.nativeui.ink.InkPenPickerBar
 import app.omkar.lockedin.nativeui.ink.OiiXBinding
 import app.omkar.lockedin.nativeui.ink.PenUpDecision
-import app.omkar.lockedin.nativeui.ink.UnistrokeRecognizer
 import app.omkar.lockedin.nativeui.ink.savePickedImageToAppStorage
 import androidx.activity.result.PickVisualMediaRequest
 import app.omkar.lockedin.nativeui.ink.InkPointSample
@@ -1991,11 +1990,17 @@ internal fun ProNotebookStudio(
                                 )
                                 when (val decision = InkGestureDetector.evaluatePenUp(samplePts, targets, density.density)) {
                                     is PenUpDecision.UnistrokeMatched -> {
-                                        val committed = attachedVm?.commitWhiteboardStrokeReturning(committedPts, committedWidths, committedRaw)
-                                        if (committed != null && attachedVm != null) {
-                                            val symbolStroke = UnistrokeRecognizer.toSharedStroke(committed, decision.match, cw, ch)
-                                            val label = context.getString(R.string.ink_converted_to_symbol, decision.match.symbol.symbol)
-                                            attachedVm.convertStrokeAtomically(committed.id, symbolStroke, label)
+                                        val label = context.getString(R.string.ink_converted_to_symbol, decision.match.symbol.symbol)
+                                        val committed = attachedVm?.commitUnistrokeMatch(
+                                            points = committedPts,
+                                            pointWidths = committedWidths,
+                                            rawInkPoints = committedRaw,
+                                            match = decision.match,
+                                            canvasWidthPx = cw,
+                                            canvasHeightPx = ch,
+                                            statusMessage = label
+                                        ) == true
+                                        if (committed) {
                                             inkSnapToastMessage = label
                                         } else if (committedWidths.size == committedPts.size) {
                                             onCommitStrokeWithWidths(committedPts, committedWidths, committedRaw)

@@ -596,6 +596,65 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         pointWidths: List<Float> = emptyList(),
         rawInkPoints: List<InkPoint> = emptyList()
     ): SharedStroke? {
+        val stroke = buildWhiteboardStroke(points, pointWidths, rawInkPoints) ?: return null
+        applyCommittedStroke(stroke)
+        return stroke
+    }
+
+    /**
+     * v3.5.2 G2: Commits a $1 unistroke match atomically using the same 2-entry undo
+     * contract as [commitSnappedStroke]: single state update, sync, and persist, where
+     * Undo #1 restores the exact raw ink stroke (same ID) and Undo #2 removes it.
+     */
+    fun commitUnistrokeMatch(
+        points: List<NormalizedPoint>,
+        pointWidths: List<Float> = emptyList(),
+        rawInkPoints: List<InkPoint> = emptyList(),
+        match: app.omkar.lockedin.nativeui.ink.UnistrokeMatch,
+        canvasWidthPx: Float,
+        canvasHeightPx: Float,
+        statusMessage: String
+    ): Boolean {
+        val rawStroke = buildWhiteboardStroke(points, pointWidths, rawInkPoints) ?: return false
+        val symbolStroke = app.omkar.lockedin.nativeui.ink.UnistrokeRecognizer.toSharedStroke(
+            original = rawStroke,
+            match = match,
+            canvasWidthPx = canvasWidthPx,
+            canvasHeightPx = canvasHeightPx
+        ).copy(id = rawStroke.id)
+        val wb = _whiteboardState.value
+        if (wb.mode == WhiteboardMode.PERSONAL) {
+            val (addRawCmd, convertCmd) = buildUnistrokeUndoCommands(
+                existingStrokes = wb.personalStrokes,
+                rawStroke = rawStroke,
+                symbolStroke = symbolStroke
+            )
+            pushCommand(addRawCmd)
+            pushCommand(convertCmd)
+            _whiteboardState.update {
+                it.copy(
+                    personalStrokes = convertCmd.newStrokes,
+                    personalRedoStack = emptyList(),
+                    hasPersonalRedo = false
+                )
+            }
+            if (_state.value.isNotebookOpen || _state.value.activeDeck != null) {
+                syncActiveDeckFromPersonalBoard()
+            }
+            persistPersonalWhiteboard()
+            _state.update { it.copy(inkStatusMessage = statusMessage) }
+        } else {
+            applyCommittedStroke(symbolStroke)
+            _state.update { it.copy(inkStatusMessage = statusMessage) }
+        }
+        return true
+    }
+
+    private fun buildWhiteboardStroke(
+        points: List<NormalizedPoint>,
+        pointWidths: List<Float>,
+        rawInkPoints: List<InkPoint>
+    ): SharedStroke? {
         if (points.isEmpty()) return null
         val wb = _whiteboardState.value
         if (wb.tool == WhiteboardTool.LASER || wb.tool == WhiteboardTool.LASSO) {
@@ -633,7 +692,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val effectiveWidths = if (shape == "freehand" && !isEraser && !isHighlighter && wb.penStyle != PenStyle.BALLPOINT) {
             pointWidths
         } else emptyList()
-        val stroke = WhiteboardModel.newStroke(
+        return WhiteboardModel.newStroke(
             colorArgb = if (isEraser) 0xFF101722L else wb.selectedColorArgb,
             thickness = thickness,
             points = points,
@@ -649,8 +708,6 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             rawInkPoints = rawInkPoints.takeIf { it.isNotEmpty() },
             unrestricted = isInfiniteCanvas
         )
-        applyCommittedStroke(stroke)
-        return stroke
     }
 
     /**
@@ -2220,6 +2277,23 @@ internal fun applyInkGestureToState(
         }
         is app.omkar.lockedin.nativeui.ink.InkGesture.Surround -> null
     }
+}
+
+/**
+ * v3.5.2 G2: Builds the 2-entry undo command pair for a $1 unistroke match so
+ * Undo #1 restores the raw ink stroke (same ID) and Undo #2 removes it completely —
+ * matching [NotebookViewModel.commitSnappedStroke].
+ */
+internal fun buildUnistrokeUndoCommands(
+    existingStrokes: List<SharedStroke>,
+    rawStroke: SharedStroke,
+    symbolStroke: SharedStroke
+): Pair<app.omkar.lockedin.nativeui.ink.NoteCommand.AddStroke, app.omkar.lockedin.nativeui.ink.NoteCommand.BulkStrokeCommand> {
+    val safeSymbol = symbolStroke.copy(id = rawStroke.id)
+    val withRaw = existingStrokes + rawStroke
+    val withSymbol = existingStrokes + safeSymbol
+    return app.omkar.lockedin.nativeui.ink.NoteCommand.AddStroke(rawStroke) to
+        app.omkar.lockedin.nativeui.ink.NoteCommand.BulkStrokeCommand(withRaw, withSymbol)
 }
 
 /**

@@ -149,6 +149,21 @@ fun savePickedImageToAppStorage(
 }.getOrNull()
 
 /**
+ * v3.5.2 G2: Resolves [TextDecoration] for [ExtraBlock.TextBlock] in both selected
+ * (`BasicTextField`) and unselected (`Text`) states.
+ */
+internal fun textBlockDecoration(
+    isUnderlined: Boolean,
+    isStruckThrough: Boolean
+): TextDecoration = when {
+    isUnderlined && isStruckThrough ->
+        TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough))
+    isUnderlined -> TextDecoration.Underline
+    isStruckThrough -> TextDecoration.LineThrough
+    else -> TextDecoration.None
+}
+
+/**
  * v3.4.1.2 G3/G4/G5: Sheet to insert a Text, Image, or Formula block onto the active page.
  */
 @Composable
@@ -653,7 +668,8 @@ fun ExtraBlocksOverlay(
                                         onValueChange = { draftValue = it },
                                         textStyle = TextStyle(
                                             color = Color(draftColor),
-                                            fontSize = draftSize.sp
+                                            fontSize = draftSize.sp,
+                                            textDecoration = textBlockDecoration(block.isUnderlined, block.isStruckThrough)
                                         ),
                                         cursorBrush = SolidColor(palette.primary),
                                         modifier = Modifier.fillMaxWidth().weight(1f, fill = false)
@@ -795,13 +811,7 @@ fun ExtraBlocksOverlay(
                                         ClozeMaskLogic.formatMaskedDisplay(block.content, block.masks)
                                     else -> block.content
                                 }
-                                val decoration = when {
-                                    block.isUnderlined && block.isStruckThrough ->
-                                        TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough))
-                                    block.isUnderlined -> TextDecoration.Underline
-                                    block.isStruckThrough -> TextDecoration.LineThrough
-                                    else -> TextDecoration.None
-                                }
+                                val decoration = textBlockDecoration(block.isUnderlined, block.isStruckThrough)
                                 Text(
                                     text = displayText,
                                     style = MaterialTheme.typography.bodyLarge.copy(
