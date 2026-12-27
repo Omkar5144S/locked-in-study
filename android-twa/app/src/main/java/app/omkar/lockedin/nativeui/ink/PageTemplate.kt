@@ -55,6 +55,7 @@ object PageTemplateGeometry {
     const val GRID_LARGE_STEP_DP = 32f
     const val DOT_SPACING_DP = 16f
     const val DOT_DIAMETER_DP = 2f
+    const val CORNELL_HEADER_HEIGHT_FRACTION = 0.10f
     const val CORNELL_CUE_WIDTH_FRACTION = 0.25f
     const val CORNELL_SUMMARY_HEIGHT_FRACTION = 0.85f
 
@@ -119,14 +120,16 @@ object PageTemplateGeometry {
             }
             PageTemplate.CORNELL -> {
                 val step = RULED_STEP_DP * d
+                val headerY = heightPx * CORNELL_HEADER_HEIGHT_FRACTION
                 val summaryY = heightPx * CORNELL_SUMMARY_HEIGHT_FRACTION
                 val cueX = widthPx * CORNELL_CUE_WIDTH_FRACTION
-                var y = step
+                commands.add(TemplateDrawCommand.Line(0f, headerY, widthPx, headerY, isAccent = true))
+                var y = headerY + step
                 while (y < summaryY) {
-                    commands.add(TemplateDrawCommand.Line(0f, y, widthPx, y))
+                    commands.add(TemplateDrawCommand.Line(cueX, y, widthPx, y))
                     y += step
                 }
-                commands.add(TemplateDrawCommand.Line(cueX, 0f, cueX, summaryY, isAccent = true))
+                commands.add(TemplateDrawCommand.Line(cueX, headerY, cueX, summaryY, isAccent = true))
                 commands.add(TemplateDrawCommand.Line(0f, summaryY, widthPx, summaryY, isAccent = true))
             }
         }

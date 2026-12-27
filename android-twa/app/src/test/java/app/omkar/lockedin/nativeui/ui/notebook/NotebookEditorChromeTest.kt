@@ -158,4 +158,61 @@ class NotebookEditorChromeTest {
         assertFalse(NotebookEditorChromeLogic.hasLinkedInkStrokes(unlinked))
         assertTrue(NotebookEditorChromeLogic.hasLinkedInkStrokes(linked))
     }
+
+    @Test
+    fun overflowMenuSectionsMatchGroupedSpec() {
+        assertEquals(
+            listOf("Page", "Insert", "Study", "Tools", "File", "Notebook"),
+            NotebookEditorChromeLogic.OVERFLOW_MENU_SECTIONS
+        )
+    }
+
+    @Test
+    fun summarizeTextExtractorCollectsOcrBlocksAndStrokes() {
+        val page = app.omkar.lockedin.nativeui.ui.rooms.NotePage(
+            recognizedText = "Newton's second law",
+            extraBlocks = listOf(
+                ExtraBlock.TextBlock(id = "t1", x = 0f, y = 0f, width = 0.2f, height = 0.1f, content = "F = m a"),
+                ExtraBlock.FormulaBlock(id = "f1", x = 0f, y = 0.2f, width = 0.2f, height = 0.1f, latex = "p = mv")
+            ),
+            strokes = listOf(
+                app.omkar.lockedin.nativeui.ui.rooms.SharedStroke(
+                    id = "s1",
+                    colorArgb = 0xFFFFFFFFL,
+                    thickness = 2f,
+                    points = emptyList(),
+                    shape = "text",
+                    text = "SI unit: N"
+                )
+            )
+        )
+        val extracted = NotebookEditorChromeLogic.extractNoteTextForSummary(page)
+        assertTrue(extracted.contains("Newton's second law"))
+        assertTrue(extracted.contains("F = m a"))
+        assertTrue(extracted.contains("Formula: p = mv"))
+        assertTrue(extracted.contains("SI unit: N"))
+        val prompt = NotebookEditorChromeLogic.buildSummarizePrompt("Laws of Motion", extracted)
+        assertTrue(prompt.contains("Summarize this note"))
+        assertTrue(prompt.contains("Laws of Motion"))
+        assertTrue(NotebookEditorChromeLogic.extractNoteTextForSummary(null).isEmpty())
+    }
+
+    @Test
+    fun pageFrameComputesAspectFitAndClampsPan() {
+        // A4 portrait inside a 400x800 stage with 12 margin
+        val a4 = PageFrameLogic.computePageSize(400f, 800f, aspectRatio = 595f / 842f, margin = 12f)
+        assertTrue(a4.width <= 376.1f)
+        assertTrue(a4.height <= 776.1f)
+        assertEquals(595f / 842f, a4.width / a4.height, 0.01f)
+
+        // Infinite board fills full stage without margins
+        val inf = PageFrameLogic.computePageSize(400f, 800f, aspectRatio = null, margin = 12f)
+        assertEquals(400f, inf.width, 0.01f)
+        assertEquals(800f, inf.height, 0.01f)
+
+        // Pan clamp keeps at least 25% of page on screen
+        val (cx, cy) = PageFrameLogic.clampPan(panX = 5000f, panY = -5000f, zoom = 1f, pageWidth = 400f, pageHeight = 600f)
+        assertEquals(300f, cx, 0.01f)
+        assertEquals(-450f, cy, 0.01f)
+    }
 }

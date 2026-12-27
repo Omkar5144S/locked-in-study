@@ -424,13 +424,13 @@ internal fun ImmersiveFloatingPenPill(
                                 moreMenuExpanded = false
                                 isCollapsed = true
                             },
-                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            modifier = Modifier.size(32.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.ExpandMore,
                                 contentDescription = "Minimize pen dock",
                                 tint = palette.textSecondary,
-                                modifier = Modifier.size(15.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                         }
 
@@ -551,23 +551,31 @@ internal fun ImmersiveFloatingPenPill(
                                 }
                             }
                         } else {
-                            // 3 Favorite Color Swatches
+                            // 3 Favorite Color Swatches (v3.5.5 G3: 20dp swatch dot inside 32dp target — no giant 48dp circles)
                             quickColors.forEach { argb ->
                                 val selected = selectedColorArgb == argb &&
                                     activeTool != WhiteboardTool.ERASER &&
                                     activeTool != WhiteboardTool.LASSO
                                 Box(
                                     modifier = Modifier
-                                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                        .size(32.dp)
                                         .clip(CircleShape)
-                                        .background(Color(argb))
-                                        .border(
-                                            width = if (selected) 2.2.dp else 1.dp,
-                                            color = if (selected) palette.primaryBright else Color.White.copy(alpha = 0.45f),
-                                            shape = CircleShape
-                                        )
-                                        .hapticClickable { onSelectColor(argb) }
-                                )
+                                        .background(if (selected) palette.primaryDim.copy(alpha = 0.65f) else Color.Transparent)
+                                        .hapticClickable { onSelectColor(argb) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(argb))
+                                            .border(
+                                                width = if (selected) 2.2.dp else 1.dp,
+                                                color = if (selected) palette.primaryBright else Color.White.copy(alpha = 0.5f),
+                                                shape = CircleShape
+                                            )
+                                    )
+                                }
                             }
 
                             DockVerticalDivider(palette.border.copy(alpha = 0.65f))
@@ -582,7 +590,7 @@ internal fun ImmersiveFloatingPenPill(
                                 }
                                 Box(
                                     modifier = Modifier
-                                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                        .size(30.dp)
                                         .clip(CircleShape)
                                         .background(if (selected) palette.primaryDim.copy(alpha = 0.85f) else Color.Transparent)
                                         .border(
@@ -609,7 +617,7 @@ internal fun ImmersiveFloatingPenPill(
                         IconButton(
                             onClick = onUndo,
                             enabled = canUndo,
-                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            modifier = Modifier.size(32.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.Undo,
@@ -621,7 +629,7 @@ internal fun ImmersiveFloatingPenPill(
                         IconButton(
                             onClick = onRedo,
                             enabled = canRedo,
-                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            modifier = Modifier.size(32.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.Redo,
@@ -901,19 +909,19 @@ internal fun ImmersiveFloatingPenPill(
                         // Exit Fullscreen
                         Box(
                             modifier = Modifier
-                                .height(24.dp)
+                                .height(30.dp)
                                 .clip(RoundedCornerShape(50))
-                                .background(CrimsonAlert.copy(alpha = 0.20f))
-                                .border(1.dp, CrimsonAlert.copy(alpha = 0.6f), RoundedCornerShape(50))
+                                .background(CrimsonAlert.copy(alpha = 0.22f))
+                                .border(1.dp, CrimsonAlert.copy(alpha = 0.65f), RoundedCornerShape(50))
                                 .clickable(onClick = onExitFullscreen)
-                                .padding(horizontal = 6.dp),
+                                .padding(horizontal = 8.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.FullscreenExit,
                                 contentDescription = "Exit Fullscreen",
                                 tint = CrimsonAlert,
-                                modifier = Modifier.size(14.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                         }
                     }

@@ -23,14 +23,15 @@ class PageTemplateTest {
     }
 
     @Test
-    fun cornellContainsCueAndSummaryAccentLines() {
+    fun cornellContainsHeaderCueAndSummaryAccentLines() {
         val cmds = PageTemplateGeometry.computeCommands(PageTemplate.CORNELL, 400f, 800f, density = 1f)
         val accents = cmds.filterIsInstance<TemplateDrawCommand.Line>().filter { it.isAccent }
-        assertEquals(2, accents.size)
+        assertEquals(3, accents.size)
         val cue = accents.first { it.x1 == it.x2 }
-        val summary = accents.first { it.y1 == it.y2 }
-        assertEquals(100f, cue.x1, 0.5f) // 25% of 400
-        assertEquals(680f, summary.y1, 0.5f) // 85% of 800
+        val horizontals = accents.filter { it.y1 == it.y2 }.sortedBy { it.y1 }
+        assertEquals(80f, horizontals[0].y1, 0.5f) // 10% header of 800
+        assertEquals(100f, cue.x1, 0.5f) // 25% cue of 400
+        assertEquals(680f, horizontals[1].y1, 0.5f) // 85% summary of 800
     }
 
     @Test

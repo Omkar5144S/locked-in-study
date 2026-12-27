@@ -6,8 +6,39 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Brush
+import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.ZoomIn
+import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
+import app.omkar.lockedin.nativeui.ui.rooms.NotePage
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -188,6 +219,136 @@ object NotebookEditorChromeLogic {
     ): Boolean = lassoSelectedCount > 0 || !selectedStrokeId.isNullOrBlank()
 
     fun shouldShowConversionToast(toast: ConversionToastState?): Boolean = toast != null
+
+    /** v3.5.5 G2 — Ordered overflow menu sections (compact, grouped with headers + icons). */
+    val OVERFLOW_MENU_SECTIONS: List<String> = listOf(
+        "Page", "Insert", "Study", "Tools", "File", "Notebook"
+    )
+
+    /**
+     * v3.5.5 G2 — Extracts all available plain text from the active notebook page for summarization
+     * (OCR recognizedText + TextBlock/FormulaBlock contents + text/cloze/mindmap strokes).
+     */
+    fun extractNoteTextForSummary(page: NotePage?): String {
+        if (page == null) return ""
+        val parts = ArrayList<String>()
+        page.recognizedText.trim().takeIf { it.isNotBlank() }?.let(parts::add)
+        for (block in page.extraBlocks) {
+            when (block) {
+                is ExtraBlock.TextBlock -> block.content.trim().takeIf { it.isNotBlank() }?.let(parts::add)
+                is ExtraBlock.FormulaBlock -> block.latex.trim().takeIf { it.isNotBlank() }?.let { parts.add("Formula: $it") }
+                is ExtraBlock.ImageBlock -> Unit
+                is ExtraBlock.RetroBlock -> Unit
+            }
+        }
+        for (stroke in page.strokes) {
+            if (stroke.shape in setOf("text", "cloze", "mindmap_hub", "mindmap_branch") && stroke.text.isNotBlank()) {
+                parts.add(stroke.text.trim())
+            }
+        }
+        return parts.distinct().joinToString("\n")
+    }
+
+    /** v3.5.5 G2 — Builds the Sensei summarization prompt with current note text. */
+    fun buildSummarizePrompt(noteTitle: String, noteText: String): String {
+        val safeTitle = noteTitle.trim().ifBlank { "Untitled Note" }
+        return "Summarize this note into concise exam-ready bullet points.\n\nNote: $safeTitle\n\n$noteText"
+    }
+}
+
+/**
+ * v3.5.5 G3 — Pure-Kotlin page sheet sizing and pan-clamping math for bounded notebook pages.
+ */
+object PageFrameLogic {
+    data class PageSize(val width: Float, val height: Float)
+
+    /**
+     * Computes the largest page size fitting inside `stageWidth x stageHeight` with `margin` on each side
+     * while preserving [aspectRatio] (`width / height`). Returns the full stage size when `aspectRatio` is null.
+     */
+    fun computePageSize(
+        stageWidth: Float,
+        stageHeight: Float,
+        aspectRatio: Float?,
+        margin: Float
+    ): PageSize {
+        if (stageWidth <= 1f || stageHeight <= 1f) return PageSize(0f, 0f)
+        if (aspectRatio == null || aspectRatio <= 0f) return PageSize(stageWidth, stageHeight)
+        val availW = (stageWidth - margin * 2f).coerceAtLeast(1f)
+        val availH = (stageHeight - margin * 2f).coerceAtLeast(1f)
+        val wFromH = availH * aspectRatio
+        return if (wFromH <= availW) {
+            PageSize(wFromH, availH)
+        } else {
+            PageSize(availW, (availW / aspectRatio).coerceAtLeast(1f))
+        }
+    }
+
+    /**
+     * Clamps pan offsets so the page cannot be dragged completely off-screen.
+     * Always keeps at least 25% of the viewport or `marginPx` visible inside the stage.
+     */
+    fun clampPan(
+        panX: Float,
+        panY: Float,
+        zoom: Float,
+        pageWidth: Float,
+        pageHeight: Float,
+        keepVisibleFraction: Float = 0.25f
+    ): Pair<Float, Float> {
+        if (pageWidth <= 1f || pageHeight <= 1f) return 0f to 0f
+        val z = zoom.coerceAtLeast(0.25f)
+        val maxPanX = (pageWidth * 0.5f * z) + pageWidth * (0.5f - keepVisibleFraction).coerceAtLeast(0f)
+        val maxPanY = (pageHeight * 0.5f * z) + pageHeight * (0.5f - keepVisibleFraction).coerceAtLeast(0f)
+        return panX.coerceIn(-maxPanX, maxPanX) to panY.coerceIn(-maxPanY, maxPanY)
+    }
+}
+
+@Composable
+private fun OverflowSectionHeader(title: String) {
+    val palette = LocalLockedInPalette.current
+    Text(
+        text = title.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        color = palette.textSecondary.copy(alpha = 0.78f),
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+    )
+}
+
+@Composable
+private fun OverflowActionItem(
+    label: String,
+    icon: ImageVector,
+    tint: Color? = null,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    val palette = LocalLockedInPalette.current
+    val resolvedTint = tint ?: palette.textPrimary
+    DropdownMenuItem(
+        leadingIcon = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (enabled) resolvedTint else TextMuted,
+                modifier = Modifier.size(18.dp)
+            )
+        },
+        text = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (enabled) resolvedTint else TextMuted,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        enabled = enabled,
+        onClick = onClick,
+        modifier = Modifier.heightIn(min = 44.dp)
+    )
 }
 
 /**
@@ -218,6 +379,7 @@ internal fun CompactEditorTopBar(
     onNextPage: () -> Unit,
     onAddPage: () -> Unit,
     onResetZoom: () -> Unit,
+    onFitPage: () -> Unit = onResetZoom,
     onUndo: () -> Unit,
     onUndoToLastSave: () -> Unit,
     onRedo: () -> Unit,
@@ -236,6 +398,9 @@ internal fun CompactEditorTopBar(
     onSharePdf: () -> Unit,
     onAddToSheet: () -> Unit,
     onAddToSensei: () -> Unit,
+    onSummarizeNote: () -> Unit = {},
+    onInsertFormula: () -> Unit = {},
+    onInsertDiagram: () -> Unit = {},
     onOcrExtract: () -> Unit,
     onPlotFunction: () -> Unit,
     onMindMap: () -> Unit,
@@ -251,6 +416,7 @@ internal fun CompactEditorTopBar(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
+    val view = LocalView.current
     var titleMenuExpanded by remember { mutableStateOf(false) }
     var overflowExpanded by remember { mutableStateOf(false) }
 
@@ -380,7 +546,10 @@ internal fun CompactEditorTopBar(
                     modifier = Modifier
                         .size(22.dp)
                         .clip(CircleShape)
-                        .clickable(enabled = pageNum > 1, onClick = onPrevPage),
+                        .clickable(enabled = pageNum > 1) {
+                            Haptics.select(view)
+                            onPrevPage()
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -406,7 +575,10 @@ internal fun CompactEditorTopBar(
                     modifier = Modifier
                         .size(22.dp)
                         .clip(CircleShape)
-                        .clickable(enabled = pageNum < pageCount, onClick = onNextPage),
+                        .clickable(enabled = pageNum < pageCount) {
+                            Haptics.select(view)
+                            onNextPage()
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -427,8 +599,14 @@ internal fun CompactEditorTopBar(
                 .clip(CircleShape)
                 .combinedClickable(
                     enabled = canUndo,
-                    onClick = onUndo,
-                    onLongClick = onUndoToLastSave
+                    onClick = {
+                        Haptics.select(view)
+                        onUndo()
+                    },
+                    onLongClick = {
+                        Haptics.confirm(view)
+                        onUndoToLastSave()
+                    }
                 )
         ) {
             Icon(
@@ -438,7 +616,14 @@ internal fun CompactEditorTopBar(
                 modifier = Modifier.size(17.dp)
             )
         }
-        IconButton(onClick = onRedo, enabled = canRedo, modifier = Modifier.size(30.dp)) {
+        IconButton(
+            onClick = {
+                Haptics.select(view)
+                onRedo()
+            },
+            enabled = canRedo,
+            modifier = Modifier.size(30.dp)
+        ) {
             Icon(
                 Icons.AutoMirrored.Rounded.Redo,
                 contentDescription = "Redo",
@@ -447,9 +632,15 @@ internal fun CompactEditorTopBar(
             )
         }
 
-        // Overflow menu (⋮)
+        // Overflow menu (⋮) — v3.5.5 G2 grouped sections with icons + headers
         Box {
-            IconButton(onClick = { overflowExpanded = true }, modifier = Modifier.size(30.dp)) {
+            IconButton(
+                onClick = {
+                    Haptics.select(view)
+                    overflowExpanded = true
+                },
+                modifier = Modifier.size(30.dp)
+            ) {
                 Icon(
                     Icons.Rounded.MoreVert,
                     contentDescription = "More editor options",
@@ -460,135 +651,162 @@ internal fun CompactEditorTopBar(
             DropdownMenu(
                 expanded = overflowExpanded,
                 onDismissRequest = { overflowExpanded = false },
+                containerColor = palette.surface,
                 properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)
             ) {
-                DropdownMenuItem(
-                    text = { Text("Present") },
-                    onClick = { overflowExpanded = false; onPresent() }
-                )
-                DropdownMenuItem(
-                    text = { Text("History") },
-                    onClick = { overflowExpanded = false; onVersionHistory() }
-                )
-                if (!isInfiniteBoard) {
-                    DropdownMenuItem(
-                        text = { Text("+ Page", color = EmeraldFocus, fontWeight = FontWeight.SemiBold) },
-                        onClick = { overflowExpanded = false; onAddPage() }
-                    )
+                Column(
+                    modifier = Modifier
+                        .widthIn(min = 232.dp, max = 276.dp)
+                        .heightIn(max = 460.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    OverflowSectionHeader("Page")
+                    OverflowActionItem("History", Icons.Rounded.History) {
+                        overflowExpanded = false; onVersionHistory()
+                    }
+                    if (!isInfiniteBoard) {
+                        OverflowActionItem("+ Page", Icons.Rounded.Add, tint = EmeraldFocus) {
+                            overflowExpanded = false; onAddPage()
+                        }
+                        OverflowActionItem("Page List ($pageNum/$pageCount)", Icons.Rounded.GridOn) {
+                            overflowExpanded = false; onOpenPageGrid()
+                        }
+                    }
+                    OverflowActionItem("Clear Page", Icons.Rounded.DeleteOutline, tint = CrimsonAlert) {
+                        overflowExpanded = false; onClearPage()
+                    }
+                    OverflowActionItem("Reset Zoom (100%)", Icons.Rounded.ZoomIn, enabled = showResetZoom) {
+                        overflowExpanded = false; onResetZoom()
+                    }
+                    OverflowActionItem("Fit Page", Icons.Rounded.Fullscreen) {
+                        overflowExpanded = false; onFitPage()
+                    }
+                    OverflowActionItem("Immersive Fullscreen", Icons.Rounded.Fullscreen, tint = palette.primaryBright) {
+                        overflowExpanded = false; onEnterFullscreen()
+                    }
+                    OverflowActionItem("Present", Icons.Rounded.PlayArrow) {
+                        overflowExpanded = false; onPresent()
+                    }
+
+                    HorizontalDivider(color = palette.border.copy(alpha = 0.55f), modifier = Modifier.padding(vertical = 4.dp))
+                    OverflowSectionHeader("Insert")
+                    OverflowActionItem("Σ Formula", Icons.Rounded.PushPin) {
+                        overflowExpanded = false; onInsertFormula()
+                    }
+                    OverflowActionItem("Text block", Icons.Rounded.TextFields) {
+                        overflowExpanded = false; onAddTextBox()
+                    }
+                    OverflowActionItem("Image / OCR", Icons.Rounded.PhotoLibrary) {
+                        overflowExpanded = false; onAttachPhoto()
+                    }
+                    OverflowActionItem("Audio clip", Icons.Rounded.Mic) {
+                        overflowExpanded = false; onAudio()
+                    }
+                    OverflowActionItem("PDF page", Icons.Rounded.PictureAsPdf, tint = AmberStreak) {
+                        overflowExpanded = false; onImportPdf()
+                    }
+                    OverflowActionItem("Scratchpad", Icons.Rounded.EditNote) {
+                        overflowExpanded = false; onToggleRoughSheet()
+                    }
+                    OverflowActionItem("Diagram", Icons.Rounded.Brush) {
+                        overflowExpanded = false; onInsertDiagram()
+                    }
+                    OverflowActionItem("Plot f(x)", Icons.Rounded.Tune) {
+                        overflowExpanded = false; onPlotFunction()
+                    }
+                    OverflowActionItem("Mind Map", Icons.Rounded.Create) {
+                        overflowExpanded = false; onMindMap()
+                    }
+                    OverflowActionItem("Attach Photo", Icons.Rounded.PhotoLibrary) {
+                        overflowExpanded = false; onAttachPhoto()
+                    }
+
+                    HorizontalDivider(color = palette.border.copy(alpha = 0.55f), modifier = Modifier.padding(vertical = 4.dp))
+                    OverflowSectionHeader("Study")
+                    OverflowActionItem("Summarize note", Icons.Rounded.AutoAwesome, tint = palette.primaryBright) {
+                        overflowExpanded = false; onSummarizeNote()
+                    }
+                    OverflowActionItem("Flashcards", Icons.Rounded.Star, tint = AmberStreak) {
+                        overflowExpanded = false; onFlashcards()
+                    }
+                    OverflowActionItem(
+                        if (recallViewEnabled) "✓ Active Recall" else "Active Recall",
+                        Icons.Rounded.Visibility,
+                        tint = if (recallViewEnabled) EmeraldFocus else palette.textPrimary
+                    ) {
+                        overflowExpanded = false; onToggleRecallView()
+                    }
+                    OverflowActionItem("Add to Sheet", Icons.Rounded.PushPin) {
+                        overflowExpanded = false; onAddToSheet()
+                    }
+                    OverflowActionItem("Add to Sensei", Icons.Rounded.School, tint = palette.primaryBright) {
+                        overflowExpanded = false; onAddToSensei()
+                    }
+
+                    HorizontalDivider(color = palette.border.copy(alpha = 0.55f), modifier = Modifier.padding(vertical = 4.dp))
+                    OverflowSectionHeader("Tools")
+                    OverflowActionItem("Snap Shape", Icons.Rounded.AutoFixHigh) {
+                        overflowExpanded = false; onSnapShape()
+                    }
+                    OverflowActionItem("Ink → Text", Icons.Rounded.TextFields) {
+                        overflowExpanded = false; onInkToText()
+                    }
+                    OverflowActionItem("OCR Extract", Icons.Rounded.Search) {
+                        overflowExpanded = false; onOcrExtract()
+                    }
+                    OverflowActionItem("Scan Document", Icons.Rounded.PhotoLibrary) {
+                        overflowExpanded = false; onScan()
+                    }
+                    OverflowActionItem("Search Notes", Icons.Rounded.Search) {
+                        overflowExpanded = false; onSearchNotes()
+                    }
+                    OverflowActionItem(
+                        if (palmGuardEnabled) "✓ Palm Guard ON" else "Palm Guard",
+                        Icons.Rounded.Check,
+                        tint = if (palmGuardEnabled) EmeraldFocus else palette.textPrimary
+                    ) {
+                        overflowExpanded = false; onTogglePalmGuard()
+                    }
+                    OverflowActionItem("Paper Grid ($gridModeLabel)", Icons.Rounded.GridOn) {
+                        overflowExpanded = false; onOpenPaperGrid()
+                    }
+
+                    HorizontalDivider(color = palette.border.copy(alpha = 0.55f), modifier = Modifier.padding(vertical = 4.dp))
+                    OverflowSectionHeader("File")
+                    OverflowActionItem("Import PDF", Icons.Rounded.PictureAsPdf, tint = AmberStreak) {
+                        overflowExpanded = false; onImportPdf()
+                    }
+                    OverflowActionItem(
+                        if (isExportingPdf) "Exporting PDF…" else "Export PDF",
+                        Icons.Rounded.Download,
+                        tint = EmeraldFocus,
+                        enabled = !isExportingPdf
+                    ) {
+                        overflowExpanded = false; onExportPdf()
+                    }
+                    OverflowActionItem(
+                        "Share PDF",
+                        Icons.Rounded.Share,
+                        tint = EmeraldFocus,
+                        enabled = !isExportingPdf
+                    ) {
+                        overflowExpanded = false; onSharePdf()
+                    }
+
+                    HorizontalDivider(color = palette.border.copy(alpha = 0.55f), modifier = Modifier.padding(vertical = 4.dp))
+                    OverflowSectionHeader("Notebook")
+                    OverflowActionItem("Notebook Settings", Icons.Rounded.Settings) {
+                        overflowExpanded = false; onOpenSettings()
+                    }
+                    OverflowActionItem("Sync: $syncStatusLabel", Icons.Rounded.CloudSync) {
+                        overflowExpanded = false; onMergeCloud()
+                    }
+                    if (!showTabStrip) {
+                        OverflowActionItem("Show Notebook Tabs", Icons.Rounded.GridOn, tint = palette.primaryBright) {
+                            overflowExpanded = false; onToggleTabs()
+                        }
+                    }
                 }
-                DropdownMenuItem(
-                    text = { Text("Sync: $syncStatusLabel") },
-                    onClick = { overflowExpanded = false; onMergeCloud() }
-                )
-                HorizontalDivider()
-                DropdownMenuItem(
-                    text = { Text("Notebook Settings") },
-                    onClick = { overflowExpanded = false; onOpenSettings() }
-                )
-                DropdownMenuItem(
-                    text = { Text(if (palmGuardEnabled) "✓ Palm Guard ON" else "Palm Guard") },
-                    onClick = { overflowExpanded = false; onTogglePalmGuard() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Paper Grid ($gridModeLabel)") },
-                    onClick = { overflowExpanded = false; onOpenPaperGrid() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Rough Sheet (Scratchpad)") },
-                    onClick = { overflowExpanded = false; onToggleRoughSheet() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Immersive Fullscreen") },
-                    onClick = { overflowExpanded = false; onEnterFullscreen() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Audio Note") },
-                    onClick = { overflowExpanded = false; onAudio() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Scan Document") },
-                    onClick = { overflowExpanded = false; onScan() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Search Notes") },
-                    onClick = { overflowExpanded = false; onSearchNotes() }
-                )
-                HorizontalDivider()
-                DropdownMenuItem(
-                    text = { Text("Import PDF", color = AmberStreak) },
-                    onClick = { overflowExpanded = false; onImportPdf() }
-                )
-                DropdownMenuItem(
-                    text = { Text(if (isExportingPdf) "Exporting PDF…" else "Export PDF", color = EmeraldFocus) },
-                    enabled = !isExportingPdf,
-                    onClick = { overflowExpanded = false; onExportPdf() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Share PDF", color = EmeraldFocus) },
-                    enabled = !isExportingPdf,
-                    onClick = { overflowExpanded = false; onSharePdf() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Add to Sheet") },
-                    onClick = { overflowExpanded = false; onAddToSheet() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Add to Sensei", color = palette.primaryBright) },
-                    onClick = { overflowExpanded = false; onAddToSensei() }
-                )
-                HorizontalDivider()
-                DropdownMenuItem(
-                    text = { Text("OCR Extract") },
-                    onClick = { overflowExpanded = false; onOcrExtract() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Plot Function") },
-                    onClick = { overflowExpanded = false; onPlotFunction() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Mind Map") },
-                    onClick = { overflowExpanded = false; onMindMap() }
-                )
-                DropdownMenuItem(
-                    text = { Text(if (recallViewEnabled) "✓ Active Recall" else "Active Recall") },
-                    onClick = { overflowExpanded = false; onToggleRecallView() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Flashcards", color = AmberStreak) },
-                    onClick = { overflowExpanded = false; onFlashcards() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Add Text Box") },
-                    onClick = { overflowExpanded = false; onAddTextBox() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Attach Photo") },
-                    onClick = { overflowExpanded = false; onAttachPhoto() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Snap Shape") },
-                    onClick = { overflowExpanded = false; onSnapShape() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Ink → Text") },
-                    onClick = { overflowExpanded = false; onInkToText() }
-                )
-                if (!showTabStrip) {
-                    DropdownMenuItem(
-                        text = { Text("Show Notebook Tabs", color = palette.primaryBright) },
-                        onClick = { overflowExpanded = false; onToggleTabs() }
-                    )
-                }
-                if (showResetZoom) {
-                    DropdownMenuItem(
-                        text = { Text("Reset Zoom (100%)") },
-                        onClick = { overflowExpanded = false; onResetZoom() }
-                    )
-                }
-                DropdownMenuItem(
-                    text = { Text("Clear Page", color = CrimsonAlert) },
-                    onClick = { overflowExpanded = false; onClearPage() }
-                )
             }
         }
     }
@@ -640,13 +858,23 @@ internal fun UnifiedEditorToolDock(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        // Active tool flyout directly ABOVE the dock
+        val reducedMotion = LocalReducedMotion.current
+        // Active tool flyout directly ABOVE the dock (v3.5.5 G4 spring scale+fade respecting reduced motion)
         AnimatedVisibility(
             visible = activeFlyout != EditorFlyout.NONE,
-            enter = fadeIn(spring(stiffness = Spring.StiffnessMedium)) +
-                slideInVertically(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) { -it / 4 },
-            exit = fadeOut(spring(stiffness = Spring.StiffnessMedium)) +
-                slideOutVertically { -it / 4 }
+            enter = if (reducedMotion) fadeIn(Motion.settleSpring()) else (
+                fadeIn(Motion.springSnappy) +
+                    scaleIn(
+                        initialScale = 0.92f,
+                        transformOrigin = TransformOrigin(0.5f, 1f),
+                        animationSpec = Motion.springSnappy
+                    ) +
+                    slideInVertically(spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)) { it / 5 }
+                ),
+            exit = if (reducedMotion) fadeOut(Motion.settleSpring()) else (
+                fadeOut(Motion.fast) +
+                    scaleOut(targetScale = 0.94f, transformOrigin = TransformOrigin(0.5f, 1f))
+                )
         ) {
             Surface(
                 shape = RoundedCornerShape(Dimens.radiusSm),
@@ -1121,9 +1349,18 @@ private fun DockIconButton(
     onClick: () -> Unit
 ) {
     val palette = LocalLockedInPalette.current
+    val reducedMotion = LocalReducedMotion.current
     val resolvedAccent = accentColor ?: palette.primaryBright
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && !reducedMotion) Motion.pressScale else 1f,
+        animationSpec = Motion.respectReducedMotion(Motion.springSnappy, reducedMotion),
+        label = "dock_btn_scale"
+    )
     Column(
         modifier = Modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .widthIn(min = 42.dp)
             .clip(RoundedCornerShape(Dimens.radiusXs))
             .background(if (active) resolvedAccent.copy(alpha = 0.16f) else Color.Transparent)
@@ -1132,7 +1369,11 @@ private fun DockIconButton(
                 color = if (active) resolvedAccent else Color.Transparent,
                 shape = RoundedCornerShape(Dimens.radiusXs)
             )
-            .hapticClickable { onClick() }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            )
             .padding(horizontal = 4.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(1.dp)
@@ -1309,11 +1550,16 @@ internal fun FloatingStudyCapsuleBar(
     keyIdeaCount: Int,
     onToggleLectureTimer: () -> Unit,
     onSelectCategory: (String) -> Unit,
+    onSummarizeNote: () -> Unit = {},
+    onOpenFlashcards: () -> Unit = {},
+    onToggleActiveRecall: () -> Unit = {},
+    recallViewEnabled: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
     val lecMin = lectureElapsedSec / 60
     val lecSec = lectureElapsedSec % 60
+    var studyMenuOpen by remember { mutableStateOf(false) }
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(50))
@@ -1355,6 +1601,91 @@ internal fun FloatingStudyCapsuleBar(
                 )
             }
         }
+        // v3.5.5 G2 — Discoverable Study pill (Summarize / Flashcards / Active Recall)
+        Box {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(palette.primary.copy(alpha = 0.18f))
+                    .border(1.dp, palette.primaryBright.copy(alpha = 0.45f), RoundedCornerShape(50))
+                    .hapticClickable { studyMenuOpen = true }
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Icon(
+                    Icons.Rounded.AutoAwesome,
+                    contentDescription = "Study actions",
+                    tint = palette.primaryBright,
+                    modifier = Modifier.size(12.dp)
+                )
+                Text(
+                    text = "Study",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.primaryBright,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+            DropdownMenu(
+                expanded = studyMenuOpen,
+                onDismissRequest = { studyMenuOpen = false },
+                containerColor = palette.surface,
+                properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)
+            ) {
+                OverflowSectionHeader("Study tools")
+                OverflowActionItem("Summarize note", Icons.Rounded.AutoAwesome, tint = palette.primaryBright) {
+                    studyMenuOpen = false; onSummarizeNote()
+                }
+                OverflowActionItem("Flashcards", Icons.Rounded.Star, tint = AmberStreak) {
+                    studyMenuOpen = false; onOpenFlashcards()
+                }
+                OverflowActionItem(
+                    if (recallViewEnabled) "✓ Active Recall" else "Active Recall",
+                    Icons.Rounded.Visibility,
+                    tint = if (recallViewEnabled) EmeraldFocus else palette.textPrimary
+                ) {
+                    studyMenuOpen = false; onToggleActiveRecall()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * v3.5.5 G3 — Transient zoom percentage indicator pill shown during pinch/double-tap zoom.
+ */
+@Composable
+internal fun ZoomIndicatorPill(
+    visible: Boolean,
+    zoomScale: Float,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalLockedInPalette.current
+    val reducedMotion = LocalReducedMotion.current
+    AnimatedVisibility(
+        visible = visible,
+        enter = if (reducedMotion) fadeIn(Motion.settleSpring()) else (fadeIn(Motion.fast) + scaleIn(initialScale = 0.88f, animationSpec = Motion.springSnappy)),
+        exit = if (reducedMotion) fadeOut(Motion.settleSpring()) else fadeOut(Motion.standard),
+        modifier = modifier
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(palette.surface.copy(alpha = 0.92f))
+                .border(1.dp, palette.border, RoundedCornerShape(50))
+                .padding(horizontal = 10.dp, vertical = 4.dp)
+        ) {
+            Text(
+                text = "${(zoomScale * 100f).roundToInt()}%",
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                color = palette.textPrimary,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
     }
 }
 
@@ -1383,12 +1714,18 @@ internal fun ConversionFeedbackChip(
         }
     }
 
+    val reducedMotion = LocalReducedMotion.current
     AnimatedVisibility(
         visible = toast != null,
-        enter = fadeIn(spring(stiffness = Spring.StiffnessMedium)) +
-            slideInVertically(spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)) { it / 2 },
-        exit = fadeOut(spring(stiffness = Spring.StiffnessMedium)) +
-            slideOutVertically { it / 2 },
+        enter = if (reducedMotion) fadeIn(Motion.settleSpring()) else (
+            fadeIn(Motion.springSnappy) +
+                scaleIn(initialScale = 0.9f, transformOrigin = TransformOrigin(0.5f, 1f), animationSpec = Motion.springSnappy) +
+                slideInVertically(spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)) { it / 2 }
+            ),
+        exit = if (reducedMotion) fadeOut(Motion.settleSpring()) else (
+            fadeOut(Motion.fast) +
+                slideOutVertically { it / 2 }
+            ),
         modifier = modifier
     ) {
         if (toast != null) {

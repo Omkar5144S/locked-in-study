@@ -304,7 +304,8 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawNotebookGrid(
     minZoom: Float,
     maxZoom: Float,
     panOffsetX: Float = 0f,
-    panOffsetY: Float = 0f
+    panOffsetY: Float = 0f,
+    singlePageBounds: Boolean = false
 ) {
     val w = size.width
     val h = size.height
@@ -344,28 +345,42 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawNotebookGrid(
         }
         WhiteboardGridMode.CORNELL -> {
             val lineW = 1.1f / z
-            val ruleColor = CrimsonAlert.copy(alpha = if (isLightPaper) 0.45f else 0.35f)
-            var pageLeft = firstTile(vpLeft, w)
-            val pageTop = firstTile(vpTop, h)
-            while (pageLeft <= vpRight) {
-                var pageTopY = pageTop
-                while (pageTopY <= vpBottom) {
-                    val headerY = pageTopY + h * 0.10f
-                    val summaryY = pageTopY + h * 0.84f
-                    val cueX = pageLeft + w * 0.27f
-                    drawLine(ruleColor, Offset(pageLeft, headerY), Offset(pageLeft + w, headerY), strokeWidth = lineW * 1.4f)
-                    drawLine(ruleColor, Offset(cueX, headerY), Offset(cueX, summaryY), strokeWidth = lineW * 1.4f)
-                    drawLine(ruleColor, Offset(pageLeft, summaryY), Offset(pageLeft + w, summaryY), strokeWidth = lineW * 1.4f)
-                    val step = 26.dp.toPx()
-                    val alpha = if (isLightPaper) 0.22f else 0.12f
-                    var gy = headerY + step
-                    while (gy < summaryY) {
-                        drawLine(gridInk.copy(alpha = alpha), Offset(cueX + 6.dp.toPx(), gy), Offset(pageLeft + w - 8.dp.toPx(), gy), strokeWidth = lineW)
-                        gy += step
-                    }
-                    pageTopY += h
+            val accentColor = if (isLightPaper) CrimsonAlert.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.28f)
+            val ruleAlpha = if (isLightPaper) 0.22f else 0.14f
+            val step = 26.dp.toPx()
+            if (singlePageBounds) {
+                val headerY = h * 0.10f
+                val summaryY = h * 0.85f
+                val cueX = w * 0.25f
+                drawLine(accentColor, Offset(0f, headerY), Offset(w, headerY), strokeWidth = lineW * 1.4f)
+                drawLine(accentColor, Offset(cueX, headerY), Offset(cueX, summaryY), strokeWidth = lineW * 1.4f)
+                drawLine(accentColor, Offset(0f, summaryY), Offset(w, summaryY), strokeWidth = lineW * 1.4f)
+                var gy = headerY + step
+                while (gy < summaryY) {
+                    drawLine(gridInk.copy(alpha = ruleAlpha), Offset(cueX + 6.dp.toPx(), gy), Offset(w - 8.dp.toPx(), gy), strokeWidth = lineW)
+                    gy += step
                 }
-                pageLeft += w
+            } else {
+                var pageLeft = firstTile(vpLeft, w)
+                val pageTop = firstTile(vpTop, h)
+                while (pageLeft <= vpRight) {
+                    var pageTopY = pageTop
+                    while (pageTopY <= vpBottom) {
+                        val headerY = pageTopY + h * 0.10f
+                        val summaryY = pageTopY + h * 0.85f
+                        val cueX = pageLeft + w * 0.25f
+                        drawLine(accentColor, Offset(pageLeft, headerY), Offset(pageLeft + w, headerY), strokeWidth = lineW * 1.4f)
+                        drawLine(accentColor, Offset(cueX, headerY), Offset(cueX, summaryY), strokeWidth = lineW * 1.4f)
+                        drawLine(accentColor, Offset(pageLeft, summaryY), Offset(pageLeft + w, summaryY), strokeWidth = lineW * 1.4f)
+                        var gy = headerY + step
+                        while (gy < summaryY) {
+                            drawLine(gridInk.copy(alpha = ruleAlpha), Offset(cueX + 6.dp.toPx(), gy), Offset(pageLeft + w - 8.dp.toPx(), gy), strokeWidth = lineW)
+                            gy += step
+                        }
+                        pageTopY += h
+                    }
+                    pageLeft += w
+                }
             }
         }
         WhiteboardGridMode.SQUARE -> {

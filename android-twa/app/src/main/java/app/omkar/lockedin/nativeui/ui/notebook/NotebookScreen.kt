@@ -39,6 +39,10 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.draw.shadow
+import app.omkar.lockedin.nativeui.haptics.Haptics
+import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -543,6 +547,8 @@ internal fun ProNotebookStudio(
     onUpdateNotebookPreferences: (NotebookUserPreferences) -> Unit = {},
     onSetPinnedFormula: (String?) -> Unit = {},
     onNavigateRoute: (String, String?, String?) -> Unit = { _, _, _ -> },
+    onSummarizeWithSensei: (String) -> Unit = {},
+    onOpenAiSettings: () -> Unit = {},
     laserPulses: List<LaserPointerPulse> = emptyList(),
     isImmersiveFullscreen: Boolean = false,
     onToggleImmersiveFullscreen: (Boolean) -> Unit = {},
@@ -563,6 +569,51 @@ internal fun ProNotebookStudio(
     }
     var showCreateNotebookDialog by remember { mutableStateOf(false) }
     val skeletonCache = remember { app.omkar.lockedin.nativeui.ink.StrokeSkeletonCache() }
+    val reducedMotion = LocalReducedMotion.current
+    val hostView = LocalView.current
+    var showSummarizeByokDialog by remember { mutableStateOf(false) }
+    var showZoomPill by remember { mutableStateOf(false) }
+    var lastObservedZoom by remember { mutableFloatStateOf(wbState.zoomScale) }
+    LaunchedEffect(wbState.zoomScale) {
+        if (kotlin.math.abs(wbState.zoomScale - lastObservedZoom) > 0.005f) {
+            lastObservedZoom = wbState.zoomScale
+            showZoomPill = true
+            delay(1500L)
+            showZoomPill = false
+        }
+    }
+    var prevPageForAnim by remember { mutableIntStateOf(uiState.activeDeck?.safePageIndex ?: 0) }
+    val pageTurnOffset = remember { Animatable(0f) }
+    val currentPageIdxForAnim = uiState.activeDeck?.safePageIndex ?: 0
+    LaunchedEffect(currentPageIdxForAnim) {
+        if (currentPageIdxForAnim != prevPageForAnim) {
+            val dir = if (currentPageIdxForAnim > prevPageForAnim) 1f else -1f
+            prevPageForAnim = currentPageIdxForAnim
+            if (!reducedMotion) {
+                pageTurnOffset.snapTo(dir * 48f)
+                pageTurnOffset.animateTo(0f, animationSpec = Motion.springSnappy)
+            } else {
+                pageTurnOffset.snapTo(0f)
+            }
+        }
+    }
+    val handleSummarizeNote: () -> Unit = {
+        val noteText = NotebookEditorChromeLogic.extractNoteTextForSummary(uiState.activeDeck?.activePage)
+        if (noteText.isBlank()) {
+            Toast.makeText(context, "No text found in this note — add a text block or run OCR", Toast.LENGTH_LONG).show()
+        } else {
+            val hasByok = app.omkar.lockedin.nativeui.ai.ByokVault.getConfig(context).isConfigured
+            if (!hasByok) {
+                showSummarizeByokDialog = true
+            } else {
+                val prompt = NotebookEditorChromeLogic.buildSummarizePrompt(
+                    noteTitle = uiState.activeDeck?.title ?: uiState.selectedFolder,
+                    noteText = noteText
+                )
+                onSummarizeWithSensei(prompt)
+            }
+        }
+    }
     var selectionMode by remember { mutableStateOf(app.omkar.lockedin.nativeui.ink.SelectionMode.LASSO) }
     var showVersionHistoryDialog by remember { mutableStateOf(false) }
     var versionHistorySnapshots by remember { mutableStateOf<List<app.omkar.lockedin.nativeui.ink.PageSnapshot>>(emptyList()) }
@@ -1482,12 +1533,13 @@ internal fun ProNotebookStudio(
         }
     }
 
+    val stageBgColor = if (isInfiniteBoard) paperBgColor else if (isLightPaper) Color(0xFF141821) else Color(0xFF07090E)
+    val pageBorderColor = if (isLightPaper) Color.Black.copy(alpha = 0.22f) else palette.border.copy(alpha = 0.85f)
     val canvasComposable: @Composable (Modifier) -> Unit = { boxMod ->
         Box(
             modifier = boxMod
                 .clip(RoundedCornerShape(Dimens.radiusMd))
-                .background(paperBgColor)
-                .border(1.dp, palette.border.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusMd))
+                .background(stageBgColor)
                 .ergonomicFocusAndHoverRing(RoundedCornerShape(Dimens.radiusMd))
                 .onKeyEvent { keyEvent ->
                     if (keyEvent.type != KeyEventType.KeyDown) return@onKeyEvent false
@@ -1557,7 +1609,7 @@ internal fun ProNotebookStudio(
                         else -> false
                     }
                 }
-                .onSizeChanged { canvasSize = it }
+                .onSizeChanged { /* stage measured by BoxWithConstraints below */ }
         ) {
             val pointerState = remember { StudioCanvasPointerState() }
             val disallowIntercept = remember { RequestDisallowInterceptTouchEvent() }
@@ -2026,6 +2078,7 @@ internal fun ProNotebookStudio(
                                                 onCommitStroke(committedPts)
                                             }
                                         }
+                                        Haptics.select(hostView)
                                         val endNorm = committedPts.lastOrNull()
                                         if (endNorm != null) {
                                             MathSolver.solveIfEquationAsync(samplePts, cw, ch) { answer ->
@@ -2199,10 +2252,32 @@ internal fun ProNotebookStudio(
             }
 
             @OptIn(ExperimentalComposeUiApi::class)
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .motionEventSpy { ev ->
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val aspectRatio = uiState.activeDeck?.canvasFormat?.aspectRatio
+                val marginDp = if (isInfiniteBoard) 0f else 12f
+                val pageDims = PageFrameLogic.computePageSize(
+                    stageWidth = maxWidth.value,
+                    stageHeight = maxHeight.value,
+                    aspectRatio = aspectRatio,
+                    margin = marginDp
+                )
+                val sheetShape = RoundedCornerShape(if (isInfiniteBoard) 0.dp else 6.dp)
+                val sheetModifier = if (isInfiniteBoard) {
+                    Modifier.fillMaxSize()
+                } else {
+                    Modifier
+                        .align(Alignment.Center)
+                        .graphicsLayer { translationX = pageTurnOffset.value }
+                        .size(pageDims.width.dp, pageDims.height.dp)
+                        .shadow(12.dp, sheetShape, clip = false)
+                        .clip(sheetShape)
+                        .background(paperBgColor)
+                        .border(1.5.dp, pageBorderColor, sheetShape)
+                }
+                Box(
+                    modifier = sheetModifier
+                        .onSizeChanged { if (it.width > 0 && it.height > 0) canvasSize = it }
+                        .motionEventSpy { ev ->
                         when (ev.actionMasked) {
                             MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
                                 if ((0 until ev.pointerCount).any { isStylusToolType(ev.getToolType(it)) }) {
@@ -2509,9 +2584,14 @@ internal fun ProNotebookStudio(
                                             val actualRatio = nextZoom / latestZoom.coerceAtLeast(0.01f)
                                             val pivotX = cw * 0.5f
                                             val pivotY = ch * 0.5f
-                                            val nextPanX = curCentroid.x - pivotX - actualRatio * (pointerState.multiPrevCentroid.x - pivotX - latestPanX)
-                                            val nextPanY = curCentroid.y - pivotY - actualRatio * (pointerState.multiPrevCentroid.y - pivotY - latestPanY)
-                                            onZoomPan(nextZoom, nextPanX, nextPanY)
+                                            val rawPanX = curCentroid.x - pivotX - actualRatio * (pointerState.multiPrevCentroid.x - pivotX - latestPanX)
+                                            val rawPanY = curCentroid.y - pivotY - actualRatio * (pointerState.multiPrevCentroid.y - pivotY - latestPanY)
+                                            val (clampedX, clampedY) = if (latestIsInfiniteBoard) {
+                                                rawPanX to rawPanY
+                                            } else {
+                                                PageFrameLogic.clampPan(rawPanX, rawPanY, nextZoom, cw, ch)
+                                            }
+                                            onZoomPan(nextZoom, clampedX, clampedY)
                                             pointerState.multiPrevCentroid = curCentroid
                                             pointerState.multiPrevSpan = curSpan
                                         }
@@ -2556,7 +2636,12 @@ internal fun ProNotebookStudio(
                                             val dx = sx - pointerState.prevPanPos.x
                                             val dy = sy - pointerState.prevPanPos.y
                                             if (dx != 0f || dy != 0f) {
-                                                onZoomPan(latestZoom, latestPanX + dx, latestPanY + dy)
+                                                val (clampedX, clampedY) = if (latestIsInfiniteBoard) {
+                                                    (latestPanX + dx) to (latestPanY + dy)
+                                                } else {
+                                                    PageFrameLogic.clampPan(latestPanX + dx, latestPanY + dy, latestZoom, cw, ch)
+                                                }
+                                                onZoomPan(latestZoom, clampedX, clampedY)
                                             }
                                             pointerState.prevPanPos = Offset(sx, sy)
                                         }
@@ -2828,7 +2913,8 @@ internal fun ProNotebookStudio(
                                 minZoom = minZoom,
                                 maxZoom = maxZoom,
                                 panOffsetX = wbState.panOffsetX,
-                                panOffsetY = wbState.panOffsetY
+                                panOffsetY = wbState.panOffsetY,
+                                singlePageBounds = !isInfiniteBoard
                             )
                         }
                     }
@@ -2860,7 +2946,7 @@ internal fun ProNotebookStudio(
                     panOffsetX = wbState.panOffsetX,
                     panOffsetY = wbState.panOffsetY,
                     pageTemplate = localPageTemplate,
-                    templateLineColor = palette.border,
+                    templateLineColor = if (isLightPaper) LockedInColors.Slate8002 else Color.White,
                     modifier = Modifier.fillMaxSize()
                 )
 
@@ -3263,7 +3349,8 @@ internal fun ProNotebookStudio(
                     },
                     modifier = Modifier.fillMaxSize()
                 )
-            }
+            } // end inner page sheet Box
+            } // end BoxWithConstraints stage wrapper
 
             // v3.4.1.2 G2-G5 / v3.4.1.3 G1+G3: Typed extra blocks overlay rendered ABOVE the ink canvas
             val activePageIdForBlocks = uiState.activeDeck?.activePage?.pageId
@@ -3880,7 +3967,16 @@ internal fun ProNotebookStudio(
                 )
             }
 
-            // G2.2 — Lecture Companion moved out of canvas top to bottom-start capsule (keeps ink space & bottom-right Sensei clear)
+            // v3.5.5 G3 — Transient zoom percentage indicator pill (fades after 1.5s)
+            ZoomIndicatorPill(
+                visible = showZoomPill,
+                zoomScale = wbState.zoomScale,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 10.dp)
+            )
+
+            // G2.2 — Lecture Companion moved out of canvas top to bottom-start capsule (hidden in immersive fullscreen so dock never overlaps)
             val formulaCount = remember(wbState.personalStrokes) {
                 wbState.personalStrokes.count { it.text.contains("∑ Formula", ignoreCase = true) || it.shape == "cloze" || it.text.contains("∑") }
             }
@@ -3890,7 +3986,7 @@ internal fun ProNotebookStudio(
             val keyIdeaCount = remember(wbState.personalStrokes) {
                 wbState.personalStrokes.count { it.text.contains("★ Key Idea", ignoreCase = true) }
             }
-            if (lassoSelectedIds.isEmpty() && conversionToast == null) {
+            if (!isImmersiveFullscreen && lassoSelectedIds.isEmpty() && conversionToast == null) {
                 FloatingStudyCapsuleBar(
                     lectureElapsedSec = lectureElapsedSec,
                     lectureRunning = lectureCaptureRunning,
@@ -3902,6 +3998,16 @@ internal fun ProNotebookStudio(
                     onSelectCategory = { tag ->
                         annotationsDrawerCategory = if (annotationsDrawerCategory == tag) null else tag
                     },
+                    onSummarizeNote = handleSummarizeNote,
+                    onOpenFlashcards = {
+                        val items = wbState.personalStrokes.filter {
+                            it.shape in setOf("text", "cloze", "mindmap_hub", "mindmap_branch") && it.text.isNotBlank()
+                        }
+                        val cardDeck = RevisionDeckStore.createFlashcardsFromNotebookElements(context, uiState.selectedFolder, items)
+                        onLaunchFlashcards(cardDeck)
+                    },
+                    onToggleActiveRecall = onToggleRecallView,
+                    recallViewEnabled = recallViewEnabled,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(start = Dimens.space2, bottom = Dimens.space2)
@@ -6391,7 +6497,7 @@ internal fun ProNotebookStudio(
                     )
                 }
                 if (isImmersiveFullscreen) {
-                    Column(modifier = Modifier.fillMaxSize().background(paperBgColor)) {
+                    Column(modifier = Modifier.fillMaxSize().background(stageBgColor)) {
                         canvasComposable(Modifier.fillMaxWidth().weight(1f))
                         AnimatedVisibility(
                             visible = showTabletOnlyTools && zoomWindowEnabled && !zoomWindowMinimized,
@@ -6831,6 +6937,10 @@ internal fun ProNotebookStudio(
                 onNextPage = onNextPage,
                 onAddPage = onAddPage,
                 onResetZoom = onResetZoom,
+                onFitPage = onResetZoom,
+                onSummarizeNote = handleSummarizeNote,
+                onInsertFormula = { showNewFormulaDialog = true },
+                onInsertDiagram = { showDiagramBrowser = true },
                 onUndo = handleStudioUndo,
                 onUndoToLastSave = handleStudioUndoToLastSave,
                 onRedo = handleStudioRedo,
@@ -7901,6 +8011,36 @@ internal fun ProNotebookStudio(
         )
     }
 
+
+    if (showSummarizeByokDialog) {
+        GlassAlertDialog(
+            onDismissRequest = { showSummarizeByokDialog = false },
+            containerColor = palette.surface,
+            title = {
+                Text("Summarize with Sensei", color = palette.textPrimary, fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Text(
+                    "Add a free AI key in Settings → AI to summarize this note into concise exam-ready bullet points.\n\nOffline extractive summaries arrive in v3.5.6.",
+                    color = palette.textSecondary,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showSummarizeByokDialog = false
+                    onOpenAiSettings()
+                }) {
+                    Text("Open AI Settings", color = palette.primaryBright, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSummarizeByokDialog = false }) {
+                    Text("Cancel", color = palette.textSecondary)
+                }
+            }
+        )
+    }
 
     if (showPageGridDialog && deck != null) {
         Dialog(

@@ -896,7 +896,7 @@ class NativeMainActivity : ComponentActivity() {
                         snackbarHost = { androidx.compose.material3.SnackbarHost(crossLinkSnackbarHostState) },
                         showBottomBar = activeStudyVideo == null,
                         showNavigationRail = activeStudyVideo == null,
-                        isImmersive = isNotesImmersive,
+                        isImmersive = hideGlobalTopBarForNotebookEditor,
                         topBar = {
                             if (activeStudyVideo != null) {
                                 // Full-screen player hides status line & top bar
@@ -1375,7 +1375,17 @@ class NativeMainActivity : ComponentActivity() {
                                     onCreateCustomNotebook = notebookViewModel::createCustomNotebook,
                                     onUpdateNotebookPreferences = notebookViewModel::updateNotebookPreferences,
                                     onSetPinnedFormula = notebookViewModel::setPinnedFormula,
-                                    onNavigateRoute = onNavigateRoute
+                                    onNavigateRoute = onNavigateRoute,
+                                    onSummarizeWithSensei = { prompt ->
+                                        aiDoubtViewModel.prefillSharedText(prompt)
+                                        pendingStudySubTab = "ai"
+                                        currentDestination = LockedInDestination.Study
+                                        focusAiInputTrigger++
+                                    },
+                                    onOpenAiSettings = {
+                                        settingsSheetTitleRes = R.string.settings_byok_title
+                                        showSettings = true
+                                    }
                                 )
                                 }
                                 LockedInDestination.Study -> {
@@ -2383,7 +2393,7 @@ class NativeMainActivity : ComponentActivity() {
                         }
                     }
 
-                    if (!isNotesImmersive && activeStudyVideo == null && !copilotState.isOpen &&
+                    if (!hideGlobalTopBarForNotebookEditor && activeStudyVideo == null && !copilotState.isOpen &&
                         EntitlementsProvider.current.isEntitled(ProFeature.UNLIMITED_COPILOT_ARTIFACTS)
                     ) {
                         CopilotTriggerChip(
