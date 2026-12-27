@@ -1,6 +1,20 @@
 # Safe R8 rules for LOCKED-IN Study Native WebView + Focus Guard
 # Keep all app components and helper classes intact while shrinking unused library code/resources.
 -keepattributes *Annotation*
+
+# v3.5.3 — VerifyError fix. R8 full mode + aggressive optimization produces invalid
+# bytecode for Compose-generated lambdas (NotebookScreenKt$ProNotebookStudio$51:
+# register type confusion at 0x37B: AnimatedContentScope expected Integer).
+# -keep rules cannot prevent this — mapping.txt showed class kept 1:1 but bytecode
+# inside was still rewritten. Disable the specific optimizations responsible:
+#   !class/unboxing/enum       — enum unboxing (NotesShelfLevel is an enum in AnimatedContent targetState)
+#   !class/merging/*           — class merging (caused v3.4.1.8 ClassCastException)
+#   !code/simplification/cast  — cast simplification
+#   !code/allocation/variable  — register reallocation (likely cause of 0x37B type confusion)
+#   !code/merging/*            — code merging
+# Shrinking and obfuscation still work. If APK grows too much, narrow this list.
+-optimizations !class/unboxing/enum,!class/merging/*,!code/simplification/cast,!code/allocation/variable,!code/merging/*
+
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;
 }
