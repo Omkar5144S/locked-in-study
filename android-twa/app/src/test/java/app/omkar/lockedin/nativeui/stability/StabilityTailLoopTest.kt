@@ -18,7 +18,7 @@ import java.io.File
 class StabilityTailLoopTest {
 
     @Test
-    fun proguardRulesContainRequiredComposeKeepsAndNoDontOptimize() {
+    fun proguardRulesContainRequiredComposeKeepsAndDontOptimize() {
         val candidates = listOf(
             File("proguard-rules.pro"),
             File("app/proguard-rules.pro"),
@@ -85,14 +85,27 @@ class StabilityTailLoopTest {
             "Tink -dontwarn org.joda.time.** should stay removed when narrowed",
             text.contains("-dontwarn org.joda.time.**")
         )
-        assertFalse("Must not disable optimization", text.contains("-dontoptimize"))
+        assertTrue(
+            "v3.5.5 G0: proguard-rules.pro must include -dontoptimize to prevent Compose VerifyError regressions",
+            Regex("""(?m)^\s*-dontoptimize\s*$""").containsMatchIn(text)
+        )
         assertFalse("Must not disable obfuscation", text.contains("-dontobfuscate"))
         assertFalse("Must not disable shrinking", text.contains("-dontshrink"))
-        val requiredOptimizationsRule =
-            "-optimizations !class/unboxing/enum,!class/merging/*,!code/simplification/cast,!code/allocation/variable,!code/merging/*"
+        val buildGradleCandidates = listOf(
+            File("build.gradle"),
+            File("app/build.gradle"),
+            File("android-twa/app/build.gradle")
+        )
+        val buildGradleFile = buildGradleCandidates.firstOrNull { it.exists() }
+            ?: error("Could not locate app/build.gradle from ${File(".").absolutePath}")
+        val buildGradleText = buildGradleFile.readText()
         assertTrue(
-            "Missing targeted R8 -optimizations disable rule: $requiredOptimizationsRule",
-            text.contains(requiredOptimizationsRule)
+            "app/build.gradle must use proguard-android.txt (not proguard-android-optimize.txt)",
+            buildGradleText.contains("getDefaultProguardFile('proguard-android.txt')")
+        )
+        assertFalse(
+            "app/build.gradle must not use proguard-android-optimize.txt",
+            buildGradleText.contains("proguard-android-optimize.txt")
         )
         val gradlePropsCandidates = listOf(
             File("../gradle.properties"),
