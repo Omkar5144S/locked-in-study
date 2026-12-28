@@ -3,6 +3,7 @@ package app.omkar.lockedin.nativeui.ui.notebook
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -108,6 +109,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import app.omkar.lockedin.nativeui.haptics.Haptics
@@ -1392,13 +1394,10 @@ private fun DockIconButton(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val btnShape = RoundedCornerShape(Dimens.radiusXs)
-    // G2: Physical Z-lift (shadow + translationZ + 1.0 -> 1.06 scale) so selected tool reads as raised.
+    // G2: Physical Z-lift (Modifier.shadow + graphicsLayer.shadowElevation + 1.0 -> 1.06 scale) so selected tool reads as raised.
     val z by animateDpAsState(
         targetValue = if (active) 12.dp else 0.dp,
-        animationSpec = Motion.respectReducedMotion(
-            spring(stiffness = 400f, dampingRatio = 0.7f),
-            reducedMotion
-        ),
+        animationSpec = if (reducedMotion) snap() else spring<Dp>(stiffness = 400f, dampingRatio = 0.7f),
         label = "dock_btn_z"
     )
     val targetScale = when {
@@ -1416,12 +1415,14 @@ private fun DockIconButton(
     )
     Column(
         modifier = Modifier
+            .shadow(elevation = z, shape = btnShape, clip = false)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
-                translationZ = z.toPx()
+                shadowElevation = z.toPx()
+                shape = btnShape
+                clip = false
             }
-            .shadow(elevation = z, shape = btnShape, clip = false)
             .widthIn(min = 42.dp)
             .clip(btnShape)
             .background(if (active) resolvedAccent.copy(alpha = 0.16f) else Color.Transparent)
