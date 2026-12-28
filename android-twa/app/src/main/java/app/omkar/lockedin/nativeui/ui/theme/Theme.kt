@@ -15,7 +15,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import app.omkar.lockedin.core.design.AuroraThemeTokens
@@ -519,9 +521,11 @@ fun LockedInTheme(
         LocalMotionSpecs provides MotionSpecs.Default,
         LocalColorRoles provides colorRoles
     ) {
+        val configLocales = LocalConfiguration.current.locales
+        val activeLocale = if (!configLocales.isEmpty) configLocales.get(0) else Locale.getDefault()
         MaterialTheme(
             colorScheme = animatedPalette.toColorScheme(),
-            typography = LockedInTypography,
+            typography = auroraTypographyForLocale(activeLocale),
             content = content
         )
     }
