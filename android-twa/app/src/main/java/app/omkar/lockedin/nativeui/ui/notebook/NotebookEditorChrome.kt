@@ -10,8 +10,10 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -109,6 +111,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import app.omkar.lockedin.nativeui.haptics.Haptics
+import app.omkar.lockedin.nativeui.haptics.rememberLockedInHaptics
 import app.omkar.lockedin.nativeui.ink.ExtraBlock
 import app.omkar.lockedin.nativeui.motion.Motion
 import app.omkar.lockedin.nativeui.ui.rooms.EraserMode
@@ -125,6 +128,7 @@ import app.omkar.lockedin.nativeui.ui.theme.SlateBorder
 import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
+import app.omkar.lockedin.nativeui.ui.theme.matteL1
 import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -1278,12 +1282,16 @@ internal fun UnifiedEditorToolDock(
         }
 
         // Primary icon-first row — fits comfortably inside 360dp with zero clipping
+        val dockShape = RoundedCornerShape(Dimens.radiusSm)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(Dimens.radiusSm))
-                .background(palette.surface)
-                .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
+                .matteL1(
+                    shape = dockShape,
+                    cornerRadius = Dimens.radiusSm,
+                    surfaceColor = palette.surface
+                )
+                .border(1.dp, palette.border, dockShape)
                 .padding(horizontal = 4.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
@@ -1379,29 +1387,56 @@ private fun DockIconButton(
 ) {
     val palette = LocalLockedInPalette.current
     val reducedMotion = LocalReducedMotion.current
+    val haptics = rememberLockedInHaptics()
     val resolvedAccent = accentColor ?: palette.primaryBright
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    val btnShape = RoundedCornerShape(Dimens.radiusXs)
+    // G2: Physical Z-lift (shadow + translationZ + 1.0 -> 1.06 scale) so selected tool reads as raised.
+    val z by animateDpAsState(
+        targetValue = if (active) 12.dp else 0.dp,
+        animationSpec = Motion.respectReducedMotion(
+            spring(stiffness = 400f, dampingRatio = 0.7f),
+            reducedMotion
+        ),
+        label = "dock_btn_z"
+    )
+    val targetScale = when {
+        pressed && !reducedMotion -> Motion.pressScale
+        active && !reducedMotion -> 1.06f
+        else -> 1f
+    }
     val scale by animateFloatAsState(
-        targetValue = if (pressed && !reducedMotion) Motion.pressScale else 1f,
-        animationSpec = Motion.respectReducedMotion(Motion.springSnappy, reducedMotion),
+        targetValue = targetScale,
+        animationSpec = Motion.respectReducedMotion(
+            spring(stiffness = 400f, dampingRatio = 0.7f),
+            reducedMotion
+        ),
         label = "dock_btn_scale"
     )
     Column(
         modifier = Modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                translationZ = z.toPx()
+            }
+            .shadow(elevation = z, shape = btnShape, clip = false)
             .widthIn(min = 42.dp)
-            .clip(RoundedCornerShape(Dimens.radiusXs))
+            .clip(btnShape)
             .background(if (active) resolvedAccent.copy(alpha = 0.16f) else Color.Transparent)
             .border(
                 width = if (active) 1.2.dp else 0.dp,
                 color = if (active) resolvedAccent else Color.Transparent,
-                shape = RoundedCornerShape(Dimens.radiusXs)
+                shape = btnShape
             )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick
+                onClick = {
+                    runCatching { haptics.textureTick() }
+                    onClick()
+                }
             )
             .padding(horizontal = 4.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
