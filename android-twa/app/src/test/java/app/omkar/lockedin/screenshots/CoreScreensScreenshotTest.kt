@@ -702,10 +702,7 @@ abstract class BaseCoreScreensScreenshotTest(
     }
 
     @Test
-    fun documentShelfFolders() = renderAndCapture(
-        name = "24_document_shelf_folders",
-        reducedMotion = false
-    ) {
+    fun documentShelfFolders() = renderAndCapture("24_document_shelf_folders") {
         val windowSize = LocalWindowSize.current
         DocumentShelfFoldersContent(
             isLandscape = windowSize.useNavRail,
