@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -414,7 +415,7 @@ fun InkRenderer(
         for (stroke in strokes) {
             if (stroke.points.isEmpty()) continue
             if (stroke.isHighlighter) {
-                // G3: Pure double-stroke highlighter glow (no blur, no RenderEffect).
+                // G3 + v3.5.9 G0.5 rec1: Shared double-stroke highlighter glow (no blur, no RenderEffect).
                 val smoothPath = InkGeometry.buildSmoothPath(stroke.points)
                 val baseWidthPx = InkGeometry.computeStrokeWidthPx(
                     baseWidthDp = stroke.baseWidthDp,
@@ -422,12 +423,14 @@ fun InkRenderer(
                     pressure = 0.5f,
                     pressureScale = 0f
                 )
-                strokePaint.color = stroke.color.copy(alpha = (stroke.color.alpha * InkHighlighterGlow.GLOW_ALPHA).coerceIn(0f, 1f))
-                strokePaint.strokeWidth = InkHighlighterGlow.glowWidthPx(baseWidthPx, density)
-                canvas.drawPath(smoothPath, strokePaint)
-                strokePaint.color = stroke.color.copy(alpha = (stroke.color.alpha * InkHighlighterGlow.CORE_ALPHA).coerceIn(0f, 1f))
-                strokePaint.strokeWidth = baseWidthPx
-                canvas.drawPath(smoothPath, strokePaint)
+                InkHighlighterGlow.drawHighlighterWithGlow(
+                    canvas = canvas,
+                    path = smoothPath,
+                    baseColor = stroke.color,
+                    baseWidthPx = baseWidthPx,
+                    density = density,
+                    paint = strokePaint
+                )
                 continue
             }
             val drawColor = stroke.color.copy(alpha = (stroke.color.alpha * stroke.opacity).coerceIn(0f, 1f))
@@ -526,27 +529,39 @@ fun InkRenderer(
             drawImage(bmp)
         }
 
-        // Layer 2: wet in-flight stroke rendered as outline polygon with dirty-flag cache.
+        // Layer 2: wet in-flight stroke rendered with baked parity (highlighter uses shared double-stroke glow).
         if (!focusFrozen && activeTick >= 0 && activePoints.isNotEmpty()) {
-            val wetPath = wetCache.getOrBuild(
-                points = activePoints,
-                baseWidthDp = latestBaseWidthDp,
-                density = density,
-                pressureScale = latestPressureScale,
-                isHighlighter = latestOpacity < 0.6f
-            )
+            val isHi = latestOpacity < 0.6f
             val wetWidthPx = InkGeometry.computeStrokeWidthPx(
                 baseWidthDp = latestBaseWidthDp,
                 density = density,
-                pressure = InkGeometry.averagePressure(activePoints),
-                pressureScale = latestPressureScale
+                pressure = if (isHi) 0.5f else InkGeometry.averagePressure(activePoints),
+                pressureScale = if (isHi) 0f else latestPressureScale
             )
-            if (wetPath != null) {
-                drawPath(
-                    path = wetPath,
-                    color = latestColor.copy(alpha = (latestColor.alpha * latestOpacity).coerceIn(0f, 1f)),
-                    style = Fill
+            if (isHi) {
+                val smoothPath = InkGeometry.buildSmoothPath(activePoints)
+                InkHighlighterGlow.drawHighlighterWithGlow(
+                    drawScope = this,
+                    path = smoothPath,
+                    baseColor = latestColor,
+                    baseWidthPx = wetWidthPx,
+                    density = density
                 )
+            } else {
+                val wetPath = wetCache.getOrBuild(
+                    points = activePoints,
+                    baseWidthDp = latestBaseWidthDp,
+                    density = density,
+                    pressureScale = latestPressureScale,
+                    isHighlighter = false
+                )
+                if (wetPath != null) {
+                    drawPath(
+                        path = wetPath,
+                        color = latestColor.copy(alpha = (latestColor.alpha * latestOpacity).coerceIn(0f, 1f)),
+                        style = Fill
+                    )
+                }
             }
 
             // Layer 2b: 16ms velocity prediction ghost line (skipped under reduced motion, low battery, or disabled).
@@ -579,6 +594,57 @@ internal object InkHighlighterGlow {
 
     fun glowWidthPx(baseWidthPx: Float, density: Float): Float =
         baseWidthPx + GLOW_EXTRA_DP * density
+
+    fun glowColor(baseColor: Color): Color =
+        baseColor.copy(alpha = (baseColor.alpha * GLOW_ALPHA).coerceIn(0f, 1f))
+
+    fun coreColor(baseColor: Color): Color =
+        baseColor.copy(alpha = (baseColor.alpha * CORE_ALPHA).coerceIn(0f, 1f))
+
+    /** Baked-bitmap highlighter pass (shared with wet preview to prevent pen-up visual pop). */
+    fun drawHighlighterWithGlow(
+        canvas: ComposeCanvas,
+        path: Path,
+        baseColor: Color,
+        baseWidthPx: Float,
+        density: Float,
+        paint: androidx.compose.ui.graphics.Paint
+    ) {
+        paint.color = glowColor(baseColor)
+        paint.strokeWidth = glowWidthPx(baseWidthPx, density)
+        canvas.drawPath(path, paint)
+        paint.color = coreColor(baseColor)
+        paint.strokeWidth = baseWidthPx
+        canvas.drawPath(path, paint)
+    }
+
+    /** Wet-preview highlighter pass matching baked double-stroke glow parameters identically. */
+    fun drawHighlighterWithGlow(
+        drawScope: DrawScope,
+        path: Path,
+        baseColor: Color,
+        baseWidthPx: Float,
+        density: Float
+    ) {
+        drawScope.drawPath(
+            path = path,
+            color = glowColor(baseColor),
+            style = Stroke(
+                width = glowWidthPx(baseWidthPx, density),
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+        )
+        drawScope.drawPath(
+            path = path,
+            color = coreColor(baseColor),
+            style = Stroke(
+                width = baseWidthPx,
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+        )
+    }
 }
 
 /**
@@ -896,7 +962,7 @@ fun InkRenderer(
             if (stroke.points.isEmpty()) return
             val renderPoints = InkViewportCulling.applyLod(stroke.points, zoomScale)
             if (stroke.isHighlighter) {
-                // G3: Pure double-stroke highlighter glow (no blur, no RenderEffect).
+                // G3 + v3.5.9 G0.5 rec1: Shared double-stroke highlighter glow (no blur, no RenderEffect).
                 // Presentation-only: stroke data model, UUIDs, and OIIX bindings are untouched.
                 val smoothPath = InkGeometry.buildSmoothPath(renderPoints)
                 val baseWidthPx = InkGeometry.computeStrokeWidthPx(
@@ -905,12 +971,14 @@ fun InkRenderer(
                     pressure = 0.5f,
                     pressureScale = 0f
                 )
-                strokePaint.color = stroke.color.copy(alpha = (stroke.color.alpha * InkHighlighterGlow.GLOW_ALPHA).coerceIn(0f, 1f))
-                strokePaint.strokeWidth = InkHighlighterGlow.glowWidthPx(baseWidthPx, density)
-                canvas.drawPath(smoothPath, strokePaint)
-                strokePaint.color = stroke.color.copy(alpha = (stroke.color.alpha * InkHighlighterGlow.CORE_ALPHA).coerceIn(0f, 1f))
-                strokePaint.strokeWidth = baseWidthPx
-                canvas.drawPath(smoothPath, strokePaint)
+                InkHighlighterGlow.drawHighlighterWithGlow(
+                    canvas = canvas,
+                    path = smoothPath,
+                    baseColor = stroke.color,
+                    baseWidthPx = baseWidthPx,
+                    density = density,
+                    paint = strokePaint
+                )
                 return
             }
             val drawColor = stroke.color.copy(alpha = (stroke.color.alpha * stroke.opacity).coerceIn(0f, 1f))
@@ -1082,25 +1150,36 @@ fun InkRenderer(
 
         if (!focusFrozen && activeTick >= 0 && activePoints.isNotEmpty()) {
             val isHi = style.type == PenType.HIGHLIGHTER
-            val wetPath = wetCache.getOrBuild(
-                points = activePoints,
-                baseWidthDp = style.baseWidthDp,
-                density = density,
-                pressureScale = style.pressureScale,
-                isHighlighter = isHi
-            )
             val wetWidthPx = InkGeometry.computeStrokeWidthPx(
                 baseWidthDp = style.baseWidthDp,
                 density = density,
-                pressure = InkGeometry.averagePressure(activePoints),
-                pressureScale = style.pressureScale
+                pressure = if (isHi) 0.5f else InkGeometry.averagePressure(activePoints),
+                pressureScale = if (isHi) 0f else style.pressureScale
             )
-            if (wetPath != null) {
-                drawPath(
-                    path = wetPath,
-                    color = style.color.copy(alpha = (style.color.alpha * style.opacity).coerceIn(0f, 1f)),
-                    style = Fill
+            if (isHi) {
+                val smoothPath = InkGeometry.buildSmoothPath(activePoints)
+                InkHighlighterGlow.drawHighlighterWithGlow(
+                    drawScope = this,
+                    path = smoothPath,
+                    baseColor = style.color,
+                    baseWidthPx = wetWidthPx,
+                    density = density
                 )
+            } else {
+                val wetPath = wetCache.getOrBuild(
+                    points = activePoints,
+                    baseWidthDp = style.baseWidthDp,
+                    density = density,
+                    pressureScale = style.pressureScale,
+                    isHighlighter = false
+                )
+                if (wetPath != null) {
+                    drawPath(
+                        path = wetPath,
+                        color = style.color.copy(alpha = (style.color.alpha * style.opacity).coerceIn(0f, 1f)),
+                        style = Fill
+                    )
+                }
             }
             if (InkPowerPolicy.isPredictionEnabled(style.type.supportsPrediction, reducedMotion, batteryThrottled) && activePoints.size >= 2) {
                 InkGeometry.predictNextPoint(activePoints, horizonMs = 16f)?.let { predicted ->

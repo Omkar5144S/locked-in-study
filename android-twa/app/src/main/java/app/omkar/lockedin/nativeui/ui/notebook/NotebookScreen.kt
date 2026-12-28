@@ -348,6 +348,47 @@ import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
  * Clean state-driven header gear trigger that smoothly morphs into **Notebook Settings**
  * whenever the `Notes` tab is active, keeping top-bar integration decoupled.
  */
+/**
+ * Pure-Kotlin centroid clamping and rapid-dwell coalescing helpers for
+ * [ShapeSnapOverlayState] (v3.5.9 G0.5 rec2).
+ */
+internal object ShapeSnapOverlayMath {
+    const val DWELL_COALESCE_MS: Long = 200L
+
+    /** Returns clamped normalized bounds center `(cx, cy)` in `[0f, 1f]`. */
+    fun computeCentroid(points: List<NormalizedPoint>): Pair<Float, Float> {
+        if (points.isEmpty()) return 0.5f to 0.5f
+        var minX = Float.POSITIVE_INFINITY
+        var maxX = Float.NEGATIVE_INFINITY
+        var minY = Float.POSITIVE_INFINITY
+        var maxY = Float.NEGATIVE_INFINITY
+        var found = false
+        for (p in points) {
+            if (!p.x.isFinite() || !p.y.isFinite()) continue
+            if (p.x < minX) minX = p.x
+            if (p.x > maxX) maxX = p.x
+            if (p.y < minY) minY = p.y
+            if (p.y > maxY) maxY = p.y
+            found = true
+        }
+        if (!found) return 0.5f to 0.5f
+        val cx = ((minX + maxX) * 0.5f).coerceIn(0f, 1f)
+        val cy = ((minY + maxY) * 0.5f).coerceIn(0f, 1f)
+        return cx to cy
+    }
+
+    /** Coalesces rapid consecutive dwell triggers occurring within [coalesceMs]. */
+    fun shouldTriggerDwell(
+        lastTriggerMs: Long,
+        nowMs: Long,
+        coalesceMs: Long = DWELL_COALESCE_MS
+    ): Boolean {
+        if (lastTriggerMs <= 0L) return true
+        val elapsed = nowMs - lastTriggerMs
+        return elapsed < 0L || elapsed >= coalesceMs
+    }
+}
+
 private data class ShapeSnapOverlayState(
     val token: Long,
     val messyStroke: SharedStroke,
@@ -677,6 +718,7 @@ internal fun ProNotebookStudio(
     var conversionToast by remember { mutableStateOf<ConversionToastState?>(null) }
     // G4: Presentation-only shape conversion snap overlay (data already replaced by DwellShapeConverter).
     var shapeSnapOverlay by remember { mutableStateOf<ShapeSnapOverlayState?>(null) }
+    var lastShapeSnapTriggerMs by remember { mutableStateOf(0L) }
     val snapMessyScale = remember { Animatable(1f) }
     val snapMessyAlpha = remember { Animatable(0f) }
     val snapShapeScale = remember { Animatable(1f) }
@@ -2220,16 +2262,18 @@ internal fun ProNotebookStudio(
                                                 withContext(Dispatchers.Main) {
                                                     if (attachedVm.convertStrokeAtomically(capturedId, converted, label)) {
                                                         haptics.snap()
-                                                        val pts = capturedStroke.points
-                                                        val cx = if (pts.isEmpty()) 0.5f else (pts.minOf { it.x } + pts.maxOf { it.x }) * 0.5f
-                                                        val cy = if (pts.isEmpty()) 0.5f else (pts.minOf { it.y } + pts.maxOf { it.y }) * 0.5f
-                                                        shapeSnapOverlay = ShapeSnapOverlayState(
-                                                            token = System.nanoTime(),
-                                                            messyStroke = capturedStroke,
-                                                            convertedShape = converted,
-                                                            pivotXNorm = cx,
-                                                            pivotYNorm = cy
-                                                        )
+                                                        val nowMs = android.os.SystemClock.uptimeMillis()
+                                                        if (ShapeSnapOverlayMath.shouldTriggerDwell(lastShapeSnapTriggerMs, nowMs)) {
+                                                            lastShapeSnapTriggerMs = nowMs
+                                                            val (cx, cy) = ShapeSnapOverlayMath.computeCentroid(capturedStroke.points)
+                                                            shapeSnapOverlay = ShapeSnapOverlayState(
+                                                                token = System.nanoTime(),
+                                                                messyStroke = capturedStroke,
+                                                                convertedShape = converted,
+                                                                pivotXNorm = cx,
+                                                                pivotYNorm = cy
+                                                            )
+                                                        }
                                                         inkSnapToastMessage = label
                                                         conversionToast = ConversionToastState(
                                                             strokeId = capturedId,

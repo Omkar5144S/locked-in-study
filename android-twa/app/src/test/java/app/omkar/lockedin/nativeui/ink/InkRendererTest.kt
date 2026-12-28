@@ -141,4 +141,19 @@ class InkRendererTest {
         // baseWidthPx = 16px, density = 2.0 -> +4dp = +8px -> 24px
         assertEquals(24f, InkHighlighterGlow.glowWidthPx(16f, 2f), 0.001f)
     }
+
+    @Test
+    fun highlighterGlow_colorHelpersMatchBakedAndWetParity() {
+        val base = androidx.compose.ui.graphics.Color(1f, 0.8f, 0f, 1f)
+        val glow = InkHighlighterGlow.glowColor(base)
+        val core = InkHighlighterGlow.coreColor(base)
+        assertEquals(0.2f, glow.alpha, 0.0001f)
+        assertEquals(0.34f, core.alpha, 0.0001f)
+        assertEquals(base.red, glow.red, 0.0001f)
+        assertEquals(base.green, core.green, 0.0001f)
+
+        val halfAlpha = base.copy(alpha = 0.5f)
+        assertEquals(0.1f, InkHighlighterGlow.glowColor(halfAlpha).alpha, 0.0001f)
+        assertEquals(0.17f, InkHighlighterGlow.coreColor(halfAlpha).alpha, 0.0001f)
+    }
 }
