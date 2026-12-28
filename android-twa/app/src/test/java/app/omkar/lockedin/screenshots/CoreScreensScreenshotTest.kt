@@ -1196,23 +1196,32 @@ class CoreScreensLandscapeOsV3516Test {
     val composeRule = createComposeRule()
 
     private fun renderLand(name: String, content: @Composable () -> Unit) {
-        composeRule.setContent {
-            LockedInTheme {
-                CompositionLocalProvider(
-                    LocalReducedMotion provides true,
-                    LocalWindowSize provides windowSizeOf(800, 360)
-                ) {
-                    val palette = LocalLockedInPalette.current
-                    Box(modifier = Modifier.fillMaxSize().background(palette.bg)) {
-                        content()
+        val prevTz = java.util.TimeZone.getDefault()
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"))
+        try {
+            composeRule.setContent {
+                LockedInTheme {
+                    CompositionLocalProvider(
+                        LocalReducedMotion provides true,
+                        LocalWindowSize provides windowSizeOf(800, 360)
+                    ) {
+                        val palette = LocalLockedInPalette.current
+                        Box(modifier = Modifier.fillMaxSize().background(palette.bg)) {
+                            content()
+                        }
                     }
                 }
             }
+            composeRule.waitForIdle()
+            // Pin StatusLine singleton clock after LaunchedEffect initial tick so goldens are deterministic.
+            app.omkar.lockedin.nativeui.ui.shell.TimeAndBatteryProvider.tickClock(1_700_000_000_000L)
+            composeRule.waitForIdle()
+            composeRule.onRoot().captureRoboImage(
+                filePath = "src/test/screenshots/${name}.png"
+            )
+        } finally {
+            java.util.TimeZone.setDefault(prevTz)
         }
-        composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage(
-            filePath = "src/test/screenshots/${name}.png"
-        )
     }
 
     @Composable
