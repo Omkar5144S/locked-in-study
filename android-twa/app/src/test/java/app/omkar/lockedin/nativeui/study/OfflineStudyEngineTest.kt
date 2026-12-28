@@ -198,6 +198,58 @@ class OfflineStudyEngineTest {
     }
 
     @Test
+    fun localAskAllNotes_mergesCurrentNoteFirstAndDedupesAgainstRetrieved() {
+        val unsaved = "Kirchhoff voltage loop rule balances potential rises and drops around closed circuits."
+        val duplicateInSaved = "Kirchhoff voltage loop rule balances potential rises and drops around closed circuits."
+        val otherSaved = "Kirchhoff current junction rule states total charge entering equals total charge leaving safely."
+        val res = OfflineStudyEngine.localAskAllNotes(
+            question = "Kirchhoff voltage current rule",
+            currentNoteSource = unsaved,
+            notes = listOf("n1" to duplicateInSaved, "n2" to otherSaved),
+            noteTitles = mapOf("n1" to "Saved Dup", "n2" to "Circuits 2")
+        )
+        val currentPos = res.indexOf("From **Current note**:")
+        val otherPos = res.indexOf("From **Circuits 2**:")
+        assertTrue("Current note hit must appear first", currentPos in 0 until otherPos)
+        assertFalse("Duplicate saved note must be deduped", res.contains("From **Saved Dup**:"))
+    }
+
+    @Test
+    fun topSentences_exactFormula_sumFreqOverSqrtUniquePlus3_withPositionAndFormulaBoosts() {
+        // Spec: score = sum(freq(u)) / sqrt(unique + 3), *1.25 for idx 0/1, *1.12 for formula/def match.
+        // Sentence 0 (idx 0, no formula): plain unique words -> boosted by 1.25x.
+        // Sentence 1 (idx 1, no formula): lower unique frequency -> boosted by 1.25x.
+        // Sentence 2 (idx 2, no formula): base score with "alpha" repeated across doc.
+        // Sentence 3 (idx 3, has '=' formula): same tokens as s2 plus '=' -> beats s2 strictly via *1.12 boost.
+        val s0 = "Opening remark introduces neutral baseline wording here today without any overlap."
+        val s1 = "Second background line carries neutral ordinary phrasing without overlap terms."
+        val s2 = "Delta vector magnitude tracks rotating angular displacement across plain frames."
+        val s3 = "Delta vector magnitude tracks rotating angular displacement across frames = zero."
+        val source = listOf(s0, s1, s2, s3).joinToString("\n")
+        val top1 = OfflineStudyEngine.topSentences(source, 1)
+        assertEquals("Formula boost (x1.12) must elevate formula sentence over identical non-formula sentence", listOf(s3), top1)
+
+        // Now verify first-two boost (x1.25) beats identical non-formula sentence at idx 2.
+        val f0 = "Gamma harmonic motion repeats cleanly across ideal spring oscillators daily."
+        val f1 = "Unrelated filler paragraph discusses weather patterns over coastal islands here."
+        val f2 = "Gamma harmonic motion repeats cleanly across ideal spring oscillators daily."
+        val posSource = listOf(f0, f1, f2).joinToString("\n")
+        val topPos = OfflineStudyEngine.topSentences(posSource, 2)
+        // With top 2, both f0 (1.25x) and f1 (1.25x) vs f2 (1.0x): f0 must be chosen over f2.
+        assertEquals(f0, topPos.first())
+        // Verify idx 0 (1.25x) beats idx 2 (1.0x) even when idx 2 has formula boost (1.12x < 1.25x).
+        val c0 = "Theta angular momentum remains conserved throughout isolated rotational collisions."
+        val c1 = "Neutral spacer sentence mentions library shelving methods during autumn mornings."
+        val c2 = "Theta angular momentum remains conserved throughout isolated rotational = fixed."
+        val cmpSource = listOf(c0, c1, c2).joinToString("\n")
+        assertEquals(
+            "First-two boost (1.25x) must beat formula boost alone (1.12x) on matching core terms",
+            listOf(c0),
+            OfflineStudyEngine.topSentences(cmpSource, 1)
+        )
+    }
+
+    @Test
     fun stripMd_removesMarkdownAndUnwrapsMath() {
         assertEquals("Force is F = ma", OfflineStudyEngine.stripMd("## **Force** is \$F = ma\$ >"))
     }

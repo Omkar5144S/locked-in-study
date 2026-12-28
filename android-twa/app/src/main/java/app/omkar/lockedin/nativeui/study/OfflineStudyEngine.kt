@@ -354,27 +354,40 @@ object OfflineStudyEngine {
         notes: List<Pair<String, String>>,
         noteTitles: Map<String, String> = emptyMap()
     ): String {
-        val retrieved = allNotesChunks(question, notes, limit = 6)
+        val qTokens = tokens(question)
         val hasCurrent = !currentNoteSource.isNullOrBlank() && sentences(currentNoteSource).isNotEmpty()
-        if (retrieved.isEmpty() && !hasCurrent) return MSG_ASK_ALL_EMPTY
-
-        val lines = ArrayList<String>()
-        if (retrieved.isNotEmpty()) {
-            for (chunk in retrieved) {
-                val title = noteTitles[chunk.noteId]?.takeIf { it.isNotBlank() } ?: chunk.noteId
-                lines.add("- From **$title**: ${stripMd(chunk.text)}")
-            }
-        } else if (currentNoteSource != null) {
-            val qTokens = tokens(question)
-            val currentHits = sentences(currentNoteSource)
+        val currentHits = if (hasCurrent && currentNoteSource != null) {
+            sentences(currentNoteSource)
                 .map { it to overlapScore(qTokens, it) }
                 .filter { it.second > 0.0 }
                 .sortedByDescending { it.second }
                 .take(4)
-            if (currentHits.isEmpty()) return MSG_ASK_NO_HITS
-            for ((s, _) in currentHits) {
-                lines.add("- ${capitalizeWord(stripMd(s))}")
+                .map { it.first }
+        } else {
+            emptyList()
+        }
+        val retrieved = allNotesChunks(question, notes, limit = 6)
+        if (retrieved.isEmpty() && currentHits.isEmpty()) {
+            return if (hasCurrent) MSG_ASK_NO_HITS else MSG_ASK_ALL_EMPTY
+        }
+
+        val lines = ArrayList<String>()
+        val seen = HashSet<String>()
+        for (sent in currentHits) {
+            val cleaned = stripMd(sent)
+            val key = cleaned.lowercase().replace(WHITESPACE_REGEX, " ").trim()
+            if (seen.add(key)) {
+                lines.add("- From **Current note**: ${capitalizeWord(cleaned)}")
             }
+        }
+        for (chunk in retrieved) {
+            val cleaned = stripMd(chunk.text)
+            val key = cleaned.lowercase().replace(WHITESPACE_REGEX, " ").trim()
+            val duplicatesCurrent = key in seen || seen.any { key.contains(it) }
+            if (duplicatesCurrent) continue
+            seen.add(key)
+            val title = noteTitles[chunk.noteId]?.takeIf { it.isNotBlank() } ?: chunk.noteId
+            lines.add("- From **$title**: $cleaned")
         }
         return "Here's what your notes say about that:\n\n${lines.joinToString("\n")}\n\n$FOOTER_ASK"
     }
