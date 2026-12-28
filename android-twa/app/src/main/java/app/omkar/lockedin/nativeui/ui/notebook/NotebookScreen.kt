@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.draw.shadow
 import app.omkar.lockedin.nativeui.haptics.Haptics
+import app.omkar.lockedin.nativeui.haptics.rememberLockedInHaptics
 import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -202,6 +203,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -346,6 +348,14 @@ import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
  * Clean state-driven header gear trigger that smoothly morphs into **Notebook Settings**
  * whenever the `Notes` tab is active, keeping top-bar integration decoupled.
  */
+private data class ShapeSnapOverlayState(
+    val token: Long,
+    val messyStroke: SharedStroke,
+    val convertedShape: SharedStroke,
+    val pivotXNorm: Float,
+    val pivotYNorm: Float
+)
+
 private class StudioCanvasPointerState {
     var stylusHoverActive: Boolean = false
     var stylusTouching: Boolean = false
@@ -563,6 +573,7 @@ internal fun ProNotebookStudio(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
+    val haptics = rememberLockedInHaptics()
     val windowSize = LocalWindowSize.current
     val showTabletOnlyTools = windowWidthTier(windowSize.widthDp) == WindowWidthTier.STUDY_DECK_720
     val isLandscape = windowSize.useNavRail
@@ -664,6 +675,37 @@ internal fun ProNotebookStudio(
     var inkSnapToastMessage by remember { mutableStateOf<String?>(null) }
     var activeDockFlyout by remember { mutableStateOf(EditorFlyout.NONE) }
     var conversionToast by remember { mutableStateOf<ConversionToastState?>(null) }
+    // G4: Presentation-only shape conversion snap overlay (data already replaced by DwellShapeConverter).
+    var shapeSnapOverlay by remember { mutableStateOf<ShapeSnapOverlayState?>(null) }
+    val snapMessyScale = remember { Animatable(1f) }
+    val snapMessyAlpha = remember { Animatable(0f) }
+    val snapShapeScale = remember { Animatable(1f) }
+    val snapShapeAlpha = remember { Animatable(0f) }
+    LaunchedEffect(shapeSnapOverlay?.token) {
+        val overlay = shapeSnapOverlay ?: return@LaunchedEffect
+        if (reducedMotion) {
+            snapMessyAlpha.snapTo(0f)
+            snapShapeAlpha.snapTo(1f)
+            snapShapeScale.snapTo(1f)
+            shapeSnapOverlay = null
+            return@LaunchedEffect
+        }
+        snapMessyScale.snapTo(1f)
+        snapMessyAlpha.snapTo(1f)
+        snapShapeScale.snapTo(0.9f)
+        snapShapeAlpha.snapTo(0f)
+        val snapSpring = spring<Float>(stiffness = 500f, dampingRatio = 0.6f)
+        coroutineScope {
+            val m1 = launch { snapMessyScale.animateTo(0.95f, tween(durationMillis = 120)) }
+            val m2 = launch { snapMessyAlpha.animateTo(0f, tween(durationMillis = 120)) }
+            val s1 = launch { snapShapeScale.animateTo(1f, snapSpring) }
+            val s2 = launch { snapShapeAlpha.animateTo(1f, snapSpring) }
+            m1.join(); m2.join(); s1.join(); s2.join()
+        }
+        if (shapeSnapOverlay?.token == overlay.token) {
+            shapeSnapOverlay = null
+        }
+    }
     var showRenameNotebookDialog by remember { mutableStateOf(false) }
     var highlightedSourceStrokeIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     LaunchedEffect(highlightedSourceStrokeIds) {
@@ -2177,6 +2219,17 @@ internal fun ProNotebookStudio(
                                                 val label = context.getString(R.string.ink_converted_to_shape, shape.shapeKey)
                                                 withContext(Dispatchers.Main) {
                                                     if (attachedVm.convertStrokeAtomically(capturedId, converted, label)) {
+                                                        haptics.snap()
+                                                        val pts = capturedStroke.points
+                                                        val cx = if (pts.isEmpty()) 0.5f else (pts.minOf { it.x } + pts.maxOf { it.x }) * 0.5f
+                                                        val cy = if (pts.isEmpty()) 0.5f else (pts.minOf { it.y } + pts.maxOf { it.y }) * 0.5f
+                                                        shapeSnapOverlay = ShapeSnapOverlayState(
+                                                            token = System.nanoTime(),
+                                                            messyStroke = capturedStroke,
+                                                            convertedShape = converted,
+                                                            pivotXNorm = cx,
+                                                            pivotYNorm = cy
+                                                        )
                                                         inkSnapToastMessage = label
                                                         conversionToast = ConversionToastState(
                                                             strokeId = capturedId,
@@ -3037,8 +3090,9 @@ internal fun ProNotebookStudio(
                     modifier = Modifier.fillMaxSize()
                 )
 
-                // Layer 1c: Non-freehand items (shapes, text, photo, tape, cloze) + cross-fade ghosts
-                if (specialRenderStrokes.isNotEmpty() || (activeCrossFade != null && crossFadeFraction < 0.99f)) {
+                // Layer 1c: Non-freehand items (shapes, text, photo, tape, cloze) + cross-fade & G4 snap overlays
+                val activeSnapOverlay = shapeSnapOverlay
+                if (specialRenderStrokes.isNotEmpty() || activeSnapOverlay != null || (activeCrossFade != null && crossFadeFraction < 0.99f)) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val w = size.width
                         val h = size.height
@@ -3047,6 +3101,7 @@ internal fun ProNotebookStudio(
                             scale(scaleX = wbState.zoomScale, scaleY = wbState.zoomScale, pivot = Offset(w * 0.5f, h * 0.5f))
                         }) {
                             for (stroke in specialRenderStrokes) {
+                                if (activeSnapOverlay != null && stroke.id == activeSnapOverlay.convertedShape.id) continue
                                 val base = if (stroke.isEraser) paperBgColor else Color(WhiteboardModel.calibrateInkColorForPaper(stroke.colorArgb, isLightPaper))
                                 val fadeInMult = if (activeCrossFade?.createdTextId == stroke.id) crossFadeFraction else 1f
                                 val inkAlpha = if (kotlin.math.abs(stroke.alpha - 0.35f) < 0.001f) 0.42f else stroke.alpha
@@ -3060,6 +3115,43 @@ internal fun ProNotebookStudio(
                                     photoBitmaps = photoBitmaps, revealedItemIds = revealSnapshot,
                                     recallViewEnabled = recallViewEnabled
                                 )
+                            }
+                            if (activeSnapOverlay != null) {
+                                val pivot = Offset(activeSnapOverlay.pivotXNorm * w, activeSnapOverlay.pivotYNorm * h)
+                                val mAlpha = snapMessyAlpha.value.coerceIn(0f, 1f)
+                                if (mAlpha > 0.01f) {
+                                    val messy = activeSnapOverlay.messyStroke
+                                    val mBase = Color(WhiteboardModel.calibrateInkColorForPaper(messy.colorArgb, isLightPaper))
+                                    val mColor = mBase.copy(alpha = (messy.alpha * mAlpha).coerceIn(0f, 1f))
+                                    withTransform({ scale(snapMessyScale.value, snapMessyScale.value, pivot = pivot) }) {
+                                        renderStudioStroke(
+                                            strokeId = messy.id, pts = messy.points, color = mColor,
+                                            width = messy.thickness, shape = messy.shape, isDashed = messy.isDashed,
+                                            text = messy.text, imageUri = messy.imageUri, pointWidths = messy.pointWidths,
+                                            penStyleId = messy.penStyle, w = w, h = h, textMeasurer = textMeasurer,
+                                            textPaint = textPaint, reusablePath = reusablePath, densityScale = density.density,
+                                            photoBitmaps = photoBitmaps, revealedItemIds = revealSnapshot,
+                                            recallViewEnabled = recallViewEnabled
+                                        )
+                                    }
+                                }
+                                val sAlpha = snapShapeAlpha.value.coerceIn(0f, 1f)
+                                if (sAlpha > 0.01f) {
+                                    val snapped = activeSnapOverlay.convertedShape
+                                    val sBase = Color(WhiteboardModel.calibrateInkColorForPaper(snapped.colorArgb, isLightPaper))
+                                    val sColor = sBase.copy(alpha = (snapped.alpha * sAlpha).coerceIn(0f, 1f))
+                                    withTransform({ scale(snapShapeScale.value, snapShapeScale.value, pivot = pivot) }) {
+                                        renderStudioStroke(
+                                            strokeId = snapped.id, pts = snapped.points, color = sColor,
+                                            width = snapped.thickness, shape = snapped.shape, isDashed = snapped.isDashed,
+                                            text = snapped.text, imageUri = snapped.imageUri, pointWidths = snapped.pointWidths,
+                                            penStyleId = snapped.penStyle, w = w, h = h, textMeasurer = textMeasurer,
+                                            textPaint = textPaint, reusablePath = reusablePath, densityScale = density.density,
+                                            photoBitmaps = photoBitmaps, revealedItemIds = revealSnapshot,
+                                            recallViewEnabled = recallViewEnabled
+                                        )
+                                    }
+                                }
                             }
                             if (activeCrossFade != null && crossFadeFraction < 0.99f) {
                                 val fadeOutAlpha = (1f - crossFadeFraction).coerceIn(0f, 1f)
