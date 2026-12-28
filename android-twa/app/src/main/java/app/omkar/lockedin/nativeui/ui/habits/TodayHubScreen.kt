@@ -2,6 +2,7 @@ package app.omkar.lockedin.nativeui.ui.habits
 
 import app.omkar.lockedin.nativeui.haptics.hapticClickable
 
+import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.core.EaseInOut
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -103,6 +104,7 @@ fun TodayHubScreen(
     onOpenByokSettings: () -> Unit = {},
     senseiSuggestion: String? = null,
     snapshotOverride: TodayHubSnapshot? = null,
+    @VisibleForTesting frozenStreakGlowAlpha: Float? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -238,9 +240,10 @@ fun TodayHubScreen(
                         showAchievementsSheet = true
                     }
             ) {
-                if (hasStreak && !reducedMotion) {
+                if (hasStreak && (!reducedMotion || frozenStreakGlowAlpha != null)) {
                     StreakBreathingGlowLayer(
                         accentColor = roles.primary.copy(alpha = 0.14f),
+                        freezeAlpha = frozenStreakGlowAlpha,
                         modifier = Modifier.matchParentSize()
                     )
                 }
@@ -542,21 +545,26 @@ internal val TODAY_QUICK_ACTION_CONTENT_PADDING = PaddingValues(horizontal = 4.d
 @Composable
 private fun StreakBreathingGlowLayer(
     accentColor: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    freezeAlpha: Float? = null
 ) {
-    val transition = rememberInfiniteTransition(label = "today_streak_glow")
-    val glowAlpha = transition.animateFloat(
-        initialValue = 0.6f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3000, easing = EaseInOut),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "today_streak_glow_alpha"
-    )
+    val glowAlpha = if (freezeAlpha != null) {
+        freezeAlpha.coerceIn(0f, 1f)
+    } else {
+        val transition = rememberInfiniteTransition(label = "today_streak_glow")
+        transition.animateFloat(
+            initialValue = 0.6f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 3000, easing = EaseInOut),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "today_streak_glow_alpha"
+        ).value
+    }
     Box(
         modifier = modifier
-            .graphicsLayer { alpha = glowAlpha.value }
+            .graphicsLayer { alpha = glowAlpha }
             .background(accentColor)
     )
 }

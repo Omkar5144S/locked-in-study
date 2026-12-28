@@ -31,6 +31,7 @@ import app.omkar.lockedin.nativeui.adaptive.AdaptiveScaffold
 import app.omkar.lockedin.nativeui.adaptive.LocalWindowSize
 import app.omkar.lockedin.nativeui.adaptive.windowSizeOf
 import app.omkar.lockedin.nativeui.ai.TutorMode
+import app.omkar.lockedin.nativeui.data.ChapterStage
 import app.omkar.lockedin.nativeui.data.FlashcardItem
 import app.omkar.lockedin.nativeui.data.RevisionDeck
 import app.omkar.lockedin.nativeui.habits.AchievementToastHost
@@ -41,10 +42,15 @@ import app.omkar.lockedin.nativeui.ink.drawPageTemplate
 import app.omkar.lockedin.nativeui.ink.PageTemplate
 import app.omkar.lockedin.nativeui.ink.PenStyle as InkEnginePenStyle
 import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
+import app.omkar.lockedin.nativeui.ui.ai.ChapterStageToggle
 import app.omkar.lockedin.nativeui.ui.ai.DoubtHistoryEntry
 import app.omkar.lockedin.nativeui.ui.ai.StudyDoubtsHistoryPane
 import app.omkar.lockedin.nativeui.ui.analytics.AnalyticsUiState
 import app.omkar.lockedin.nativeui.ui.calendar.CalendarUiState
+import app.omkar.lockedin.nativeui.ui.habits.NextChapterInfo
+import app.omkar.lockedin.nativeui.ui.habits.RecentErrorChip
+import app.omkar.lockedin.nativeui.ui.habits.SuggestedFocus
+import app.omkar.lockedin.nativeui.ui.habits.SuggestedFocusAction
 import app.omkar.lockedin.nativeui.ui.habits.TodayHubScreen
 import app.omkar.lockedin.nativeui.ui.habits.TodayHubSnapshot
 import app.omkar.lockedin.nativeui.ui.habits.WelcomeBackSheet
@@ -54,7 +60,12 @@ import app.omkar.lockedin.nativeui.ui.insights.InsightsSubTab
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInDestination
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInLandscapeRail
 import app.omkar.lockedin.nativeui.ui.navigation.LockedInNavBar
+import app.omkar.lockedin.nativeui.ui.notebook.DocumentShelfFoldersContent
 import app.omkar.lockedin.nativeui.ui.revision.RevisionScreen
+import app.omkar.lockedin.nativeui.ui.rooms.NoteDeck
+import app.omkar.lockedin.nativeui.ui.rooms.NotePage
+import app.omkar.lockedin.nativeui.ui.rooms.SubjectFolderSummary
+import app.omkar.lockedin.nativeui.ui.rooms.WhiteboardModel
 import app.omkar.lockedin.nativeui.ui.settings.SettingsHub
 import app.omkar.lockedin.nativeui.ui.state.EmptyState
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
@@ -81,11 +92,15 @@ abstract class BaseCoreScreensScreenshotTest(
     @get:Rule
     val composeRule = createComposeRule()
 
-    private fun renderAndCapture(name: String, content: @Composable () -> Unit) {
+    private fun renderAndCapture(
+        name: String,
+        reducedMotion: Boolean = true,
+        content: @Composable () -> Unit
+    ) {
         composeRule.setContent {
             LockedInTheme {
                 CompositionLocalProvider(
-                    LocalReducedMotion provides true,
+                    LocalReducedMotion provides reducedMotion,
                     LocalWindowSize provides windowSizeOf(widthDp, heightDp)
                 ) {
                     val palette = LocalLockedInPalette.current
@@ -647,6 +662,118 @@ abstract class BaseCoreScreensScreenshotTest(
                 )
             }
         }
+    }
+
+    @Test
+    fun todayHubActiveStreak() = renderAndCapture("23_today_hub_active_streak") {
+        TodayHubScreen(
+            onStartFocus = {},
+            onOpenNotes = {},
+            onOpenCheatSheet = {},
+            onOpenSensei = {},
+            onReviewNow = {},
+            onOpenErrorTag = { _, _ -> },
+            onOpenChapter = {},
+            snapshotOverride = TodayHubSnapshot(
+                currentStreak = 12,
+                longestStreak = 24,
+                dueCardCount = 7,
+                totalRevisionCards = 30,
+                nextDueInHours = 4,
+                recentErrors = listOf(
+                    RecentErrorChip("e1", "Sign error", "Electrostatics", "Sign error"),
+                    RecentErrorChip("e2", "Unit mismatch", "Kinematics", "Unit mismatch")
+                ),
+                nextChapter = NextChapterInfo(
+                    chapterId = "Electrostatics",
+                    statusLabel = "Lectures done · Practice left",
+                    isInProgress = true
+                ),
+                suggestedFocus = SuggestedFocus(
+                    action = SuggestedFocusAction.REVIEW_CARDS,
+                    label = "Review 7 due cards (~4 min)"
+                ),
+                hasAnyHistory = true,
+                hasNotes = true,
+                hasCheatSheetItems = true
+            ),
+            frozenStreakGlowAlpha = 1.0f
+        )
+    }
+
+    @Test
+    fun documentShelfFolders() = renderAndCapture(
+        name = "24_document_shelf_folders",
+        reducedMotion = false
+    ) {
+        val windowSize = LocalWindowSize.current
+        DocumentShelfFoldersContent(
+            isLandscape = windowSize.useNavRail,
+            resumeDeck = NoteDeck(
+                id = "golden-deck-resume",
+                folderName = "Physics",
+                title = "Rotational Motion Derivations",
+                pages = listOf(NotePage(pageId = "p1"), NotePage(pageId = "p2"), NotePage(pageId = "p3")),
+                currentPageIndex = 1,
+                updatedAtMs = 0L,
+                coverAccentArgb = 0xFF38BDF8L
+            ),
+            summaries = listOf(
+                SubjectFolderSummary("Physics", 4, 1_700_000_000_000L),
+                SubjectFolderSummary("Chemistry", 3, 1_699_900_000_000L),
+                SubjectFolderSummary("Maths", 5, 1_699_800_000_000L),
+                SubjectFolderSummary("Informatics Practices", 1, 0L)
+            ),
+            paletteColors = WhiteboardModel.darkPaperInkPalette,
+            formatTimestamp = { "Edited Nov 14" },
+            onNewFolderClick = {},
+            onResumeDeck = {},
+            onOpenFolder = {}
+        )
+    }
+
+    @Test
+    fun chapterStageToggleRevised() = renderAndCapture("25_chapter_stage_toggle_revised") {
+        val palette = LocalLockedInPalette.current
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(palette.bg)
+                .padding(16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            ChapterStageToggle(
+                chapterTitle = "Electrostatics & Gauss's Law",
+                stage = ChapterStage.REVISED,
+                onSelectStage = {}
+            )
+        }
+    }
+
+    @Test
+    fun revisionScreenMidMasteryCard() = renderAndCapture("26_revision_mid_mastery_card") {
+        RevisionScreen(
+            initialDeck = RevisionDeck(
+                deckId = "deck-mastery-sample",
+                title = "Electrostatics Mastery",
+                subject = "Physics",
+                cards = listOf(
+                    FlashcardItem(
+                        id = "c-mastery-1",
+                        deckId = "deck-mastery-sample",
+                        subject = "Physics",
+                        front = "State Gauss's Law in electrostatics.",
+                        back = "Total electric flux through a closed surface equals q_enclosed / epsilon_0.",
+                        reps = 3,
+                        intervalMinutes = 14L * 24L * 60L,
+                        easeFactor = 2.55,
+                        dueAtMs = 0L
+                    )
+                )
+            ),
+            onDismiss = {},
+            initialIsFlipped = true
+        )
     }
 }
 

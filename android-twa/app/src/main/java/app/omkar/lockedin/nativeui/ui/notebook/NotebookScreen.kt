@@ -5922,257 +5922,26 @@ internal fun ProNotebookStudio(
                         else -> uiState.decks.maxByOrNull { it.updatedAtMs }
                     }
                 }
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(palette.bg)
-                        .padding(horizontal = Motion.SPACE_12, vertical = Dimens.space3),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.space3)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .then(if (isLandscape) Modifier.statusBarsPadding().displayCutoutPadding() else Modifier),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "Document Shelf",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = palette.textPrimary,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Subject Notebooks",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = palette.textSecondary
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2), verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(EmeraldDim.copy(alpha = 0.55f))
-                                    .border(1.dp, EmeraldFocus.copy(alpha = 0.65f), RoundedCornerShape(50))
-                                    .hapticClickable { showNewFolderDialog = true }
-                                    .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_8)
-                            ) {
-                                Text(stringResource(R.string.nb_new_folder_btn), style = MaterialTheme.typography.labelSmall, color = EmeraldFocus, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-
-                    val summaries = uiState.folderSummaries.ifEmpty {
-                        uiState.folders.map { SubjectFolderSummary(it, 1, 0L) }
-                    }
-                    val folderGridState = rememberLazyGridState()
-                    val folderReducedMotion = LocalReducedMotion.current
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(if (isLandscape) 3 else 2),
-                        state = folderGridState,
-                        modifier = Modifier.fillMaxWidth().weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.space3),
-                        verticalArrangement = Arrangement.spacedBy(Dimens.space3)
-                    ) {
-                        if (resumeDeck != null) {
-                            item(key = "continue_last_page_hero", span = { GridItemSpan(maxLineSpan) }) {
-                                val accent = Color(resumeDeck.coverAccentArgb)
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .tactilePressResistance()
-                                        .clip(RoundedCornerShape(Dimens.radiusLg))
-                                        .background(
-                                            Brush.linearGradient(
-                                                listOf(
-                                                    accent.copy(alpha = 0.22f),
-                                                    palette.surface
-                                                )
-                                            )
-                                        )
-                                        .border(1.2.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(Dimens.radiusLg))
-                                        .hapticClickable {
-                                            val target = if (uiState.activeDeck?.id == resumeDeck.id) {
-                                                uiState.activeDeck
-                                            } else {
-                                                resumeDeck
-                                            }
-                                            onOpenNotebookDeck(target)
-                                        }
-                                        .padding(horizontal = Motion.SPACE_12, vertical = Dimens.space3),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(
-                                        modifier = Modifier.weight(1f).padding(end = Motion.SPACE_8),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(Dimens.space3)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(40.dp)
-                                                .clip(RoundedCornerShape(Dimens.radiusSm))
-                                                .background(accent.copy(alpha = 0.18f))
-                                                .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusSm)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Rounded.MenuBook,
-                                                contentDescription = null, // decorative
-                                                tint = accent,
-                                                modifier = Modifier.size(21.dp)
-                                            )
-                                        }
-                                        Column(verticalArrangement = Arrangement.spacedBy(Dimens.space1)) {
-                                            Text(
-                                                text = "Continue Last Page",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = accent,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                            Text(
-                                                text = resumeDeck.title,
-                                                style = MaterialTheme.typography.titleMedium,
-                                                color = palette.textPrimary,
-                                                fontWeight = FontWeight.Bold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
-                                            ) {
-                                                Text(
-                                                    text = resumeDeck.folderName,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = accent,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(50))
-                                                        .background(accent.copy(alpha = 0.14f))
-                                                        .padding(horizontal = Motion.SPACE_8, vertical = 2.dp)
-                                                )
-                                                Text(
-                                                    text = if (resumeDeck.isInfiniteCanvas) {
-                                                        "∞ Board"
-                                                    } else {
-                                                        "Page ${resumeDeck.safePageIndex + 1} / ${resumeDeck.pages.size}"
-                                                    },
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = palette.textSecondary,
-                                                    fontWeight = FontWeight.Medium)
-                                                if (resumeDeck.updatedAtMs > 0L) {
-                                                    Text(
-                                                        text = "• ${formatTimestamp(resumeDeck.updatedAtMs)}",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = palette.textSecondary.copy(alpha = 0.8f),
-                                                        maxLines = 1
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                    Row(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(50))
-                                            .background(accent.copy(alpha = 0.22f))
-                                            .border(1.dp, accent.copy(alpha = 0.65f), RoundedCornerShape(50))
-                                            .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(Dimens.space1)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.PlayArrow,
-                                            contentDescription = null, // decorative
-                                            tint = accent,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                        Text(
-                                            text = "Resume",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = accent,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        gridItemsIndexed(summaries, key = { _, s -> s.name }) { idx, summary ->
-                            val folderAccent = when (summary.name) {
-                                "Physics" -> LockedInColors.Sky400
-                                "Chemistry" -> LockedInColors.Purple500
-                                "Maths" -> LockedInColors.MidnightGoldAccent2
-                                "Informatics Practices" -> LockedInColors.Emerald400
-                                else -> Color(paletteColors[idx % paletteColors.size])
-                            }
-                            Column(
-                                modifier = Modifier
-                                    .graphicsLayer {
-                                        cameraDistance = DocumentShelfParallaxMath.CAMERA_DISTANCE_DP_FACTOR * this.density
-                                        if (!folderReducedMotion) {
-                                            val layoutInfo = folderGridState.layoutInfo
-                                            val itemInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.key == summary.name }
-                                            if (itemInfo != null) {
-                                                val viewportCenter = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) * 0.5f
-                                                val itemCenter = itemInfo.offset.y + itemInfo.size.height * 0.5f
-                                                rotationX = DocumentShelfParallaxMath.computeRotationX(itemCenter - viewportCenter)
-                                            } else {
-                                                rotationX = 0f
-                                            }
-                                        }
-                                    }
-                                    .clip(RoundedCornerShape(Dimens.radiusLg))
-                                    .background(palette.surface)
-                                    .border(1.dp, folderAccent.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusLg))
-                                    .hapticClickable { onOpenFolderInShelf(summary.name) }
-                                    .padding(Motion.SPACE_12),
-                                verticalArrangement = Arrangement.spacedBy(Motion.SPACE_8)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(RoundedCornerShape(Dimens.radiusSm))
-                                            .background(folderAccent.copy(alpha = 0.16f)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(Icons.Rounded.Folder, contentDescription = null, tint = folderAccent, modifier = Modifier.size(24.dp)) // decorative
-                                    }
-                                    Text(
-                                        text = "${summary.notebookCount} ${if (summary.notebookCount == 1) "notebook" else "notebooks"}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = folderAccent,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(50))
-                                            .background(folderAccent.copy(alpha = 0.12f))
-                                            .padding(horizontal = Dimens.space2, vertical = 3.dp)
-                                    )
-                                }
-                                Text(
-                                    text = summary.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = palette.textPrimary,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = if (summary.lastEditedMs <= 0L) "empty" else NotesDateFormatter.formatEditedLabel(summary.lastEditedMs),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = palette.textSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
+                val summaries = uiState.folderSummaries.ifEmpty {
+                    uiState.folders.map { SubjectFolderSummary(it, 1, 0L) }
                 }
+                DocumentShelfFoldersContent(
+                    isLandscape = isLandscape,
+                    resumeDeck = resumeDeck,
+                    summaries = summaries,
+                    paletteColors = paletteColors,
+                    formatTimestamp = formatTimestamp,
+                    onNewFolderClick = { showNewFolderDialog = true },
+                    onResumeDeck = { target ->
+                        val resolved = if (uiState.activeDeck?.id == target.id) {
+                            uiState.activeDeck
+                        } else {
+                            target
+                        }
+                        onOpenNotebookDeck(resolved)
+                    },
+                    onOpenFolder = onOpenFolderInShelf
+                )
             }
 
             NotesShelfLevel.NOTEBOOKS -> {
@@ -8862,6 +8631,261 @@ internal fun ProNotebookStudio(
     }
 }
 
+
+@Composable
+internal fun DocumentShelfFoldersContent(
+    isLandscape: Boolean,
+    resumeDeck: NoteDeck?,
+    summaries: List<SubjectFolderSummary>,
+    paletteColors: List<Long>,
+    formatTimestamp: (Long) -> String,
+    onNewFolderClick: () -> Unit,
+    onResumeDeck: (NoteDeck) -> Unit,
+    onOpenFolder: (String) -> Unit
+) {
+    val palette = LocalLockedInPalette.current
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(palette.bg)
+            .padding(horizontal = Motion.SPACE_12, vertical = Dimens.space3),
+        verticalArrangement = Arrangement.spacedBy(Dimens.space3)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (isLandscape) Modifier.statusBarsPadding().displayCutoutPadding() else Modifier),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Document Shelf",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = palette.textPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Subject Notebooks",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.textSecondary
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.space2), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(EmeraldDim.copy(alpha = 0.55f))
+                        .border(1.dp, EmeraldFocus.copy(alpha = 0.65f), RoundedCornerShape(50))
+                        .hapticClickable { onNewFolderClick() }
+                        .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_8)
+                ) {
+                    Text(stringResource(R.string.nb_new_folder_btn), style = MaterialTheme.typography.labelSmall, color = EmeraldFocus, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        val folderGridState = rememberLazyGridState()
+        val folderReducedMotion = LocalReducedMotion.current
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(if (isLandscape) 3 else 2),
+            state = folderGridState,
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.space3),
+            verticalArrangement = Arrangement.spacedBy(Dimens.space3)
+        ) {
+            if (resumeDeck != null) {
+                item(key = "continue_last_page_hero", span = { GridItemSpan(maxLineSpan) }) {
+                    val accent = Color(resumeDeck.coverAccentArgb)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .tactilePressResistance()
+                            .clip(RoundedCornerShape(Dimens.radiusLg))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        accent.copy(alpha = 0.22f),
+                                        palette.surface
+                                    )
+                                )
+                            )
+                            .border(1.2.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(Dimens.radiusLg))
+                            .hapticClickable { onResumeDeck(resumeDeck) }
+                            .padding(horizontal = Motion.SPACE_12, vertical = Dimens.space3),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f).padding(end = Motion.SPACE_8),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.space3)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                                    .background(accent.copy(alpha = 0.18f))
+                                    .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusSm)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                                    contentDescription = null, // decorative
+                                    tint = accent,
+                                    modifier = Modifier.size(21.dp)
+                                )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(Dimens.space1)) {
+                                Text(
+                                    text = "Continue Last Page",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = accent,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = resumeDeck.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = palette.textPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
+                                ) {
+                                    Text(
+                                        text = resumeDeck.folderName,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = accent,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(50))
+                                            .background(accent.copy(alpha = 0.14f))
+                                            .padding(horizontal = Motion.SPACE_8, vertical = 2.dp)
+                                    )
+                                    Text(
+                                        text = if (resumeDeck.isInfiniteCanvas) {
+                                            "∞ Board"
+                                        } else {
+                                            "Page ${resumeDeck.safePageIndex + 1} / ${resumeDeck.pages.size}"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.textSecondary,
+                                        fontWeight = FontWeight.Medium)
+                                    if (resumeDeck.updatedAtMs > 0L) {
+                                        Text(
+                                            text = "• ${formatTimestamp(resumeDeck.updatedAtMs)}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = palette.textSecondary.copy(alpha = 0.8f),
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(accent.copy(alpha = 0.22f))
+                                .border(1.dp, accent.copy(alpha = 0.65f), RoundedCornerShape(50))
+                                .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.space1)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PlayArrow,
+                                contentDescription = null, // decorative
+                                tint = accent,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = "Resume",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = accent,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+            gridItemsIndexed(summaries, key = { _, s -> s.name }) { idx, summary ->
+                val folderAccent = when (summary.name) {
+                    "Physics" -> LockedInColors.Sky400
+                    "Chemistry" -> LockedInColors.Purple500
+                    "Maths" -> LockedInColors.MidnightGoldAccent2
+                    "Informatics Practices" -> LockedInColors.Emerald400
+                    else -> Color(paletteColors[idx % paletteColors.size])
+                }
+                Column(
+                    modifier = Modifier
+                        .graphicsLayer {
+                            cameraDistance = DocumentShelfParallaxMath.CAMERA_DISTANCE_DP_FACTOR * this.density
+                            if (!folderReducedMotion) {
+                                val layoutInfo = folderGridState.layoutInfo
+                                val itemInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.key == summary.name }
+                                if (itemInfo != null) {
+                                    val viewportCenter = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) * 0.5f
+                                    val itemCenter = itemInfo.offset.y + itemInfo.size.height * 0.5f
+                                    rotationX = DocumentShelfParallaxMath.computeRotationX(itemCenter - viewportCenter)
+                                } else {
+                                    rotationX = 0f
+                                }
+                            }
+                        }
+                        .clip(RoundedCornerShape(Dimens.radiusLg))
+                        .background(palette.surface)
+                        .border(1.dp, folderAccent.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusLg))
+                        .hapticClickable { onOpenFolder(summary.name) }
+                        .padding(Motion.SPACE_12),
+                    verticalArrangement = Arrangement.spacedBy(Motion.SPACE_8)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(Dimens.radiusSm))
+                                .background(folderAccent.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.Folder, contentDescription = null, tint = folderAccent, modifier = Modifier.size(24.dp)) // decorative
+                        }
+                        Text(
+                            text = "${summary.notebookCount} ${if (summary.notebookCount == 1) "notebook" else "notebooks"}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = folderAccent,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(folderAccent.copy(alpha = 0.12f))
+                                .padding(horizontal = Dimens.space2, vertical = 3.dp)
+                        )
+                    }
+                    Text(
+                        text = summary.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = if (summary.lastEditedMs <= 0L) "empty" else NotesDateFormatter.formatEditedLabel(summary.lastEditedMs),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
 
 internal enum class StudioGestureMode {
     NONE,

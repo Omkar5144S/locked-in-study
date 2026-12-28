@@ -9,6 +9,7 @@ import app.omkar.lockedin.nativeui.ui.theme.LocalSpacing
 
 import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
 
+import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -94,7 +95,8 @@ import kotlin.math.roundToInt
 @Composable
 fun RevisionScreen(
     initialDeck: RevisionDeck,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    @VisibleForTesting initialIsFlipped: Boolean = false
 ) {
     val context = LocalContext.current
     val haptics = rememberLockedInHaptics()
@@ -103,7 +105,7 @@ fun RevisionScreen(
     var deck by remember(initialDeck.deckId) { mutableStateOf(initialDeck) }
     var includeAllCards by remember(initialDeck.deckId) { mutableStateOf(false) }
     var currentIndex by remember(initialDeck.deckId) { mutableIntStateOf(0) }
-    var isFlipped by remember { mutableStateOf(false) }
+    var isFlipped by remember { mutableStateOf(initialIsFlipped) }
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
     var reviewedCount by remember { mutableIntStateOf(0) }
     var isMastering by remember { mutableStateOf(false) }
