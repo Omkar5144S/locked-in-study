@@ -1801,7 +1801,13 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             mutable.add(index + 1, cloned)
             val updatedDeck = hydratedDeck.copy(pages = mutable, currentPageIndex = index + 1)
             NotesStorage.saveDeck(getApplication(), updatedDeck)
-            _state.update { it.copy(activeDeck = updatedDeck, inkStatusMessage = "Duplicated Page ${index + 1}") }
+            _state.update {
+                it.copy(
+                    activeDeck = updatedDeck,
+                    inkStatusMessage = "Duplicated Page ${index + 1}",
+                    savePulseCount = it.savePulseCount + 1
+                )
+            }
             commandStack.clear()
             _whiteboardState.update { it.copy(personalStrokes = cloned.strokes, personalRedoStack = emptyList(), hasPersonalRedo = false) }
         }
@@ -1814,7 +1820,13 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val mutable = deck.pages.toMutableList()
         mutable.add(insertAt, newPage)
         val updatedDeck = deck.copy(pages = mutable, currentPageIndex = insertAt)
-        _state.update { it.copy(activeDeck = updatedDeck, inkStatusMessage = "Inserted Page ${insertAt + 1}") }
+        _state.update {
+            it.copy(
+                activeDeck = updatedDeck,
+                inkStatusMessage = "Inserted Page ${insertAt + 1}",
+                savePulseCount = it.savePulseCount + 1
+            )
+        }
         commandStack.clear()
         _whiteboardState.update { it.copy(personalStrokes = emptyList(), personalRedoStack = emptyList(), hasPersonalRedo = false) }
         scheduleDeckWrite(updatedDeck)
@@ -1862,7 +1874,13 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
                 nextIdx
             )
             NotesStorage.saveDeck(getApplication(), updatedDeck)
-            _state.update { it.copy(activeDeck = updatedDeck, inkStatusMessage = "Deleted Page ${index + 1}") }
+            _state.update {
+                it.copy(
+                    activeDeck = updatedDeck,
+                    inkStatusMessage = "Deleted Page ${index + 1}",
+                    savePulseCount = it.savePulseCount + 1
+                )
+            }
             commandStack.clear()
             _whiteboardState.update {
                 it.copy(
@@ -2029,6 +2047,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             val ctx = getApplication<Application>()
             val deck = _state.value.activeDeck ?: fallback
             NotesStorage.saveDeck(ctx, deck)
+            _state.update { it.copy(savePulseCount = it.savePulseCount + 1) }
             commandStack.markSaved()
             app.omkar.lockedin.nativeui.audio.UiSoundPlayer.playNoteSaved(ctx)
 
@@ -2053,8 +2072,8 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
                                 if (i == pageIdx) p.copy(recognizedText = text) else p
                             }
                             val updated = current.copy(pages = pages)
-                            _state.update { it.copy(activeDeck = updated) }
                             NotesStorage.saveDeck(ctx, updated)
+                            _state.update { it.copy(activeDeck = updated, savePulseCount = it.savePulseCount + 1) }
                         }
                     }
                 )
