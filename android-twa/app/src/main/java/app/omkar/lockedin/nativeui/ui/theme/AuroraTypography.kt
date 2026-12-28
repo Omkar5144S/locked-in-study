@@ -4,7 +4,6 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -25,20 +24,8 @@ import java.util.Locale
  */
 object AuroraTypographyTokens {
     val Fraunces: FontFamily = FontFamily(
-        Font(
-            resId = R.font.fraunces,
-            weight = FontWeight.Normal,
-            variationSettings = FontVariation.Settings(
-                FontVariation.weight(FontWeight.Normal.weight)
-            )
-        ),
-        Font(
-            resId = R.font.fraunces,
-            weight = FontWeight.SemiBold,
-            variationSettings = FontVariation.Settings(
-                FontVariation.weight(FontWeight.SemiBold.weight)
-            )
-        )
+        Font(R.font.fraunces, weight = FontWeight.Normal),
+        Font(R.font.fraunces, weight = FontWeight.SemiBold)
     )
 
     val SpaceGrotesk: FontFamily = FontFamily(
