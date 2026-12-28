@@ -826,7 +826,7 @@
   <string name="today_weak_chapter">Weak chapter</string>
   <string name="today_pyq">Start PYQ practice</string>
   <string name="today_minutes">~%1$d min</string>
-  <string name="today_empty">Start a 5-minute focus to begin</string>
+  <string name="today_empty">The desk is clear. Let\'s open the first chapter.</string>
   <string name="today_three">Today\'s 3</string>
   <string name="today_capture">Capture</string>
   <string name="today_revisit_title">Revisit these</string>
@@ -1245,12 +1245,12 @@
   <string name="crosslink_detail_chapter">Chapter: %1$s</string>
   <string name="crosslink_detail_count">Count: %1$d</string>
   <string name="today_hub_streak_active">%1$d-day streak</string>
-  <string name="today_hub_streak_zero">Start today</string>
+  <string name="today_hub_streak_zero">Start today.</string>
   <string name="today_hub_streak_longest">Longest: %1$d days</string>
   <string name="today_hub_due_cards">%1$d cards due today</string>
   <string name="today_hub_review_now">Review now</string>
   <string name="today_hub_all_caught_up">All caught up ✓</string>
-  <string name="today_hub_all_caught_up_next">All caught up — next due in %1$dh</string>
+  <string name="today_hub_all_caught_up_next">All caught up. Next due in %1$dh.</string>
   <string name="today_hub_empty_tooltip">No items yet</string>
   <string name="today_hub_struggled_with">You struggled with:</string>
   <string name="today_hub_suggested_focus">Suggested focus</string>
