@@ -98,7 +98,7 @@ import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.GeometricFocusOrb
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInMotion
-import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
+import app.omkar.lockedin.nativeui.haptics.rememberLockedInHaptics
 import app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale
 import java.util.Locale
 import java.util.UUID

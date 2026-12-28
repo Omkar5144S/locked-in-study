@@ -69,7 +69,7 @@ import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import app.omkar.lockedin.nativeui.ui.theme.paletteForTheme
-import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
+import app.omkar.lockedin.nativeui.haptics.rememberLockedInHaptics
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)

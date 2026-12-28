@@ -1,7 +1,6 @@
 package app.omkar.lockedin.nativeui.haptics
 
 import android.view.HapticFeedbackConstants
-import app.omkar.lockedin.nativeui.ui.theme.TactileWaveforms
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test

@@ -55,7 +55,7 @@ import app.omkar.lockedin.nativeui.ui.theme.LockedInRaised
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.WindowWidthTier
 import app.omkar.lockedin.nativeui.ui.theme.adaptiveLayoutMetrics
-import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
+import app.omkar.lockedin.nativeui.haptics.rememberLockedInHaptics
 import app.omkar.lockedin.nativeui.ui.theme.tabular
 import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
 import app.omkar.lockedin.nativeui.ui.usage.StudyHeatmap

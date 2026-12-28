@@ -1,6 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.profile
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
-import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
+import app.omkar.lockedin.nativeui.haptics.rememberLockedInHaptics
 import androidx.compose.runtime.LaunchedEffect
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.settings.PrivacyPolicyScreen

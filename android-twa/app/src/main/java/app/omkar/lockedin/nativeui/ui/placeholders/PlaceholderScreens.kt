@@ -172,7 +172,7 @@ fun NativeSettingsSheet(
     var defaultBreakMins by remember { mutableIntStateOf(prefs.getInt("default_break_mins", 5)) }
     var soundEffectsEnabled by remember { mutableStateOf(app.omkar.lockedin.nativeui.audio.UiSoundPlayer.isSoundSettingEnabled(context)) }
     var hapticsEnabled by remember { mutableStateOf(app.omkar.lockedin.nativeui.audio.UiSoundPlayer.isHapticsSettingEnabled(context)) }
-    val haptics = app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics()
+    val haptics = app.omkar.lockedin.nativeui.haptics.rememberLockedInHaptics()
     val hasUsagePerm = remember { FocusMonitorService.hasUsageStatsPermission(context) }
     val hasA11yPerm = remember { FocusAccessibilityService.isServiceEnabled(context) }
 

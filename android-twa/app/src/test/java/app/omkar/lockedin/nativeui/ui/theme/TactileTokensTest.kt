@@ -2,6 +2,7 @@ package app.omkar.lockedin.nativeui.ui.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.nativeui.haptics.TactileWaveforms
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

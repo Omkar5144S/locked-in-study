@@ -6,6 +6,8 @@ import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Immutable
+import app.omkar.lockedin.nativeui.haptics.HapticWaveform
+import app.omkar.lockedin.nativeui.haptics.TactileWaveforms
 
 /**
  * Tactile Focus reusable token bundle (v3.5.7 G5).

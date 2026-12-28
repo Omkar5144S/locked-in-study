@@ -50,7 +50,7 @@ import app.omkar.lockedin.nativeui.ui.theme.LockedInRaised
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 import app.omkar.lockedin.nativeui.ui.theme.adaptiveLayoutMetrics
-import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
+import app.omkar.lockedin.nativeui.haptics.rememberLockedInHaptics
 import app.omkar.lockedin.nativeui.ui.theme.tabular
 
 /** Landscape home: 32/38/30 three-column bento grid, no scrolling, one viewport. */

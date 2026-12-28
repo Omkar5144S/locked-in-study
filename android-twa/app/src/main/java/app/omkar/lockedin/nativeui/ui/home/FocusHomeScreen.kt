@@ -3,7 +3,7 @@ package app.omkar.lockedin.nativeui.ui.home
 import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 import app.omkar.lockedin.CrashLogger
-import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
+import app.omkar.lockedin.nativeui.haptics.rememberLockedInHaptics
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import app.omkar.lockedin.nativeui.ui.theme.LockedInColors

@@ -44,7 +44,7 @@ import app.omkar.lockedin.nativeui.data.PetAccessory
 import app.omkar.lockedin.nativeui.data.PetAccessoryCategory
 import app.omkar.lockedin.nativeui.data.PetMood
 import app.omkar.lockedin.R
-import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
+import app.omkar.lockedin.nativeui.haptics.rememberLockedInHaptics
 import kotlinx.coroutines.launch
 import app.omkar.lockedin.nativeui.ui.theme.AmberDim
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak

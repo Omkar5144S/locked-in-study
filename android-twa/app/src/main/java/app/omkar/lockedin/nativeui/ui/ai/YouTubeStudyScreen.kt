@@ -120,7 +120,7 @@ import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInMotion
 import app.omkar.lockedin.nativeui.ui.theme.adaptiveLayoutMetrics
-import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
+import app.omkar.lockedin.nativeui.haptics.rememberLockedInHaptics
 import app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale
 import coil.compose.SubcomposeAsyncImage
 import coil.request.CachePolicy

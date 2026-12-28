@@ -70,7 +70,7 @@ import app.omkar.lockedin.nativeui.ui.theme.SubjectVectorGlyph
 import app.omkar.lockedin.nativeui.ui.theme.focusTileTimerTextStyle
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
-import app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics
+import app.omkar.lockedin.nativeui.haptics.rememberLockedInHaptics
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min

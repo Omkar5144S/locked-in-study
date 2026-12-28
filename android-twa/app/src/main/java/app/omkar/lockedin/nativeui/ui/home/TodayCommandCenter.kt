@@ -1319,7 +1319,7 @@ private fun DailyQuestsCompactStrip(
     onOpenConceptNotes: (String, String) -> Unit = { _, _ -> }
 ) {
     val ctx = LocalContext.current
-    val haptics = app.omkar.lockedin.nativeui.ui.theme.rememberLockedInHaptics()
+    val haptics = app.omkar.lockedin.nativeui.haptics.rememberLockedInHaptics()
     var refreshTick by remember { mutableIntStateOf(0) }
     val progress = remember(refreshTick) {
         app.omkar.lockedin.nativeui.data.DailyQuestStore.readProgress(ctx)

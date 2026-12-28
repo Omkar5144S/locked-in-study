@@ -1,6 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.theme
 
 import app.omkar.lockedin.nativeui.haptics.hapticClickable
+import app.omkar.lockedin.nativeui.haptics.rememberLockedInHaptics
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
 import androidx.compose.foundation.border
