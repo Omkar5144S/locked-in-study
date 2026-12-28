@@ -33,5 +33,7 @@ class HapticsTest {
         assertArrayEquals(intArrayOf(0, 50), TactileWaveforms.SETTLE.amplitudes)
         assertArrayEquals(longArrayOf(0L, 20L, 40L, 20L, 40L), TactileWaveforms.SNAP.timings)
         assertArrayEquals(intArrayOf(0, 180, 0, 180, 0), TactileWaveforms.SNAP.amplitudes)
+        assertArrayEquals(longArrayOf(0L, 15L), TactileWaveforms.MASTER.timings)
+        assertArrayEquals(intArrayOf(0, 100), TactileWaveforms.MASTER.amplitudes)
     }
 }

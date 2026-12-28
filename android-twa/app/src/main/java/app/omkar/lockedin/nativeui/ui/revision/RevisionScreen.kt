@@ -9,9 +9,11 @@ import app.omkar.lockedin.nativeui.ui.theme.LocalSpacing
 
 import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,6 +53,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -71,6 +74,8 @@ import app.omkar.lockedin.nativeui.data.ReviewGrade
 import app.omkar.lockedin.nativeui.data.ReviewScheduler
 import app.omkar.lockedin.nativeui.data.RevisionDeck
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
+import app.omkar.lockedin.nativeui.haptics.rememberLockedInHaptics
+import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
@@ -80,7 +85,9 @@ import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -90,12 +97,19 @@ fun RevisionScreen(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val haptics = rememberLockedInHaptics()
+    val reducedMotion = LocalReducedMotion.current
+    val scope = rememberCoroutineScope()
     var deck by remember(initialDeck.deckId) { mutableStateOf(initialDeck) }
     var includeAllCards by remember(initialDeck.deckId) { mutableStateOf(false) }
     var currentIndex by remember(initialDeck.deckId) { mutableIntStateOf(0) }
     var isFlipped by remember { mutableStateOf(false) }
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
     var reviewedCount by remember { mutableIntStateOf(0) }
+    var isMastering by remember { mutableStateOf(false) }
+    val masterRotationY = remember { Animatable(0f) }
+    val masterAlpha = remember { Animatable(1f) }
+    val masterScale = remember { Animatable(1f) }
 
     val queue: List<FlashcardItem> = remember(deck, includeAllCards) {
         if (includeAllCards) deck.cards else ReviewScheduler.dueCards(deck.cards)
@@ -105,9 +119,24 @@ fun RevisionScreen(
         mutableStateOf<app.omkar.lockedin.nativeui.data.ErrorReasonTag?>(null)
     }
 
+    val advanceAfterGrade: (RevisionDeck?) -> Unit = { updated ->
+        if (updated != null) {
+            deck = updated
+        }
+        selectedErrorTag = null
+        reviewedCount++
+        isFlipped = false
+        dragOffsetX = 0f
+        if (includeAllCards) {
+            currentIndex = if (queue.isEmpty()) 0 else (currentIndex + 1) % queue.size
+        } else {
+            currentIndex = 0
+        }
+    }
+
     val onGrade: (ReviewGrade) -> Unit = { grade ->
         val card = activeCard
-        if (card != null) {
+        if (card != null && !isMastering) {
             val updated = RevisionDeckStore.gradeCard(
                 context = context,
                 deckId = deck.deckId,
@@ -115,28 +144,48 @@ fun RevisionScreen(
                 grade = grade,
                 errorTag = selectedErrorTag
             )
+            val gradedCard = updated?.cards?.firstOrNull { it.id == card.id }
+            val isGoodOrEasy = grade == ReviewGrade.GOOD || grade == ReviewGrade.EASY
             if (updated != null) {
-                deck = updated
-                val gradedCard = updated.cards.firstOrNull { it.id == card.id }
                 app.omkar.lockedin.nativeui.habits.AchievementEngine.onCardReviewed(
                     context = context,
                     todayKey = app.omkar.lockedin.nativeui.data.StudyHistoryStore.todayKey(),
                     repetitions = gradedCard?.reps ?: 0,
-                    isGoodOrEasy = grade == ReviewGrade.GOOD || grade == ReviewGrade.EASY
+                    isGoodOrEasy = isGoodOrEasy
                 )
             }
-            selectedErrorTag = null
-            reviewedCount++
             app.omkar.lockedin.nativeui.data.ProductMetricsStore.record(
                 context,
                 app.omkar.lockedin.nativeui.data.ProductMetricsStore.Event.REVIEW_COMPLETE
             )
-            isFlipped = false
-            dragOffsetX = 0f
-            if (includeAllCards) {
-                currentIndex = if (queue.isEmpty()) 0 else (currentIndex + 1) % queue.size
+            val isMastered = updated != null &&
+                isGoodOrEasy &&
+                (gradedCard?.reps ?: 0) >= app.omkar.lockedin.nativeui.habits.AchievementEngine.MASTERY_REPS_THRESHOLD
+            if (isMastered) {
+                haptics.master()
+                if (!reducedMotion) {
+                    isMastering = true
+                    scope.launch {
+                        // Two-phase mastery exit: Phase 1 flip to 90deg (~150ms), Phase 2 fade + scale (~150ms).
+                        masterRotationY.snapTo(0f)
+                        masterAlpha.snapTo(1f)
+                        masterScale.snapTo(1f)
+                        masterRotationY.animateTo(90f, tween(durationMillis = 150))
+                        coroutineScope {
+                            launch { masterAlpha.animateTo(0f, tween(durationMillis = 150)) }
+                            launch { masterScale.animateTo(1.1f, tween(durationMillis = 150)) }
+                        }
+                        advanceAfterGrade(updated)
+                        masterRotationY.snapTo(0f)
+                        masterAlpha.snapTo(1f)
+                        masterScale.snapTo(1f)
+                        isMastering = false
+                    }
+                } else {
+                    advanceAfterGrade(updated)
+                }
             } else {
-                currentIndex = 0
+                advanceAfterGrade(updated)
             }
         }
     }
@@ -306,7 +355,10 @@ fun RevisionScreen(
                         .fillMaxWidth()
                         .offset { IntOffset(dragOffsetX.roundToInt(), 0) }
                         .graphicsLayer {
-                            rotationY = flipAngleState.value
+                            rotationY = flipAngleState.value + masterRotationY.value
+                            alpha = masterAlpha.value
+                            scaleX = masterScale.value
+                            scaleY = masterScale.value
                             cameraDistance = 12f * density
                             rotationZ = (dragOffsetX / 36f).coerceIn(-10f, 10f)
                         }

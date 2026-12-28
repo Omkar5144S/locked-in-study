@@ -1,6 +1,8 @@
 package app.omkar.lockedin.nativeui.ui.habits
 
 import android.content.Context
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +16,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -23,6 +29,7 @@ import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.data.ReviewScheduler
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
+import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
 import app.omkar.lockedin.nativeui.ui.theme.ElevationLevel
 import app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles
 import app.omkar.lockedin.nativeui.ui.theme.LocalElevation
@@ -133,6 +140,12 @@ object WelcomeBackLogic {
     }
 }
 
+internal object WelcomeBackMotion {
+    const val SPRING_STIFFNESS: Float = 200f
+    const val SPRING_DAMPING: Float = 0.85f
+    const val SLIDE_START_DP: Float = 48f
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WelcomeBackSheet(
@@ -142,14 +155,35 @@ fun WelcomeBackSheet(
 ) {
     val roles = LocalColorRoles.current
     val spacing = LocalSpacing.current
+    val reducedMotion = LocalReducedMotion.current
     val l3Spec = LocalElevation.current.specFor(ElevationLevel.L3)
     val sheetSurface = tintedSurfaceColor(roles.surface, roles.surfaceTint, l3Spec.tintAlpha)
+    val startOffsetPx = with(LocalDensity.current) { WelcomeBackMotion.SLIDE_START_DP.dp.toPx() }
+    val slideOffsetPx = remember { Animatable(0f) }
+    LaunchedEffect(reducedMotion, startOffsetPx) {
+        if (reducedMotion) {
+            slideOffsetPx.snapTo(0f)
+        } else {
+            slideOffsetPx.snapTo(startOffsetPx)
+            slideOffsetPx.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(
+                    stiffness = WelcomeBackMotion.SPRING_STIFFNESS,
+                    dampingRatio = WelcomeBackMotion.SPRING_DAMPING
+                )
+            )
+        }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = sheetSurface,
         tonalElevation = l3Spec.shadowDp
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer { translationY = slideOffsetPx.value }
+        ) {
             NoiseOverlay(
                 modifier = Modifier.matchParentSize(),
                 alpha = 0.035f

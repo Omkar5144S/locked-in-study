@@ -55,6 +55,11 @@ object TactileWaveforms {
         timings = longArrayOf(0L, 20L, 40L, 20L, 40L),
         amplitudes = intArrayOf(0, 180, 0, 180, 0)
     )
+    /** Subtle single-tick waveform for flashcard mastery (v3.5.9 G3). */
+    val MASTER = HapticWaveform(
+        timings = longArrayOf(0L, 15L),
+        amplitudes = intArrayOf(0, 100)
+    )
 }
 
 /**
@@ -242,6 +247,35 @@ class LockedInHaptics(private val view: View) {
             view.postDelayed({ view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }, 40L)
         }
     )
+
+    /**
+     * v3.5.9 G3 tactile haptic for card mastery completion.
+     * Uses `PRIMITIVE_TICK` on API 31+ when supported, otherwise dispatches [TactileWaveforms.MASTER]
+     * (`[0,15]` / `[0,100]`) with `CLOCK_TICK` fallback on API 26–30.
+     */
+    fun master() {
+        if (!isEnabled()) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val vibrator = (view.context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+            if (vibrator != null && vibrator.hasVibrator() &&
+                runCatching { vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_TICK) }.getOrDefault(false)
+            ) {
+                runCatching {
+                    vibrator.vibrate(
+                        VibrationEffect.startComposition()
+                            .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.7f)
+                            .compose()
+                    )
+                    return
+                }
+            }
+        }
+        performPattern(
+            timings = TactileWaveforms.MASTER.timings,
+            amplitudes = TactileWaveforms.MASTER.amplitudes,
+            fallback = { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+        )
+    }
 
     /** Dispatch a [HapticWaveform] using VibratorManager (API 31+) or Vibrator (API 26–30). */
     fun performWaveform(waveform: HapticWaveform) = performPattern(

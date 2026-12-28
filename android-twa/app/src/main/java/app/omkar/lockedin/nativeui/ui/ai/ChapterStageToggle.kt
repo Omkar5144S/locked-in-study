@@ -1,5 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.ai
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,9 +17,12 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -27,9 +32,12 @@ import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.data.ChapterNudgeKind
 import app.omkar.lockedin.nativeui.data.ChapterStage
+import app.omkar.lockedin.nativeui.haptics.rememberLockedInHaptics
+import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
 import app.omkar.lockedin.nativeui.motion.Motion
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import kotlinx.coroutines.launch
 
 @Composable
 fun ChapterStageToggle(
@@ -39,6 +47,11 @@ fun ChapterStageToggle(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
+    val haptics = rememberLockedInHaptics()
+    val reducedMotion = LocalReducedMotion.current
+    val scope = rememberCoroutineScope()
+    val stampScale = remember { Animatable(1f) }
+    val stampRotateZ = remember { Animatable(0f) }
     val stageColor = when (stage) {
         ChapterStage.NOT_STARTED -> palette.textSecondary
         ChapterStage.LECTURES_DONE_PRACTICE_LEFT -> palette.secondary
@@ -111,10 +124,33 @@ fun ChapterStageToggle(
                 Box(
                     modifier = Modifier
                         .weight(1f)
+                        .then(
+                            if (option == ChapterStage.REVISED) {
+                                Modifier.graphicsLayer {
+                                    scaleX = stampScale.value
+                                    scaleY = stampScale.value
+                                    rotationZ = stampRotateZ.value
+                                }
+                            } else Modifier
+                        )
                         .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(bg)
                         .border(1.dp, border, RoundedCornerShape(Dimens.radiusSm))
-                        .clickable { onSelectStage(option) }
+                        .clickable {
+                            if (option == ChapterStage.REVISED && !selected) {
+                                haptics.stamp()
+                                if (!reducedMotion) {
+                                    scope.launch {
+                                        stampScale.snapTo(1.5f)
+                                        stampRotateZ.snapTo(-15f)
+                                        val stampSpec = spring<Float>(stiffness = 300f, dampingRatio = 0.6f)
+                                        launch { stampScale.animateTo(1f, stampSpec) }
+                                        launch { stampRotateZ.animateTo(0f, stampSpec) }
+                                    }
+                                }
+                            }
+                            onSelectStage(option)
+                        }
                         .padding(horizontal = 6.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
