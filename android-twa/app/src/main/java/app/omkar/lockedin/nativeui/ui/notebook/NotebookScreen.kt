@@ -280,6 +280,8 @@ import app.omkar.lockedin.nativeui.ui.math.FormulaRenderer
 import app.omkar.lockedin.nativeui.ui.math.InteractiveFunctionPlotterDialog
 import app.omkar.lockedin.nativeui.ui.math.drawFunctionPlotToCanvas
 import app.omkar.lockedin.nativeui.ui.theme.ergonomicFocusAndHoverRing
+import app.omkar.lockedin.nativeui.ui.theme.matteL1
+import app.omkar.lockedin.nativeui.ui.theme.paperTexture
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.viewinterop.AndroidView
@@ -2332,7 +2334,8 @@ internal fun ProNotebookStudio(
                     aspectRatio = aspectRatio,
                     margin = marginDp
                 )
-                val sheetShape = RoundedCornerShape(if (isInfiniteBoard) 0.dp else 6.dp)
+                val pageCornerDp = if (isInfiniteBoard) 0.dp else 6.dp
+                val sheetShape = RoundedCornerShape(pageCornerDp)
                 val sheetModifier = if (isInfiniteBoard) {
                     Modifier.fillMaxSize()
                 } else {
@@ -2340,9 +2343,13 @@ internal fun ProNotebookStudio(
                         .align(Alignment.Center)
                         .graphicsLayer { translationX = pageTurnOffset.value }
                         .size(pageDims.width.dp, pageDims.height.dp)
-                        .shadow(12.dp, sheetShape, clip = false)
+                        .matteL1(
+                            shape = sheetShape,
+                            cornerRadius = pageCornerDp,
+                            isDark = !isLightPaper,
+                            surfaceColor = paperBgColor
+                        )
                         .clip(sheetShape)
-                        .background(paperBgColor)
                         .border(1.5.dp, pageBorderColor, sheetShape)
                 }
                 Box(
@@ -2970,6 +2977,15 @@ internal fun ProNotebookStudio(
                         }
                     }
             ) {
+                // Layer 0: Static tiled paper-grain texture BEHIND ink canvas (never on canvas modifier chain).
+                if (!isInfiniteBoard && isLightPaper) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .paperTexture()
+                    )
+                }
+
                 // Layer 1a: Legacy grid background (suppressed when an InkRenderer PageTemplate is active)
                 if (localPageTemplate == PageTemplate.BLANK) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
