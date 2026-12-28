@@ -147,13 +147,14 @@ class InkRendererTest {
         val base = androidx.compose.ui.graphics.Color(1f, 0.8f, 0f, 1f)
         val glow = InkHighlighterGlow.glowColor(base)
         val core = InkHighlighterGlow.coreColor(base)
-        assertEquals(0.2f, glow.alpha, 0.0001f)
-        assertEquals(0.34f, core.alpha, 0.0001f)
-        assertEquals(base.red, glow.red, 0.0001f)
-        assertEquals(base.green, core.green, 0.0001f)
+        // Compose Color packs sRGB channels into 8-bit ARGB (~0.004f quantization step).
+        assertEquals(0.2f, glow.alpha, 0.005f)
+        assertEquals(0.34f, core.alpha, 0.005f)
+        assertEquals(base.red, glow.red, 0.005f)
+        assertEquals(base.green, core.green, 0.005f)
 
         val halfAlpha = base.copy(alpha = 0.5f)
-        assertEquals(0.1f, InkHighlighterGlow.glowColor(halfAlpha).alpha, 0.0001f)
-        assertEquals(0.17f, InkHighlighterGlow.coreColor(halfAlpha).alpha, 0.0001f)
+        assertEquals(0.1f, InkHighlighterGlow.glowColor(halfAlpha).alpha, 0.005f)
+        assertEquals(0.17f, InkHighlighterGlow.coreColor(halfAlpha).alpha, 0.005f)
     }
 }
