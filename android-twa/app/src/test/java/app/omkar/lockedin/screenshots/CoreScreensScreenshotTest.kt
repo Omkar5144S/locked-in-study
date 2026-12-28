@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -33,6 +35,7 @@ import app.omkar.lockedin.nativeui.adaptive.windowSizeOf
 import app.omkar.lockedin.nativeui.ai.TutorMode
 import app.omkar.lockedin.nativeui.data.ChapterStage
 import app.omkar.lockedin.nativeui.data.FlashcardItem
+import app.omkar.lockedin.nativeui.ui.theme.paperTexture
 import app.omkar.lockedin.nativeui.data.RevisionDeck
 import app.omkar.lockedin.nativeui.habits.AchievementToastHost
 import app.omkar.lockedin.nativeui.ink.InkPointSample
@@ -1179,5 +1182,308 @@ class CoreScreensLoopSealTabletTest {
         composeRule.onRoot().captureRoboImage(
             filePath = "src/test/screenshots/33_loop_seal_collapsed_tablet_1280x800.png"
         )
+    }
+}
+
+/**
+ * v3.5.16 G4: Landscape OS shell + Notebook auto-immersive fit-width goldens (+5 goldens: 36–40).
+ */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w800dp-h360dp-xhdpi")
+class CoreScreensLandscapeOsV3516Test {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private fun renderLand(name: String, content: @Composable () -> Unit) {
+        composeRule.setContent {
+            LockedInTheme {
+                CompositionLocalProvider(
+                    LocalReducedMotion provides true,
+                    LocalWindowSize provides windowSizeOf(800, 360)
+                ) {
+                    val palette = LocalLockedInPalette.current
+                    Box(modifier = Modifier.fillMaxSize().background(palette.bg)) {
+                        content()
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = "src/test/screenshots/${name}.png"
+        )
+    }
+
+    @Composable
+    private fun LandscapeOsShell(
+        currentRoute: String,
+        content: @Composable (Modifier) -> Unit
+    ) {
+        val windowSize = LocalWindowSize.current
+        val palette = LocalLockedInPalette.current
+        AdaptiveScaffold(
+            windowSize = windowSize,
+            containerColor = palette.bg,
+            contentColor = palette.textPrimary,
+            topBar = {
+                app.omkar.lockedin.nativeui.ui.shell.StatusLine(
+                    isFocusRunning = true,
+                    elapsedMs = 754_000L
+                )
+            },
+            navigationRail = {
+                LockedInLandscapeRail(
+                    initials = "OS",
+                    streakDays = 14,
+                    coins = 240,
+                    currentRoute = currentRoute,
+                    isSoundscapePlaying = false,
+                    onNavigate = {},
+                    onAvatarClick = {},
+                    onCoinsClick = {},
+                    onSoundscapesClick = {},
+                    onSettingsClick = {}
+                )
+            }
+        ) { paneModifier, _ ->
+            content(paneModifier)
+        }
+    }
+
+    @Test
+    fun landscapeOsRevisionPhoneLand() = renderLand("36_landscape_os_revision_phone_land") {
+        LandscapeOsShell(currentRoute = LockedInDestination.Study.route) { paneMod ->
+            Box(modifier = paneMod.fillMaxSize()) {
+                RevisionScreen(
+                    initialDeck = RevisionDeck(
+                        deckId = "deck-land",
+                        title = "Electrostatics Recall",
+                        subject = "Physics",
+                        cards = listOf(
+                            FlashcardItem(
+                                id = "lc1",
+                                deckId = "deck-land",
+                                subject = "Physics",
+                                front = "State Gauss's Law in electrostatics.",
+                                back = "Total electric flux equals q_enclosed / epsilon_0.",
+                                dueAtMs = 0L
+                            )
+                        )
+                    ),
+                    onDismiss = {}
+                )
+            }
+        }
+    }
+
+    @Test
+    fun landscapeOsPyqPhoneLand() = renderLand("37_landscape_os_pyq_phone_land") {
+        val palette = LocalLockedInPalette.current
+        LandscapeOsShell(currentRoute = LockedInDestination.Study.route) { paneMod ->
+            androidx.compose.foundation.layout.Column(
+                modifier = paneMod.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+            ) {
+                app.omkar.lockedin.nativeui.ui.ai.StudySegmentedControl(
+                    selectedTab = "pyq",
+                    onSelectTab = {},
+                    primaryColor = palette.primary,
+                    surfaceColor = palette.surface,
+                    borderColor = palette.border,
+                    textPrimary = palette.textPrimary,
+                    textSecondary = palette.textSecondary
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .background(palette.surface, RoundedCornerShape(12.dp))
+                        .border(1.dp, palette.border, RoundedCornerShape(12.dp))
+                        .padding(14.dp)
+                ) {
+                    Text(
+                        text = "JEE Main 2024 • Physics • Electrostatics\nA point charge q sits at the center of a cube of edge a. Find flux through one face.",
+                        color = palette.textPrimary
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun LandscapeImmersiveFitWidthStage(
+        zoomScale: Float,
+        includeStamp: Boolean
+    ) {
+        val paperBg = Color(0xFFFAF8F5)
+        val a4Aspect = 595f / 842f
+        val now = 10_000L
+        val sampleCards = listOf(
+            FlashcardItem(
+                id = "li-c1", deckId = "notebook_physics", subject = "Physics",
+                front = "F = ?", back = "dp/dt", dueAtMs = 9_000L, reps = 2,
+                sourcePageId = "li-page-1", sourceBlockId = "li-tb-1"
+            ),
+            FlashcardItem(
+                id = "li-c2", deckId = "notebook_physics", subject = "Physics",
+                front = "v² = ?", back = "u² + 2as", dueAtMs = 20_000L, reps = 3,
+                sourcePageId = "li-page-1", sourceBlockId = "li-tb-1"
+            )
+        )
+        val linkedBlock = app.omkar.lockedin.nativeui.ink.ExtraBlock.TextBlock(
+            id = "li-tb-1",
+            x = 0.06f,
+            y = 0.14f,
+            width = 0.56f,
+            height = 0.10f,
+            content = "Newton's 2nd law: F = dp/dt",
+            colorHex = 0xFF1E293BL
+        )
+        val sealState = app.omkar.lockedin.nativeui.ui.notebook.LoopSealLogic.computeLoopSealState(
+            allCards = sampleCards,
+            pageId = "li-page-1",
+            strokes = List(3) { idx ->
+                app.omkar.lockedin.nativeui.ui.rooms.SharedStroke(
+                    id = "li-s$idx", colorArgb = 0xFF1E293BL, thickness = 3f, points = emptyList()
+                )
+            },
+            blocks = if (includeStamp) listOf(linkedBlock) else emptyList(),
+            notebookId = "li-deck-1",
+            pageIndex = 0,
+            nowMs = now
+        )
+        val stamps = if (includeStamp) {
+            listOf(
+                app.omkar.lockedin.nativeui.ui.notebook.LoopSealLogic.SourceStampTarget(
+                    id = "blk_li-tb-1",
+                    sourceBlockId = linkedBlock.id,
+                    kind = app.omkar.lockedin.nativeui.ui.notebook.LoopSealLogic.SourceStampKind.CARD,
+                    cardCount = 2,
+                    normLeft = linkedBlock.x,
+                    normTop = linkedBlock.y,
+                    normRight = linkedBlock.x + linkedBlock.width,
+                    normBottom = linkedBlock.y + linkedBlock.height,
+                    shouldPulse = false
+                )
+            )
+        } else emptyList()
+
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(paperBg)
+        ) {
+            val pageDims = app.omkar.lockedin.nativeui.ui.notebook.PageFrameLogic.computeFitWidthPageSize(
+                stageWidth = maxWidth.value,
+                stageHeight = maxHeight.value,
+                aspectRatio = a4Aspect
+            )
+            // Full-bleed paper texture fills entire viewport behind ink canvas.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .paperTexture()
+            )
+            val density = LocalDensity.current
+            val wPx = with(density) { pageDims.width.dp.toPx() }.coerceAtLeast(100f)
+            val hPx = with(density) { pageDims.height.dp.toPx() }.coerceAtLeast(100f)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .size(pageDims.width.dp, pageDims.height.dp)
+                ) {
+                    val penStroke = InkStrokeData(
+                        id = "li-pen-1",
+                        points = listOf(
+                            InkPointSample(wPx * 0.06f, hPx * 0.08f, pressure = 0.3f, timeMs = 0L),
+                            InkPointSample(wPx * 0.30f, hPx * 0.06f, pressure = 0.7f, timeMs = 16L),
+                            InkPointSample(wPx * 0.58f, hPx * 0.10f, pressure = 0.9f, timeMs = 32L),
+                            InkPointSample(wPx * 0.92f, hPx * 0.07f, pressure = 0.4f, timeMs = 48L)
+                        ),
+                        color = Color(0xFF1E293B),
+                        baseWidthDp = 3.5f,
+                        pressureScale = 1f,
+                        opacity = 1f,
+                        isFountain = true
+                    )
+                    InkRenderer(
+                        strokes = listOf(penStroke),
+                        penStyle = InkEnginePenStyle.ballpoint(Color(0xFF1E293B)),
+                        onStrokeComplete = {},
+                        handleInput = false,
+                        zoomScale = zoomScale,
+                        panOffsetX = 0f,
+                        panOffsetY = 0f,
+                        pageTemplate = PageTemplate.RULED,
+                        templateLineColor = Color(0xFF1E293B),
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    if (includeStamp) {
+                        app.omkar.lockedin.nativeui.ink.ExtraBlocksOverlay(
+                            blocks = listOf(linkedBlock),
+                            selectedBlockId = null,
+                            onSelectBlock = {},
+                            onUpdateBlock = { _, _ -> },
+                            onDeleteBlock = {},
+                            onEditFormula = {},
+                            zoomScale = zoomScale,
+                            panOffsetX = 0f,
+                            panOffsetY = 0f,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        app.omkar.lockedin.nativeui.ui.notebook.SourceStampOverlay(
+                            stamps = stamps,
+                            hasFiredSessionPulse = true,
+                            onSessionPulseFired = {},
+                            zoomScale = zoomScale,
+                            panOffsetX = 0f,
+                            panOffsetY = 0f,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+            }
+            app.omkar.lockedin.nativeui.ui.notebook.ZoomIndicatorPill(
+                visible = true,
+                zoomScale = zoomScale,
+                labelOverride = app.omkar.lockedin.nativeui.ui.notebook.PageFrameLogic.zoomLabel(
+                    zoomScale = zoomScale,
+                    isLandscapeImmersive = true
+                ),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 10.dp)
+            )
+            app.omkar.lockedin.nativeui.ui.notebook.LoopSeal(
+                state = sealState,
+                expanded = false,
+                onExpandedChange = {},
+                onReviewNow = {},
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = 16.dp)
+            )
+        }
+    }
+
+    @Test
+    fun notebookLandscapeImmersivePhoneLand() = renderLand("38_notebook_landscape_immersive_phone_land") {
+        LandscapeImmersiveFitWidthStage(zoomScale = 1.0f, includeStamp = false)
+    }
+
+    @Test
+    fun notebookLandscapeImmersiveZoomedPhoneLand() = renderLand("39_notebook_landscape_immersive_zoomed_phone_land") {
+        LandscapeImmersiveFitWidthStage(zoomScale = 1.6f, includeStamp = false)
+    }
+
+    @Test
+    fun notebookLandscapeImmersiveStamp() = renderLand("40_notebook_landscape_immersive_stamp") {
+        LandscapeImmersiveFitWidthStage(zoomScale = 1.0f, includeStamp = true)
     }
 }

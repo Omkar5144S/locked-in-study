@@ -203,6 +203,7 @@ class NativeMainActivity : ComponentActivity() {
     private var pendingPyqSubTabTrigger by mutableIntStateOf(0)
     private var pendingQuickCaptureTrigger by mutableIntStateOf(0)
     private var windowInsetsRefreshTick by mutableIntStateOf(0)
+    private var isInMultiWindowModeState by mutableStateOf(false)
 
     private var pendingMediaAction: (() -> Unit)? = null
     private val mediaPermissionLauncher = registerForActivityResult(
@@ -226,6 +227,7 @@ class NativeMainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        isInMultiWindowModeState = isInMultiWindowMode
         enableEdgeToEdge()
         requestHighestRefreshRate()
         roomsViewModel.bindNotebook(notebookViewModel)
@@ -712,6 +714,13 @@ class NativeMainActivity : ComponentActivity() {
                 var pyqInitialSubject by remember { mutableStateOf<String?>(null) }
                 var pyqInitialChapter by remember { mutableStateOf<String?>(null) }
                 var isNotesImmersive by rememberSaveable { mutableStateOf(false) }
+                var autoImmersiveActive by rememberSaveable { mutableStateOf(false) }
+                var prevLandscapeForAutoImmersive by rememberSaveable { mutableStateOf(isLandscape) }
+                var isNotebookMidStroke by remember { mutableStateOf(false) }
+                val autoImmersiveKey = app.omkar.lockedin.nativeui.ui.notebook.AutoImmersivePolicy.KEY_DISMISSED_IN_LANDSCAPE
+                var notebookImmersiveDismissedInLandscape by rememberSaveable {
+                    mutableStateOf(prefs.getBoolean(autoImmersiveKey, false))
+                }
                 val globalNotebookState by notebookViewModel.state.collectAsStateWithLifecycle()
                 val hideGlobalTopBarForNotebookEditor =
                     app.omkar.lockedin.nativeui.ui.notebook.NotebookEditorChromeLogic.shouldHideGlobalTopBar(
@@ -786,6 +795,39 @@ class NativeMainActivity : ComponentActivity() {
                 LaunchedEffect(currentDestination) {
                     if (currentDestination != LockedInDestination.Notes && isNotesImmersive) {
                         isNotesImmersive = false
+                        autoImmersiveActive = false
+                    }
+                }
+
+                // v3.5.16 G2: Auto-enter notebook immersive fullscreen on landscape (skip in split-screen).
+                val isNotebookCanvasActive = currentDestination == LockedInDestination.Notes &&
+                    globalNotebookState.notesShelfLevel == app.omkar.lockedin.nativeui.ui.rooms.NotesShelfLevel.CANVAS
+                LaunchedEffect(
+                    isLandscape,
+                    isInMultiWindowModeState,
+                    isNotebookCanvasActive,
+                    anyModalOrDialogOpen,
+                    isNotebookMidStroke
+                ) {
+                    val decision = app.omkar.lockedin.nativeui.ui.notebook.AutoImmersivePolicy.evaluate(
+                        isLandscape = isLandscape,
+                        wasLandscape = prevLandscapeForAutoImmersive,
+                        isInMultiWindowMode = isInMultiWindowModeState,
+                        isNotebookCanvasActive = isNotebookCanvasActive,
+                        hasModalOpen = anyModalOrDialogOpen,
+                        isMidStroke = isNotebookMidStroke,
+                        isCurrentlyImmersive = isNotesImmersive,
+                        autoImmersiveActive = autoImmersiveActive,
+                        dismissedInLandscape = notebookImmersiveDismissedInLandscape
+                    )
+                    prevLandscapeForAutoImmersive = isLandscape
+                    if (decision.nextImmersive != isNotesImmersive) {
+                        isNotesImmersive = decision.nextImmersive
+                    }
+                    autoImmersiveActive = decision.nextAutoImmersiveActive
+                    if (decision.nextDismissedInLandscape != notebookImmersiveDismissedInLandscape) {
+                        notebookImmersiveDismissedInLandscape = decision.nextDismissedInLandscape
+                        prefs.edit { putBoolean(autoImmersiveKey, decision.nextDismissedInLandscape) }
                     }
                 }
 
@@ -855,6 +897,10 @@ class NativeMainActivity : ComponentActivity() {
                 }
                 BackHandler(enabled = isNotesImmersive) {
                     isNotesImmersive = false
+                    autoImmersiveActive = false
+                    val dismissed = app.omkar.lockedin.nativeui.ui.notebook.AutoImmersivePolicy.onManualDismiss(isLandscape)
+                    notebookImmersiveDismissedInLandscape = dismissed
+                    prefs.edit { putBoolean(autoImmersiveKey, dismissed) }
                 }
 
                 val openProfileAction = {
@@ -1359,7 +1405,18 @@ class NativeMainActivity : ComponentActivity() {
                                     wbState = notesWbState,
                                     showCloseButton = false,
                                     isImmersiveFullscreen = isNotesImmersive,
-                                    onToggleImmersiveFullscreen = { isNotesImmersive = it },
+                                    onToggleImmersiveFullscreen = { enter ->
+                                        isNotesImmersive = enter
+                                        autoImmersiveActive = false
+                                        val dismissed = if (enter) {
+                                            false
+                                        } else {
+                                            app.omkar.lockedin.nativeui.ui.notebook.AutoImmersivePolicy.onManualDismiss(isLandscape)
+                                        }
+                                        notebookImmersiveDismissedInLandscape = dismissed
+                                        prefs.edit { putBoolean(autoImmersiveKey, dismissed) }
+                                    },
+                                    onCanvasDrawingChanged = { isNotebookMidStroke = it },
                                     onSelectFolder = notebookViewModel::selectNoteFolder,
                                     onCreateFolder = notebookViewModel::createNoteFolder,
                                     onPrevPage = notebookViewModel::prevNotePage,
@@ -2653,6 +2710,7 @@ class NativeMainActivity : ComponentActivity() {
         newConfig: android.content.res.Configuration
     ) {
         super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
+        isInMultiWindowModeState = isInMultiWindowMode
         requestHighestRefreshRate()
         windowInsetsRefreshTick++
     }

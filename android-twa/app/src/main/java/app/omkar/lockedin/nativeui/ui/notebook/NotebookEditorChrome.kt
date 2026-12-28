@@ -307,6 +307,49 @@ object PageFrameLogic {
     }
 
     /**
+     * Computes fit-width page dimensions for landscape immersive full-bleed mode.
+     * Fills the full stage width (no horizontal margins) and computes proportional height
+     * from [aspectRatio]. Returns the full stage size when [aspectRatio] is null or invalid.
+     */
+    fun computeFitWidthPageSize(
+        stageWidth: Float,
+        stageHeight: Float,
+        aspectRatio: Float?
+    ): PageSize {
+        if (stageWidth <= 1f || stageHeight <= 1f) return PageSize(0f, 0f)
+        if (aspectRatio == null || aspectRatio <= 0f) return PageSize(stageWidth, stageHeight)
+        return PageSize(stageWidth, (stageWidth / aspectRatio).coerceAtLeast(1f))
+    }
+
+    /**
+     * Page boundary/frame is hidden on infinite boards and in landscape immersive full-bleed
+     * mode at or above fit-width zoom (`>= 0.995f`). Pinching in below fit-width reveals the
+     * bounded page sheet and margins again.
+     */
+    fun shouldShowPageBoundary(
+        isInfiniteBoard: Boolean,
+        isLandscapeImmersive: Boolean,
+        zoomScale: Float
+    ): Boolean = when {
+        isInfiniteBoard -> false
+        isLandscapeImmersive -> zoomScale < 0.995f
+        else -> true
+    }
+
+    /**
+     * Label shown in [ZoomIndicatorPill]. Defaults to "Fit Width" in landscape immersive
+     * and "Fit Page" otherwise when near 100% zoom.
+     */
+    fun zoomLabel(
+        zoomScale: Float,
+        isLandscapeImmersive: Boolean
+    ): String = if (kotlin.math.abs(zoomScale - 1f) < 0.01f) {
+        if (isLandscapeImmersive) "Fit Width" else "Fit Page"
+    } else {
+        "${(zoomScale * 100f).roundToInt()}%"
+    }
+
+    /**
      * Clamps pan offsets so the page cannot be dragged completely off-screen.
      * Always keeps at least 25% of the viewport or `marginPx` visible inside the stage.
      */
@@ -352,6 +395,71 @@ object PageFrameLogic {
             scaledX to scaledY
         }
     }
+}
+
+/**
+ * v3.5.16 G2 — Pure JVM-testable state machine for auto-entering and exiting
+ * Notebook immersive fullscreen across orientation and multi-window transitions.
+ *
+ * - Skips auto-enter when [isInMultiWindowMode] is true (split-screen).
+ * - Tracks manual dismissal per landscape session so recompositions do not re-enter.
+ * - Resets dismissal on landscape -> portrait transitions.
+ * - Never auto-exits while a stroke is actively being drawn ([isMidStroke]).
+ * - Never exits manual portrait immersive fullscreen.
+ */
+object AutoImmersivePolicy {
+    const val KEY_DISMISSED_IN_LANDSCAPE = "notebook_immersive_dismissed_in_landscape"
+
+    data class Decision(
+        val nextImmersive: Boolean,
+        val nextAutoImmersiveActive: Boolean,
+        val nextDismissedInLandscape: Boolean
+    )
+
+    fun evaluate(
+        isLandscape: Boolean,
+        wasLandscape: Boolean,
+        isInMultiWindowMode: Boolean,
+        isNotebookCanvasActive: Boolean,
+        hasModalOpen: Boolean,
+        isMidStroke: Boolean,
+        isCurrentlyImmersive: Boolean,
+        autoImmersiveActive: Boolean,
+        dismissedInLandscape: Boolean
+    ): Decision {
+        val enteringLandscape = isLandscape && !wasLandscape
+        val exitingLandscape = !isLandscape && wasLandscape
+
+        if (!isLandscape) {
+            val shouldExitAuto = autoImmersiveActive && isCurrentlyImmersive && !isMidStroke
+            val nextImmersive = if (shouldExitAuto) false else isCurrentlyImmersive
+            val nextAuto = if (exitingLandscape && !isMidStroke) false else if (shouldExitAuto) false else autoImmersiveActive
+            return Decision(
+                nextImmersive = nextImmersive,
+                nextAutoImmersiveActive = nextAuto,
+                nextDismissedInLandscape = false
+            )
+        }
+
+        val effectiveDismissed = if (enteringLandscape) false else dismissedInLandscape
+
+        if (isInMultiWindowMode || !isNotebookCanvasActive || hasModalOpen || effectiveDismissed) {
+            return Decision(
+                nextImmersive = isCurrentlyImmersive,
+                nextAutoImmersiveActive = autoImmersiveActive,
+                nextDismissedInLandscape = effectiveDismissed
+            )
+        }
+
+        val alreadyImmersive = isCurrentlyImmersive
+        return Decision(
+            nextImmersive = true,
+            nextAutoImmersiveActive = if (alreadyImmersive) autoImmersiveActive else true,
+            nextDismissedInLandscape = false
+        )
+    }
+
+    fun onManualDismiss(isLandscape: Boolean): Boolean = isLandscape
 }
 
 @Composable
@@ -2020,7 +2128,8 @@ internal fun FloatingStudyCapsuleBar(
 internal fun ZoomIndicatorPill(
     visible: Boolean,
     zoomScale: Float,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    labelOverride: String? = null
 ) {
     val palette = LocalLockedInPalette.current
     val reducedMotion = LocalReducedMotion.current
@@ -2038,7 +2147,7 @@ internal fun ZoomIndicatorPill(
                 .padding(horizontal = 10.dp, vertical = 4.dp)
         ) {
             Text(
-                text = "${(zoomScale * 100f).roundToInt()}%",
+                text = labelOverride ?: "${(zoomScale * 100f).roundToInt()}%",
                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 color = palette.textPrimary,
                 fontWeight = FontWeight.Bold,

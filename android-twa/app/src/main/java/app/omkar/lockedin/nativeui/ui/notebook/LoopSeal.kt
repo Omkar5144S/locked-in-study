@@ -136,9 +136,11 @@ internal fun LoopSeal(
                     color = palette.textPrimary,
                     fontWeight = FontWeight.SemiBold
                 )
+                val strokeLabel = if (state.strokeCount == 1) "stroke" else "strokes"
+                val blockLabel = if (state.blockCount == 1) "block" else "blocks"
                 LoopSealRow(
                     label = "Note",
-                    value = "${state.strokeCount} strokes · ${state.blockCount} blocks",
+                    value = "${state.strokeCount} $strokeLabel · ${state.blockCount} $blockLabel",
                     filled = state.hasNote
                 )
                 LoopSealRow(

@@ -627,6 +627,7 @@ internal fun ProNotebookStudio(
     laserPulses: List<LaserPointerPulse> = emptyList(),
     isImmersiveFullscreen: Boolean = false,
     onToggleImmersiveFullscreen: (Boolean) -> Unit = {},
+    onCanvasDrawingChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
@@ -969,6 +970,9 @@ internal fun ProNotebookStudio(
     val liveRawInkPointsBuffer = remember { ArrayList<InkPoint>(512) }
     var liveStrokeTick by remember { mutableIntStateOf(0) }
     var isCanvasDrawing by remember { mutableStateOf(false) }
+    LaunchedEffect(isCanvasDrawing) {
+        onCanvasDrawingChanged(isCanvasDrawing)
+    }
     val density = LocalDensity.current
     var rulerState by remember {
         mutableStateOf(
@@ -996,6 +1000,7 @@ internal fun ProNotebookStudio(
     var loopSealLastOpenMs by remember(loopSealDeckId) { mutableStateOf(0L) }
     var loopSealLastOpenReady by remember(loopSealDeckId) { mutableStateOf(false) }
     var loopSealSessionPulseFired by remember(loopSealDeckId) { mutableStateOf(false) }
+    var loopSealRefreshTick by remember(loopSealDeckId, loopSealPageId) { mutableIntStateOf(0) }
     var loopSealState by remember(loopSealDeckId, loopSealPageId) {
         mutableStateOf(
             LoopSealLogic.computeLoopSealState(
@@ -1026,8 +1031,8 @@ internal fun ProNotebookStudio(
         loopSealLastOpenReady = true
         prefs.edit().putLong(key, System.currentTimeMillis()).apply()
     }
-    // G1.14: Refresh strictly on notebook open or page change (no reactive store flow subscription).
-    LaunchedEffect(loopSealDeckId, loopSealPageId, loopSealLastOpenReady) {
+    // G1.14 / v3.5.16 G0.5 rec 3: Refresh strictly on notebook open, page change, or card creation bump (no reactive flow).
+    LaunchedEffect(loopSealDeckId, loopSealPageId, loopSealLastOpenReady, loopSealRefreshTick) {
         if (!loopSealLastOpenReady) return@LaunchedEffect
         val deckId = loopSealDeckId ?: return@LaunchedEffect
         val pageId = loopSealPageId ?: return@LaunchedEffect
@@ -1411,6 +1416,7 @@ internal fun ProNotebookStudio(
                     )
                 }
                 Toast.makeText(context, "Added $added cards to revision deck", Toast.LENGTH_SHORT).show()
+                loopSealRefreshTick++
                 onLaunchFlashcards(deckBuilt)
             }
             strokeItems.isNotEmpty() -> {
@@ -1421,6 +1427,7 @@ internal fun ProNotebookStudio(
                     sourceNoteId = uiState.activeDeck?.id,
                     sourcePageId = uiState.activeDeck?.activePage?.pageId
                 )
+                loopSealRefreshTick++
                 onLaunchFlashcards(cardDeck)
             }
             else -> {
@@ -1794,14 +1801,28 @@ internal fun ProNotebookStudio(
         }
     }
 
-    val stageBgColor = if (isInfiniteBoard) paperBgColor else if (isLightPaper) Color(0xFF141821) else Color(0xFF07090E)
+    val isLandscapeImmersive = isLandscape && isImmersiveFullscreen && !isInfiniteBoard
+    val showPageBoundary = PageFrameLogic.shouldShowPageBoundary(
+        isInfiniteBoard = isInfiniteBoard,
+        isLandscapeImmersive = isLandscapeImmersive,
+        zoomScale = wbState.zoomScale
+    )
+    val latestIsLandscapeImmersive by rememberUpdatedState(isLandscapeImmersive)
+    val immersiveScrollState = rememberScrollState()
+    val stageBgColor = when {
+        isInfiniteBoard -> paperBgColor
+        isLandscapeImmersive && !showPageBoundary -> paperBgColor
+        isLightPaper -> Color(0xFF141821)
+        else -> Color(0xFF07090E)
+    }
     val pageBorderColor = if (isLightPaper) Color.Black.copy(alpha = 0.22f) else palette.border.copy(alpha = 0.85f)
+    val canvasOuterShape = if (isLandscapeImmersive) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(Dimens.radiusMd)
     val canvasComposable: @Composable (Modifier) -> Unit = { boxMod ->
         Box(
             modifier = boxMod
-                .clip(RoundedCornerShape(Dimens.radiusMd))
+                .clip(canvasOuterShape)
                 .background(stageBgColor)
-                .ergonomicFocusAndHoverRing(RoundedCornerShape(Dimens.radiusMd))
+                .ergonomicFocusAndHoverRing(canvasOuterShape)
                 .onKeyEvent { keyEvent ->
                     if (keyEvent.type != KeyEventType.KeyDown) return@onKeyEvent false
                     when {
@@ -2525,22 +2546,53 @@ internal fun ProNotebookStudio(
                 }
             }
 
+            if (isLandscapeImmersive && !showPageBoundary && isLightPaper) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .paperTexture()
+                )
+            }
             @OptIn(ExperimentalComposeUiApi::class)
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val aspectRatio = uiState.activeDeck?.canvasFormat?.aspectRatio
-                val marginDp = if (isInfiniteBoard) 0f else 12f
-                val pageDims = PageFrameLogic.computePageSize(
-                    stageWidth = maxWidth.value,
-                    stageHeight = maxHeight.value,
-                    aspectRatio = aspectRatio,
-                    margin = marginDp
-                )
-                val pageCornerDp = if (isInfiniteBoard) 0.dp else 6.dp
-                val sheetShape = RoundedCornerShape(pageCornerDp)
-                val sheetModifier = if (isInfiniteBoard) {
-                    Modifier.fillMaxSize()
+                val marginDp = if (isInfiniteBoard || isLandscapeImmersive) 0f else 12f
+                val pageDims = if (isLandscapeImmersive) {
+                    PageFrameLogic.computeFitWidthPageSize(
+                        stageWidth = maxWidth.value,
+                        stageHeight = maxHeight.value,
+                        aspectRatio = aspectRatio
+                    )
                 } else {
-                    Modifier
+                    PageFrameLogic.computePageSize(
+                        stageWidth = maxWidth.value,
+                        stageHeight = maxHeight.value,
+                        aspectRatio = aspectRatio,
+                        margin = marginDp
+                    )
+                }
+                val pageCornerDp = if (!showPageBoundary) 0.dp else 6.dp
+                val sheetShape = RoundedCornerShape(pageCornerDp)
+                val sheetModifier = when {
+                    isInfiniteBoard -> Modifier.fillMaxSize()
+                    isLandscapeImmersive && !showPageBoundary -> Modifier
+                        .align(Alignment.TopCenter)
+                        .graphicsLayer { translationX = pageTurnOffset.value }
+                        .size(pageDims.width.dp, pageDims.height.dp)
+                        .then(if (isLightPaper) Modifier else Modifier.background(paperBgColor))
+                    isLandscapeImmersive -> Modifier
+                        .align(Alignment.TopCenter)
+                        .graphicsLayer { translationX = pageTurnOffset.value }
+                        .size(pageDims.width.dp, pageDims.height.dp)
+                        .matteL1(
+                            shape = sheetShape,
+                            cornerRadius = pageCornerDp,
+                            isDark = !isLightPaper,
+                            surfaceColor = paperBgColor
+                        )
+                        .clip(sheetShape)
+                        .border(1.5.dp, pageBorderColor, sheetShape)
+                    else -> Modifier
                         .align(Alignment.Center)
                         .graphicsLayer { translationX = pageTurnOffset.value }
                         .size(pageDims.width.dp, pageDims.height.dp)
@@ -2553,6 +2605,15 @@ internal fun ProNotebookStudio(
                         .clip(sheetShape)
                         .border(1.5.dp, pageBorderColor, sheetShape)
                 }
+                Box(
+                    modifier = if (isLandscapeImmersive) {
+                        Modifier
+                            .fillMaxSize()
+                            .verticalScroll(immersiveScrollState)
+                    } else {
+                        Modifier.fillMaxSize()
+                    }
+                ) {
                 Box(
                     modifier = sheetModifier
                         .onSizeChanged { newSize ->
@@ -2884,11 +2945,18 @@ internal fun ProNotebookStudio(
                                                 (curSpan / pointerState.multiPrevSpan).coerceIn(0.8f, 1.25f)
                                             } else 1f
                                             val nextZoom = (latestZoom * zoomFactor).coerceIn(minZoom, maxZoom)
+                                            val scrollConsumedY = if (latestIsLandscapeImmersive && nextZoom <= 1.01f && kotlin.math.abs(panDelta.y) > 0f) {
+                                                immersiveScrollState.dispatchRawDelta(-panDelta.y)
+                                            } else 0f
                                             val actualRatio = nextZoom / latestZoom.coerceAtLeast(0.01f)
                                             val pivotX = cw * 0.5f
                                             val pivotY = ch * 0.5f
                                             val rawPanX = curCentroid.x - pivotX - actualRatio * (pointerState.multiPrevCentroid.x - pivotX - latestPanX)
-                                            val rawPanY = curCentroid.y - pivotY - actualRatio * (pointerState.multiPrevCentroid.y - pivotY - latestPanY)
+                                            val rawPanY = if (latestIsLandscapeImmersive && nextZoom <= 1.01f && scrollConsumedY != 0f) {
+                                                0f
+                                            } else {
+                                                curCentroid.y - pivotY - actualRatio * (pointerState.multiPrevCentroid.y - pivotY - latestPanY)
+                                            }
                                             val (clampedX, clampedY) = if (latestIsInfiniteBoard) {
                                                 rawPanX to rawPanY
                                             } else {
@@ -2939,10 +3007,14 @@ internal fun ProNotebookStudio(
                                             val dx = sx - pointerState.prevPanPos.x
                                             val dy = sy - pointerState.prevPanPos.y
                                             if (dx != 0f || dy != 0f) {
+                                                val scrollConsumedY = if (latestIsLandscapeImmersive && latestZoom <= 1.01f && dy != 0f) {
+                                                    immersiveScrollState.dispatchRawDelta(-dy)
+                                                } else 0f
+                                                val effDy = if (scrollConsumedY != 0f) 0f else dy
                                                 val (clampedX, clampedY) = if (latestIsInfiniteBoard) {
-                                                    (latestPanX + dx) to (latestPanY + dy)
+                                                    (latestPanX + dx) to (latestPanY + effDy)
                                                 } else {
-                                                    PageFrameLogic.clampPan(latestPanX + dx, latestPanY + dy, latestZoom, cw, ch)
+                                                    PageFrameLogic.clampPan(latestPanX + dx, latestPanY + effDy, latestZoom, cw, ch)
                                                 }
                                                 onZoomPan(latestZoom, clampedX, clampedY)
                                             }
@@ -3203,7 +3275,7 @@ internal fun ProNotebookStudio(
                     }
             ) {
                 // Layer 0: Static tiled paper-grain texture BEHIND ink canvas (never on canvas modifier chain).
-                if (!isInfiniteBoard && isLightPaper) {
+                if (!isInfiniteBoard && isLightPaper && !(isLandscapeImmersive && !showPageBoundary)) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -3759,6 +3831,7 @@ internal fun ProNotebookStudio(
                                     sourcePageId = uiState.activeDeck?.activePage?.pageId,
                                     sourceBlockId = textBlock.id
                                 )
+                                loopSealRefreshTick++
                             }
                         },
                         onHighlightSourceStrokes = { uuids ->
@@ -3792,6 +3865,7 @@ internal fun ProNotebookStudio(
                     )
                 }
             } // end inner page sheet Box
+            } // end verticalScroll wrapper
             } // end BoxWithConstraints stage wrapper
 
             // v3.4.1.2 G2-G5 / v3.4.1.3 G1+G3: cross-link picker state and orphan cleanup
@@ -4351,6 +4425,7 @@ internal fun ProNotebookStudio(
             ZoomIndicatorPill(
                 visible = showZoomPill,
                 zoomScale = wbState.zoomScale,
+                labelOverride = PageFrameLogic.zoomLabel(wbState.zoomScale, isLandscapeImmersive),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = 10.dp)
@@ -4555,6 +4630,7 @@ internal fun ProNotebookStudio(
                                             sourceNoteId = uiState.activeDeck?.id,
                                             sourcePageId = uiState.activeDeck?.activePage?.pageId
                                         )
+                                        loopSealRefreshTick++
                                         onLaunchFlashcards(deckBuilt)
                                     }
                                     .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_8),
@@ -5150,6 +5226,7 @@ internal fun ProNotebookStudio(
                                                                 existing.copy(cards = existing.cards + added)
                                                             )
                                                         }
+                                                        loopSealRefreshTick++
                                                     }
                                                 }
                                             }
@@ -5312,6 +5389,7 @@ internal fun ProNotebookStudio(
                                     deckTitle = LassoCardLogic.LASSO_DECK_TITLE
                                 )
                                 withContext(Dispatchers.Main) {
+                                    if (added) loopSealRefreshTick++
                                     gestureToastText = if (added) {
                                         "Saved to ${LassoCardLogic.LASSO_DECK_TITLE}"
                                     } else {

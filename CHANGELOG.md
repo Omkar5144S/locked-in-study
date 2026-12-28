@@ -1,3 +1,19 @@
+## [3.5.16] — 2026-12-28 (versionCode 363) — Landscape OS: Shell Verify + Auto-Immersive Notebook + Fit-Width Page
+
+- **G0.5 v3.5.14 Coder Recs (`LoopSeal.kt`, `NotebookScreen.kt`)**:
+  - Pluralized `"stroke"`/`"strokes"` and `"block"`/`"blocks"` in `LoopSeal` popover Note row.
+  - Added one-shot `loopSealRefreshTick` integer trigger bumped across all 5 in-editor card-creation paths (no reactive store flow subscription).
+- **G1 Shell Verify**:
+  - Confirmed `AdaptiveScaffold` at `NativeMainActivity` root wraps all non-Notebook-`CANVAS` tabs (`TodayHub`, `Focus`, `Insights`, `Rooms`, `Study` [AI/PYQ/YouTube/Mistakes/Doubts], `Notes` shelf) with `StatusLine` / `LandscapeCommandTopBar` + `LockedInLandscapeRail` on Medium/Expanded widths and preserves `bottomBar` on `COMPACT` landscape.
+- **G2 Auto-Immersive Notebook (`NotebookEditorChrome.kt`, `NativeMainActivity.kt`, `NotebookScreen.kt`)**:
+  - Added pure JVM-testable `AutoImmersivePolicy` state machine: auto-enters immersive fullscreen on portrait → landscape (Notebook `CANVAS` active), skips in split-screen (`Activity.isInMultiWindowMode == true`), tracks manual dismiss per landscape session (`notebook_immersive_dismissed_in_landscape`), resets on landscape → portrait, guards active drawing (`isMidStroke`), and leaves manual portrait immersive untouched. Silent (no haptic).
+- **G3 Fit-Width Full-Bleed Page (`NotebookEditorChrome.kt`, `NotebookScreen.kt`)**:
+  - Added `PageFrameLogic.computeFitWidthPageSize`, `shouldShowPageBoundary`, and `zoomLabel` (`"Fit Width"` / `"Fit Page"`).
+  - Landscape immersive fills viewport width edge-to-edge with vertical scroll, hides `.matteL1` / page border / corner radius, lifts `.paperTexture()` to the viewport layer behind the ink canvas, and restores page boundary + margins when pinched in below fit-width (`< 0.995f`). Stored `NotebookCanvasFormat` and normalized `0..1` ink coordinates remain unchanged. `LoopSeal` stays fixed at viewport bottom-right.
+- **G4 Tests (`AutoImmersivePolicyTest.kt`, `CoreScreensScreenshotTest.kt`)**:
+  - Added unit tests for auto-immersive enter/exit, manual dismiss persistence/reset, split-screen skip, mid-stroke guard, fit-width geometry, and `LoopSeal` visibility rules.
+  - Added 5 screenshot goldens: `36_landscape_os_revision_phone_land`, `37_landscape_os_pyq_phone_land`, `38_notebook_landscape_immersive_phone_land`, `39_notebook_landscape_immersive_zoomed_phone_land`, `40_notebook_landscape_immersive_stamp`.
+
 ## [3.5.14] — 2026-12-28 (versionCode 362) — Chapter Binder Batch 1: Loop Seal + Source Stamps
 
 - **G0.5 / G1 Loop Seal Widget (`LoopSealLogic.kt`, `LoopSeal.kt`, `NotebookScreen.kt`)**:
