@@ -703,7 +703,6 @@ internal fun ProNotebookStudio(
         attachedVm?.setNotebookSettingsOpen(open)
     }
     var toolsMenuExpanded by rememberSaveable { mutableStateOf(false) }
-    var landscapeToolsMenuExpanded by rememberSaveable { mutableStateOf(false) }
     var showStructureNoteDialog by remember { mutableStateOf(false) }
     var showConceptMapDialog by remember { mutableStateOf(false) }
     var showTemplateDialog by remember { mutableStateOf(false) }
@@ -1325,13 +1324,25 @@ internal fun ProNotebookStudio(
                     cards = offlineCards
                 )
                 if (strokeItems.isNotEmpty()) {
-                    RevisionDeckStore.createFlashcardsFromNotebookElements(context, uiState.selectedFolder, strokeItems)
+                    RevisionDeckStore.createFlashcardsFromNotebookElements(
+                        context = context,
+                        subject = uiState.selectedFolder,
+                        elements = strokeItems,
+                        sourceNoteId = uiState.activeDeck?.id,
+                        sourcePageId = uiState.activeDeck?.activePage?.pageId
+                    )
                 }
                 Toast.makeText(context, "Added $added cards to revision deck", Toast.LENGTH_SHORT).show()
                 onLaunchFlashcards(deckBuilt)
             }
             strokeItems.isNotEmpty() -> {
-                val cardDeck = RevisionDeckStore.createFlashcardsFromNotebookElements(context, uiState.selectedFolder, strokeItems)
+                val cardDeck = RevisionDeckStore.createFlashcardsFromNotebookElements(
+                    context = context,
+                    subject = uiState.selectedFolder,
+                    elements = strokeItems,
+                    sourceNoteId = uiState.activeDeck?.id,
+                    sourcePageId = uiState.activeDeck?.activePage?.pageId
+                )
                 onLaunchFlashcards(cardDeck)
             }
             else -> {
@@ -3665,7 +3676,10 @@ internal fun ProNotebookStudio(
                                 app.omkar.lockedin.nativeui.data.RevisionDeckStore.createFlashcardsFromNotebookElements(
                                     context = context,
                                     subject = subject,
-                                    elements = listOf(clozeStroke)
+                                    elements = listOf(clozeStroke),
+                                    sourceNoteId = uiState.activeDeck?.id,
+                                    sourcePageId = uiState.activeDeck?.activePage?.pageId,
+                                    sourceBlockId = textBlock.id
                                 )
                             }
                         },
@@ -4444,7 +4458,13 @@ internal fun ProNotebookStudio(
                                     .background(AmberDim.copy(alpha = 0.5f))
                                     .border(1.dp, AmberStreak.copy(alpha = 0.5f), RoundedCornerShape(Dimens.radiusSm))
                                     .hapticClickable {
-                                        val deckBuilt = RevisionDeckStore.createFlashcardsFromNotebookElements(context, uiState.selectedFolder, taggedItems)
+                                        val deckBuilt = RevisionDeckStore.createFlashcardsFromNotebookElements(
+                                            context = context,
+                                            subject = uiState.selectedFolder,
+                                            elements = taggedItems,
+                                            sourceNoteId = uiState.activeDeck?.id,
+                                            sourcePageId = uiState.activeDeck?.activePage?.pageId
+                                        )
                                         onLaunchFlashcards(deckBuilt)
                                     }
                                     .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_8),
@@ -5136,7 +5156,9 @@ internal fun ProNotebookStudio(
                     },
                     confirmButton = {
                         Button(onClick = {
-                            val noteId = "${uiState.activeDeck?.id ?: "board"}_p${uiState.activeDeck?.safePageIndex ?: 0}"
+                            val sourceNoteId = uiState.activeDeck?.id ?: "board"
+                            val sourcePageId = uiState.activeDeck?.activePage?.pageId
+                            val noteId = "${sourceNoteId}_p${uiState.activeDeck?.safePageIndex ?: 0}"
                             val noteTitle = uiState.activeDeck?.title ?: "Notebook"
                             val subject = uiState.selectedFolder.ifBlank { "General" }
                             val card = if (lassoCardIsTextNote) {
@@ -5146,7 +5168,9 @@ internal fun ProNotebookStudio(
                                     selectedText = lassoCardDraftFront,
                                     backText = lassoCardDraftBack,
                                     strokeIds = lassoCardDraftStrokeIds,
-                                    noteTitle = noteTitle
+                                    noteTitle = noteTitle,
+                                    sourceNoteId = sourceNoteId,
+                                    sourcePageId = sourcePageId
                                 )
                             } else {
                                 LassoCardLogic.buildDraftCard(
@@ -5155,7 +5179,9 @@ internal fun ProNotebookStudio(
                                     extractedText = lassoCardDraftFront,
                                     backText = lassoCardDraftBack,
                                     strokeIds = lassoCardDraftStrokeIds,
-                                    noteTitle = noteTitle
+                                    noteTitle = noteTitle,
+                                    sourceNoteId = sourceNoteId,
+                                    sourcePageId = sourcePageId
                                 )
                             }
                             showLassoCardDialog = false

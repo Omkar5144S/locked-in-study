@@ -30,7 +30,12 @@ data class FlashcardItem(
     val difficulty: Float = 0f,
     // v3.3.0.9: optional error-reason tag & 3d->7d->21d retry stage (backward-compatible).
     val errorTag: String? = null,
-    val errorRetryStage: Int = 0
+    val errorRetryStage: Int = 0,
+    // v3.5.13 G1: optional additive source-linkage metadata (RevisionDeckStore GZIP JSON).
+    val sourceNoteId: String? = null,
+    val sourcePageId: String? = null,
+    val sourceBlockId: String? = null,
+    val sourceStrokeIds: List<String>? = null
 )
 
 data class RevisionDeck(

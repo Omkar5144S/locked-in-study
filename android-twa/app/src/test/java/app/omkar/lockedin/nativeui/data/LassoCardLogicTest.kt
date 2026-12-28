@@ -1,6 +1,7 @@
 package app.omkar.lockedin.nativeui.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -44,5 +45,28 @@ class LassoCardLogicTest {
         )
         assertTrue(card.front.contains("3 strokes"))
         assertEquals("General", card.subject)
+    }
+
+    @Test
+    fun lassoCardCreationTest_populatesSourceLinkageWithoutChangingSourceIdHash() {
+        val base = LassoCardLogic.buildDraftCard(
+            noteId = "deck1_p0",
+            subject = "Physics",
+            extractedText = "p = mv",
+            strokeIds = listOf("s1", "s2", "s1")
+        )
+        val linked = LassoCardLogic.buildDraftCard(
+            noteId = "deck1_p0",
+            subject = "Physics",
+            extractedText = "p = mv",
+            strokeIds = listOf("s1", "s2", "s1"),
+            sourceNoteId = "deck1",
+            sourcePageId = "page-uuid-123"
+        )
+        assertEquals(base.sourceId, linked.sourceId)
+        assertEquals("deck1", linked.sourceNoteId)
+        assertEquals("page-uuid-123", linked.sourcePageId)
+        assertNull(linked.sourceBlockId)
+        assertEquals(listOf("s1", "s2"), linked.sourceStrokeIds)
     }
 }

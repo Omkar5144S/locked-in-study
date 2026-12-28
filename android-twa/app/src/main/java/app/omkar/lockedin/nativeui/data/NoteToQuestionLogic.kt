@@ -34,10 +34,18 @@ object NoteToQuestionLogic {
         backText: String = "",
         strokeIds: Collection<String>,
         noteTitle: String = "Notebook",
-        deckId: String = LassoCardLogic.LASSO_DECK_ID
+        deckId: String = LassoCardLogic.LASSO_DECK_ID,
+        sourceNoteId: String? = noteId.takeIf { it.isNotBlank() },
+        sourcePageId: String? = null,
+        sourceBlockId: String? = null
     ): FlashcardItem {
         val hash = computeSelectionHash(selectedText, strokeIds)
         val sourceId = computeSourceId(noteId, hash)
+        val normalizedStrokeIds = strokeIds
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .ifEmpty { null }
         return FlashcardItem(
             id = sourceId,
             deckId = deckId,
@@ -46,7 +54,11 @@ object NoteToQuestionLogic {
             back = backText.trim(),
             sourceTag = "Note · ${noteTitle.ifBlank { "Notebook" }}",
             sourceId = sourceId,
-            sourceType = SOURCE_TYPE_NOTE_TEXT
+            sourceType = SOURCE_TYPE_NOTE_TEXT,
+            sourceNoteId = sourceNoteId?.trim()?.takeIf { it.isNotEmpty() },
+            sourcePageId = sourcePageId?.trim()?.takeIf { it.isNotEmpty() },
+            sourceBlockId = sourceBlockId?.trim()?.takeIf { it.isNotEmpty() },
+            sourceStrokeIds = normalizedStrokeIds
         )
     }
 }

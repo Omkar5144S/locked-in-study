@@ -86,4 +86,28 @@ class FormulaBlockLayoutLogicTest {
         // 2 * (20 * 0.75) + 24 = 30 + 24 = 54dp > 50dp
         assertEquals(54f, fit.effectiveHeightDp, 0.01f)
     }
+
+    @Test
+    fun maxHeightDpClampsExpandedFormulaNearBottomEdge() {
+        val longFormula = "E_total = ½mv² + mgh + ½kx² + qV + (1/2)LI² + (1/2)CV²"
+        val fit = FormulaBlockLayoutLogic.computeFit(
+            text = longFormula,
+            blockWidthDp = 147f,
+            blockHeightDp = 50f,
+            maxHeightDp = 55f
+        )
+        assertEquals(55f, fit.effectiveHeightDp, 0.01f)
+    }
+
+    @Test
+    fun maxHeightDpNeverCollapsesBelowMinBlockHeight() {
+        val fit = FormulaBlockLayoutLogic.computeFit(
+            text = "v² = u² + 2as",
+            blockWidthDp = 147f,
+            blockHeightDp = 44f,
+            maxHeightDp = 30f,
+            measuredLineCountAtScale = { 3 }
+        )
+        assertEquals(FormulaBlockLayoutLogic.MIN_BLOCK_HEIGHT_DP, fit.effectiveHeightDp, 0.01f)
+    }
 }

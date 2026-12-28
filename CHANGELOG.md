@@ -1,3 +1,18 @@
+## [3.5.13] — 2026-12-28 (versionCode 361) — Chapter Binder Prerequisite: Source Linkage Foundation
+
+- **G0.5 v3.5.12 Coder Recs (`NotebookScreen.kt`, `ExtraBlockOverlay.kt`, `FormulaBlockLayoutLogicTest.kt`)**:
+  - Removed unused `var landscapeToolsMenuExpanded` from `NotebookScreen.kt`.
+  - Added optional `maxHeightDp` clamp in `FormulaBlockLayoutLogic.computeFit` and wired remaining page height `((1f - dragY) * containerH * safeZoom)` from `ExtraBlocksOverlay` so expanded `FormulaBlock` cards near `y=0.9` never overflow past the page bottom edge.
+- **G1 Flashcard Source Linkage Metadata (`ReviewScheduler.kt`, `RevisionDeckStore.kt`)**:
+  - Added optional additive nullable fields on `FlashcardItem`: `sourceNoteId`, `sourcePageId` (stable `NotePage.pageId`), `sourceBlockId`, `sourceStrokeIds` — canonical store is `RevisionDeckStore` GZIP JSON (no Room migration needed; `CardEntity` is unused outside legacy sync mirror).
+  - Updated `RevisionDeckStore` serialize/deserialize so new fields persist cleanly and legacy cards without those fields deserialize as `null` without crashing.
+- **G2–G4 Creator Population (`LassoCardLogic.kt`, `NoteToQuestionLogic.kt`, `RevisionDeckStore.kt`, `NotebookScreen.kt`)**:
+  - Populated `sourceNoteId`, `sourcePageId`, `sourceStrokeIds` in `LassoCardLogic.buildDraftCard` (`sourceBlockId = null`; `sourceId` hash format unchanged for dedup compatibility).
+  - Populated `sourceNoteId`, `sourcePageId`, `sourceBlockId`, `sourceStrokeIds` in `NoteToQuestionLogic.buildCard` (`sourceId` format unchanged).
+  - Populated `sourceNoteId`, `sourcePageId`, `sourceBlockId`, `sourceStrokeIds = [stroke.id]` in `RevisionDeckStore.createFlashcardsFromNotebookElements` (`cardId` format unchanged) and threaded `sourceNoteId` / `sourcePageId` / `sourceBlockId` from all 4 `NotebookScreen.kt` call sites (including `textBlock.id` for inline cloze cards).
+- **G5 Tests**:
+  - Added round-trip persistence + legacy JSON backward-compatibility tests (`SourceLinkagePersistenceTest.kt`), plus creator linkage assertions in `LassoCardLogicTest`, `NoteToQuestionLogicTest`, and `maxHeightDp` clamp test in `FormulaBlockLayoutLogicTest`.
+
 ## [3.5.12] — 2026-12-28 (versionCode 360) — Landscape Polish: Unified Landscape Chrome, FormulaBlock Clip Fix, Global ZenLandscapePolicy
 
 - **G1 Unified Landscape Chrome (`NotebookEditorChrome.kt`, `NotebookScreen.kt`, `NotebookEditorChromeTest.kt`)**:

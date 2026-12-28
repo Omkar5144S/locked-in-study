@@ -43,4 +43,23 @@ class NoteToQuestionLogicTest {
         val b = NoteToQuestionLogic.buildCard("n2", "Maths", "x^2", "", listOf("a"))
         assertNotEquals(a.sourceId, b.sourceId)
     }
+
+    @Test
+    fun populatesSourceLinkageWithoutChangingSourceIdFormat() {
+        val card = NoteToQuestionLogic.buildCard(
+            noteId = "deck1_p2",
+            subject = "Physics",
+            selectedText = "v = u + at",
+            backText = "First equation of motion",
+            strokeIds = listOf("s1", "s2", "s1"),
+            sourceNoteId = "deck1",
+            sourcePageId = "page-uuid-456",
+            sourceBlockId = "block-uuid-789"
+        )
+        assertTrue(card.sourceId!!.startsWith("note_deck1_p2_"))
+        assertEquals("deck1", card.sourceNoteId)
+        assertEquals("page-uuid-456", card.sourcePageId)
+        assertEquals("block-uuid-789", card.sourceBlockId)
+        assertEquals(listOf("s1", "s2"), card.sourceStrokeIds)
+    }
 }

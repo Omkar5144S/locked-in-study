@@ -568,11 +568,16 @@ object FormulaBlockLayoutLogic {
         horizontalOverheadDp: Float = HORIZONTAL_OVERHEAD_DP,
         minFontScale: Float = MIN_FONT_SCALE,
         minBlockHeightDp: Float = MIN_BLOCK_HEIGHT_DP,
+        maxHeightDp: Float? = null,
         measuredLineCountAtScale: ((Float) -> Int)? = null
     ): FormulaFitResult {
         val safeBlockH = blockHeightDp.coerceAtLeast(minBlockHeightDp)
         val innerWidth = (blockWidthDp - horizontalOverheadDp).coerceAtLeast(16f)
         val innerHeight = (safeBlockH - verticalPaddingDp).coerceAtLeast(1f)
+        val heightCeiling = maxHeightDp?.coerceAtLeast(minBlockHeightDp)
+
+        fun clampToPage(heightDp: Float): Float =
+            if (heightCeiling != null) heightDp.coerceAtMost(heightCeiling) else heightDp
 
         fun lineCountFor(scale: Float): Int =
             measuredLineCountAtScale?.invoke(scale)?.coerceAtLeast(1)
@@ -587,7 +592,7 @@ object FormulaBlockLayoutLogic {
                 lineHeightSp = baseLineHeightSp,
                 estimatedLineCount = baseLines,
                 minRequiredHeightDp = required.coerceAtLeast(minBlockHeightDp),
-                effectiveHeightDp = max(safeBlockH, required)
+                effectiveHeightDp = clampToPage(max(safeBlockH, required))
             )
         }
 
@@ -611,7 +616,7 @@ object FormulaBlockLayoutLogic {
         val finalFontSp = baseFontSizeSp * finalScale
         val finalLineHeightSp = baseLineHeightSp * finalScale
         val minReqH = (finalLines * finalLineHeightSp) + verticalPaddingDp
-        val effH = max(safeBlockH, minReqH).coerceAtLeast(minBlockHeightDp)
+        val effH = clampToPage(max(safeBlockH, minReqH).coerceAtLeast(minBlockHeightDp))
 
         return FormulaFitResult(
             fontScale = finalScale,
@@ -715,13 +720,17 @@ fun ExtraBlocksOverlay(
                 val innerWidthPx = with(density) {
                     (widthDp.value - FormulaBlockLayoutLogic.HORIZONTAL_OVERHEAD_DP).coerceAtLeast(16f).dp.roundToPx()
                 }
-                remember(formulaText, widthDp.value, rawHeightDp.value, baseFontSp, baseLineHSp, innerWidthPx) {
+                val maxPageHeightDp = with(density) {
+                    ((1f - dragY).coerceAtLeast(0f) * containerH * safeZoom).toDp().value
+                }
+                remember(formulaText, widthDp.value, rawHeightDp.value, baseFontSp, baseLineHSp, innerWidthPx, maxPageHeightDp) {
                     FormulaBlockLayoutLogic.computeFit(
                         text = formulaText,
                         blockWidthDp = widthDp.value,
                         blockHeightDp = rawHeightDp.value,
                         baseFontSizeSp = baseFontSp,
                         baseLineHeightSp = baseLineHSp,
+                        maxHeightDp = maxPageHeightDp,
                         measuredLineCountAtScale = { scale ->
                             textMeasurer.measure(
                                 text = formulaText,

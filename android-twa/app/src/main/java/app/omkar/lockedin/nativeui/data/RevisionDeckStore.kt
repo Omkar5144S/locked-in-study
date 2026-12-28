@@ -172,12 +172,18 @@ object RevisionDeckStore {
     fun createFlashcardsFromNotebookElements(
         context: Context,
         subject: String,
-        elements: List<SharedStroke>
+        elements: List<SharedStroke>,
+        sourceNoteId: String? = null,
+        sourcePageId: String? = null,
+        sourceBlockId: String? = null
     ): RevisionDeck {
         val deckId = "notebook_${safeId(subject)}"
         val existing = loadDeck(context, deckId)
         val existingById = existing?.cards?.associateBy { it.id }?.toMutableMap() ?: mutableMapOf()
         val now = System.currentTimeMillis()
+        val cleanNoteId = sourceNoteId?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanPageId = sourcePageId?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanBlockId = sourceBlockId?.trim()?.takeIf { it.isNotEmpty() }
 
         elements.forEach { stroke ->
             val raw = stroke.text.trim()
@@ -185,6 +191,7 @@ object RevisionDeckStore {
             val cardId = "nb_${stroke.id}"
             val (front, back) = splitNotebookElementToCard(raw, stroke.shape, subject)
             if (!existingById.containsKey(cardId)) {
+                val strokeIds = stroke.id.trim().takeIf { it.isNotEmpty() }?.let { listOf(it) }
                 existingById[cardId] = FlashcardItem(
                     id = cardId,
                     deckId = deckId,
@@ -192,7 +199,11 @@ object RevisionDeckStore {
                     front = front,
                     back = back,
                     sourceTag = "Notebook • ${stroke.shape.replaceFirstChar { it.uppercase() }}",
-                    dueAtMs = now
+                    dueAtMs = now,
+                    sourceNoteId = cleanNoteId,
+                    sourcePageId = cleanPageId,
+                    sourceBlockId = cleanBlockId,
+                    sourceStrokeIds = strokeIds
                 )
             }
         }
@@ -336,6 +347,14 @@ object RevisionDeckStore {
                 if (c.sourceType != null) put("sourceType", c.sourceType)
                 if (c.errorTag != null) put("errorTag", c.errorTag)
                 if (c.errorRetryStage > 0) put("errorRetryStage", c.errorRetryStage)
+                if (c.sourceNoteId != null) put("sourceNoteId", c.sourceNoteId)
+                if (c.sourcePageId != null) put("sourcePageId", c.sourcePageId)
+                if (c.sourceBlockId != null) put("sourceBlockId", c.sourceBlockId)
+                if (!c.sourceStrokeIds.isNullOrEmpty()) {
+                    val strokeIdsArr = JSONArray()
+                    c.sourceStrokeIds.forEach { strokeIdsArr.put(it) }
+                    put("sourceStrokeIds", strokeIdsArr)
+                }
             })
         }
         return JSONObject().apply {
@@ -370,7 +389,18 @@ object RevisionDeckStore {
                         sourceId = c.optString("sourceId", "").ifBlank { null },
                         sourceType = c.optString("sourceType", "").ifBlank { null },
                         errorTag = c.optString("errorTag", "").ifBlank { null },
-                        errorRetryStage = c.optInt("errorRetryStage", 0).coerceAtLeast(0)
+                        errorRetryStage = c.optInt("errorRetryStage", 0).coerceAtLeast(0),
+                        sourceNoteId = c.optString("sourceNoteId", "").ifBlank { null },
+                        sourcePageId = c.optString("sourcePageId", "").ifBlank { null },
+                        sourceBlockId = c.optString("sourceBlockId", "").ifBlank { null },
+                        sourceStrokeIds = c.optJSONArray("sourceStrokeIds")?.let { sArr ->
+                            buildList {
+                                for (j in 0 until sArr.length()) {
+                                    val sid = sArr.optString(j, "").trim()
+                                    if (sid.isNotEmpty()) add(sid)
+                                }
+                            }.ifEmpty { null }
+                        }
                     )
                 )
             }
