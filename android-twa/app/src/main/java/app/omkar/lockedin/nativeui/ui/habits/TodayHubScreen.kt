@@ -2,6 +2,12 @@ package app.omkar.lockedin.nativeui.ui.habits
 
 import app.omkar.lockedin.nativeui.haptics.hapticClickable
 
+import androidx.compose.animation.core.EaseInOut
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -50,8 +57,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
@@ -64,6 +74,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.adaptive.LocalWindowSize
 import app.omkar.lockedin.nativeui.haptics.Haptics
+import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
 import app.omkar.lockedin.nativeui.ui.state.SkeletonShimmer
 import app.omkar.lockedin.nativeui.ui.theme.ElevationLevel
 import app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles
@@ -208,8 +219,9 @@ fun TodayHubScreen(
                 }
             }
         } else {
-            // a. Streak hero card (L2 + hero gradient wash + subtle noise overlay)
+            // a. Streak hero card (L2 + hero gradient wash + subtle noise overlay + breathing glow)
             val hasStreak = snapshot.currentStreak > 0
+            val reducedMotion = LocalReducedMotion.current
             val heroShape = RoundedCornerShape(radius.l)
             Box(
                 modifier = Modifier
@@ -226,6 +238,12 @@ fun TodayHubScreen(
                         showAchievementsSheet = true
                     }
             ) {
+                if (hasStreak && !reducedMotion) {
+                    StreakBreathingGlowLayer(
+                        accentColor = roles.primary.copy(alpha = 0.14f),
+                        modifier = Modifier.matchParentSize()
+                    )
+                }
                 NoiseOverlay(
                     modifier = Modifier.matchParentSize(),
                     alpha = 0.04f
@@ -424,6 +442,8 @@ fun TodayHubScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(stringResource(R.string.today_hub_start_cta))
+                        Spacer(Modifier.size(6.dp))
+                        FocusSuggestionArrow(reducedMotion = reducedMotion)
                     }
                 }
             }
@@ -518,6 +538,61 @@ fun TodayHubScreen(
 }
 
 internal val TODAY_QUICK_ACTION_CONTENT_PADDING = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+
+@Composable
+private fun StreakBreathingGlowLayer(
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val transition = rememberInfiniteTransition(label = "today_streak_glow")
+    val glowAlpha = transition.animateFloat(
+        initialValue = 0.6f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3000, easing = EaseInOut),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "today_streak_glow_alpha"
+    )
+    Box(
+        modifier = modifier
+            .graphicsLayer { alpha = glowAlpha.value }
+            .background(accentColor)
+    )
+}
+
+@Composable
+private fun FocusSuggestionArrow(
+    reducedMotion: Boolean,
+    modifier: Modifier = Modifier
+) {
+    if (reducedMotion) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+            contentDescription = null,
+            modifier = modifier.size(18.dp)
+        )
+        return
+    }
+    val maxShiftPx = with(LocalDensity.current) { 4.dp.toPx() }
+    val transition = rememberInfiniteTransition(label = "today_focus_arrow")
+    val shiftPx = transition.animateFloat(
+        initialValue = 0f,
+        targetValue = maxShiftPx,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 600, easing = EaseInOut),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "today_focus_arrow_tx"
+    )
+    Icon(
+        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+        contentDescription = null,
+        modifier = modifier
+            .size(18.dp)
+            .graphicsLayer { translationX = shiftPx.value }
+    )
+}
 
 @Composable
 private fun TodayQuickActionButton(
