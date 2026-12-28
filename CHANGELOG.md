@@ -1,3 +1,9 @@
+## [3.5.10] — 2026-12-28 (versionCode 358) — Batch 3 Test Coverage + v3.5.9 Recs 1 & 2
+
+- **G1 WelcomeBackSheet (`WelcomeBackSheet.kt`)**: Initialized `slideOffsetPx` directly in `remember { Animatable(if (reducedMotion) 0f else startOffsetPx) }` instead of `0f` + `LaunchedEffect` snap, eliminating the 1-frame flash at `0f` before the spring rise.
+- **G2 Notebook Performance (`NotebookScreen.kt`)**: Replaced `mutableStateOf(0L)` with `mutableLongStateOf(0L)` for `lastShapeSnapTriggerMs` to avoid `Long` autoboxing on dwell checks.
+- **G3 Batch 3 Screenshot Coverage (`CoreScreensScreenshotTest.kt`, `TodayHubScreen.kt`, `RevisionScreen.kt`, `NotebookScreen.kt`)**: Added minimal `@VisibleForTesting` freeze/initial-state seams (`frozenStreakGlowAlpha`, `initialIsFlipped`) and extracted stateless `DocumentShelfFoldersContent` (zero behavior change) to add 4 new screenshot tests × 3 viewports (66 → 78 goldens): `23_today_hub_active_streak`, `24_document_shelf_folders`, `25_chapter_stage_toggle_revised`, and `26_revision_mid_mastery_card`.
+
 ## [3.5.9] — 2026-12-28 (versionCode 357) — Tactile Focus Batch 3 (Satellite Screens + Signature Moments + Microcopy)
 
 - **G0.5 v3.5.8 Coder Recs (`InkRenderer.kt`, `InkRendererTest.kt`, `NotebookScreen.kt`, `ShapeSnapOverlayMathTest.kt`)**: Extracted shared `InkHighlighterGlow.drawHighlighterWithGlow` overloads (`ComposeCanvas` + `DrawScope`) and color helpers so baked paths and wet preview highlighters match pixel-for-pixel (no pen-up pop); extracted pure-JVM `ShapeSnapOverlayMath` with clamped normalized centroid computation and 200ms rapid-dwell trigger coalescing.
