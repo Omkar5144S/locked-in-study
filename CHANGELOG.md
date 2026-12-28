@@ -1,3 +1,19 @@
+## [3.5.14] — 2026-12-28 (versionCode 362) — Chapter Binder Batch 1: Loop Seal + Source Stamps
+
+- **G0.5 / G1 Loop Seal Widget (`LoopSealLogic.kt`, `LoopSeal.kt`, `NotebookScreen.kt`)**:
+  - Added quiet 44dp circular 4-segment `LoopSeal` ring (`Note -> Card -> Review -> Mastery`, zero infinite animations in collapsed state, 48dp minimum tap target, center card count when `>= 1`) anchored bottom-right of `canvasComposable` with `navigationBarsPadding() + 16dp`.
+  - Conflict-aware visibility: hidden when `InfiniteCanvasMinimap` (infinite board or fullscreen minimap) or minimized floating Zoom Window Pill is visible.
+  - Added expandable "From this page" popover (`expandVertically + fadeIn` via `TactileTokens.motion.snappySpring()`, `BackHandler` + tap-outside dismiss, `haptics.snap()`) showing Note/Cards/Review/Mastery counts and an explicit "Review" button wired to the existing `onLaunchFlashcards` (`RevisionScreen`) callback.
+  - Refresh policy: loads `RevisionDeckStore.loadAllDecks` on `Dispatchers.IO` strictly on notebook open or page change (no reactive store flow subscription).
+  - Aggregator matching: primary `sourcePageId == activePage.pageId`; legacy fallbacks `nb_${stroke.id}` and `note_${deckId}_p${pageIndex}_` with legacy match count tracked.
+- **G2–G3 Source Stamps & Next-Open Pulse (`LoopSealLogic.kt`, `LoopSeal.kt`, `NotebookScreen.kt`)**:
+  - Added `SourceStampOverlay` inside the page sheet Box (scales/pans identically with ink and blocks), placing 16dp chain-link stamps 8dp right / +4dp down from linked `ExtraBlock`s (cards, clozes, `ErrorTagBlock`, `RetroBlock`) and linked stroke groups, with count badge when `>= 2` cards share a source.
+  - Tap-to-highlight pulse: 30% alpha accent rounded rect over source bounds (`100ms` in, `300ms` hold, `500ms` out) with `haptics.settle()`.
+  - Next-open feedback: stores `loop_seal_last_open_ms_<notebookId>` in `lockedin_loop_seal_v1` `SharedPreferences`, pulses reviewed stamps once per notebook open (`500ms`) with minimal mastery delta badge (`"→ M"` / `"+1"`), and fires `haptics.settle()` once per session.
+- **G4 Tests (`LoopSealLogicTest.kt`, `CoreScreensScreenshotTest.kt`)**:
+  - Added pure JVM unit tests for `LoopSealState` computation, legacy matching, edge-clamped stamp anchors, source stamp kinds, next-open pulse, and determinism.
+  - Added 4 screenshot goldens: `33_loop_seal_collapsed_phone_360x800`, `33_loop_seal_collapsed_tablet_1280x800`, `34_loop_seal_expanded_phone_360x800`, `35_source_stamp_on_block_phone_360x800`.
+
 ## [3.5.13] — 2026-12-28 (versionCode 361) — Chapter Binder Prerequisite: Source Linkage Foundation
 
 - **G0.5 v3.5.12 Coder Recs (`NotebookScreen.kt`, `ExtraBlockOverlay.kt`, `FormulaBlockLayoutLogicTest.kt`)**:

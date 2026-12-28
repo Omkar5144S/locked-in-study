@@ -57,6 +57,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -985,6 +986,83 @@ internal fun ProNotebookStudio(
     var lastTapTimeMs by remember { mutableLongStateOf(0L) }
     var lastTapScreenPos by remember { mutableStateOf(Offset.Zero) }
     val context = LocalContext.current
+    // v3.5.14 G1–G3: Chapter Binder Loop Seal + Source Stamps (refreshes ONLY on notebook open / page change).
+    val loopSealDeckId = uiState.activeDeck?.id
+    val loopSealPageId = uiState.activeDeck?.activePage?.pageId
+    val loopSealPageIndex = uiState.activeDeck?.safePageIndex ?: 0
+    val loopSealSubject = uiState.activeDeck?.folderName?.ifBlank { uiState.selectedFolder } ?: uiState.selectedFolder
+    val loopSealTitle = uiState.activeDeck?.title?.ifBlank { "From this page" } ?: "From this page"
+    var loopSealExpanded by remember(loopSealDeckId, loopSealPageId) { mutableStateOf(false) }
+    var loopSealLastOpenMs by remember(loopSealDeckId) { mutableStateOf(0L) }
+    var loopSealLastOpenReady by remember(loopSealDeckId) { mutableStateOf(false) }
+    var loopSealSessionPulseFired by remember(loopSealDeckId) { mutableStateOf(false) }
+    var loopSealState by remember(loopSealDeckId, loopSealPageId) {
+        mutableStateOf(
+            LoopSealLogic.computeLoopSealState(
+                allCards = emptyList(),
+                pageId = loopSealPageId.orEmpty(),
+                strokes = wbState.personalStrokes,
+                blocks = activePageBlocks,
+                notebookId = loopSealDeckId.orEmpty(),
+                pageIndex = loopSealPageIndex,
+                nowMs = System.currentTimeMillis(),
+                lastOpenMs = 0L,
+                subject = loopSealSubject,
+                deckTitle = loopSealTitle
+            )
+        )
+    }
+    var loopSealStamps by remember(loopSealDeckId, loopSealPageId) {
+        mutableStateOf<List<LoopSealLogic.SourceStampTarget>>(emptyList())
+    }
+    // G3: Read previous open timestamp once per notebook open, then record the new open timestamp.
+    LaunchedEffect(loopSealDeckId) {
+        val deckId = loopSealDeckId ?: return@LaunchedEffect
+        val prefs = context.getSharedPreferences(LoopSealLogic.PREFS_NAME, Context.MODE_PRIVATE)
+        val key = LoopSealLogic.lastOpenKey(deckId)
+        val previousOpen = prefs.getLong(key, 0L)
+        loopSealLastOpenMs = previousOpen
+        loopSealSessionPulseFired = false
+        loopSealLastOpenReady = true
+        prefs.edit().putLong(key, System.currentTimeMillis()).apply()
+    }
+    // G1.14: Refresh strictly on notebook open or page change (no reactive store flow subscription).
+    LaunchedEffect(loopSealDeckId, loopSealPageId, loopSealLastOpenReady) {
+        if (!loopSealLastOpenReady) return@LaunchedEffect
+        val deckId = loopSealDeckId ?: return@LaunchedEffect
+        val pageId = loopSealPageId ?: return@LaunchedEffect
+        val pageSnapshot = uiState.activeDeck?.activePage
+        val strokesSnapshot = pageSnapshot?.strokes ?: wbState.personalStrokes
+        val blocksSnapshot = pageSnapshot?.extraBlocks ?: activePageBlocks
+        val nowMs = System.currentTimeMillis()
+        val prevOpen = loopSealLastOpenMs
+        val (nextState, nextStamps) = withContext(Dispatchers.IO) {
+            val allCards = runCatching {
+                RevisionDeckStore.loadAllDecks(context).flatMap { deck -> deck.cards }
+            }.getOrDefault(emptyList())
+            val computed = LoopSealLogic.computeLoopSealState(
+                allCards = allCards,
+                pageId = pageId,
+                strokes = strokesSnapshot,
+                blocks = blocksSnapshot,
+                notebookId = deckId,
+                pageIndex = loopSealPageIndex,
+                nowMs = nowMs,
+                lastOpenMs = prevOpen,
+                subject = loopSealSubject,
+                deckTitle = loopSealTitle
+            )
+            val stamps = LoopSealLogic.computeSourceStamps(
+                matchedCards = computed.matchedCards,
+                blocks = blocksSnapshot,
+                strokes = strokesSnapshot,
+                lastOpenMs = prevOpen
+            )
+            computed to stamps
+        }
+        loopSealState = nextState
+        loopSealStamps = nextStamps
+    }
     // R2 Step 1b/1c: front-buffer surface for the active freehand stroke + latency debug.
     val latencyDebugEnabled = remember {
         context.getSharedPreferences("lockedin_latency_debug", Context.MODE_PRIVATE)
@@ -3701,6 +3779,18 @@ internal fun ProNotebookStudio(
                         modifier = Modifier.fillMaxSize()
                     )
                 }
+                // v3.5.14 G2–G3: Source stamps aligned beside linked blocks / stroke groups.
+                if (loopSealStamps.isNotEmpty()) {
+                    SourceStampOverlay(
+                        stamps = loopSealStamps,
+                        hasFiredSessionPulse = loopSealSessionPulseFired,
+                        onSessionPulseFired = { loopSealSessionPulseFired = true },
+                        zoomScale = wbState.zoomScale,
+                        panOffsetX = wbState.panOffsetX,
+                        panOffsetY = wbState.panOffsetY,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             } // end inner page sheet Box
             } // end BoxWithConstraints stage wrapper
 
@@ -4622,6 +4712,35 @@ internal fun ProNotebookStudio(
                             .hapticClickable { onToggleZoomWindow() }
                     )
                 }
+            }
+
+            // v3.5.14 G0.5 rec 1 / G1: Loop Seal bottom-right of canvasComposable, hidden when
+            // minimap or minimized floating zoom window pill occupies Alignment.BottomEnd.
+            val zoomPillVisible = showTabletOnlyTools && zoomWindowEnabled && zoomWindowMinimized
+            val showLoopSeal = uiState.activeDeck != null && !showMinimapOverlay && !zoomPillVisible
+            if (showLoopSeal && loopSealExpanded) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .zIndex(13f)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { loopSealExpanded = false }
+                )
+            }
+            if (showLoopSeal) {
+                LoopSeal(
+                    state = loopSealState,
+                    expanded = loopSealExpanded,
+                    onExpandedChange = { loopSealExpanded = it },
+                    onReviewNow = onLaunchFlashcards,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .navigationBarsPadding()
+                        .padding(end = 16.dp, bottom = 16.dp)
+                        .zIndex(14f)
+                )
             }
 
             // Subtle Multi-Finger Undo/Redo & Hold-to-Snap Gesture Pill

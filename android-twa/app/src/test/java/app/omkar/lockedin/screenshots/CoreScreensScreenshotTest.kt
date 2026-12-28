@@ -1056,4 +1056,128 @@ class CoreScreensBatch4ExtrasTest {
             forcedParallaxRotationX = 4f
         )
     }
+
+    @Test
+    fun loopSealCollapsedPhone() = renderPhone("33_loop_seal_collapsed") {
+        LoopSealGoldenStage(expanded = false)
+    }
+
+    @Test
+    fun loopSealExpandedPhone() = renderPhone("34_loop_seal_expanded") {
+        LoopSealGoldenStage(expanded = true)
+    }
+
+    @Test
+    fun sourceStampOnBlockPhone() = renderPhone("35_source_stamp_on_block") {
+        val block = app.omkar.lockedin.nativeui.ink.ExtraBlock.TextBlock(
+            id = "stamp-tb-1",
+            x = 0.08f,
+            y = 0.22f,
+            width = 0.62f,
+            height = 0.14f,
+            content = "Newton's 2nd law: F = dp/dt",
+            colorHex = 0xFF1E293BL
+        )
+        val stamps = listOf(
+            app.omkar.lockedin.nativeui.ui.notebook.LoopSealLogic.SourceStampTarget(
+                id = "blk_stamp-tb-1",
+                sourceBlockId = block.id,
+                kind = app.omkar.lockedin.nativeui.ui.notebook.LoopSealLogic.SourceStampKind.CARD,
+                cardCount = 2,
+                normLeft = block.x,
+                normTop = block.y,
+                normRight = block.x + block.width,
+                normBottom = block.y + block.height,
+                shouldPulse = false
+            )
+        )
+        Box(modifier = Modifier.fillMaxSize().background(Color(0xFFFAF8F5))) {
+            app.omkar.lockedin.nativeui.ink.ExtraBlocksOverlay(
+                blocks = listOf(block),
+                selectedBlockId = null,
+                onSelectBlock = {},
+                onUpdateBlock = { _, _ -> },
+                onDeleteBlock = {},
+                onEditFormula = {},
+                modifier = Modifier.fillMaxSize()
+            )
+            app.omkar.lockedin.nativeui.ui.notebook.SourceStampOverlay(
+                stamps = stamps,
+                hasFiredSessionPulse = true,
+                onSessionPulseFired = {},
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
+@Composable
+private fun LoopSealGoldenStage(expanded: Boolean) {
+    val now = 10_000L
+    val sampleCards = listOf(
+        app.omkar.lockedin.nativeui.data.FlashcardItem(
+            id = "gs-c1", deckId = "notebook_physics", subject = "Physics",
+            front = "F = ?", back = "ma", dueAtMs = 9_000L, reps = 1, sourcePageId = "gs-page-1"
+        ),
+        app.omkar.lockedin.nativeui.data.FlashcardItem(
+            id = "gs-c2", deckId = "notebook_physics", subject = "Physics",
+            front = "p = ?", back = "mv", dueAtMs = 20_000L, reps = 3, sourcePageId = "gs-page-1"
+        ),
+        app.omkar.lockedin.nativeui.data.FlashcardItem(
+            id = "gs-c3", deckId = "notebook_physics", subject = "Physics",
+            front = "KE = ?", back = "½mv²", dueAtMs = 20_000L, reps = 1, sourcePageId = "gs-page-1"
+        )
+    )
+    val state = app.omkar.lockedin.nativeui.ui.notebook.LoopSealLogic.computeLoopSealState(
+        allCards = sampleCards,
+        pageId = "gs-page-1",
+        strokes = List(4) { idx ->
+            app.omkar.lockedin.nativeui.ui.rooms.SharedStroke(
+                id = "gs-s$idx", colorArgb = 0xFF1E293BL, thickness = 3f, points = emptyList()
+            )
+        },
+        blocks = listOf(
+            app.omkar.lockedin.nativeui.ink.ExtraBlock.TextBlock(id = "gs-b1", content = "Laws of motion")
+        ),
+        notebookId = "gs-deck-1",
+        pageIndex = 0,
+        nowMs = now
+    )
+    Box(modifier = Modifier.fillMaxSize().background(Color(0xFFFAF8F5))) {
+        app.omkar.lockedin.nativeui.ui.notebook.LoopSeal(
+            state = state,
+            expanded = expanded,
+            onExpandedChange = {},
+            onReviewNow = {},
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 16.dp, bottom = 16.dp)
+        )
+    }
+}
+
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w1280dp-h800dp-xhdpi")
+class CoreScreensLoopSealTabletTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun loopSealCollapsedTablet() {
+        composeRule.setContent {
+            LockedInTheme {
+                CompositionLocalProvider(
+                    LocalReducedMotion provides true,
+                    LocalWindowSize provides windowSizeOf(1280, 800)
+                ) {
+                    LoopSealGoldenStage(expanded = false)
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = "src/test/screenshots/33_loop_seal_collapsed_tablet_1280x800.png"
+        )
+    }
 }
