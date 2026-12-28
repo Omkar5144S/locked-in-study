@@ -202,6 +202,7 @@ class NativeMainActivity : ComponentActivity() {
     private var pendingSharePdfUri by mutableStateOf<String?>(null)
     private var pendingPyqSubTabTrigger by mutableIntStateOf(0)
     private var pendingQuickCaptureTrigger by mutableIntStateOf(0)
+    private var windowInsetsRefreshTick by mutableIntStateOf(0)
 
     private var pendingMediaAction: (() -> Unit)? = null
     private val mediaPermissionLauncher = registerForActivityResult(
@@ -569,7 +570,7 @@ class NativeMainActivity : ComponentActivity() {
                     }
                 }
                 val activeWindowSize = LocalWindowSize.current
-                val isLandscape = activeWindowSize.useNavRail
+                val isLandscape = activeWindowSize.useNavRail || activeWindowSize.isLandscape
                 val motionScale = app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale()
                 LaunchedEffect(activeWindowSize.widthDp, activeWindowSize.heightDp, motionScale) {
                     workspaceController.updateViewport(
@@ -810,7 +811,7 @@ class NativeMainActivity : ComponentActivity() {
                     )
                 }
 
-                LaunchedEffect(isLandscape, isNotesImmersive) {
+                LaunchedEffect(isLandscape, isNotesImmersive, windowInsetsRefreshTick) {
                     val controller = WindowInsetsControllerCompat(window, window.decorView)
                     if (isLandscape || isNotesImmersive) {
                         controller.systemBarsBehavior =
@@ -903,7 +904,7 @@ class NativeMainActivity : ComponentActivity() {
                             } else if (WorkspaceLayoutPolicy.pinnedTopBarVisible(
                                     tier = workspaceState.responsiveTier,
                                     isLandscape = isLandscape,
-                                    isNotesImmersive = isNotesImmersive,
+                                    isNotesImmersive = hideGlobalTopBarForNotebookEditor,
                                     hasActiveVideo = false
                                 ) && workspaceState.showPinnedFocusBar
                             ) {
@@ -936,7 +937,7 @@ class NativeMainActivity : ComponentActivity() {
                                         onDialogOpenChanged = { topBarDialogOpen = it }
                                     )
                                 }
-                            } else if (isLandscape) {
+                            } else if (isLandscape && !hideGlobalTopBarForNotebookEditor) {
                                 TimerTickContent(focusViewModel.timerTick) { tick ->
                                     StatusLine(
                                         isFocusRunning = uiState.isRunning,
@@ -2371,7 +2372,7 @@ class NativeMainActivity : ComponentActivity() {
                                 modifier = playerModifier
                             )
                         }
-                        if (isLandscape) {
+                        if (activeWindowSize.useNavRail) {
                             Row(modifier = Modifier.fillMaxSize()) {
                                 LockedInLandscapeRail(
                                     initials = uiState.studentInitials,
@@ -2617,6 +2618,15 @@ class NativeMainActivity : ComponentActivity() {
         notebookViewModel.flushPendingNotebookWrites()
         roomsViewModel.setAppForeground(false)
         AccountSyncManager.stop()
+    }
+
+    override fun onMultiWindowModeChanged(
+        isInMultiWindowMode: Boolean,
+        newConfig: android.content.res.Configuration
+    ) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
+        requestHighestRefreshRate()
+        windowInsetsRefreshTick++
     }
 
     override fun onDestroy() {

@@ -285,4 +285,93 @@ class NotebookEditorChromeTest {
         val answer = app.omkar.lockedin.nativeui.study.OfflineStudyEngine.localAsk("What is photosynthesis?", text)
         assertTrue(answer.contains("Photosynthesis"))
     }
+
+    @Test
+    fun rotationRoundtripPreservesPageRelativePanZoomAndBlockAlignment() {
+        val portraitStageW = 360f
+        val portraitStageH = 640f
+        val landscapeStageW = 800f
+        val landscapeStageH = 300f
+        val a4Aspect = 595f / 842f
+
+        val portraitPage = PageFrameLogic.computePageSize(portraitStageW, portraitStageH, a4Aspect, 12f)
+        val landscapePage = PageFrameLogic.computePageSize(landscapeStageW, landscapeStageH, a4Aspect, 12f)
+        assertTrue(portraitPage.width > landscapePage.width)
+        assertTrue(portraitPage.height > landscapePage.height)
+        assertEquals(a4Aspect, portraitPage.width / portraitPage.height, 0.01f)
+        assertEquals(a4Aspect, landscapePage.width / landscapePage.height, 0.01f)
+
+        val zoom = 2.0f
+        var panX = 120f
+        var panY = -180f
+        var curW = portraitPage.width
+        var curH = portraitPage.height
+        val initFracX = panX / curW
+        val initFracY = panY / curH
+
+        // Rapid x3 rotation cycle: portrait -> landscape -> portrait x3
+        repeat(3) {
+            val (lPanX, lPanY) = PageFrameLogic.remapPanForResize(
+                panX = panX, panY = panY, zoom = zoom,
+                oldWidth = curW, oldHeight = curH,
+                newWidth = landscapePage.width, newHeight = landscapePage.height,
+                clampBounded = true
+            )
+            assertFalse(lPanX.isNaN() || lPanY.isNaN())
+            panX = lPanX
+            panY = lPanY
+            curW = landscapePage.width
+            curH = landscapePage.height
+
+            val (pPanX, pPanY) = PageFrameLogic.remapPanForResize(
+                panX = panX, panY = panY, zoom = zoom,
+                oldWidth = curW, oldHeight = curH,
+                newWidth = portraitPage.width, newHeight = portraitPage.height,
+                clampBounded = true
+            )
+            assertFalse(pPanX.isNaN() || pPanY.isNaN())
+            panX = pPanX
+            panY = pPanY
+            curW = portraitPage.width
+            curH = portraitPage.height
+        }
+
+        assertEquals(initFracX, panX / curW, 0.005f)
+        assertEquals(initFracY, panY / curH, 0.005f)
+
+        // ExtraBlock normalized coordinates map to exact same relative center after resize + remap
+        val blockX = 0.2f
+        val blockY = 0.3f
+        val blockW = 0.4f
+        val blockH = 0.15f
+        val pRect = app.omkar.lockedin.nativeui.ink.computeBlockScreenRect(
+            blockX, blockY, blockW, blockH, portraitPage.width, portraitPage.height, zoom, panX, panY
+        )
+        val (lPanX, lPanY) = PageFrameLogic.remapPanForResize(
+            panX, panY, zoom, portraitPage.width, portraitPage.height, landscapePage.width, landscapePage.height, true
+        )
+        val lRect = app.omkar.lockedin.nativeui.ink.computeBlockScreenRect(
+            blockX, blockY, blockW, blockH, landscapePage.width, landscapePage.height, zoom, lPanX, lPanY
+        )
+        assertEquals(pRect.xPx / portraitPage.width, lRect.xPx / landscapePage.width, 0.005f)
+        assertEquals(pRect.yPx / portraitPage.height, lRect.yPx / landscapePage.height, 0.005f)
+        assertEquals(pRect.widthPx / portraitPage.width, lRect.widthPx / landscapePage.width, 0.005f)
+        assertEquals(pRect.heightPx / portraitPage.height, lRect.heightPx / landscapePage.height, 0.005f)
+    }
+
+    @Test
+    fun remapPanClampsOutOfBoundsPortraitPanOnLandscapeRotation() {
+        val (clampedX, clampedY) = PageFrameLogic.remapPanForResize(
+            panX = 2000f,
+            panY = -2000f,
+            zoom = 1f,
+            oldWidth = 400f,
+            oldHeight = 800f,
+            newWidth = 180f,
+            newHeight = 250f,
+            clampBounded = true
+        )
+        assertEquals(135f, clampedX, 0.01f)
+        assertEquals(-187.5f, clampedY, 0.01f)
+    }
 }

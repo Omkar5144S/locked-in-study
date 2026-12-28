@@ -357,11 +357,17 @@ fun RevisionScreen(
                         .fillMaxWidth()
                         .offset { IntOffset(dragOffsetX.roundToInt(), 0) }
                         .graphicsLayer {
-                            rotationY = flipAngleState.value + masterRotationY.value
+                            val totalRotY = flipAngleState.value + masterRotationY.value
+                            val normRotY = ((totalRotY % 360f) + 360f) % 360f
+                            val isFlatRestFace = normRotY < 0.01f || normRotY > 359.99f ||
+                                abs(normRotY - 180f) < 0.01f
+                            if (!isFlatRestFace) {
+                                rotationY = totalRotY
+                                cameraDistance = 12f * density
+                            }
                             alpha = masterAlpha.value
                             scaleX = masterScale.value
                             scaleY = masterScale.value
-                            cameraDistance = 12f * density
                             rotationZ = (dragOffsetX / 36f).coerceIn(-10f, 10f)
                         }
                         .clip(RoundedCornerShape(Dimens.radiusLg))
@@ -452,11 +458,15 @@ fun RevisionScreen(
                             }
                         }
                     } else {
-                        // Back face (un-mirrored)
+                        // Back face (un-mirrored; identity when parent skipped 180deg rest transform)
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .graphicsLayer { rotationY = 180f },
+                                .graphicsLayer {
+                                    val totalRotY = flipAngleState.value + masterRotationY.value
+                                    val normRotY = ((totalRotY % 360f) + 360f) % 360f
+                                    rotationY = if (abs(normRotY - 180f) < 0.01f) 0f else 180f
+                                },
                             verticalArrangement = Arrangement.SpaceBetween,
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {

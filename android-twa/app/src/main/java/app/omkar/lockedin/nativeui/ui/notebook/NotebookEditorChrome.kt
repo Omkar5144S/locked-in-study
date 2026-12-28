@@ -311,6 +311,34 @@ object PageFrameLogic {
         val maxPanY = (pageHeight * 0.5f * z) + pageHeight * (0.5f - keepVisibleFraction).coerceAtLeast(0f)
         return panX.coerceIn(-maxPanX, maxPanX) to panY.coerceIn(-maxPanY, maxPanY)
     }
+
+    /**
+     * Remaps pixel pan offsets when the page viewport resizes (e.g. portrait <-> landscape)
+     * so the viewport center stays anchored to the same normalized page coordinate.
+     * Zoom scale is preserved unchanged; bounded pages are clamped via [clampPan].
+     */
+    fun remapPanForResize(
+        panX: Float,
+        panY: Float,
+        zoom: Float,
+        oldWidth: Float,
+        oldHeight: Float,
+        newWidth: Float,
+        newHeight: Float,
+        clampBounded: Boolean = true,
+        keepVisibleFraction: Float = 0.25f
+    ): Pair<Float, Float> {
+        if (oldWidth <= 1f || oldHeight <= 1f || newWidth <= 1f || newHeight <= 1f) {
+            return if (clampBounded) clampPan(panX, panY, zoom, newWidth, newHeight, keepVisibleFraction) else panX to panY
+        }
+        val scaledX = panX * (newWidth / oldWidth)
+        val scaledY = panY * (newHeight / oldHeight)
+        return if (clampBounded) {
+            clampPan(scaledX, scaledY, zoom, newWidth, newHeight, keepVisibleFraction)
+        } else {
+            scaledX to scaledY
+        }
+    }
 }
 
 @Composable

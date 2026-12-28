@@ -782,3 +782,264 @@ class CoreScreensPhoneLandscapeTest : BaseCoreScreensScreenshotTest("land_800x36
 
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w1280dp-h800dp-land-xhdpi")
 class CoreScreensTabletLandscapeTest : BaseCoreScreensScreenshotTest("tablet_1280x800", 1280, 800)
+
+/**
+ * v3.5.11 G4: Landscape-only Notebook page-frame, ink, ExtraBlock, and zoom/pan goldens
+ * (+6 goldens: 3 tests x 2 landscape viewports).
+ */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+abstract class BaseLandscapeNotebookScreenshotTest(
+    private val configLabel: String,
+    private val widthDp: Int,
+    private val heightDp: Int
+) {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private fun renderLandscape(name: String, content: @Composable () -> Unit) {
+        composeRule.setContent {
+            LockedInTheme {
+                CompositionLocalProvider(
+                    LocalReducedMotion provides true,
+                    LocalWindowSize provides windowSizeOf(widthDp, heightDp)
+                ) {
+                    val palette = LocalLockedInPalette.current
+                    Box(modifier = Modifier.fillMaxSize().background(palette.bg)) {
+                        content()
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = "src/test/screenshots/${name}_${configLabel}.png"
+        )
+    }
+
+    @Composable
+    private fun LandscapePageFrameStage(
+        zoomScale: Float = 1f,
+        panOffsetX: Float = 0f,
+        panOffsetY: Float = 0f,
+        extraBlocks: List<app.omkar.lockedin.nativeui.ink.ExtraBlock> = emptyList()
+    ) {
+        val stageBg = Color(0xFF141821)
+        val paperBg = Color(0xFFFAF8F5)
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(stageBg)) {
+            val pageDims = app.omkar.lockedin.nativeui.ui.notebook.PageFrameLogic.computePageSize(
+                stageWidth = maxWidth.value,
+                stageHeight = maxHeight.value,
+                aspectRatio = 595f / 842f,
+                margin = 12f
+            )
+            val sheetShape = RoundedCornerShape(6.dp)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(pageDims.width.dp, pageDims.height.dp)
+                    .background(paperBg, sheetShape)
+                    .border(1.5.dp, Color.Black.copy(alpha = 0.25f), sheetShape)
+            ) {
+                val density = LocalDensity.current
+                val wPx = with(density) { pageDims.width.dp.toPx() }.coerceAtLeast(100f)
+                val hPx = with(density) { pageDims.height.dp.toPx() }.coerceAtLeast(100f)
+                val penStroke = InkStrokeData(
+                    id = "land-pen-1",
+                    points = listOf(
+                        InkPointSample(wPx * 0.14f, hPx * 0.24f, pressure = 0.30f, timeMs = 0L),
+                        InkPointSample(wPx * 0.36f, hPx * 0.19f, pressure = 0.70f, timeMs = 16L),
+                        InkPointSample(wPx * 0.62f, hPx * 0.27f, pressure = 0.90f, timeMs = 32L),
+                        InkPointSample(wPx * 0.86f, hPx * 0.21f, pressure = 0.40f, timeMs = 48L)
+                    ),
+                    color = Color(0xFF1E293B),
+                    baseWidthDp = 3.5f,
+                    pressureScale = 1f,
+                    opacity = 1f,
+                    isFountain = true
+                )
+                val highlighterStroke = InkStrokeData(
+                    id = "land-hi-1",
+                    points = listOf(
+                        InkPointSample(wPx * 0.14f, hPx * 0.42f, pressure = 0.5f, timeMs = 0L),
+                        InkPointSample(wPx * 0.50f, hPx * 0.42f, pressure = 0.5f, timeMs = 16L),
+                        InkPointSample(wPx * 0.84f, hPx * 0.42f, pressure = 0.5f, timeMs = 32L)
+                    ),
+                    color = Color(0xFFFACC15),
+                    baseWidthDp = 12f,
+                    pressureScale = 0f,
+                    opacity = 0.35f,
+                    isHighlighter = true
+                )
+                InkRenderer(
+                    strokes = listOf(highlighterStroke, penStroke),
+                    penStyle = InkEnginePenStyle.ballpoint(Color(0xFF1E293B)),
+                    onStrokeComplete = {},
+                    handleInput = false,
+                    zoomScale = zoomScale,
+                    panOffsetX = panOffsetX,
+                    panOffsetY = panOffsetY,
+                    pageTemplate = PageTemplate.CORNELL,
+                    templateLineColor = Color(0xFF1E293B),
+                    modifier = Modifier.fillMaxSize()
+                )
+                if (extraBlocks.isNotEmpty()) {
+                    app.omkar.lockedin.nativeui.ink.ExtraBlocksOverlay(
+                        blocks = extraBlocks,
+                        selectedBlockId = null,
+                        onSelectBlock = {},
+                        onUpdateBlock = { _, _ -> },
+                        onDeleteBlock = {},
+                        onEditFormula = {},
+                        zoomScale = zoomScale,
+                        panOffsetX = panOffsetX,
+                        panOffsetY = panOffsetY,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun notebookInkPageFrameLandscape() = renderLandscape("27_nb_ink_page_frame") {
+        LandscapePageFrameStage()
+    }
+
+    @Test
+    fun notebookExtraBlockLandscape() = renderLandscape("28_nb_extra_block") {
+        val block = app.omkar.lockedin.nativeui.ink.ExtraBlock.FormulaBlock(
+            id = "land-formula-1",
+            x = 0.28f,
+            y = 0.54f,
+            width = 0.62f,
+            height = 0.16f,
+            latex = "v^2 = u^2 + 2as",
+            subject = "Physics",
+            chapter = "Kinematics"
+        )
+        LandscapePageFrameStage(extraBlocks = listOf(block))
+    }
+
+    @Test
+    fun notebookZoom2xPanLandscape() = renderLandscape("29_nb_zoom2x_pan") {
+        val density = LocalDensity.current
+        val portraitPage = app.omkar.lockedin.nativeui.ui.notebook.PageFrameLogic.computePageSize(
+            stageWidth = 360f, stageHeight = 800f, aspectRatio = 595f / 842f, margin = 12f
+        )
+        val landscapePage = app.omkar.lockedin.nativeui.ui.notebook.PageFrameLogic.computePageSize(
+            stageWidth = widthDp.toFloat(), stageHeight = heightDp.toFloat(), aspectRatio = 595f / 842f, margin = 12f
+        )
+        val (remappedPx, remappedPy) = app.omkar.lockedin.nativeui.ui.notebook.PageFrameLogic.remapPanForResize(
+            panX = with(density) { 40.dp.toPx() },
+            panY = with(density) { -60.dp.toPx() },
+            zoom = 2f,
+            oldWidth = with(density) { portraitPage.width.dp.toPx() },
+            oldHeight = with(density) { portraitPage.height.dp.toPx() },
+            newWidth = with(density) { landscapePage.width.dp.toPx() },
+            newHeight = with(density) { landscapePage.height.dp.toPx() },
+            clampBounded = true
+        )
+        val block = app.omkar.lockedin.nativeui.ink.ExtraBlock.FormulaBlock(
+            id = "land-formula-zoom",
+            x = 0.28f,
+            y = 0.54f,
+            width = 0.62f,
+            height = 0.16f,
+            latex = "F = ma"
+        )
+        LandscapePageFrameStage(
+            zoomScale = 2f,
+            panOffsetX = remappedPx,
+            panOffsetY = remappedPy,
+            extraBlocks = listOf(block)
+        )
+    }
+}
+
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w800dp-h360dp-land-xxhdpi")
+class LandscapeNotebookPhoneTest : BaseLandscapeNotebookScreenshotTest("land_800x360", 800, 360)
+
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w1280dp-h800dp-land-xhdpi")
+class LandscapeNotebookTabletTest : BaseLandscapeNotebookScreenshotTest("tablet_1280x800", 1280, 800)
+
+/**
+ * v3.5.11 G3 Rec 2: Additional single-viewport coverage (+3 goldens, total 78 -> 87).
+ */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w360dp-h800dp-xxhdpi")
+class CoreScreensBatch4ExtrasTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private fun renderPhone(name: String, content: @Composable () -> Unit) {
+        composeRule.setContent {
+            LockedInTheme {
+                CompositionLocalProvider(
+                    LocalReducedMotion provides true,
+                    LocalWindowSize provides windowSizeOf(360, 800)
+                ) {
+                    val palette = LocalLockedInPalette.current
+                    Box(modifier = Modifier.fillMaxSize().background(palette.bg)) {
+                        content()
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage(
+            filePath = "src/test/screenshots/${name}_phone_360x800.png"
+        )
+    }
+
+    @Test
+    fun chapterStageToggleNotStarted() = renderPhone("30_chapter_stage_not_started") {
+        val palette = LocalLockedInPalette.current
+        Box(
+            modifier = Modifier.fillMaxSize().background(palette.bg).padding(16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            ChapterStageToggle(
+                chapterTitle = "Rotational Dynamics",
+                stage = ChapterStage.NOT_STARTED,
+                onSelectStage = {}
+            )
+        }
+    }
+
+    @Test
+    fun chapterStageToggleLecturesDone() = renderPhone("31_chapter_stage_lectures_done") {
+        val palette = LocalLockedInPalette.current
+        Box(
+            modifier = Modifier.fillMaxSize().background(palette.bg).padding(16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            ChapterStageToggle(
+                chapterTitle = "Electrostatics & Gauss's Law",
+                stage = ChapterStage.LECTURES_DONE_PRACTICE_LEFT,
+                onSelectStage = {}
+            )
+        }
+    }
+
+    @Test
+    fun documentShelfParallaxTilted() = renderPhone("32_shelf_parallax_tilted") {
+        DocumentShelfFoldersContent(
+            isLandscape = false,
+            resumeDeck = null,
+            summaries = listOf(
+                SubjectFolderSummary("Physics", 4, 1_700_000_000_000L),
+                SubjectFolderSummary("Chemistry", 3, 1_699_900_000_000L),
+                SubjectFolderSummary("Maths", 5, 1_699_800_000_000L),
+                SubjectFolderSummary("Informatics Practices", 1, 0L)
+            ),
+            paletteColors = WhiteboardModel.darkPaperInkPalette,
+            formatTimestamp = { "Edited Nov 14" },
+            onNewFolderClick = {},
+            onResumeDeck = {},
+            onOpenFolder = {},
+            forcedParallaxRotationX = 4f
+        )
+    }
+}

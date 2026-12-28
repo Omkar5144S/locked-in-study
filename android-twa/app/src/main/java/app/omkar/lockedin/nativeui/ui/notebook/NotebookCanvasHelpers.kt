@@ -685,7 +685,7 @@ internal fun DrawScope.drawZoomBoxGrid(
                 gx += stepNx
             }
         }
-        WhiteboardGridMode.RULED, WhiteboardGridMode.CORNELL -> {
+        WhiteboardGridMode.RULED -> {
             val stepNy = (28.dp.toPx() / refH).coerceAtLeast(0.018f)
             val c = ink.copy(alpha = if (isLight) 0.22f else 0.14f)
             var gy = (kotlin.math.ceil(viewfinder.top / stepNy) * stepNy).coerceAtLeast(stepNy)
@@ -693,6 +693,38 @@ internal fun DrawScope.drawZoomBoxGrid(
                 val sy = mapY(gy)
                 drawLine(c, Offset(0f, sy), Offset(dw, sy), strokeWidth = 1.2f)
                 gy += stepNy
+            }
+        }
+        WhiteboardGridMode.CORNELL -> {
+            val headerNy = 0.10f
+            val cueNx = 0.25f
+            val summaryNy = 0.85f
+            val stepNy = (28.dp.toPx() / refH).coerceAtLeast(0.018f)
+            val c = ink.copy(alpha = if (isLight) 0.22f else 0.14f)
+            val accent = ink.copy(alpha = if (isLight) 0.36f else 0.26f)
+            val headerY = mapY(headerNy)
+            val cueX = mapX(cueNx)
+            val summaryY = mapY(summaryNy)
+            if (headerNy in viewfinder.top..viewfinder.bottom) {
+                drawLine(accent, Offset(0f, headerY), Offset(dw, headerY), strokeWidth = 1.6f)
+            }
+            var gy = (kotlin.math.ceil(maxOf(viewfinder.top, headerNy) / stepNy) * stepNy)
+                .coerceAtLeast(headerNy + stepNy)
+            while (gy < minOf(viewfinder.bottom, summaryNy)) {
+                val sy = mapY(gy)
+                drawLine(c, Offset(maxOf(0f, cueX), sy), Offset(dw, sy), strokeWidth = 1.2f)
+                gy += stepNy
+            }
+            if (cueNx in viewfinder.left..viewfinder.right) {
+                drawLine(
+                    accent,
+                    Offset(cueX, headerY.coerceIn(0f, dh)),
+                    Offset(cueX, summaryY.coerceIn(0f, dh)),
+                    strokeWidth = 1.6f
+                )
+            }
+            if (summaryNy in viewfinder.top..viewfinder.bottom) {
+                drawLine(accent, Offset(0f, summaryY), Offset(dw, summaryY), strokeWidth = 1.6f)
             }
         }
         WhiteboardGridMode.SQUARE, WhiteboardGridMode.ISOMETRIC -> {

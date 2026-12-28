@@ -1,3 +1,19 @@
+## [3.5.11] — 2026-12-28 (versionCode 359) — Landscape Notebook Fix + v3.5.10 Recs 1 & 2
+
+- **G2 Landscape Notebook Fixes (`WindowSize.kt`, `NativeMainActivity.kt`, `NotebookScreen.kt`, `NotebookEditorChrome.kt`, `NotebookCanvasHelpers.kt`)**:
+  - Restored `isLandscape` viewport detection (`widthDp > heightDp || orientationLandscape`) alongside width-class `useNavRail` (fixing the `1ab6b77f` regression where narrow/split-screen landscape dropped out of landscape mode while keeping the rail strictly width-gated).
+  - Fixed double top bars in landscape Notebook editor (fixing the `8ba6789d` regression where `WorkspaceLayoutPolicy.pinnedTopBarVisible` and `StatusLine` checked `isNotesImmersive` instead of `hideGlobalTopBarForNotebookEditor`, crushing stage height on 800×360 phones).
+  - Added `PageFrameLogic.remapPanForResize` so pixel pan offsets rescale proportionally to the new viewport center and re-clamp on rotation while preserving user zoom and normalized page-space ink/block coordinates.
+  - Added `displayCutoutPadding()` and horizontal scroll safety on the landscape Notebook studio header.
+  - Added `onMultiWindowModeChanged` override in `NativeMainActivity` to refresh display refresh rate and re-apply immersive system bars across Vivo Zen / split-screen transitions.
+  - Fixed legacy `WhiteboardGridMode.CORNELL` grid rendering to draw header (10% H), cue vertical (25% W), and summary (85% H) lines proportionally to active page bounds so it reflows on rotation.
+- **G3 v3.5.10 Coder Recs (`RevisionScreen.kt`, `NotebookScreen.kt`, `CoreScreensScreenshotTest.kt`)**:
+  - Rec 1: Guarded `RevisionScreen` 3D card `rotationY`/`cameraDistance` (and matching back-face un-mirror `rotationY`) at exact flat rest faces (`0°`/`180°`) to avoid Skia CPU 1-LSB perspective flakes with zero mirror bug.
+  - Rec 2: Added `@VisibleForTesting forcedParallaxRotationX` seam on `DocumentShelfFoldersContent`, plus `ChapterStageToggle` `NOT_STARTED` and `LECTURES_DONE_PRACTICE_LEFT` screenshot tests and tilted binder parallax test.
+- **G4 Landscape Screenshot & Unit Coverage (`CoreScreensScreenshotTest.kt`, `NotebookEditorChromeTest.kt`, `WindowSizeTest.kt`)**:
+  - Added 9 new goldens (78 → 87): landscape phone + tablet notebook ink page frame, ExtraBlock alignment, 2× zoom + remapped pan, plus `NOT_STARTED`, `LECTURES_DONE_PRACTICE_LEFT`, and tilted Document Shelf parallax.
+  - Added pure-JVM rotation roundtrip (×3 cycle) tests for `PageFrameLogic.remapPanForResize`, `computePageSize`, and `computeBlockScreenRect`.
+
 ## [3.5.10] — 2026-12-28 (versionCode 358) — Batch 3 Test Coverage + v3.5.9 Recs 1 & 2
 
 - **G1 WelcomeBackSheet (`WelcomeBackSheet.kt`)**: Initialized `slideOffsetPx` directly in `remember { Animatable(if (reducedMotion) 0f else startOffsetPx) }` instead of `0f` + `LaunchedEffect` snap, eliminating the 1-frame flash at `0f` before the spring rise.

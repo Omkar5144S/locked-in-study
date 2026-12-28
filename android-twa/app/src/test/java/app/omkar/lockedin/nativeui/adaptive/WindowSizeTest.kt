@@ -58,5 +58,20 @@ class WindowSizeTest {
         val size = windowSizeOf(widthDp = 700, heightDp = 280)
         assertTrue(size.useNavRail)
         assertFalse(size.supportsTwoPane)
+        assertTrue(size.isLandscape)
+    }
+
+    @Test
+    fun compactLandscapeReportsIsLandscapeWithoutCrampingRail() {
+        val size = windowSizeOf(widthDp = 540, heightDp = 300)
+        assertTrue(size.isCompact)
+        assertFalse(size.useNavRail)
+        assertTrue(size.isLandscape)
+
+        val portrait = windowSizeOf(widthDp = 360, heightDp = 800)
+        assertFalse(portrait.isLandscape)
+
+        val forcedConfig = windowSizeOf(widthDp = 400, heightDp = 400, orientationLandscape = true)
+        assertTrue(forcedConfig.isLandscape)
     }
 }

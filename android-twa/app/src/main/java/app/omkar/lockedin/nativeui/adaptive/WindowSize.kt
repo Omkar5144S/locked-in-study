@@ -31,7 +31,8 @@ fun windowWidthSizeClass(screenWidthDp: Int): WindowWidthSizeClass = when {
 data class WindowSize(
     val widthClass: WindowWidthSizeClass,
     val widthDp: Int,
-    val heightDp: Int
+    val heightDp: Int,
+    val orientationLandscape: Boolean = false
 ) {
     val isCompact: Boolean get() = widthClass == WindowWidthSizeClass.Compact
     val isMedium: Boolean get() = widthClass == WindowWidthSizeClass.Medium
@@ -39,6 +40,9 @@ data class WindowSize(
 
     /** Medium and Expanded widths use the persistent left navigation rail. */
     val useNavRail: Boolean get() = widthClass != WindowWidthSizeClass.Compact
+
+    /** True whenever viewport aspect is landscape or system reports landscape orientation. */
+    val isLandscape: Boolean get() = widthDp > heightDp || orientationLandscape
 
     /** Two-pane list+detail activates when width >= 600dp and vertical space allows content. */
     val supportsTwoPane: Boolean
@@ -75,10 +79,15 @@ data class WindowSize(
         }
 }
 
-fun windowSizeOf(widthDp: Int, heightDp: Int): WindowSize = WindowSize(
+fun windowSizeOf(
+    widthDp: Int,
+    heightDp: Int,
+    orientationLandscape: Boolean = false
+): WindowSize = WindowSize(
     widthClass = windowWidthSizeClass(widthDp),
     widthDp = widthDp,
-    heightDp = heightDp
+    heightDp = heightDp,
+    orientationLandscape = orientationLandscape
 )
 
 val LocalWindowSize = compositionLocalOf {
@@ -94,7 +103,13 @@ fun rememberWindowSize(): WindowSize {
     val configuration = LocalConfiguration.current
     val widthDp = configuration.screenWidthDp
     val heightDp = configuration.screenHeightDp
-    return remember(widthDp, heightDp) {
-        windowSizeOf(widthDp = widthDp, heightDp = heightDp)
+    val orientationLandscape =
+        configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    return remember(widthDp, heightDp, orientationLandscape) {
+        windowSizeOf(
+            widthDp = widthDp,
+            heightDp = heightDp,
+            orientationLandscape = orientationLandscape
+        )
     }
 }

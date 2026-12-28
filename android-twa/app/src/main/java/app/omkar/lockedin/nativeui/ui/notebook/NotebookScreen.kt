@@ -632,7 +632,7 @@ internal fun ProNotebookStudio(
     val haptics = rememberLockedInHaptics()
     val windowSize = LocalWindowSize.current
     val showTabletOnlyTools = windowWidthTier(windowSize.widthDp) == WindowWidthTier.STUDY_DECK_720
-    val isLandscape = windowSize.useNavRail
+    val isLandscape = windowSize.useNavRail || windowSize.isLandscape
     val isInfiniteBoard = uiState.activeDeck?.isInfiniteCanvas == true
     val minZoom = if (isInfiniteBoard) 0.25f else 0.5f
     val maxZoom = if (isInfiniteBoard) 5.0f else 4.0f
@@ -2466,7 +2466,31 @@ internal fun ProNotebookStudio(
                 }
                 Box(
                     modifier = sheetModifier
-                        .onSizeChanged { if (it.width > 0 && it.height > 0) canvasSize = it }
+                        .onSizeChanged { newSize ->
+                            if (newSize.width > 0 && newSize.height > 0) {
+                                val oldSize = canvasSize
+                                canvasSize = newSize
+                                if (oldSize.width > 1 && oldSize.height > 1 && oldSize != newSize &&
+                                    (latestPanX != 0f || latestPanY != 0f)
+                                ) {
+                                    val (nextPx, nextPy) = PageFrameLogic.remapPanForResize(
+                                        panX = latestPanX,
+                                        panY = latestPanY,
+                                        zoom = latestZoom,
+                                        oldWidth = oldSize.width.toFloat(),
+                                        oldHeight = oldSize.height.toFloat(),
+                                        newWidth = newSize.width.toFloat(),
+                                        newHeight = newSize.height.toFloat(),
+                                        clampBounded = !latestIsInfiniteBoard
+                                    )
+                                    if (kotlin.math.abs(nextPx - latestPanX) > 0.5f ||
+                                        kotlin.math.abs(nextPy - latestPanY) > 0.5f
+                                    ) {
+                                        onZoomPan(latestZoom, nextPx, nextPy)
+                                    }
+                                }
+                            }
+                        }
                         .motionEventSpy { ev ->
                         when (ev.actionMasked) {
                             MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
@@ -6549,6 +6573,7 @@ internal fun ProNotebookStudio(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(palette.bg)
+                            .displayCutoutPadding()
                             .padding(horizontal = Dimens.space2, vertical = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                     ) {
@@ -6564,6 +6589,9 @@ internal fun ProNotebookStudio(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .horizontalScroll(rememberScrollState()),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                             ) {
@@ -6573,7 +6601,14 @@ internal fun ProNotebookStudio(
                                 ) {
                                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = palette.primaryBright, modifier = Modifier.size(16.dp)) // decorative
                                     Spacer(Modifier.width(4.dp))
-                                    Text(stringResource(R.string.nb_back_to_shelf), style = MaterialTheme.typography.labelSmall, color = palette.primaryBright, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        stringResource(R.string.nb_back_to_shelf),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.primaryBright,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
                                 if (isInfiniteBoard) {
                                     Text(
@@ -8641,7 +8676,8 @@ internal fun DocumentShelfFoldersContent(
     formatTimestamp: (Long) -> String,
     onNewFolderClick: () -> Unit,
     onResumeDeck: (NoteDeck) -> Unit,
-    onOpenFolder: (String) -> Unit
+    onOpenFolder: (String) -> Unit,
+    @androidx.annotation.VisibleForTesting forcedParallaxRotationX: Float? = null
 ) {
     val palette = LocalLockedInPalette.current
     Column(
@@ -8822,7 +8858,9 @@ internal fun DocumentShelfFoldersContent(
                     modifier = Modifier
                         .graphicsLayer {
                             cameraDistance = DocumentShelfParallaxMath.CAMERA_DISTANCE_DP_FACTOR * this.density
-                            if (!folderReducedMotion) {
+                            if (forcedParallaxRotationX != null) {
+                                rotationX = forcedParallaxRotationX
+                            } else if (!folderReducedMotion) {
                                 val layoutInfo = folderGridState.layoutInfo
                                 val itemInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.key == summary.name }
                                 if (itemInfo != null) {
