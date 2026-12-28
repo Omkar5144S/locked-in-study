@@ -105,6 +105,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -352,6 +353,20 @@ import app.omkar.lockedin.nativeui.ui.theme.windowWidthTier
  * Pure-Kotlin centroid clamping and rapid-dwell coalescing helpers for
  * [ShapeSnapOverlayState] (v3.5.9 G0.5 rec2).
  */
+/**
+ * Pure-Kotlin binder parallax rotation helper for Document Shelf folder cards (v3.5.9 G2).
+ */
+internal object DocumentShelfParallaxMath {
+    const val TILT_FACTOR: Float = 0.02f
+    const val MAX_TILT_DEG: Float = 5f
+    const val CAMERA_DISTANCE_DP_FACTOR: Float = 12f
+
+    fun computeRotationX(distanceFromCenterPx: Float): Float {
+        if (!distanceFromCenterPx.isFinite()) return 0f
+        return (distanceFromCenterPx * TILT_FACTOR).coerceIn(-MAX_TILT_DEG, MAX_TILT_DEG)
+    }
+}
+
 internal object ShapeSnapOverlayMath {
     const val DWELL_COALESCE_MS: Long = 200L
 
@@ -5951,8 +5966,11 @@ internal fun ProNotebookStudio(
                     val summaries = uiState.folderSummaries.ifEmpty {
                         uiState.folders.map { SubjectFolderSummary(it, 1, 0L) }
                     }
+                    val folderGridState = rememberLazyGridState()
+                    val folderReducedMotion = LocalReducedMotion.current
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(if (isLandscape) 3 else 2),
+                        state = folderGridState,
                         modifier = Modifier.fillMaxWidth().weight(1f),
                         horizontalArrangement = Arrangement.spacedBy(Dimens.space3),
                         verticalArrangement = Arrangement.spacedBy(Dimens.space3)
@@ -6090,6 +6108,20 @@ internal fun ProNotebookStudio(
                             }
                             Column(
                                 modifier = Modifier
+                                    .graphicsLayer {
+                                        cameraDistance = DocumentShelfParallaxMath.CAMERA_DISTANCE_DP_FACTOR * density
+                                        if (!folderReducedMotion) {
+                                            val layoutInfo = folderGridState.layoutInfo
+                                            val itemInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.key == summary.name }
+                                            if (itemInfo != null) {
+                                                val viewportCenter = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) * 0.5f
+                                                val itemCenter = itemInfo.offset.y + itemInfo.size.height * 0.5f
+                                                rotationX = DocumentShelfParallaxMath.computeRotationX(itemCenter - viewportCenter)
+                                            } else {
+                                                rotationX = 0f
+                                            }
+                                        }
+                                    }
                                     .clip(RoundedCornerShape(Dimens.radiusLg))
                                     .background(palette.surface)
                                     .border(1.dp, folderAccent.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusLg))
