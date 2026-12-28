@@ -1,3 +1,19 @@
+## [3.5.12] — 2026-12-28 (versionCode 360) — Landscape Polish: Unified Landscape Chrome, FormulaBlock Clip Fix, Global ZenLandscapePolicy
+
+- **G1 Unified Landscape Chrome (`NotebookEditorChrome.kt`, `NotebookScreen.kt`, `NotebookEditorChromeTest.kt`)**:
+  - Replaced legacy landscape top bar (`NotebookScreen.kt:L6573`) and `74.dp` left rail (`L6796-6855`) with portrait `CompactEditorTopBar` (`applyStatusBarsPadding = false`) and new `UnifiedLandscapeToolRail` (`44.dp` min touch targets, exact 5 tools: Pen, Highlighter, Eraser, Lasso, Insert, `TactileWaveforms.SNAP` haptic on tool select).
+  - Extracted shared `EditorToolFlyoutContent` from `UnifiedEditorToolDock` and reused it inside both portrait dock and landscape `EditorToolFlyoutWing` (anchored to left rail, tap-outside dismiss scrim, zero duplicate flyout code paths).
+  - Removed overlapping top-center `showInkPenPicker` floating pill row and `InkPenPickerBar` from landscape (kept for immersive fullscreen only); kept all nested block/OCR/formula/template dialogs active in both modes.
+  - Dropped unused `toolPairs` list from `NotebookScreen.kt`; added unit test pinning `LANDSCAPE_RAIL_TOOLS` 5-tool inventory.
+- **G2 FormulaBlock Landscape Clip Fix (`ExtraBlockOverlay.kt`, `FormulaBlockLayoutLogicTest.kt`)**:
+  - Added pure `FormulaBlockLayoutLogic` (`computeFit`, `estimateWrappedLineCount`) measuring wrapped lines at block width, auto-scaling font down (floor `0.75×` base) to fit available height, and dynamically expanding block height if still overflowing so short landscape sheets (`0.62w × 0.16h`) never clip wrapped formula lines (e.g., `v² = u² + 2as`).
+  - Wired `rememberTextMeasurer()` inside `ExtraBlocksOverlay` for exact rendered line counts while keeping LaTeX/display formatting untouched.
+  - Added unit tests covering single-line base scale, wrapped landscape sheet fit, multi-line floor expansion, and `measuredLineCountAtScale` callback behavior.
+- **G3 Global ZenLandscapePolicy (`NativeMainActivity.kt`, `FocusHomeScreen.kt`, `LandscapeOrientationPolicyTest.kt`)**:
+  - Lifted `ZenLandscapePolicy` `requestedOrientation` hook (plus `SharedPreferences.OnSharedPreferenceChangeListener`) from `FocusHomeScreen` to `NativeMainActivity` so the user-opt-in Zen Landscape toggle (`OFF → SCREEN_ORIENTATION_UNSPECIFIED`, `ON → SCREEN_ORIENTATION_SENSOR_LANDSCAPE`) applies globally across all tabs (Today Hub, Document Shelf, Revision, PYQ, etc.) without adding any default/startup orientation lock.
+  - Removed direct `activity?.requestedOrientation` mutations from `FocusHomeScreen`; added source-contract regression test in `LandscapeOrientationPolicyTest`.
+  - Audited `TodayHubScreen` (single-column `Column` + `verticalScroll` capped by `maxContentWidthDp`); left unchanged per spec pending device verification.
+
 ## [3.5.11] — 2026-12-28 (versionCode 359) — Landscape Notebook Fix + v3.5.10 Recs 1 & 2
 
 - **G2 Landscape Notebook Fixes (`WindowSize.kt`, `NativeMainActivity.kt`, `NotebookScreen.kt`, `NotebookEditorChrome.kt`, `NotebookCanvasHelpers.kt`)**:

@@ -79,6 +79,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.text.input.TextFieldValue
 import kotlinx.coroutines.delay
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -481,6 +483,148 @@ fun computeBlockScreenRect(
 }
 
 /**
+ * v3.5.12 G2: Result of fitting formula display text inside a [ExtraBlock.FormulaBlock].
+ */
+data class FormulaFitResult(
+    val fontScale: Float,
+    val fontSizeSp: Float,
+    val lineHeightSp: Float,
+    val estimatedLineCount: Int,
+    val minRequiredHeightDp: Float,
+    val effectiveHeightDp: Float
+)
+
+/**
+ * v3.5.12 G2: Computes wrapped line count, font auto-scale (floor 0.75× base), and dynamic
+ * minimum height so short landscape sheets never clip wrapped formula lines.
+ */
+object FormulaBlockLayoutLogic {
+    const val MIN_FONT_SCALE = 0.75f
+    const val BASE_FONT_SIZE_SP = 14f
+    const val BASE_LINE_HEIGHT_SP = 20f
+    const val VERTICAL_PADDING_DP = 24f // 12.dp top + 12.dp bottom
+    const val HORIZONTAL_OVERHEAD_DP = 40f // 12.dp start + 12.dp end + 16.dp end badge clearance
+    const val MIN_BLOCK_HEIGHT_DP = 44f
+    const val MONO_CHAR_WIDTH_RATIO = 0.62f
+
+    fun estimateWrappedLineCount(
+        text: String,
+        availableWidthDp: Float,
+        fontSizeSp: Float
+    ): Int {
+        if (text.isBlank()) return 1
+        val safeWidth = availableWidthDp.coerceAtLeast(16f)
+        val charWidthDp = (fontSizeSp * MONO_CHAR_WIDTH_RATIO).coerceAtLeast(4f)
+        val maxCharsPerLine = (safeWidth / charWidthDp).toInt().coerceAtLeast(1)
+        var lines = 0
+        for (rawLine in text.split('\n')) {
+            val trimmed = rawLine.trimEnd()
+            if (trimmed.isEmpty()) {
+                lines += 1
+                continue
+            }
+            val words = trimmed.split(Regex("\\s+")).filter { it.isNotEmpty() }
+            if (words.isEmpty()) {
+                lines += 1
+                continue
+            }
+            var currentLen = 0
+            lines += 1
+            for (word in words) {
+                when {
+                    currentLen == 0 -> {
+                        if (word.length > maxCharsPerLine) {
+                            lines += (word.length - 1) / maxCharsPerLine
+                            currentLen = ((word.length - 1) % maxCharsPerLine) + 1
+                        } else {
+                            currentLen = word.length
+                        }
+                    }
+                    currentLen + 1 + word.length <= maxCharsPerLine -> {
+                        currentLen += 1 + word.length
+                    }
+                    else -> {
+                        lines += 1
+                        if (word.length > maxCharsPerLine) {
+                            lines += (word.length - 1) / maxCharsPerLine
+                            currentLen = ((word.length - 1) % maxCharsPerLine) + 1
+                        } else {
+                            currentLen = word.length
+                        }
+                    }
+                }
+            }
+        }
+        return lines.coerceAtLeast(1)
+    }
+
+    fun computeFit(
+        text: String,
+        blockWidthDp: Float,
+        blockHeightDp: Float,
+        baseFontSizeSp: Float = BASE_FONT_SIZE_SP,
+        baseLineHeightSp: Float = BASE_LINE_HEIGHT_SP,
+        verticalPaddingDp: Float = VERTICAL_PADDING_DP,
+        horizontalOverheadDp: Float = HORIZONTAL_OVERHEAD_DP,
+        minFontScale: Float = MIN_FONT_SCALE,
+        minBlockHeightDp: Float = MIN_BLOCK_HEIGHT_DP,
+        measuredLineCountAtScale: ((Float) -> Int)? = null
+    ): FormulaFitResult {
+        val safeBlockH = blockHeightDp.coerceAtLeast(minBlockHeightDp)
+        val innerWidth = (blockWidthDp - horizontalOverheadDp).coerceAtLeast(16f)
+        val innerHeight = (safeBlockH - verticalPaddingDp).coerceAtLeast(1f)
+
+        fun lineCountFor(scale: Float): Int =
+            measuredLineCountAtScale?.invoke(scale)?.coerceAtLeast(1)
+                ?: estimateWrappedLineCount(text, innerWidth, baseFontSizeSp * scale)
+
+        val baseLines = lineCountFor(1f)
+        if (baseLines * baseLineHeightSp <= innerHeight) {
+            val required = (baseLines * baseLineHeightSp) + verticalPaddingDp
+            return FormulaFitResult(
+                fontScale = 1f,
+                fontSizeSp = baseFontSizeSp,
+                lineHeightSp = baseLineHeightSp,
+                estimatedLineCount = baseLines,
+                minRequiredHeightDp = required.coerceAtLeast(minBlockHeightDp),
+                effectiveHeightDp = max(safeBlockH, required)
+            )
+        }
+
+        var chosenScale = minFontScale
+        var foundFit = false
+        var step = 95
+        val floorStep = (minFontScale * 100f).roundToInt()
+        while (step >= floorStep) {
+            val candidate = step / 100f
+            val lines = lineCountFor(candidate)
+            if (lines * (baseLineHeightSp * candidate) <= innerHeight) {
+                chosenScale = candidate
+                foundFit = true
+                break
+            }
+            step -= 5
+        }
+
+        val finalScale = if (foundFit) chosenScale else minFontScale
+        val finalLines = lineCountFor(finalScale)
+        val finalFontSp = baseFontSizeSp * finalScale
+        val finalLineHeightSp = baseLineHeightSp * finalScale
+        val minReqH = (finalLines * finalLineHeightSp) + verticalPaddingDp
+        val effH = max(safeBlockH, minReqH).coerceAtLeast(minBlockHeightDp)
+
+        return FormulaFitResult(
+            fontScale = finalScale,
+            fontSizeSp = finalFontSp,
+            lineHeightSp = finalLineHeightSp,
+            estimatedLineCount = finalLines,
+            minRequiredHeightDp = minReqH.coerceAtLeast(minBlockHeightDp),
+            effectiveHeightDp = effH
+        )
+    }
+}
+
+/**
  * v3.4.1.2 G2-G5 / v3.4.1.3 G1: Renders typed [ExtraBlock] overlays ABOVE the ink canvas using
  * normalized coordinates transformed by the active ink canvas zoom/pan matrix.
  */
@@ -516,6 +660,7 @@ fun ExtraBlocksOverlay(
     if (blocks.isEmpty()) return
     val palette = LocalLockedInPalette.current
     val density = LocalDensity.current
+    val textMeasurer = rememberTextMeasurer()
     val textColorPresets = remember(palette.primary, palette.secondary, palette.textPrimary) {
         listOf(
             palette.textPrimary,
@@ -553,7 +698,49 @@ fun ExtraBlocksOverlay(
                 panOffsetY = panOffsetY
             )
             val widthDp = with(density) { rect.widthPx.coerceAtLeast(72f).toDp() }
-            val heightDp = with(density) { rect.heightPx.coerceAtLeast(44f).toDp() }
+            val rawHeightDp = with(density) { rect.heightPx.coerceAtLeast(44f).toDp() }
+            val formulaTextStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
+            val formulaFit = if (block is ExtraBlock.FormulaBlock) {
+                val formulaText = block.displayLatex.ifBlank { block.latex }
+                val baseFontSp = if (formulaTextStyle.fontSize.value > 0f && !formulaTextStyle.fontSize.value.isNaN()) {
+                    formulaTextStyle.fontSize.value
+                } else {
+                    FormulaBlockLayoutLogic.BASE_FONT_SIZE_SP
+                }
+                val baseLineHSp = if (formulaTextStyle.lineHeight.value > 0f && !formulaTextStyle.lineHeight.value.isNaN()) {
+                    formulaTextStyle.lineHeight.value
+                } else {
+                    FormulaBlockLayoutLogic.BASE_LINE_HEIGHT_SP
+                }
+                val innerWidthPx = with(density) {
+                    (widthDp.value - FormulaBlockLayoutLogic.HORIZONTAL_OVERHEAD_DP).coerceAtLeast(16f).dp.roundToPx()
+                }
+                remember(formulaText, widthDp.value, rawHeightDp.value, baseFontSp, baseLineHSp, innerWidthPx) {
+                    FormulaBlockLayoutLogic.computeFit(
+                        text = formulaText,
+                        blockWidthDp = widthDp.value,
+                        blockHeightDp = rawHeightDp.value,
+                        baseFontSizeSp = baseFontSp,
+                        baseLineHeightSp = baseLineHSp,
+                        measuredLineCountAtScale = { scale ->
+                            textMeasurer.measure(
+                                text = formulaText,
+                                style = formulaTextStyle.copy(
+                                    fontSize = (baseFontSp * scale).sp,
+                                    lineHeight = (baseLineHSp * scale).sp
+                                ),
+                                constraints = Constraints(maxWidth = innerWidthPx),
+                                softWrap = true
+                            ).lineCount
+                        }
+                    )
+                }
+            } else null
+            val heightDp = if (formulaFit != null) {
+                formulaFit.effectiveHeightDp.dp
+            } else {
+                rawHeightDp
+            }
             val offsetX = rect.xPx.roundToInt()
             val offsetY = rect.yPx.roundToInt()
 
@@ -1023,7 +1210,10 @@ fun ExtraBlocksOverlay(
                             }
                             Text(
                                 text = block.displayLatex.ifBlank { block.latex },
-                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                                style = formulaTextStyle.copy(
+                                    fontSize = (formulaFit?.fontSizeSp ?: FormulaBlockLayoutLogic.BASE_FONT_SIZE_SP).sp,
+                                    lineHeight = (formulaFit?.lineHeightSp ?: FormulaBlockLayoutLogic.BASE_LINE_HEIGHT_SP).sp
+                                ),
                                 color = palette.textPrimary,
                                 modifier = Modifier.align(Alignment.CenterStart).padding(end = 16.dp)
                             )

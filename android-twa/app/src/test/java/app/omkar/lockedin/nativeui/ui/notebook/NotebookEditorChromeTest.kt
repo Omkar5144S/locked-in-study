@@ -374,4 +374,19 @@ class NotebookEditorChromeTest {
         assertEquals(135f, clampedX, 0.01f)
         assertEquals(-187.5f, clampedY, 0.01f)
     }
+
+    @Test
+    fun landscapeRailMatchesPortraitFiveToolInventory() {
+        assertEquals(
+            listOf(
+                EditorDockTool.PEN,
+                EditorDockTool.HIGHLIGHTER,
+                EditorDockTool.ERASER,
+                EditorDockTool.LASSO,
+                EditorDockTool.INSERT
+            ),
+            NotebookEditorChromeLogic.LANDSCAPE_RAIL_TOOLS
+        )
+        assertEquals(5, NotebookEditorChromeLogic.LANDSCAPE_RAIL_TOOLS.size)
+    }
 }

@@ -639,13 +639,10 @@ fun FocusHomeScreen(
             .shouldUseLandscapeCommandCenter(screenWidthDp, screenHeightDp)
     val useSplitView = ZenLandscapePolicy.shouldUseSplitView(screenWidthDp)
     val effectiveReducedMotion = reducedMotion || ZenLandscapePolicy.shouldReduceEffectsInLandscape(isLandscape)
-    val activity = remember(context) { ZenLandscapePolicy.findActivity(context) }
     var zenLandscapeEnabled by remember {
         mutableStateOf(ZenLandscapePolicy.isEnabled(context))
     }
-    LaunchedEffect(zenLandscapeEnabled, activity) {
-        activity?.requestedOrientation = ZenLandscapePolicy.requestedOrientationFor(zenLandscapeEnabled)
-    }
+    // v3.5.12 G3: requestedOrientation hook lifted to NativeMainActivity so the toggle applies globally.
 
     if (ZenLandscapePolicy.shouldShowLandscapeDashboard(isLandscape, screenWidthDp, zenLandscapeEnabled)) {
         Box(modifier = modifier.fillMaxSize()) {
@@ -685,7 +682,6 @@ fun FocusHomeScreen(
                         val next = ZenLandscapePolicy.toggle(zenLandscapeEnabled)
                         zenLandscapeEnabled = next
                         ZenLandscapePolicy.setEnabled(context, next)
-                        activity?.requestedOrientation = ZenLandscapePolicy.requestedOrientationFor(next)
                     }
                     .padding(horizontal = Motion.SPACE_8, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -1449,7 +1445,6 @@ fun FocusHomeScreen(
                     val next = ZenLandscapePolicy.toggle(zenLandscapeEnabled)
                     zenLandscapeEnabled = next
                     ZenLandscapePolicy.setEnabled(context, next)
-                    activity?.requestedOrientation = ZenLandscapePolicy.requestedOrientationFor(next)
                 }
                 .padding(horizontal = 12.dp, vertical = Motion.SPACE_4),
             verticalAlignment = Alignment.CenterVertically

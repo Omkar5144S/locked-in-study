@@ -811,6 +811,34 @@ class NativeMainActivity : ComponentActivity() {
                     )
                 }
 
+                // v3.5.12 G3: Global ZenLandscapePolicy hook (user-opt-in toggle preserved:
+                // OFF -> UNSPECIFIED auto-rotate, ON -> SENSOR_LANDSCAPE across all tabs).
+                val zenPrefs = remember {
+                    getSharedPreferences(
+                        app.omkar.lockedin.nativeui.ui.home.ZenLandscapePolicy.PREFS_NAME,
+                        Context.MODE_PRIVATE
+                    )
+                }
+                var zenLandscapeEnabled by remember {
+                    mutableStateOf(
+                        app.omkar.lockedin.nativeui.ui.home.ZenLandscapePolicy.isEnabled(this@NativeMainActivity)
+                    )
+                }
+                androidx.compose.runtime.DisposableEffect(zenPrefs) {
+                    val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                        if (key == app.omkar.lockedin.nativeui.ui.home.ZenLandscapePolicy.KEY_ZEN_LANDSCAPE_ENABLED) {
+                            zenLandscapeEnabled = app.omkar.lockedin.nativeui.ui.home.ZenLandscapePolicy
+                                .isEnabled(this@NativeMainActivity)
+                        }
+                    }
+                    zenPrefs.registerOnSharedPreferenceChangeListener(listener)
+                    onDispose { zenPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+                }
+                LaunchedEffect(zenLandscapeEnabled) {
+                    requestedOrientation = app.omkar.lockedin.nativeui.ui.home.ZenLandscapePolicy
+                        .requestedOrientationFor(zenLandscapeEnabled)
+                }
+
                 LaunchedEffect(isLandscape, isNotesImmersive, windowInsetsRefreshTick) {
                     val controller = WindowInsetsControllerCompat(window, window.decorView)
                     if (isLandscape || isNotesImmersive) {

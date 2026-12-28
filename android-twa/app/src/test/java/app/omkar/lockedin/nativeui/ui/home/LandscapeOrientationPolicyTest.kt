@@ -48,4 +48,29 @@ class LandscapeOrientationPolicyTest {
             ZenLandscapePolicy.requestedOrientationFor(off)
         )
     }
+
+    @Test
+    fun zenLandscapeHookLivesInNativeMainActivityNotFocusHomeScreen() {
+        val activityFile = listOf(
+            java.io.File("src/main/java/app/omkar/lockedin/nativeui/NativeMainActivity.kt"),
+            java.io.File("app/src/main/java/app/omkar/lockedin/nativeui/NativeMainActivity.kt"),
+            java.io.File("android-twa/app/src/main/java/app/omkar/lockedin/nativeui/NativeMainActivity.kt")
+        ).firstOrNull { it.exists() } ?: error("Could not locate NativeMainActivity.kt")
+        val focusFile = listOf(
+            java.io.File("src/main/java/app/omkar/lockedin/nativeui/ui/home/FocusHomeScreen.kt"),
+            java.io.File("app/src/main/java/app/omkar/lockedin/nativeui/ui/home/FocusHomeScreen.kt"),
+            java.io.File("android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/home/FocusHomeScreen.kt")
+        ).firstOrNull { it.exists() } ?: error("Could not locate FocusHomeScreen.kt")
+
+        val activityText = activityFile.readText()
+        val focusText = focusFile.readText()
+        assertTrue(
+            "NativeMainActivity must own ZenLandscapePolicy.requestedOrientationFor",
+            activityText.contains("ZenLandscapePolicy") && activityText.contains("requestedOrientationFor")
+        )
+        assertFalse(
+            "FocusHomeScreen must not directly mutate activity?.requestedOrientation after G3 lift",
+            focusText.contains("activity?.requestedOrientation")
+        )
+    }
 }

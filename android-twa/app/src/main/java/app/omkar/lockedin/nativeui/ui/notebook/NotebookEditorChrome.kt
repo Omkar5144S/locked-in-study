@@ -9,7 +9,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -55,10 +57,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -225,6 +229,15 @@ object NotebookEditorChromeLogic {
     ): Boolean = lassoSelectedCount > 0 || !selectedStrokeId.isNullOrBlank()
 
     fun shouldShowConversionToast(toast: ConversionToastState?): Boolean = toast != null
+
+    /** v3.5.12 G1 — Exact 5-tool inventory shared by the unified landscape left rail. */
+    val LANDSCAPE_RAIL_TOOLS: List<EditorDockTool> = listOf(
+        EditorDockTool.PEN,
+        EditorDockTool.HIGHLIGHTER,
+        EditorDockTool.ERASER,
+        EditorDockTool.LASSO,
+        EditorDockTool.INSERT
+    )
 
     /** v3.5.5 G2 — Ordered overflow menu sections (compact, grouped with headers + icons). */
     val OVERFLOW_MENU_SECTIONS: List<String> = listOf(
@@ -876,6 +889,411 @@ internal fun CompactEditorTopBar(
 }
 
 /**
+ * v3.5.12 G1 — Shared flyout body reused by both portrait [UnifiedEditorToolDock] and
+ * landscape [UnifiedLandscapeToolRail] / [EditorToolFlyoutWing].
+ */
+@Composable
+internal fun EditorToolFlyoutContent(
+    activeTool: WhiteboardTool,
+    penStyle: PenStyle,
+    eraserMode: EraserMode,
+    selectedColorArgb: Long,
+    paletteColors: List<Long>,
+    customSwatches: List<Long>,
+    strokeThickness: Float,
+    smartInkEnabled: Boolean,
+    activeFlyout: EditorFlyout,
+    onSetFlyout: (EditorFlyout) -> Unit,
+    onSelectTool: (WhiteboardTool) -> Unit,
+    onSelectColor: (Long) -> Unit,
+    onOpenCustomColor: () -> Unit,
+    onSelectPenStyle: (PenStyle) -> Unit,
+    onSelectEraserMode: (EraserMode) -> Unit,
+    onChangeThickness: (Float) -> Unit,
+    onOpenSizeSlider: () -> Unit,
+    onToggleSmartInk: (Boolean) -> Unit,
+    onInsertFormula: () -> Unit,
+    onInsertText: () -> Unit,
+    onInsertImageOrOcr: () -> Unit,
+    onInsertAudio: () -> Unit,
+    onInsertPdf: () -> Unit,
+    onInsertScratchpad: () -> Unit,
+    onInsertDiagram: () -> Unit,
+    onInsertPlot: () -> Unit,
+    onInsertMindMap: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalLockedInPalette.current
+    var penStyleDropdownOpen by remember { mutableStateOf(false) }
+
+    Surface(
+        shape = RoundedCornerShape(Dimens.radiusSm),
+        color = palette.surface.copy(alpha = 0.98f),
+        border = BorderStroke(1.dp, palette.primaryBright.copy(alpha = 0.38f)),
+        modifier = modifier
+    ) {
+        when (activeFlyout) {
+            EditorFlyout.PEN -> {
+                Column(
+                    modifier = Modifier.padding(horizontal = Dimens.space2, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        (paletteColors + customSwatches).distinct().forEach { argb ->
+                            val selected = selectedColorArgb == argb
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(argb))
+                                    .border(
+                                        if (selected) 2.5.dp else 1.dp,
+                                        if (selected) palette.primaryBright else Color.White.copy(alpha = 0.25f),
+                                        CircleShape
+                                    )
+                                    .hapticClickable { onSelectColor(argb) }
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(SlateElevated)
+                                .border(1.dp, palette.primaryBright.copy(alpha = 0.7f), CircleShape)
+                                .hapticClickable { onOpenCustomColor() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.Palette, contentDescription = "Custom color", tint = palette.primaryBright, modifier = Modifier.size(13.dp))
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Box {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(SlateElevated)
+                                    .border(1.dp, palette.border, RoundedCornerShape(50))
+                                    .hapticClickable { penStyleDropdownOpen = true }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "${penStyle.label} ▾",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.primaryBright,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = penStyleDropdownOpen,
+                                onDismissRequest = { penStyleDropdownOpen = false },
+                                properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)
+                            ) {
+                                PenStyle.entries.forEach { style ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                if (penStyle == style) "✓ ${style.label}" else style.label,
+                                                fontWeight = if (penStyle == style) FontWeight.Bold else FontWeight.Normal
+                                            )
+                                        },
+                                        onClick = {
+                                            onSelectPenStyle(style)
+                                            penStyleDropdownOpen = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(SlateElevated)
+                                .border(1.dp, palette.border, RoundedCornerShape(50))
+                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "−",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.textPrimary,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable { onChangeThickness((strokeThickness - 1f).coerceIn(1f, 24f)) }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                            Text(
+                                text = "${strokeThickness.roundToInt()}px",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                color = AmberStreak,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clickable(onClick = onOpenSizeSlider)
+                                    .padding(horizontal = 4.dp)
+                            )
+                            Text(
+                                text = "+",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.textPrimary,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable { onChangeThickness((strokeThickness + 1f).coerceIn(1f, 24f)) }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Smart",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textSecondary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            Switch(
+                                checked = smartInkEnabled,
+                                onCheckedChange = onToggleSmartInk
+                            )
+                        }
+                    }
+                }
+            }
+            EditorFlyout.HIGHLIGHTER -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = Dimens.space2, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    (paletteColors + customSwatches).distinct().forEach { argb ->
+                        val selected = selectedColorArgb == argb
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(Color(argb).copy(alpha = 0.72f))
+                                .border(if (selected) 2.5.dp else 1.dp, if (selected) palette.primaryBright else Color.White.copy(alpha = 0.25f), CircleShape)
+                                .hapticClickable { onSelectColor(argb) }
+                        )
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "−",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(SlateElevated)
+                            .clickable { onChangeThickness((strokeThickness - 2f).coerceIn(2f, 24f)) }
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                    Text(
+                        text = "${strokeThickness.roundToInt()}px",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AmberStreak,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "+",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(SlateElevated)
+                            .clickable { onChangeThickness((strokeThickness + 2f).coerceIn(2f, 24f)) }
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+            EditorFlyout.ERASER -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Dimens.space2, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    EraserMode.entries.forEach { mode ->
+                        val selected = eraserMode == mode
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (selected) CrimsonAlert.copy(alpha = 0.22f) else SlateElevated)
+                                .border(1.dp, if (selected) CrimsonAlert else SlateBorder, RoundedCornerShape(50))
+                                .hapticClickable { onSelectEraserMode(mode) }
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = if (mode == EraserMode.PARTIAL_PIXEL) "Partial" else "Whole",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selected) CrimsonAlert else TextPrimary,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = "−",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(SlateElevated)
+                            .clickable { onChangeThickness((strokeThickness - 2f).coerceIn(2f, 24f)) }
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                    Text(
+                        text = "${strokeThickness.roundToInt()}px",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AmberStreak,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "+",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(SlateElevated)
+                            .clickable { onChangeThickness((strokeThickness + 2f).coerceIn(2f, 24f)) }
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+            EditorFlyout.SHAPES -> {
+                val shapes = listOf(
+                    WhiteboardTool.LINE to "Line",
+                    WhiteboardTool.DASHED_LINE to "Dashed",
+                    WhiteboardTool.ARROW to "Arrow",
+                    WhiteboardTool.RECTANGLE to "Rect",
+                    WhiteboardTool.CIRCLE to "Circle",
+                    WhiteboardTool.TRIANGLE to "Triangle",
+                    WhiteboardTool.CLOZE to "Cloze",
+                    WhiteboardTool.TAPE to "Tape",
+                    WhiteboardTool.LASER to "Laser"
+                )
+                Column(
+                    modifier = Modifier.padding(Dimens.space2),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    shapes.chunked(3).forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            rowItems.forEach { (tool, label) ->
+                                val selected = activeTool == tool
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(Dimens.radiusXs))
+                                        .background(if (selected) palette.primaryDim else SlateElevated)
+                                        .border(1.dp, if (selected) palette.primaryBright else SlateBorder, RoundedCornerShape(Dimens.radiusXs))
+                                        .hapticClickable {
+                                            onSelectTool(tool)
+                                            onSetFlyout(EditorFlyout.NONE)
+                                        }
+                                        .padding(vertical = 7.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = if (selected) "✓ $label" else label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (selected) palette.primaryBright else TextPrimary,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            EditorFlyout.INSERT -> {
+                val inserts = listOf(
+                    "∑ Formula" to onInsertFormula,
+                    "Text block" to onInsertText,
+                    "Image / OCR" to onInsertImageOrOcr,
+                    "Audio clip" to onInsertAudio,
+                    "PDF page" to onInsertPdf,
+                    "Scratchpad" to onInsertScratchpad,
+                    "Diagram" to onInsertDiagram,
+                    "Plot f(x)" to onInsertPlot,
+                    "Mind Map" to onInsertMindMap
+                )
+                Column(
+                    modifier = Modifier.padding(Dimens.space2),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    inserts.chunked(3).forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            rowItems.forEach { (label, action) ->
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(Dimens.radiusXs))
+                                        .background(SlateElevated)
+                                        .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusXs))
+                                        .hapticClickable {
+                                            onSetFlyout(EditorFlyout.NONE)
+                                            action()
+                                        }
+                                        .padding(vertical = 7.dp, horizontal = 4.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.textPrimary,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            EditorFlyout.NONE -> Unit
+        }
+    }
+}
+
+/**
  * G1.3 — Unified icon-first tool dock with compact flyouts above the dock.
  * Primary row: [Pen] [Highlighter] [Eraser] [Lasso] [Shapes ▾] [Paper] [Insert +]
  */
@@ -915,7 +1333,6 @@ internal fun UnifiedEditorToolDock(
 ) {
     val palette = LocalLockedInPalette.current
     val isShapeActive = NotebookEditorChromeLogic.isShapeTool(activeTool)
-    var penStyleDropdownOpen by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -939,376 +1356,36 @@ internal fun UnifiedEditorToolDock(
                     scaleOut(targetScale = 0.94f, transformOrigin = TransformOrigin(0.5f, 1f))
                 )
         ) {
-            Surface(
-                shape = RoundedCornerShape(Dimens.radiusSm),
-                color = palette.surface.copy(alpha = 0.98f),
-                border = BorderStroke(1.dp, palette.primaryBright.copy(alpha = 0.38f)),
+            EditorToolFlyoutContent(
+                activeTool = activeTool,
+                penStyle = penStyle,
+                eraserMode = eraserMode,
+                selectedColorArgb = selectedColorArgb,
+                paletteColors = paletteColors,
+                customSwatches = customSwatches,
+                strokeThickness = strokeThickness,
+                smartInkEnabled = smartInkEnabled,
+                activeFlyout = activeFlyout,
+                onSetFlyout = onSetFlyout,
+                onSelectTool = onSelectTool,
+                onSelectColor = onSelectColor,
+                onOpenCustomColor = onOpenCustomColor,
+                onSelectPenStyle = onSelectPenStyle,
+                onSelectEraserMode = onSelectEraserMode,
+                onChangeThickness = onChangeThickness,
+                onOpenSizeSlider = onOpenSizeSlider,
+                onToggleSmartInk = onToggleSmartInk,
+                onInsertFormula = onInsertFormula,
+                onInsertText = onInsertText,
+                onInsertImageOrOcr = onInsertImageOrOcr,
+                onInsertAudio = onInsertAudio,
+                onInsertPdf = onInsertPdf,
+                onInsertScratchpad = onInsertScratchpad,
+                onInsertDiagram = onInsertDiagram,
+                onInsertPlot = onInsertPlot,
+                onInsertMindMap = onInsertMindMap,
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                when (activeFlyout) {
-                    EditorFlyout.PEN -> {
-                        Column(
-                            modifier = Modifier.padding(horizontal = Dimens.space2, vertical = 6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            // Color swatches row (horizontally scrollable — zero overflow)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                (paletteColors + customSwatches).distinct().forEach { argb ->
-                                    val selected = selectedColorArgb == argb
-                                    Box(
-                                        modifier = Modifier
-                                            .size(22.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(argb))
-                                            .border(
-                                                if (selected) 2.5.dp else 1.dp,
-                                                if (selected) palette.primaryBright else Color.White.copy(alpha = 0.25f),
-                                                CircleShape
-                                            )
-                                            .hapticClickable { onSelectColor(argb) }
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .clip(CircleShape)
-                                        .background(SlateElevated)
-                                        .border(1.dp, palette.primaryBright.copy(alpha = 0.7f), CircleShape)
-                                        .hapticClickable { onOpenCustomColor() },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Rounded.Palette, contentDescription = "Custom color", tint = palette.primaryBright, modifier = Modifier.size(13.dp))
-                                }
-                            }
-                            // Style dropdown + Size stepper + Smart Ink toggle
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                // Pen style dropdown (keeps all PenStyle entries)
-                                Box {
-                                    Row(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(50))
-                                            .background(SlateElevated)
-                                            .border(1.dp, palette.border, RoundedCornerShape(50))
-                                            .hapticClickable { penStyleDropdownOpen = true }
-                                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Text(
-                                            text = "${penStyle.label} ▾",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = palette.primaryBright,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                    DropdownMenu(
-                                        expanded = penStyleDropdownOpen,
-                                        onDismissRequest = { penStyleDropdownOpen = false },
-                                        properties = PopupProperties(focusable = true, dismissOnBackPress = true, dismissOnClickOutside = true)
-                                    ) {
-                                        PenStyle.entries.forEach { style ->
-                                            DropdownMenuItem(
-                                                text = {
-                                                    Text(
-                                                        if (penStyle == style) "✓ ${style.label}" else style.label,
-                                                        fontWeight = if (penStyle == style) FontWeight.Bold else FontWeight.Normal
-                                                    )
-                                                },
-                                                onClick = {
-                                                    onSelectPenStyle(style)
-                                                    penStyleDropdownOpen = false
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-
-                                // Size stepper: - 4px +
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .background(SlateElevated)
-                                        .border(1.dp, palette.border, RoundedCornerShape(50))
-                                        .padding(horizontal = 4.dp, vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        text = "−",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = palette.textPrimary,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .clickable { onChangeThickness((strokeThickness - 1f).coerceIn(1f, 24f)) }
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                    Text(
-                                        text = "${strokeThickness.roundToInt()}px",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                        color = AmberStreak,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier
-                                            .clickable(onClick = onOpenSizeSlider)
-                                            .padding(horizontal = 4.dp)
-                                    )
-                                    Text(
-                                        text = "+",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = palette.textPrimary,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .clickable { onChangeThickness((strokeThickness + 1f).coerceIn(1f, 24f)) }
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-
-                                // Smart Ink toggle
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text(
-                                        text = "Smart",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = palette.textSecondary,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                    Switch(
-                                        checked = smartInkEnabled,
-                                        onCheckedChange = onToggleSmartInk
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    EditorFlyout.HIGHLIGHTER -> {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = Dimens.space2, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            (paletteColors + customSwatches).distinct().forEach { argb ->
-                                val selected = selectedColorArgb == argb
-                                Box(
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(argb).copy(alpha = 0.72f))
-                                        .border(if (selected) 2.5.dp else 1.dp, if (selected) palette.primaryBright else Color.White.copy(alpha = 0.25f), CircleShape)
-                                        .hapticClickable { onSelectColor(argb) }
-                                )
-                            }
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = "−",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = palette.textPrimary,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(SlateElevated)
-                                    .clickable { onChangeThickness((strokeThickness - 2f).coerceIn(2f, 24f)) }
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                            Text(
-                                text = "${strokeThickness.roundToInt()}px",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = AmberStreak,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "+",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = palette.textPrimary,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(SlateElevated)
-                                    .clickable { onChangeThickness((strokeThickness + 2f).coerceIn(2f, 24f)) }
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-                    EditorFlyout.ERASER -> {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = Dimens.space2, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            EraserMode.entries.forEach { mode ->
-                                val selected = eraserMode == mode
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .background(if (selected) CrimsonAlert.copy(alpha = 0.22f) else SlateElevated)
-                                        .border(1.dp, if (selected) CrimsonAlert else SlateBorder, RoundedCornerShape(50))
-                                        .hapticClickable { onSelectEraserMode(mode) }
-                                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = if (mode == EraserMode.PARTIAL_PIXEL) "Partial" else "Whole",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (selected) CrimsonAlert else TextPrimary,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.weight(1f))
-                            Text(
-                                text = "−",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = palette.textPrimary,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(SlateElevated)
-                                    .clickable { onChangeThickness((strokeThickness - 2f).coerceIn(2f, 24f)) }
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                            Text(
-                                text = "${strokeThickness.roundToInt()}px",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = AmberStreak,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "+",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = palette.textPrimary,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(SlateElevated)
-                                    .clickable { onChangeThickness((strokeThickness + 2f).coerceIn(2f, 24f)) }
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-                    EditorFlyout.SHAPES -> {
-                        val shapes = listOf(
-                            WhiteboardTool.LINE to "Line",
-                            WhiteboardTool.DASHED_LINE to "Dashed",
-                            WhiteboardTool.ARROW to "Arrow",
-                            WhiteboardTool.RECTANGLE to "Rect",
-                            WhiteboardTool.CIRCLE to "Circle",
-                            WhiteboardTool.TRIANGLE to "Triangle",
-                            WhiteboardTool.CLOZE to "Cloze",
-                            WhiteboardTool.TAPE to "Tape",
-                            WhiteboardTool.LASER to "Laser"
-                        )
-                        Column(
-                            modifier = Modifier.padding(Dimens.space2),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            shapes.chunked(3).forEach { rowItems ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    rowItems.forEach { (tool, label) ->
-                                        val selected = activeTool == tool
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(RoundedCornerShape(Dimens.radiusXs))
-                                                .background(if (selected) palette.primaryDim else SlateElevated)
-                                                .border(1.dp, if (selected) palette.primaryBright else SlateBorder, RoundedCornerShape(Dimens.radiusXs))
-                                                .hapticClickable {
-                                                    onSelectTool(tool)
-                                                    onSetFlyout(EditorFlyout.NONE)
-                                                }
-                                                .padding(vertical = 7.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = if (selected) "✓ $label" else label,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (selected) palette.primaryBright else TextPrimary,
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                maxLines = 1,
-                                                softWrap = false
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    EditorFlyout.INSERT -> {
-                        val inserts = listOf(
-                            "∑ Formula" to onInsertFormula,
-                            "Text block" to onInsertText,
-                            "Image / OCR" to onInsertImageOrOcr,
-                            "Audio clip" to onInsertAudio,
-                            "PDF page" to onInsertPdf,
-                            "Scratchpad" to onInsertScratchpad,
-                            "Diagram" to onInsertDiagram,
-                            "Plot f(x)" to onInsertPlot,
-                            "Mind Map" to onInsertMindMap
-                        )
-                        Column(
-                            modifier = Modifier.padding(Dimens.space2),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            inserts.chunked(3).forEach { rowItems ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    rowItems.forEach { (label, action) ->
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(RoundedCornerShape(Dimens.radiusXs))
-                                                .background(SlateElevated)
-                                                .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusXs))
-                                                .hapticClickable {
-                                                    onSetFlyout(EditorFlyout.NONE)
-                                                    action()
-                                                }
-                                                .padding(vertical = 7.dp, horizontal = 4.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = label,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = palette.textPrimary,
-                                                fontWeight = FontWeight.Medium,
-                                                maxLines = 1,
-                                                softWrap = false,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    EditorFlyout.NONE -> Unit
-                }
-            }
+            )
         }
 
         // Primary icon-first row — fits comfortably inside 360dp with zero clipping
@@ -1405,6 +1482,193 @@ internal fun UnifiedEditorToolDock(
     }
 }
 
+/**
+ * v3.5.12 G1 — Unified left-edge landscape tool rail matching portrait [UnifiedEditorToolDock]:
+ * 5 tools (Pen, Highlighter, Eraser, Lasso, Insert), 44dp min touch targets, [TactileWaveforms.SNAP]
+ * haptic on tool select. Flyout content reuses [EditorToolFlyoutContent] via [EditorToolFlyoutWing].
+ */
+@Composable
+internal fun UnifiedLandscapeToolRail(
+    activeTool: WhiteboardTool,
+    selectedColorArgb: Long,
+    activeFlyout: EditorFlyout,
+    onSetFlyout: (EditorFlyout) -> Unit,
+    onSelectTool: (WhiteboardTool) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalLockedInPalette.current
+    val haptics = rememberLockedInHaptics()
+    val railShape = RoundedCornerShape(Dimens.radiusMd)
+    Column(
+        modifier = modifier
+            .width(56.dp)
+            .fillMaxHeight()
+            .matteL1(
+                shape = railShape,
+                cornerRadius = Dimens.radiusMd,
+                surfaceColor = palette.surface
+            )
+            .border(1.dp, palette.border, railShape)
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 6.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+    ) {
+        DockIconButton(
+            label = "Pen",
+            glyph = null,
+            icon = Icons.Rounded.Create,
+            active = activeTool == WhiteboardTool.PEN,
+            swatchColor = if (activeTool == WhiteboardTool.PEN) Color(selectedColorArgb) else null,
+            minTouchTarget = 44.dp,
+            onClickHaptic = { runCatching { haptics.snap() } },
+            onClick = {
+                val nextFlyout = NotebookEditorChromeLogic.toggleDockToolFlyout(activeTool, EditorDockTool.PEN, activeFlyout)
+                if (activeTool != WhiteboardTool.PEN) onSelectTool(WhiteboardTool.PEN)
+                onSetFlyout(nextFlyout)
+            }
+        )
+        DockIconButton(
+            label = "Hi",
+            glyph = "H",
+            icon = null,
+            active = activeTool == WhiteboardTool.HIGHLIGHTER,
+            swatchColor = if (activeTool == WhiteboardTool.HIGHLIGHTER) Color(selectedColorArgb) else null,
+            minTouchTarget = 44.dp,
+            onClickHaptic = { runCatching { haptics.snap() } },
+            onClick = {
+                val nextFlyout = NotebookEditorChromeLogic.toggleDockToolFlyout(activeTool, EditorDockTool.HIGHLIGHTER, activeFlyout)
+                if (activeTool != WhiteboardTool.HIGHLIGHTER) onSelectTool(WhiteboardTool.HIGHLIGHTER)
+                onSetFlyout(nextFlyout)
+            }
+        )
+        DockIconButton(
+            label = "Erase",
+            glyph = "E",
+            icon = null,
+            active = activeTool == WhiteboardTool.ERASER,
+            accentColor = CrimsonAlert,
+            minTouchTarget = 44.dp,
+            onClickHaptic = { runCatching { haptics.snap() } },
+            onClick = {
+                val nextFlyout = NotebookEditorChromeLogic.toggleDockToolFlyout(activeTool, EditorDockTool.ERASER, activeFlyout)
+                if (activeTool != WhiteboardTool.ERASER) onSelectTool(WhiteboardTool.ERASER)
+                onSetFlyout(nextFlyout)
+            }
+        )
+        DockIconButton(
+            label = "Lasso",
+            glyph = "◯",
+            icon = null,
+            active = activeTool == WhiteboardTool.LASSO,
+            minTouchTarget = 44.dp,
+            onClickHaptic = { runCatching { haptics.snap() } },
+            onClick = {
+                onSelectTool(WhiteboardTool.LASSO)
+                onSetFlyout(EditorFlyout.NONE)
+            }
+        )
+        DockIconButton(
+            label = "Insert",
+            glyph = null,
+            icon = Icons.Rounded.Add,
+            active = activeFlyout == EditorFlyout.INSERT,
+            minTouchTarget = 44.dp,
+            onClickHaptic = { runCatching { haptics.snap() } },
+            onClick = {
+                onSetFlyout(NotebookEditorChromeLogic.toggleDockToolFlyout(activeTool, EditorDockTool.INSERT, activeFlyout))
+            }
+        )
+    }
+}
+
+/**
+ * v3.5.12 G1 — Compact flyout wing anchored next to [UnifiedLandscapeToolRail] reusing
+ * [EditorToolFlyoutContent] directly (no parallel landscape flyout implementation).
+ */
+@Composable
+internal fun EditorToolFlyoutWing(
+    activeTool: WhiteboardTool,
+    penStyle: PenStyle,
+    eraserMode: EraserMode,
+    selectedColorArgb: Long,
+    paletteColors: List<Long>,
+    customSwatches: List<Long>,
+    strokeThickness: Float,
+    smartInkEnabled: Boolean,
+    activeFlyout: EditorFlyout,
+    onSetFlyout: (EditorFlyout) -> Unit,
+    onSelectTool: (WhiteboardTool) -> Unit,
+    onSelectColor: (Long) -> Unit,
+    onOpenCustomColor: () -> Unit,
+    onSelectPenStyle: (PenStyle) -> Unit,
+    onSelectEraserMode: (EraserMode) -> Unit,
+    onChangeThickness: (Float) -> Unit,
+    onOpenSizeSlider: () -> Unit,
+    onToggleSmartInk: (Boolean) -> Unit,
+    onInsertFormula: () -> Unit,
+    onInsertText: () -> Unit,
+    onInsertImageOrOcr: () -> Unit,
+    onInsertAudio: () -> Unit,
+    onInsertPdf: () -> Unit,
+    onInsertScratchpad: () -> Unit,
+    onInsertDiagram: () -> Unit,
+    onInsertPlot: () -> Unit,
+    onInsertMindMap: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val reducedMotion = LocalReducedMotion.current
+    AnimatedVisibility(
+        visible = activeFlyout != EditorFlyout.NONE,
+        enter = if (reducedMotion) fadeIn(Motion.settleSpring()) else (
+            fadeIn(Motion.springSnappy) +
+                scaleIn(
+                    initialScale = 0.92f,
+                    transformOrigin = TransformOrigin(0f, 0.5f),
+                    animationSpec = Motion.springSnappy
+                ) +
+                slideInHorizontally(spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)) { -it / 5 }
+            ),
+        exit = if (reducedMotion) fadeOut(Motion.settleSpring()) else (
+            fadeOut(Motion.fast) +
+                scaleOut(targetScale = 0.94f, transformOrigin = TransformOrigin(0f, 0.5f)) +
+                slideOutHorizontally(spring(stiffness = Spring.StiffnessMedium)) { -it / 6 }
+            ),
+        modifier = modifier
+    ) {
+        EditorToolFlyoutContent(
+            activeTool = activeTool,
+            penStyle = penStyle,
+            eraserMode = eraserMode,
+            selectedColorArgb = selectedColorArgb,
+            paletteColors = paletteColors,
+            customSwatches = customSwatches,
+            strokeThickness = strokeThickness,
+            smartInkEnabled = smartInkEnabled,
+            activeFlyout = activeFlyout,
+            onSetFlyout = onSetFlyout,
+            onSelectTool = onSelectTool,
+            onSelectColor = onSelectColor,
+            onOpenCustomColor = onOpenCustomColor,
+            onSelectPenStyle = onSelectPenStyle,
+            onSelectEraserMode = onSelectEraserMode,
+            onChangeThickness = onChangeThickness,
+            onOpenSizeSlider = onOpenSizeSlider,
+            onToggleSmartInk = onToggleSmartInk,
+            onInsertFormula = onInsertFormula,
+            onInsertText = onInsertText,
+            onInsertImageOrOcr = onInsertImageOrOcr,
+            onInsertAudio = onInsertAudio,
+            onInsertPdf = onInsertPdf,
+            onInsertScratchpad = onInsertScratchpad,
+            onInsertDiagram = onInsertDiagram,
+            onInsertPlot = onInsertPlot,
+            onInsertMindMap = onInsertMindMap,
+            modifier = Modifier.widthIn(max = 310.dp)
+        )
+    }
+}
+
 @Composable
 private fun DockIconButton(
     label: String,
@@ -1413,6 +1677,8 @@ private fun DockIconButton(
     active: Boolean,
     accentColor: Color? = null,
     swatchColor: Color? = null,
+    minTouchTarget: Dp = 42.dp,
+    onClickHaptic: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val palette = LocalLockedInPalette.current
@@ -1451,7 +1717,7 @@ private fun DockIconButton(
                 shape = btnShape
                 clip = false
             }
-            .widthIn(min = 42.dp)
+            .sizeIn(minWidth = minTouchTarget, minHeight = minTouchTarget)
             .clip(btnShape)
             .background(if (active) resolvedAccent.copy(alpha = 0.16f) else Color.Transparent)
             .border(
@@ -1463,7 +1729,8 @@ private fun DockIconButton(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = {
-                    runCatching { haptics.textureTick() }
+                    if (onClickHaptic != null) onClickHaptic()
+                    else runCatching { haptics.textureTick() }
                     onClick()
                 }
             )
