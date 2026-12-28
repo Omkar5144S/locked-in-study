@@ -159,12 +159,11 @@ fun WelcomeBackSheet(
     val l3Spec = LocalElevation.current.specFor(ElevationLevel.L3)
     val sheetSurface = tintedSurfaceColor(roles.surface, roles.surfaceTint, l3Spec.tintAlpha)
     val startOffsetPx = with(LocalDensity.current) { WelcomeBackMotion.SLIDE_START_DP.dp.toPx() }
-    val slideOffsetPx = remember { Animatable(0f) }
+    val slideOffsetPx = remember { Animatable(if (reducedMotion) 0f else startOffsetPx) }
     LaunchedEffect(reducedMotion, startOffsetPx) {
         if (reducedMotion) {
             slideOffsetPx.snapTo(0f)
         } else {
-            slideOffsetPx.snapTo(startOffsetPx)
             slideOffsetPx.animateTo(
                 targetValue = 0f,
                 animationSpec = spring(
