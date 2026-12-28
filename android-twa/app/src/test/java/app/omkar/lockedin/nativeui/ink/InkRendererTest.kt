@@ -131,4 +131,14 @@ class InkRendererTest {
         assertTrue(poly.isNotEmpty())
         assertTrue(poly.all { it.x.isFinite() && it.y.isFinite() })
     }
+
+    @Test
+    fun highlighterGlow_usesPxWidthAndDoublePassAlphas() {
+        assertEquals(0.2f, InkHighlighterGlow.GLOW_ALPHA, 0.0001f)
+        assertEquals(0.34f, InkHighlighterGlow.CORE_ALPHA, 0.0001f)
+        // baseWidthPx = 20px, density = 3.0 -> +4dp = +12px -> 32px
+        assertEquals(32f, InkHighlighterGlow.glowWidthPx(20f, 3f), 0.001f)
+        // baseWidthPx = 16px, density = 2.0 -> +4dp = +8px -> 24px
+        assertEquals(24f, InkHighlighterGlow.glowWidthPx(16f, 2f), 0.001f)
+    }
 }

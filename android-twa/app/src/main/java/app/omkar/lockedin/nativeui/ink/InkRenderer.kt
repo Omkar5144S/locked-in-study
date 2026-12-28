@@ -413,6 +413,23 @@ fun InkRenderer(
         }
         for (stroke in strokes) {
             if (stroke.points.isEmpty()) continue
+            if (stroke.isHighlighter) {
+                // G3: Pure double-stroke highlighter glow (no blur, no RenderEffect).
+                val smoothPath = InkGeometry.buildSmoothPath(stroke.points)
+                val baseWidthPx = InkGeometry.computeStrokeWidthPx(
+                    baseWidthDp = stroke.baseWidthDp,
+                    density = density,
+                    pressure = 0.5f,
+                    pressureScale = 0f
+                )
+                strokePaint.color = stroke.color.copy(alpha = (stroke.color.alpha * InkHighlighterGlow.GLOW_ALPHA).coerceIn(0f, 1f))
+                strokePaint.strokeWidth = InkHighlighterGlow.glowWidthPx(baseWidthPx, density)
+                canvas.drawPath(smoothPath, strokePaint)
+                strokePaint.color = stroke.color.copy(alpha = (stroke.color.alpha * InkHighlighterGlow.CORE_ALPHA).coerceIn(0f, 1f))
+                strokePaint.strokeWidth = baseWidthPx
+                canvas.drawPath(smoothPath, strokePaint)
+                continue
+            }
             val drawColor = stroke.color.copy(alpha = (stroke.color.alpha * stroke.opacity).coerceIn(0f, 1f))
             if (OutlineInk.isOutlineApplicable(stroke)) {
                 val polygon = InkGeometry.buildOutlinePolygonForSamples(
@@ -549,6 +566,19 @@ fun InkRenderer(
             }
         }
     }
+}
+
+/**
+ * Pure-Kotlin double-stroke glow parameters for highlighter rendering (v3.5.8 G3).
+ * Pure presentation: no blur, no RenderEffect, no stroke model or OIIX changes.
+ */
+internal object InkHighlighterGlow {
+    const val GLOW_EXTRA_DP: Float = 4f
+    const val GLOW_ALPHA: Float = 0.2f
+    const val CORE_ALPHA: Float = 0.34f
+
+    fun glowWidthPx(baseWidthPx: Float, density: Float): Float =
+        baseWidthPx + GLOW_EXTRA_DP * density
 }
 
 /**
@@ -865,6 +895,24 @@ fun InkRenderer(
         fun drawStrokeToCanvas(canvas: ComposeCanvas, stroke: InkStrokeData) {
             if (stroke.points.isEmpty()) return
             val renderPoints = InkViewportCulling.applyLod(stroke.points, zoomScale)
+            if (stroke.isHighlighter) {
+                // G3: Pure double-stroke highlighter glow (no blur, no RenderEffect).
+                // Presentation-only: stroke data model, UUIDs, and OIIX bindings are untouched.
+                val smoothPath = InkGeometry.buildSmoothPath(renderPoints)
+                val baseWidthPx = InkGeometry.computeStrokeWidthPx(
+                    baseWidthDp = stroke.baseWidthDp,
+                    density = density,
+                    pressure = 0.5f,
+                    pressureScale = 0f
+                )
+                strokePaint.color = stroke.color.copy(alpha = (stroke.color.alpha * InkHighlighterGlow.GLOW_ALPHA).coerceIn(0f, 1f))
+                strokePaint.strokeWidth = InkHighlighterGlow.glowWidthPx(baseWidthPx, density)
+                canvas.drawPath(smoothPath, strokePaint)
+                strokePaint.color = stroke.color.copy(alpha = (stroke.color.alpha * InkHighlighterGlow.CORE_ALPHA).coerceIn(0f, 1f))
+                strokePaint.strokeWidth = baseWidthPx
+                canvas.drawPath(smoothPath, strokePaint)
+                return
+            }
             val drawColor = stroke.color.copy(alpha = (stroke.color.alpha * stroke.opacity).coerceIn(0f, 1f))
             if (OutlineInk.isOutlineApplicable(stroke)) {
                 val polygon = InkGeometry.buildOutlinePolygonForSamples(
