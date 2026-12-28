@@ -46,7 +46,8 @@ data class TactileMotionSpecs(
 enum class TactileHaptic(val waveform: HapticWaveform) {
     CELEBRATE(TactileWaveforms.CELEBRATE),
     STAMP(TactileWaveforms.STAMP),
-    SETTLE(TactileWaveforms.SETTLE)
+    SETTLE(TactileWaveforms.SETTLE),
+    SNAP(TactileWaveforms.SNAP)
 }
 
 @Immutable

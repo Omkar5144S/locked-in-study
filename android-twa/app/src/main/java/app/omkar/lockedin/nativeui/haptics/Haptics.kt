@@ -50,6 +50,11 @@ object TactileWaveforms {
         timings = longArrayOf(0L, 20L),
         amplitudes = intArrayOf(0, 50)
     )
+    /** Crisp double-tick waveform for shape conversion snap (v3.5.8 G0.5 rec3 / G4). */
+    val SNAP = HapticWaveform(
+        timings = longArrayOf(0L, 20L, 40L, 20L, 40L),
+        amplitudes = intArrayOf(0, 180, 0, 180, 0)
+    )
 }
 
 /**
@@ -171,7 +176,11 @@ class LockedInHaptics(private val view: View) {
         }
     )
 
-    private fun performPattern(timings: LongArray, amplitudes: IntArray) {
+    private fun performPattern(
+        timings: LongArray,
+        amplitudes: IntArray,
+        fallback: () -> Unit = { view.performHapticFeedback(confirmConstant()) }
+    ) {
         if (!isEnabled()) return
         val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             (view.context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
@@ -187,10 +196,10 @@ class LockedInHaptics(private val view: View) {
                     vibrator.vibrate(VibrationEffect.createWaveform(timings, -1))
                 }
             }.onFailure {
-                view.performHapticFeedback(confirmConstant())
+                fallback()
             }
         } else {
-            view.performHapticFeedback(confirmConstant())
+            fallback()
         }
     }
 
@@ -222,6 +231,16 @@ class LockedInHaptics(private val view: View) {
     fun settle() = performPattern(
         timings = TactileWaveforms.SETTLE.timings,
         amplitudes = TactileWaveforms.SETTLE.amplitudes
+    )
+
+    /** v3.5.8 G0.5 rec3 / G4 tactile waveform: crisp double-tick snap (`[0,20,40,20,40]` / `[0,180,0,180,0]`). */
+    fun snap() = performPattern(
+        timings = TactileWaveforms.SNAP.timings,
+        amplitudes = TactileWaveforms.SNAP.amplitudes,
+        fallback = {
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            view.postDelayed({ view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }, 40L)
+        }
     )
 
     /** Dispatch a [HapticWaveform] using VibratorManager (API 31+) or Vibrator (API 26–30). */
