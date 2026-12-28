@@ -733,7 +733,7 @@ internal fun ProNotebookStudio(
     var conversionToast by remember { mutableStateOf<ConversionToastState?>(null) }
     // G4: Presentation-only shape conversion snap overlay (data already replaced by DwellShapeConverter).
     var shapeSnapOverlay by remember { mutableStateOf<ShapeSnapOverlayState?>(null) }
-    var lastShapeSnapTriggerMs by remember { mutableStateOf(0L) }
+    var lastShapeSnapTriggerMs by remember { mutableLongStateOf(0L) }
     val snapMessyScale = remember { Animatable(1f) }
     val snapMessyAlpha = remember { Animatable(0f) }
     val snapShapeScale = remember { Animatable(1f) }
