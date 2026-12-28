@@ -6109,7 +6109,7 @@ internal fun ProNotebookStudio(
                             Column(
                                 modifier = Modifier
                                     .graphicsLayer {
-                                        cameraDistance = DocumentShelfParallaxMath.CAMERA_DISTANCE_DP_FACTOR * density
+                                        cameraDistance = DocumentShelfParallaxMath.CAMERA_DISTANCE_DP_FACTOR * this.density
                                         if (!folderReducedMotion) {
                                             val layoutInfo = folderGridState.layoutInfo
                                             val itemInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.key == summary.name }
