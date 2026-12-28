@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -145,6 +146,7 @@ fun Modifier.matteL2(
     surfaceColor = surfaceColor
 )
 
+@Composable
 private fun Modifier.applyMatteSurface(
     spec: MatteElevationSpec,
     shape: Shape,
@@ -175,19 +177,20 @@ private fun Modifier.applyMatteSurface(
     }
 
     // Light mode: diffuse drop shadow rendered without RenderEffect (SDK 26–30 software fallback via setShadowLayer).
+    // Cache Paint + RectF across draws to eliminate per-frame allocations in matteL1/matteL2.
+    val shadowPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
+    val shadowRect = remember { RectF() }
     return this
         .drawBehind {
             val blurPx = spec.lightShadowBlurDp.toPx()
             val offsetYPx = spec.lightShadowOffsetYDp.toPx()
             val radiusPx = cornerRadius.toPx()
             val shadowArgb = Color.Black.copy(alpha = spec.lightShadowAlpha).toArgb()
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = surfaceColor.toArgb()
-                setShadowLayer(blurPx, 0f, offsetYPx, shadowArgb)
-            }
-            val rect = RectF(0f, 0f, size.width, size.height)
+            shadowPaint.color = surfaceColor.toArgb()
+            shadowPaint.setShadowLayer(blurPx, 0f, offsetYPx, shadowArgb)
+            shadowRect.set(0f, 0f, size.width, size.height)
             drawIntoCanvas { canvas ->
-                canvas.nativeCanvas.drawRoundRect(rect, radiusPx, radiusPx, paint)
+                canvas.nativeCanvas.drawRoundRect(shadowRect, radiusPx, radiusPx, shadowPaint)
             }
         }
         .background(color = surfaceColor, shape = shape)
