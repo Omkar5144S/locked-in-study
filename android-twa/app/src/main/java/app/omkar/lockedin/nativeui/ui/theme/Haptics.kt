@@ -13,6 +13,41 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalView
 
 /**
+ * Reusable tactile haptic waveform definitions (v3.5.7 G4).
+ *
+ * Note: basic LRAs (e.g. Vivo Y33s) may collapse multi-pulse waveforms to a
+ * single buzz when `hasAmplitudeControl()` is false; amplitude-less fallback is
+ * handled automatically in [LockedInHaptics.performPattern].
+ */
+data class HapticWaveform(
+    val timings: LongArray,
+    val amplitudes: IntArray
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is HapticWaveform) return false
+        return timings.contentEquals(other.timings) && amplitudes.contentEquals(other.amplitudes)
+    }
+
+    override fun hashCode(): Int = 31 * timings.contentHashCode() + amplitudes.contentHashCode()
+}
+
+object TactileWaveforms {
+    val CELEBRATE = HapticWaveform(
+        timings = longArrayOf(0L, 50L, 100L, 50L, 100L),
+        amplitudes = intArrayOf(0, 255, 0, 128, 0)
+    )
+    val STAMP = HapticWaveform(
+        timings = longArrayOf(0L, 40L, 80L),
+        amplitudes = intArrayOf(0, 255, 100)
+    )
+    val SETTLE = HapticWaveform(
+        timings = longArrayOf(0L, 20L),
+        amplitudes = intArrayOf(0, 50)
+    )
+}
+
+/**
  * R4 haptic vocabulary. One place maps an event to a system haptic, and the
  * system "haptic feedback" setting is always respected — never vibrate on
  * scroll and never bypass the user's choice with FLAG_IGNORE_GLOBAL_SETTING.
@@ -114,6 +149,30 @@ class LockedInHaptics(private val view: View) {
     fun streakMilestone() = performPattern(
         timings = longArrayOf(0L, 40L, 50L, 45L, 50L, 80L),
         amplitudes = intArrayOf(0, 140, 0, 190, 0, 255)
+    )
+
+    /** v3.5.7 G4 tactile waveform: celebrate (`[0,50,100,50,100]` / `[0,255,0,128,0]`). */
+    fun celebrate() = performPattern(
+        timings = TactileWaveforms.CELEBRATE.timings,
+        amplitudes = TactileWaveforms.CELEBRATE.amplitudes
+    )
+
+    /** v3.5.7 G4 tactile waveform: stamp (`[0,40,80]` / `[0,255,100]`). */
+    fun stamp() = performPattern(
+        timings = TactileWaveforms.STAMP.timings,
+        amplitudes = TactileWaveforms.STAMP.amplitudes
+    )
+
+    /** v3.5.7 G4 tactile waveform: settle (`[0,20]` / `[0,50]`). */
+    fun settle() = performPattern(
+        timings = TactileWaveforms.SETTLE.timings,
+        amplitudes = TactileWaveforms.SETTLE.amplitudes
+    )
+
+    /** Dispatch a [HapticWaveform] using VibratorManager (API 31+) or Vibrator (API 26–30). */
+    fun performWaveform(waveform: HapticWaveform) = performPattern(
+        timings = waveform.timings,
+        amplitudes = waveform.amplitudes
     )
 }
 
