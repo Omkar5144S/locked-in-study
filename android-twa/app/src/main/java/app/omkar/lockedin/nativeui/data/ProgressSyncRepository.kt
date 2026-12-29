@@ -258,10 +258,19 @@ object ProgressSyncRepository {
     /** Testable REST hooks for JVM verification of H-02 deletion ordering & coverage. */
     internal var listDocsHook: ((context: Context, token: String, collectionPath: String) -> List<String>)? = null
     internal var deleteDocHook: ((context: Context, token: String, path: String) -> Boolean)? = null
+    internal var runQueryHook: ((
+        context: Context,
+        token: String,
+        collectionId: String,
+        field: String,
+        value: String,
+        allDescendants: Boolean
+    ) -> List<String>)? = null
 
     internal fun resetDeleteHooksForTest() {
         listDocsHook = null
         deleteDocHook = null
+        runQueryHook = null
         deletedDocsCount.set(0L)
         remainingDocsCount.set(0L)
     }
@@ -341,12 +350,80 @@ object ProgressSyncRepository {
                 deletePathGuarded(path)
             }
 
-            // 4. Parent users/{uid} document last (only if quota allows).
+            // 4. H-02 Completion (Rec #1 from 5b): Cross-user collections via REST runQuery.
+            val querier = runQueryHook ?: { ctx, tok, colId, field, value, allDesc ->
+                queryDocPathsByField(ctx, tok, colId, field, value, allDesc)
+            }
+            for (doubtPath in querier(context, token, "doubts", "authorUid", uid, false)) {
+                for (answerId in lister(context, token, "$doubtPath/answers")) {
+                    deletePathGuarded("$doubtPath/answers/${urlEncode(answerId)}")
+                }
+                deletePathGuarded(doubtPath)
+            }
+            for (answerPath in querier(context, token, "answers", "authorUid", uid, true)) {
+                deletePathGuarded(answerPath)
+            }
+            for (guildPath in querier(context, token, "guilds", "ownerUid", uid, false)) {
+                for (memberId in lister(context, token, "$guildPath/members")) {
+                    deletePathGuarded("$guildPath/members/${urlEncode(memberId)}")
+                }
+                deletePathGuarded(guildPath)
+            }
+            for (invitePath in querier(context, token, "guild_invites", "ownerUid", uid, false)) {
+                deletePathGuarded(invitePath)
+            }
+            // Rooms: delete participants/{uid} before members/{uid} (rules require !isRoomParticipant).
+            for (roomId in lister(context, token, "rooms")) {
+                val r = urlEncode(roomId)
+                deletePathGuarded("rooms/$r/participants/$u")
+                deletePathGuarded("rooms/$r/members/$u")
+            }
+
+            // 5. Parent users/{uid} document last (only if quota allows).
             deletePathGuarded("users/$u")
 
             remainingDocsCount.set(remaining)
             ok && remaining == 0L
         }
+
+    /** Single-field REST `runQuery` returning relative document paths (matches ReferralRepository pattern). */
+    private fun queryDocPathsByField(
+        context: Context,
+        token: String,
+        collectionId: String,
+        fieldPath: String,
+        value: String,
+        allDescendants: Boolean
+    ): List<String> {
+        val fromObj = JSONObject().put("collectionId", collectionId)
+        if (allDescendants) fromObj.put("allDescendants", true)
+        val body = JSONObject().put(
+            "structuredQuery",
+            JSONObject()
+                .put("from", org.json.JSONArray().put(fromObj))
+                .put(
+                    "where",
+                    JSONObject().put(
+                        "fieldFilter",
+                        JSONObject()
+                            .put("field", JSONObject().put("fieldPath", fieldPath))
+                            .put("op", "EQUAL")
+                            .put("value", JSONObject().put("stringValue", value))
+                    )
+                )
+                .put("limit", 100)
+        )
+        val result = request(context, "POST", "$BASE_URL:runQuery", body.toString(), token)
+        if (result.status !in 200..299) return emptyList()
+        val docs = result.json?.optJSONArray("documents") ?: return emptyList()
+        val paths = mutableListOf<String>()
+        for (i in 0 until docs.length()) {
+            val name = docs.optJSONObject(i)?.optString("name", "")?.trim().orEmpty()
+            val rel = name.substringAfter("/documents/", "")
+            if (rel.isNotBlank()) paths.add(rel)
+        }
+        return paths
+    }
 
     /** Paginated REST listing (100 docs per page via `nextPageToken`). */
     private fun listAllDocIds(context: Context, token: String, collectionPath: String): List<String> {

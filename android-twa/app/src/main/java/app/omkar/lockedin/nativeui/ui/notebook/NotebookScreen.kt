@@ -7129,6 +7129,7 @@ internal fun ProNotebookStudio(
                                     onInsertScratchpad = { showRoughSheetDrawer = true },
                                     onInsertDiagram = { showDiagramBrowser = true },
                                     onInsertPlot = { showPlotterDialog = true },
+                                    onOpenPaperDialog = { showPaperGridDialog = true },
                                     onInsertMindMap = {
                                         val existingTexts = wbState.personalStrokes.filter { it.shape == "text" && it.text.isNotBlank() }.map { it.text }
                                         if (mindMapHubInput.isBlank()) mindMapHubInput = uiState.selectedFolder

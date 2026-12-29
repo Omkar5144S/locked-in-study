@@ -1870,7 +1870,8 @@ internal fun EditorToolFlyoutWing(
     onInsertDiagram: () -> Unit,
     onInsertPlot: () -> Unit,
     onInsertMindMap: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenPaperDialog: () -> Unit = {}
 ) {
     val reducedMotion = LocalReducedMotion.current
     AnimatedVisibility(
@@ -1919,6 +1920,7 @@ internal fun EditorToolFlyoutWing(
             onInsertDiagram = onInsertDiagram,
             onInsertPlot = onInsertPlot,
             onInsertMindMap = onInsertMindMap,
+            onOpenPaperDialog = onOpenPaperDialog,
             modifier = Modifier.widthIn(max = 310.dp)
         )
     }

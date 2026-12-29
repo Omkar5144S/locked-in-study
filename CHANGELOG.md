@@ -1,3 +1,17 @@
+## [3.5.27] — 2026-12-29 (versionCode 374) — H-02 Completion + Landscape Paper Wiring + Batch 5 Aura (Visible)
+
+- sync: H-02 completion — doubts/answers/guilds/guild_invites/rooms cleanup; landscape Paper/Grid dialog wiring (Rec #2); visible: Batch 5 aura partial — block aura (linked/due/mastered) + highlighter bloom.
+- **G1 H-02 Completion (`ProgressSyncRepository.kt`)**:
+  - Added REST `runQuery` cleanup for `doubts` (+ `answers`), `answers` (collectionGroup), `guilds` (+ `members`), `guild_invites` (`ownerUid`), and `rooms` (`participants/{uid}` before `members/{uid}`).
+  - All cross-user deletes share `MAX_DELETE_WRITES_PER_RUN = 15_000` Spark quota guard.
+- **G2 Rec #2 Landscape Paper/Grid Wiring (`NotebookEditorChrome.kt`, `NotebookScreen.kt`)**:
+  - Wired `onOpenPaperDialog` through `EditorToolFlyoutWing` so `⊞ Paper / Grid` inside the landscape Insert flyout opens the paper dialog matching portrait.
+- **G3 Batch 5 Aura Partial (`BlockAuraAndBloom.kt`)**:
+  - Added `BlockAuraFrame` (2dp gradient border + top-right 16dp state icon: linked @ 40% accent, due pulsing 0.4↔1.0 over 2s `InfiniteTransition`, mastered solid gold `#FFD700`).
+  - Added presentation-only `HighlighterBloomLogic` / `HighlighterBloomPreview` (120% width, 0.5 alpha at t=0ms → normal at 100ms; zero `InkRenderer.kt` touch).
+- **G4/G5 Tests & Goldens (`Patch5cTest.kt`, `CoreScreensScreenshotTest.kt`)**:
+  - Added 5 new goldens (`45_block_aura_linked`, `46_block_aura_due_pulse`, `47_block_aura_mastered`, `48_highlighter_bloom_start`, `49_highlighter_bloom_settled`; 104 → 109).
+
 ## [3.5.26] — 2026-12-29 (versionCode 373) — Sync Integrity Part 2 + Batch 4 Dock (Visible)
 
 - sync: H-02 full account deletion (REST-only, all collections enumerated); prefs dirty merge guard (Rec #1 from 5a.5.5); visible: Batch 4 — portrait 5-tool dock + Insert flyout (Shapes/Grid/Insert consolidated), landscape parity.

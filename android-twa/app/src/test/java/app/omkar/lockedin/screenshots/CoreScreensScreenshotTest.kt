@@ -545,6 +545,76 @@ abstract class BaseCoreScreensScreenshotTest(
     }
 
     @Test
+    fun blockAuraLinked() = renderAndCapture("45_block_aura_linked") {
+        val palette = LocalLockedInPalette.current
+        Box(modifier = Modifier.fillMaxSize().background(palette.bg).padding(24.dp), contentAlignment = Alignment.Center) {
+            app.omkar.lockedin.nativeui.ui.notebook.BlockAuraFrame(
+                auraState = app.omkar.lockedin.nativeui.ui.notebook.BlockAuraState.LINKED,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(modifier = Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
+                    Text("Error Tag: Sign flip in Gauss Law", color = palette.textPrimary)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun blockAuraDuePulse() = renderAndCapture("46_block_aura_due_pulse") {
+        val palette = LocalLockedInPalette.current
+        Box(modifier = Modifier.fillMaxSize().background(palette.bg).padding(24.dp), contentAlignment = Alignment.Center) {
+            app.omkar.lockedin.nativeui.ui.notebook.BlockAuraFrame(
+                auraState = app.omkar.lockedin.nativeui.ui.notebook.BlockAuraState.DUE,
+                pulseAlphaOverride = 0.85f,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(modifier = Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
+                    Text("Retro: Rotation torque review due", color = palette.textPrimary)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun blockAuraMastered() = renderAndCapture("47_block_aura_mastered") {
+        val palette = LocalLockedInPalette.current
+        Box(modifier = Modifier.fillMaxSize().background(palette.bg).padding(24.dp), contentAlignment = Alignment.Center) {
+            app.omkar.lockedin.nativeui.ui.notebook.BlockAuraFrame(
+                auraState = app.omkar.lockedin.nativeui.ui.notebook.BlockAuraState.MASTERED,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(modifier = Modifier.fillMaxWidth().background(palette.surface).padding(16.dp)) {
+                    Text("PYQ 2024: Mastered card", color = palette.textPrimary)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun highlighterBloomStart() = renderAndCapture("48_highlighter_bloom_start") {
+        val palette = LocalLockedInPalette.current
+        Box(modifier = Modifier.fillMaxSize().background(Color(0xFFFAF8F5)).padding(16.dp), contentAlignment = Alignment.Center) {
+            app.omkar.lockedin.nativeui.ui.notebook.HighlighterBloomPreview(
+                strokeColor = palette.primaryBright,
+                baseWidthPx = 28f,
+                elapsedMs = 0L
+            )
+        }
+    }
+
+    @Test
+    fun highlighterBloomSettled() = renderAndCapture("49_highlighter_bloom_settled") {
+        val palette = LocalLockedInPalette.current
+        Box(modifier = Modifier.fillMaxSize().background(Color(0xFFFAF8F5)).padding(16.dp), contentAlignment = Alignment.Center) {
+            app.omkar.lockedin.nativeui.ui.notebook.HighlighterBloomPreview(
+                strokeColor = palette.primaryBright,
+                baseWidthPx = 28f,
+                elapsedMs = 100L
+            )
+        }
+    }
+
+    @Test
     fun notebookFormulaStripCollapsed() = renderAndCapture("14_formula_collapsed") {
         val palette = LocalLockedInPalette.current
         Box(modifier = Modifier.fillMaxSize().background(palette.bg).padding(12.dp), contentAlignment = Alignment.TopCenter) {
