@@ -1,3 +1,16 @@
+## [3.5.24] — 2026-12-29 (versionCode 371) — Sync Hotfix (localServerMs Regression + Migration Progress)
+
+- sync: hotfix localServerMs regression (Rec #1 from v3.5.23) — offline local edits no longer silently overwritten by older cloud docs; migration progress persisted across sync cycles for large users.
+- **G1 Rec #1 Dirty-Aware Conflict Resolution (`FirestoreSyncManager.kt`)**:
+  - Added per-record `lastSyncedServerMs` map persisted in `lockedin_firestore_sync_v1` (`record_last_synced_server_ms_json`, zero Room schema migration).
+  - Added `FirestoreConflictEngine.resolveRecordDirtyAware(...)`: unsynced offline edits (`updatedAtMs > localLastSyncedServerMs`) push and survive regardless of `cloudServerMs`; clean records pull newer server-timestamped cloud docs.
+  - Updated `lastSyncedServerMs` on both successful push and pull, and cleared it on sign-out.
+- **G2 Rec #2 Chunked Migration Progress (`AccountSyncManager.kt`)**:
+  - Chunked `migrateLegacySessions` at `200` sessions per sync cycle with deterministic id ordering and persisted offset (`legacy_migration_offset`), `legacy_migration_pending`, and non-PII counters (`sessions_migrated`, `sessions_pending`).
+  - Added `isLegacyMigrationPending(context)` and `legacyMigrationTelemetry(context)`; `/sync/state` keeps legacy study data until all chunks complete.
+- **G4 Tests (`SyncHotfix5a5Test.kt`)**:
+  - Covers dirty local edit vs cloud server timestamp, clean local pull, zero-timestamp unedited pull, brand-new local push, offline-edit-then-push cycle, and 550-session chunked migration resumption.
+
 ## [3.5.23] — 2026-12-29 (versionCode 370) — Sync Integrity Part 1 (H-06 Clock Skew + M-13 Snapshot Slim)
 
 - sync: server-timestamp delta cursor (H-06, prevents clock-skew data loss); snapshot slim to settings/economy (M-13, no silent day drop); delete-account ordering test; feedback diagnostic counters.

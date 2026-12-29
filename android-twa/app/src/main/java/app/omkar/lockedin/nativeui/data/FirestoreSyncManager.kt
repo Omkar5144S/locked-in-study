@@ -490,6 +490,42 @@ object FirestoreConflictEngine {
         }
     }
 
+    /**
+     * Hotfix Rec #1: Dirty-aware LWW conflict resolution preventing offline local edits
+     * from being silently overwritten by older server-timestamped cloud docs.
+     * - Brand-new local record (no cloud doc) -> PUSH_LOCAL.
+     * - Brand-new cloud record (no local doc) -> PULL_CLOUD.
+     * - Both present:
+     *   * `localIsDirty = local.updatedAtMs > 0L && local.updatedAtMs > localLastSyncedServerMs`.
+     *   * If `localIsDirty` -> PUSH_LOCAL (unsynced local edit survives regardless of cloudServerMs).
+     *   * Else if `cloudServerMs > 0L` -> PULL_CLOUD when `cloudServerMs > localLastSyncedServerMs`,
+     *     otherwise KEEP_LOCAL.
+     *   * Else -> fall back to [resolveRecordWithServerCursor].
+     */
+    fun resolveRecordDirtyAware(
+        collection: String,
+        local: SyncEntityRecord?,
+        cloud: SyncEntityRecord?,
+        localLastSyncedServerMs: Long,
+        cloudServerMs: Long
+    ): Pair<FirestoreSyncAction, SyncEntityRecord?> {
+        if (local == null && cloud == null) return FirestoreSyncAction.KEEP_LOCAL to null
+        if (local != null && cloud == null) return FirestoreSyncAction.PUSH_LOCAL to local
+        if (local == null && cloud != null) return FirestoreSyncAction.PULL_CLOUD to cloud
+        val l = local!!
+        val c = cloud!!
+        val localIsDirty = l.updatedAtMs > 0L && l.updatedAtMs > localLastSyncedServerMs
+        if (localIsDirty) return FirestoreSyncAction.PUSH_LOCAL to l
+        if (cloudServerMs > 0L) {
+            return if (localLastSyncedServerMs <= 0L || cloudServerMs > localLastSyncedServerMs) {
+                FirestoreSyncAction.PULL_CLOUD to c
+            } else {
+                FirestoreSyncAction.KEEP_LOCAL to l
+            }
+        }
+        return resolveRecordWithServerCursor(collection, l, c, localLastSyncedServerMs, cloudServerMs)
+    }
+
     fun mergeStreakRecord(local: SyncEntityRecord, cloud: SyncEntityRecord): SyncEntityRecord {
         val localJson = runCatching { JSONObject(local.payloadJson) }.getOrElse { JSONObject() }
         val cloudJson = runCatching { JSONObject(cloud.payloadJson) }.getOrElse { JSONObject() }
@@ -546,6 +582,7 @@ object FirestoreSyncManager {
     const val KEY_LAST_SYNC_MS = "last_sync_at_ms"
     const val KEY_LOCAL_MODIFIED_MS = "local_modified_at_ms"
     const val KEY_MIGRATION_V1_DONE = "firestore_sync_v1_done"
+    const val KEY_RECORD_LAST_SYNCED_SERVER_MS = "record_last_synced_server_ms_json"
 
     private const val DEBOUNCE_MS = SyncDiagnostics.LOCAL_WRITE_DEBOUNCE_MS
     private const val META_DOC_ID = "sync_meta"
@@ -572,6 +609,31 @@ object FirestoreSyncManager {
 
     internal fun getCollectionSchemaVersion(context: Context, collection: String): Int =
         prefs(context).getInt(FirestoreDeltaFilter.collectionSchemaVersionKey(collection), 0)
+
+    internal fun recordSyncKey(collection: String, id: String): String = "$collection|$id"
+
+    internal fun loadLastSyncedServerMsMap(context: Context): MutableMap<String, Long> {
+        val raw = prefs(context).getString(KEY_RECORD_LAST_SYNCED_SERVER_MS, null) ?: return mutableMapOf()
+        return runCatching {
+            val obj = JSONObject(raw)
+            val out = mutableMapOf<String, Long>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val v = obj.optLong(k, 0L)
+                if (v > 0L) out[k] = v
+            }
+            out
+        }.getOrDefault(mutableMapOf())
+    }
+
+    internal fun saveLastSyncedServerMsMap(context: Context, map: Map<String, Long>) {
+        val obj = JSONObject()
+        for ((k, v) in map) {
+            if (v > 0L) obj.put(k, v)
+        }
+        prefs(context).edit { putString(KEY_RECORD_LAST_SYNCED_SERVER_MS, obj.toString()) }
+    }
 
     private val _uiState = MutableStateFlow(DriveSyncUiState())
     val uiState: StateFlow<DriveSyncUiState> = _uiState.asStateFlow()
@@ -749,6 +811,7 @@ object FirestoreSyncManager {
             remove(KEY_LAST_SYNC_MS)
             remove(KEY_LOCAL_MODIFIED_MS)
             remove(KEY_MIGRATION_V1_DONE)
+            remove(KEY_RECORD_LAST_SYNCED_SERVER_MS)
             for (collection in FirestoreDocCodec.COLLECTIONS) {
                 remove(FirestoreDeltaFilter.collectionLastSyncKey(collection))
                 remove(FirestoreDeltaFilter.collectionLastServerSyncKey(collection))
@@ -829,6 +892,7 @@ object FirestoreSyncManager {
                         }
                     }
                 } else {
+                    val lastSyncedMap = loadLastSyncedServerMsMap(ctx)
                     val toPush = linkedMapOf<String, List<SyncEntityRecord>>()
                     val toPull = linkedMapOf<String, List<SyncEntityRecord>>()
 
@@ -842,16 +906,21 @@ object FirestoreSyncManager {
                         val pushList = mutableListOf<SyncEntityRecord>()
                         val pullList = mutableListOf<SyncEntityRecord>()
                         for (id in allIds) {
-                            val (action, chosen) = FirestoreConflictEngine.resolveRecordWithServerCursor(
+                            val key = recordSyncKey(collection, id)
+                            val (action, chosen) = FirestoreConflictEngine.resolveRecordDirtyAware(
                                 collection = collection,
                                 local = localById[id],
                                 cloud = cloudById[id],
-                                localServerMs = 0L,
+                                localLastSyncedServerMs = lastSyncedMap[key] ?: 0L,
                                 cloudServerMs = cloudServerMsById[id] ?: 0L
                             )
                             when (action) {
                                 FirestoreSyncAction.PUSH_LOCAL -> chosen?.let { pushList.add(it) }
-                                FirestoreSyncAction.PULL_CLOUD -> chosen?.let { pullList.add(it) }
+                                FirestoreSyncAction.PULL_CLOUD -> chosen?.let {
+                                    pullList.add(it)
+                                    val stamp = maxOf(it.updatedAtMs, cloudServerMsById[id] ?: 0L, lastSyncedMap[key] ?: 0L)
+                                    if (stamp > 0L) lastSyncedMap[key] = stamp
+                                }
                                 FirestoreSyncAction.KEEP_LOCAL -> Unit
                             }
                         }
@@ -886,6 +955,17 @@ object FirestoreSyncManager {
                     val written = if (toPush.isNotEmpty() || pushPayload.prefs.isNotEmpty()) {
                         pushPayloadBatched(db, uid, pushPayload, now)
                     } else 0
+                    // Hotfix Rec #1: record lastSyncedServerMs after push completes so local edits are clean.
+                    if (written > 0) {
+                        for ((bucket, records) in toPush) {
+                            val collection = FirestoreDocCodec.bucketToCollection(bucket)
+                            for (rec in records) {
+                                val key = recordSyncKey(collection, rec.id)
+                                lastSyncedMap[key] = maxOf(rec.updatedAtMs, now, lastSyncedMap[key] ?: 0L)
+                            }
+                        }
+                    }
+                    saveLastSyncedServerMsMap(ctx, lastSyncedMap)
                     val runResult = SyncRunResult(attempted = written, succeeded = written, failed = 0, finishedAtMs = now)
                     markSyncComplete(ctx, now, runResult, colCursors, colSchemaVersions, colServerCursors)
                     SyncDiagnostics.formatStatus(runResult)

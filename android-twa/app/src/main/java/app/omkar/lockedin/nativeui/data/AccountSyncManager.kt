@@ -73,6 +73,11 @@ object AccountSyncManager {
     private const val KEY_LAST_SYNC_AT = "last_sync_at_ms"
     private const val KEY_LAST_MESSAGE = "last_sync_message"
     private const val KEY_LAST_STATE = "last_sync_state"
+    private const val KEY_LEGACY_MIGRATION_OFFSET = "legacy_migration_offset"
+    private const val KEY_LEGACY_MIGRATION_PENDING = "legacy_migration_pending"
+    private const val KEY_LEGACY_MIGRATED_COUNT = "legacy_sessions_migrated"
+    private const val KEY_LEGACY_PENDING_COUNT = "legacy_sessions_pending"
+    internal const val LEGACY_MIGRATION_CHUNK_SIZE = 200
 
     private const val PROJECT_ID = FirebaseRoomsRepositoryProjectId.PROJECT_ID
     private const val WEB_API_KEY = FirebaseRoomsRepositoryProjectId.WEB_API_KEY
@@ -116,6 +121,31 @@ object AccountSyncManager {
     val status: StateFlow<AccountSyncStatus> = _status.asStateFlow()
 
     // ---------- public entry points ----------
+
+    /** Hotfix Rec #2: True while a chunked legacy study migration has pending sessions. */
+    fun isLegacyMigrationPending(context: Context): Boolean =
+        syncPrefs(context).getBoolean(KEY_LEGACY_MIGRATION_PENDING, false)
+
+    /** Hotfix Rec #2: Non-PII migration progress telemetry counters. */
+    fun legacyMigrationTelemetry(context: Context): Map<String, Long> {
+        val p = syncPrefs(context)
+        return mapOf(
+            "sessions_migrated" to p.getLong(KEY_LEGACY_MIGRATED_COUNT, 0L),
+            "sessions_pending" to p.getLong(KEY_LEGACY_PENDING_COUNT, 0L)
+        )
+    }
+
+    /** Returns the next chunk of sorted legacy records and the updated offset. */
+    internal fun nextMigrationChunk(
+        records: List<SyncEntityRecord>,
+        offset: Int,
+        chunkSize: Int = LEGACY_MIGRATION_CHUNK_SIZE
+    ): Pair<List<SyncEntityRecord>, Int> {
+        val sorted = records.sortedBy { it.id }
+        val safeOffset = offset.coerceIn(0, sorted.size)
+        val chunk = sorted.drop(safeOffset).take(chunkSize.coerceAtLeast(1))
+        return chunk to (safeOffset + chunk.size)
+    }
 
     /** True only when AccountSyncManager should act as fallback (Firestore inactive or failed 3x). */
     internal fun shouldRunFallback(
@@ -290,18 +320,55 @@ object AccountSyncManager {
                 }
 
                 val remote = fetchRemote(context, token, uid).getOrThrow()
-                // M-13: One-time migration of legacy study sessions out of /sync/state into `sessions` collection.
+                // M-13 + Hotfix Rec #2: Chunked, resumable migration of legacy study sessions into `sessions`.
                 val legacyRecords = if (remote != null && remote.schemaVersion < AccountSyncMerge.SCHEMA_VERSION_SLIM) {
                     AccountSyncMerge.extractLegacyStudyRecords(remote)
                 } else {
                     emptyList()
                 }
+                var migrationStillPending = false
                 if (legacyRecords.isNotEmpty()) {
-                    val migratedCount = FirestoreSyncManager.migrateLegacySessions(context, uid, legacyRecords)
-                    if (migratedCount == 0 && legacyRecords.isNotEmpty()) {
-                        error("Legacy study migration pending — keeping old snapshot until sessions write succeeds.")
+                    val p = syncPrefs(context)
+                    val offset = p.getInt(KEY_LEGACY_MIGRATION_OFFSET, 0)
+                    val (chunk, nextOffset) = nextMigrationChunk(legacyRecords, offset)
+                    if (chunk.isNotEmpty()) {
+                        val migratedCount = FirestoreSyncManager.migrateLegacySessions(context, uid, chunk)
+                        if (migratedCount == 0) {
+                            p.edit {
+                                putBoolean(KEY_LEGACY_MIGRATION_PENDING, true)
+                                putLong(KEY_LEGACY_PENDING_COUNT, (legacyRecords.size - offset).coerceAtLeast(0).toLong())
+                            }
+                            migrationStillPending = true
+                            publish(context, AccountSyncState.SYNCING, "Legacy migration paused — will retry next sync")
+                        } else {
+                            val remaining = (legacyRecords.size - nextOffset).coerceAtLeast(0)
+                            migrationStillPending = remaining > 0
+                            p.edit {
+                                putInt(KEY_LEGACY_MIGRATION_OFFSET, if (remaining > 0) nextOffset else 0)
+                                putBoolean(KEY_LEGACY_MIGRATION_PENDING, remaining > 0)
+                                putLong(KEY_LEGACY_MIGRATED_COUNT, nextOffset.toLong())
+                                putLong(KEY_LEGACY_PENDING_COUNT, remaining.toLong())
+                            }
+                            publish(
+                                context,
+                                AccountSyncState.SYNCING,
+                                "Migrated $nextOffset/${legacyRecords.size} legacy session(s)"
+                            )
+                        }
+                    } else {
+                        p.edit {
+                            putInt(KEY_LEGACY_MIGRATION_OFFSET, 0)
+                            putBoolean(KEY_LEGACY_MIGRATION_PENDING, false)
+                            putLong(KEY_LEGACY_MIGRATED_COUNT, legacyRecords.size.toLong())
+                            putLong(KEY_LEGACY_PENDING_COUNT, 0L)
+                        }
                     }
-                    publish(context, AccountSyncState.SYNCING, "Migrated $migratedCount study record(s) to sessions")
+                } else if (isLegacyMigrationPending(context)) {
+                    syncPrefs(context).edit {
+                        putInt(KEY_LEGACY_MIGRATION_OFFSET, 0)
+                        putBoolean(KEY_LEGACY_MIGRATION_PENDING, false)
+                        putLong(KEY_LEGACY_PENDING_COUNT, 0L)
+                    }
                 }
 
                 val studySignatureAtBuild = studySignature(context)
@@ -329,8 +396,11 @@ object AccountSyncManager {
                 val applied = localChanged && studySignature(context) == studySignatureAtBuild
                 if (applied) applySnapshot(context, merged)
 
-                val remoteNeedsSlimUpgrade = remote != null && remote.schemaVersion < AccountSyncMerge.SCHEMA_VERSION_SLIM
-                val remoteStale = remote == null || remoteNeedsSlimUpgrade || fingerprint(remote) != mergedFingerprint
+                val remoteNeedsSlimUpgrade = remote != null &&
+                    remote.schemaVersion < AccountSyncMerge.SCHEMA_VERSION_SLIM &&
+                    !migrationStillPending
+                val remoteStale = (remote == null || remoteNeedsSlimUpgrade || fingerprint(remote) != mergedFingerprint) &&
+                    !migrationStillPending
                 var pushed = false
                 if (remoteStale && quota.tryConsume(isRead = false)) {
                     pushRemote(context, token, uid, merged).getOrThrow()
