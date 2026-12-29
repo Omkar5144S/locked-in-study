@@ -487,6 +487,64 @@ abstract class BaseCoreScreensScreenshotTest(
     }
 
     @Test
+    fun portraitDock5ToolCollapsed() = renderAndCapture("42_portrait_dock_5tool_collapsed") {
+        val palette = LocalLockedInPalette.current
+        Box(
+            modifier = Modifier.fillMaxSize().background(palette.bg).padding(8.dp),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            app.omkar.lockedin.nativeui.ui.notebook.UnifiedEditorToolDock(
+                activeTool = app.omkar.lockedin.nativeui.ui.rooms.WhiteboardTool.PEN,
+                penStyle = app.omkar.lockedin.nativeui.ui.rooms.PenStyle.FOUNTAIN,
+                eraserMode = app.omkar.lockedin.nativeui.ui.rooms.EraserMode.PARTIAL_PIXEL,
+                selectedColorArgb = 0xFF38BDF8L,
+                paletteColors = listOf(0xFF1E293BL, 0xFF38BDF8L, 0xFFEF4444L, 0xFF10B981L),
+                customSwatches = emptyList(),
+                strokeThickness = 4f,
+                smartInkEnabled = true,
+                gridMode = app.omkar.lockedin.nativeui.ui.rooms.WhiteboardGridMode.DOTS,
+                paperBgColor = Color(0xFFFAF8F5),
+                activeFlyout = app.omkar.lockedin.nativeui.ui.notebook.EditorFlyout.NONE,
+                onSetFlyout = {}, onSelectTool = {}, onSelectColor = {}, onOpenCustomColor = {},
+                onSelectPenStyle = {}, onSelectEraserMode = {}, onChangeThickness = {},
+                onOpenSizeSlider = {}, onToggleSmartInk = {}, onOpenPaperDialog = {},
+                onInsertFormula = {}, onInsertText = {}, onInsertImageOrOcr = {},
+                onInsertAudio = {}, onInsertPdf = {}, onInsertScratchpad = {},
+                onInsertDiagram = {}, onInsertPlot = {}, onInsertMindMap = {}
+            )
+        }
+    }
+
+    @Test
+    fun portraitInsertFlyoutOpen() = renderAndCapture("43_portrait_insert_flyout_open") {
+        val palette = LocalLockedInPalette.current
+        Box(
+            modifier = Modifier.fillMaxSize().background(palette.bg).padding(8.dp),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            app.omkar.lockedin.nativeui.ui.notebook.UnifiedEditorToolDock(
+                activeTool = app.omkar.lockedin.nativeui.ui.rooms.WhiteboardTool.PEN,
+                penStyle = app.omkar.lockedin.nativeui.ui.rooms.PenStyle.FOUNTAIN,
+                eraserMode = app.omkar.lockedin.nativeui.ui.rooms.EraserMode.PARTIAL_PIXEL,
+                selectedColorArgb = 0xFF38BDF8L,
+                paletteColors = listOf(0xFF1E293BL, 0xFF38BDF8L, 0xFFEF4444L, 0xFF10B981L),
+                customSwatches = emptyList(),
+                strokeThickness = 4f,
+                smartInkEnabled = true,
+                gridMode = app.omkar.lockedin.nativeui.ui.rooms.WhiteboardGridMode.DOTS,
+                paperBgColor = Color(0xFFFAF8F5),
+                activeFlyout = app.omkar.lockedin.nativeui.ui.notebook.EditorFlyout.INSERT,
+                onSetFlyout = {}, onSelectTool = {}, onSelectColor = {}, onOpenCustomColor = {},
+                onSelectPenStyle = {}, onSelectEraserMode = {}, onChangeThickness = {},
+                onOpenSizeSlider = {}, onToggleSmartInk = {}, onOpenPaperDialog = {},
+                onInsertFormula = {}, onInsertText = {}, onInsertImageOrOcr = {},
+                onInsertAudio = {}, onInsertPdf = {}, onInsertScratchpad = {},
+                onInsertDiagram = {}, onInsertPlot = {}, onInsertMindMap = {}
+            )
+        }
+    }
+
+    @Test
     fun notebookFormulaStripCollapsed() = renderAndCapture("14_formula_collapsed") {
         val palette = LocalLockedInPalette.current
         Box(modifier = Modifier.fillMaxSize().background(palette.bg).padding(12.dp), contentAlignment = Alignment.TopCenter) {
@@ -1519,64 +1577,6 @@ class CoreScreensLandscapeOsV3516Test {
                 onContinueLecture = {},
                 onOpenUsage = {},
                 modifier = paneMod.fillMaxSize()
-            )
-        }
-    }
-
-    @Test
-    fun portraitDock5ToolCollapsed() = renderAndCapture("42_portrait_dock_5tool_collapsed") {
-        val palette = LocalLockedInPalette.current
-        Box(
-            modifier = Modifier.fillMaxSize().background(palette.bg).padding(8.dp),
-            contentAlignment = Alignment.BottomCenter
-        ) {
-            app.omkar.lockedin.nativeui.ui.notebook.UnifiedEditorToolDock(
-                activeTool = app.omkar.lockedin.nativeui.ui.rooms.WhiteboardTool.PEN,
-                penStyle = app.omkar.lockedin.nativeui.ui.rooms.PenStyle.FOUNTAIN,
-                eraserMode = app.omkar.lockedin.nativeui.ui.rooms.EraserMode.PARTIAL_PIXEL,
-                selectedColorArgb = 0xFF38BDF8L,
-                paletteColors = listOf(0xFF1E293BL, 0xFF38BDF8L, 0xFFEF4444L, 0xFF10B981L),
-                customSwatches = emptyList(),
-                strokeThickness = 4f,
-                smartInkEnabled = true,
-                gridMode = app.omkar.lockedin.nativeui.ui.rooms.WhiteboardGridMode.DOTS,
-                paperBgColor = Color(0xFFFAF8F5),
-                activeFlyout = app.omkar.lockedin.nativeui.ui.notebook.EditorFlyout.NONE,
-                onSetFlyout = {}, onSelectTool = {}, onSelectColor = {}, onOpenCustomColor = {},
-                onSelectPenStyle = {}, onSelectEraserMode = {}, onChangeThickness = {},
-                onOpenSizeSlider = {}, onToggleSmartInk = {}, onOpenPaperDialog = {},
-                onInsertFormula = {}, onInsertText = {}, onInsertImageOrOcr = {},
-                onInsertAudio = {}, onInsertPdf = {}, onInsertScratchpad = {},
-                onInsertDiagram = {}, onInsertPlot = {}, onInsertMindMap = {}
-            )
-        }
-    }
-
-    @Test
-    fun portraitInsertFlyoutOpen() = renderAndCapture("43_portrait_insert_flyout_open") {
-        val palette = LocalLockedInPalette.current
-        Box(
-            modifier = Modifier.fillMaxSize().background(palette.bg).padding(8.dp),
-            contentAlignment = Alignment.BottomCenter
-        ) {
-            app.omkar.lockedin.nativeui.ui.notebook.UnifiedEditorToolDock(
-                activeTool = app.omkar.lockedin.nativeui.ui.rooms.WhiteboardTool.PEN,
-                penStyle = app.omkar.lockedin.nativeui.ui.rooms.PenStyle.FOUNTAIN,
-                eraserMode = app.omkar.lockedin.nativeui.ui.rooms.EraserMode.PARTIAL_PIXEL,
-                selectedColorArgb = 0xFF38BDF8L,
-                paletteColors = listOf(0xFF1E293BL, 0xFF38BDF8L, 0xFFEF4444L, 0xFF10B981L),
-                customSwatches = emptyList(),
-                strokeThickness = 4f,
-                smartInkEnabled = true,
-                gridMode = app.omkar.lockedin.nativeui.ui.rooms.WhiteboardGridMode.DOTS,
-                paperBgColor = Color(0xFFFAF8F5),
-                activeFlyout = app.omkar.lockedin.nativeui.ui.notebook.EditorFlyout.INSERT,
-                onSetFlyout = {}, onSelectTool = {}, onSelectColor = {}, onOpenCustomColor = {},
-                onSelectPenStyle = {}, onSelectEraserMode = {}, onChangeThickness = {},
-                onOpenSizeSlider = {}, onToggleSmartInk = {}, onOpenPaperDialog = {},
-                onInsertFormula = {}, onInsertText = {}, onInsertImageOrOcr = {},
-                onInsertAudio = {}, onInsertPdf = {}, onInsertScratchpad = {},
-                onInsertDiagram = {}, onInsertPlot = {}, onInsertMindMap = {}
             )
         }
     }
