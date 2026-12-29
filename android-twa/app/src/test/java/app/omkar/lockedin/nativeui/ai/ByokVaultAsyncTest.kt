@@ -48,17 +48,19 @@ class ByokVaultAsyncTest {
         val executedThread = AtomicReference<String>()
         val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "byok-io-test-worker") }
         try {
-            ByokVault.ioDispatcher = executor.asCoroutineDispatcher()
-            ByokVault.encryptedPrefsFactory = { ctx ->
-                executedThread.set(Thread.currentThread().name)
-                ctx.getSharedPreferences("test_byok_async_enc", Context.MODE_PRIVATE)
-            }
-            ByokVault.saveConfig(context, AiProvider.GEMINI, "sk-test-123", "gemini-2.5-flash")
+            val prefs = context.getSharedPreferences("test_byok_async_enc", Context.MODE_PRIVATE)
+            prefs.edit()
+                .clear()
+                .putString("active_provider", AiProvider.GEMINI.id)
+                .putString("api_key_${AiProvider.GEMINI.id}", "sk-test-123")
+                .putString("model_${AiProvider.GEMINI.id}", "gemini-2.5-flash")
+                .commit()
+
             ByokVault.resetForTest()
             ByokVault.ioDispatcher = executor.asCoroutineDispatcher()
-            ByokVault.encryptedPrefsFactory = { ctx ->
+            ByokVault.encryptedPrefsFactory = {
                 executedThread.set(Thread.currentThread().name)
-                ctx.getSharedPreferences("test_byok_async_enc", Context.MODE_PRIVATE)
+                prefs
             }
 
             val loaded = ByokVault.getConfigAsync(context)
