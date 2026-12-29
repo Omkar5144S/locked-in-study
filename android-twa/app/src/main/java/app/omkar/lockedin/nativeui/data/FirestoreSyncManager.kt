@@ -38,9 +38,11 @@ object FirestoreDocCodec {
     const val COLLECTION_PREFS = "prefs"
     const val COLLECTION_FOCUS_GOAL = "focus_goal"
     const val COLLECTION_DECKS = "decks"
+    const val COLLECTION_ECONOMY = "economy"
     const val DOC_PREFS_SINGLETON = "settings"
     const val DOC_FOCUS_GOAL_SINGLETON = "default"
     const val DOC_STREAK_SINGLETON = "current"
+    const val DOC_ECONOMY_SINGLETON = "state"
 
     val COLLECTIONS: List<String> = listOf(
         "sessions",
@@ -71,7 +73,8 @@ object FirestoreDocCodec {
         "pod_checkins",
         "body_checkins",
         "decks",
-        "prefs"
+        "prefs",
+        "economy"
     )
 
     const val MAX_DOC_BYTES = 800 * 1024
@@ -1408,7 +1411,20 @@ object FirestoreSyncManager {
     private suspend fun buildLocalPayload(context: Context, updatedAtMs: Long): SyncPayload {
         val focusPrefs = context.getSharedPreferences(SyncRepository.PREFS_FOCUS, Context.MODE_PRIVATE)
         val syncablePrefs = SyncSerializer.filterSyncablePrefs(focusPrefs.all)
-        val roomData = runCatching { SyncRoomBridge.exportAll(context) }.getOrDefault(emptyMap())
+        val roomData = runCatching { SyncRoomBridge.exportAll(context) }.getOrDefault(emptyMap()).toMutableMap()
+        // H-05 Step 3 (v3.5.32): Dual-write economy snapshot into `users/{uid}/economy/state`
+        // via dirty-aware + server-timestamp LWW path (isAdminUnlimited deliberately excluded).
+        val ecoState = runCatching { EconomyAndPetStore.state.value }.getOrNull()
+        if (ecoState != null && (ecoState.updatedAtMs > 0L || ecoState.coins > 0 || ecoState.petXp > 0)) {
+            val rec = EconomySyncLogic.buildEconomyRecord(
+                state = ecoState,
+                streakDays = StudyHistoryStore.getStreakDays(context),
+                totalFocusMinutes = StudyHistoryStore.getTotalFocusMinutes(context),
+                lastStudyDate = StudyHistoryStore.getLastStudyDate(context),
+                updatedAtMs = ecoState.updatedAtMs.takeIf { it > 0L } ?: updatedAtMs
+            )
+            roomData[FirestoreDocCodec.COLLECTION_ECONOMY] = listOf(rec)
+        }
         return SyncPayload(
             version = SyncSerializer.SCHEMA_VERSION,
             exportedAtMs = updatedAtMs,
@@ -1436,6 +1452,18 @@ object FirestoreSyncManager {
                 }
             }
         }
+        payload.data[FirestoreDocCodec.COLLECTION_ECONOMY]
+            ?.firstOrNull { it.id == FirestoreDocCodec.DOC_ECONOMY_SINGLETON }
+            ?.let { ecoRecord ->
+                val parsed = EconomySyncLogic.parseEconomyRecord(ecoRecord)
+                if (parsed != null) {
+                    val current = EconomyAndPetStore.state.value
+                    val restored = parsed.toEconomyState(current)
+                    if (restored != null) {
+                        EconomyAndPetStore.updateFromSync(restored)
+                    }
+                }
+            }
         runCatching { SyncRoomBridge.applyAll(context, payload, replace = replace) }
     }
 
@@ -1448,4 +1476,95 @@ object FirestoreSyncManager {
                 .addOnSuccessListener { res -> if (cont.isActive) cont.resume(res) }
                 .addOnFailureListener { err -> if (cont.isActive) cont.resumeWithException(err) }
         }
+}
+
+/**
+ * H-05 Step 3 (v3.5.32): Pure economy dual-write & read-preference helpers.
+ * Read preference: `users/{uid}/economy/state` > `users/{uid}/progress/state` >
+ * `users/{uid}/sync/state` (only if strictly newer than local).
+ * `isAdminUnlimited` is deliberately excluded from all serialized payloads.
+ */
+object EconomySyncLogic {
+    enum class EconomySource {
+        ECONOMY_STATE,
+        PROGRESS_STATE,
+        SYNC_STATE,
+        NONE
+    }
+
+    fun resolveEconomyReadSource(
+        hasEconomyState: Boolean,
+        hasProgressState: Boolean,
+        hasSyncState: Boolean,
+        syncStateUpdatedAtMs: Long,
+        localUpdatedAtMs: Long
+    ): EconomySource = when {
+        hasEconomyState -> EconomySource.ECONOMY_STATE
+        hasProgressState -> EconomySource.PROGRESS_STATE
+        hasSyncState && syncStateUpdatedAtMs > localUpdatedAtMs -> EconomySource.SYNC_STATE
+        else -> EconomySource.NONE
+    }
+
+    fun buildEconomyRecord(
+        state: EconomyState,
+        streakDays: Int,
+        totalFocusMinutes: Int,
+        lastStudyDate: String,
+        updatedAtMs: Long
+    ): SyncEntityRecord {
+        val safeUpdatedAt = updatedAtMs.coerceAtLeast(0L)
+        val data = state.toProgressData(
+            streakDays = streakDays,
+            totalFocusMinutes = totalFocusMinutes,
+            lastStudyDate = lastStudyDate,
+            updatedAtMs = safeUpdatedAt
+        )
+        val payload = JSONObject().apply {
+            put("coins", data.coins)
+            put("petLevel", (1 + data.petXp / 100).coerceAtLeast(1))
+            put("petXp", data.petXp)
+            put("activeTheme", data.activeTheme)
+            put("activePet", data.activePet)
+            put("unlockedThemes", JSONArray(data.unlockedThemes.toList()))
+            put("unlockedPets", JSONArray(data.unlockedPets.toList()))
+            put("unlockedAccessories", JSONArray(data.unlockedAccessories.toList()))
+            put("equippedAccessories", JSONArray(data.equippedAccessories.toList()))
+            put("streakDays", data.streakDays)
+            put("totalFocusMinutes", data.totalFocusMinutes)
+            put("lastStudyDate", data.lastStudyDate)
+            put("updatedAtMs", safeUpdatedAt)
+        }
+        return SyncEntityRecord(
+            id = FirestoreDocCodec.DOC_ECONOMY_SINGLETON,
+            updatedAtMs = safeUpdatedAt,
+            payloadJson = payload.toString()
+        )
+    }
+
+    fun parseEconomyRecord(record: SyncEntityRecord): ProgressData? = runCatching {
+        val o = JSONObject(record.payloadJson)
+        fun readSet(key: String): Set<String> {
+            val arr = o.optJSONArray(key) ?: return emptySet()
+            return buildSet {
+                for (i in 0 until arr.length()) {
+                    val v = arr.optString(i, "")
+                    if (v.isNotBlank()) add(v)
+                }
+            }
+        }
+        ProgressData(
+            coins = o.optInt("coins", 0).coerceAtLeast(0),
+            petXp = o.optInt("petXp", 0).coerceAtLeast(0),
+            activeTheme = o.optString("activeTheme", AppThemeId.MIDNIGHT_OBSIDIAN.id),
+            activePet = o.optString("activePet", StudyPetId.EMBER_FOX.id),
+            unlockedThemes = readSet("unlockedThemes"),
+            unlockedPets = readSet("unlockedPets"),
+            unlockedAccessories = readSet("unlockedAccessories"),
+            equippedAccessories = readSet("equippedAccessories"),
+            streakDays = o.optInt("streakDays", 0).coerceAtLeast(0),
+            totalFocusMinutes = o.optInt("totalFocusMinutes", 0).coerceAtLeast(0),
+            lastStudyDate = o.optString("lastStudyDate", ""),
+            updatedAtMs = o.optLong("updatedAtMs", record.updatedAtMs).coerceAtLeast(0L)
+        )
+    }.getOrNull()
 }

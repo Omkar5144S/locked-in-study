@@ -60,5 +60,6 @@ class RulesSecurityTest {
         assertTrue(rules.contains("'cards'"))
         assertTrue(rules.contains("'student_context'"))
         assertTrue(rules.contains("'lecture_checkpoints'"))
+        assertTrue(rules.contains("match /economy/{docId}"))
     }
 }

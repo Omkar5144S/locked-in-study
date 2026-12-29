@@ -576,6 +576,10 @@ service cloud.firestore {
         allow read, write: if isOwner(userId);
       }
 
+      match /economy/{docId} {
+        allow read, write: if isOwner(userId);
+      }
+
       match /sync/{docId} {
         allow read: if isOwner(userId);
         allow create, update: if isOwner(userId) && isValidSyncSnapshot(request.resource.data);

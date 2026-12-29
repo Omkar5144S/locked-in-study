@@ -1,3 +1,16 @@
+## [3.5.32] — 2026-12-30 (versionCode 379) — H-05 Step 3 Dual-Write Economy + X-Ray Logic
+
+- sync: H-05 Step 3 — dual-write economy to `users/{uid}/economy/state` with read preference `economy > progress > sync`; H-02 deletion covers `economy` (30th collection, 34 subcollections); prep: X-Ray logic (`XRayController`, `ConfidenceMeter`) shipped ahead of `v3.6.0` UI.
+- **G1 H-05 Step 3 (`FirestoreSyncManager.kt`)**:
+  - Added `COLLECTION_ECONOMY = "economy"` (30th collection) and `EconomySyncLogic` (`resolveEconomyReadSource`, `buildEconomyRecord`, `parseEconomyRecord`).
+  - Wired `buildLocalPayload` and `applyMergedPayload` to dual-write/sync `users/{uid}/economy/state` via dirty-aware + `updatedAtServer` LWW (deliberately excluding `isAdminUnlimited`). `ProgressSyncCoordinator` continues writing `users/{uid}/progress/state` during dual-write window.
+- **G2 Rules (`firestore.rules`, `RulesSecurityTest.kt`)**:
+  - Added `match /economy/{docId} { allow read, write: if isOwner(userId); }` mirroring `match /progress/{docId}`; added substring assertion in `RulesSecurityTest`.
+- **G3 H-02 Deletion (`ProgressSyncRepository.kt`)**:
+  - `userSubcollectionsForDeletion()` now includes `"economy"` (33 → 34 subcollections, zero duplicates).
+- **G4 X-Ray Logic Prep (`XRayOverlay.kt`, `ConfidenceMeter.kt`)**:
+  - Pure logic only (no Composables, no `NotebookScreen` or `ErrorTagSpacedReview` edits). Uses canonical `ReviewGrade` from `ReviewScheduler.kt`.
+
 ## [3.5.31] — 2026-12-30 (versionCode 378) — H-05 Steps 1+2 + Audit Pushed
 
 - sync: H-05 Step 1 (guard `ProgressSyncCoordinator` against blind LWW streak/focus-minute regression when `FirestoreSyncManager` is active); H-05 Step 2 (enforce canonical `SyncSerializer.isPrefKeySyncable` filter inside `AccountSyncManager.buildLocalSnapshot`); Batch 3 page pill (`$pageNum/$pageCount`) and page-grid thumbnail dialog (`showPageGridDialog`) verified already present and working — no redundant UI change; pushed `H05_AUDIT.md` (`dc13386f`) to `origin/main`.
