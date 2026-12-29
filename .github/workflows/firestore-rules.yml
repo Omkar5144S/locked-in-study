@@ -8,6 +8,15 @@ on:
       - firestore.rules
       - firebase.json
       - .firebaserc
+      - .github/workflows/firestore-rules.yml
+  pull_request:
+    branches:
+      - main
+    paths:
+      - firestore.rules
+      - firebase.json
+      - .firebaserc
+      - .github/workflows/firestore-rules.yml
   workflow_dispatch:
 
 jobs:
@@ -35,5 +44,11 @@ jobs:
           elif [ -n "$FIREBASE_TOKEN" ]; then
             npx --yes firebase-tools deploy --only firestore:rules --non-interactive --project my-study-project-c37cd --token "$FIREBASE_TOKEN"
           else
-            echo "Skipping firestore.rules deploy (FIREBASE_SERVICE_ACCOUNT / FIREBASE_TOKEN secret not configured)."
+            if [ "${{ github.event_name }}" = "pull_request" ] || [ "${{ github.ref }}" != "refs/heads/main" ]; then
+              echo "::warning::Skipping firestore.rules deploy (FIREBASE_SERVICE_ACCOUNT / FIREBASE_TOKEN secret not configured)."
+              exit 0
+            else
+              echo "::error::Cannot deploy firestore.rules on main: FIREBASE_SERVICE_ACCOUNT / FIREBASE_TOKEN secret is missing."
+              exit 1
+            fi
           fi

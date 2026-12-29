@@ -2721,7 +2721,6 @@ class NativeMainActivity : ComponentActivity() {
         usageViewModel.refresh()
         roomsViewModel.refreshIdentity()
         ProgressSyncCoordinator.retryNow(this)
-        WeeklyReviewRepository.flushQueue(this)
         aiDoubtViewModel.refreshConfigAndStream()
         calendarViewModel.refresh()
         // Account sync: pull changes from other devices while the app is in the foreground and

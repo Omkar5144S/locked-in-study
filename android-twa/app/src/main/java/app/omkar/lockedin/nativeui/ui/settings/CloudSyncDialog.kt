@@ -70,7 +70,7 @@ fun CloudSyncDialog(
                     }
                 }
                 .onFailure {
-                    Toast.makeText(context, it.message ?: "Drive auth failed", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, it.message ?: "Cloud auth failed", Toast.LENGTH_SHORT).show()
                 }
         }
     }
@@ -190,7 +190,7 @@ fun CloudSyncDialog(
                         }
                     }
                 ) {
-                    Text("Backup to Drive (manual)")
+                    Text("Backup to Cloud (manual)")
                 }
 
                 if (state.kind != DriveSyncStatusKind.NOT_SIGNED_IN) {

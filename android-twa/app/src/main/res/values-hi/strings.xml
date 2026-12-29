@@ -33,7 +33,7 @@
   <!-- Onboarding & Auth -->
   <string name="onboarding_welcome_title">LOCKED-IN में स्वागत है</string>
   <string name="onboarding_dismiss">बंद करें</string>
-  <string name="onboarding_intro_body">आपके स्टडी लॉग, नोटबुक (.json.gz) और फोकस टाइमर डिवाइस पर 100% ऑफ़लाइन काम करते हैं। अपने Guest प्रोफ़ाइल को लिंक करने और Google Drive appDataFolder में बैकअप रखने के लिए Sign In करें या नया अकाउंट बनाएं।</string>
+  <string name="onboarding_intro_body">आपके स्टडी लॉग, नोटबुक (.json.gz) और फोकस टाइमर डिवाइस पर 100% ऑफ़लाइन काम करते हैं। अपने Guest प्रोफ़ाइल को लिंक करने और Cloud बैकअप फ़ोल्डर में बैकअप रखने के लिए Sign In करें या नया अकाउंट बनाएं।</string>
   <string name="onboarding_signin_sync_hint">साइन इन करके डिवाइसों के बीच सिंक करें — वैकल्पिक है, ऑफ़लाइन भी काम करता है</string>
   <string name="onboarding_consent_agree_prefix">साइन इन करने पर आप हमारी Privacy Policy से सहमत होते हैं</string>
   <string name="onboarding_continue_google">Google के साथ जारी रखें</string>
@@ -46,12 +46,12 @@
   <string name="onboarding_label_password">पासवर्ड (6+ अक्षर)</string>
   <string name="onboarding_label_confirm_password">पासवर्ड की पुष्टि करें</string>
   <string name="onboarding_forgot_password">पासवर्ड भूल गए?</string>
-  <string name="onboarding_drive_authorized">Drive appDataFolder अधिकृत है ✓</string>
-  <string name="onboarding_drive_authorize_cta">एक टैप में Google Drive अधिकृत करें</string>
+  <string name="onboarding_drive_authorized">Cloud बैकअप अधिकृत है ✓</string>
+  <string name="onboarding_drive_authorize_cta">एक टैप में Cloud बैकअप अधिकृत करें</string>
   <string name="onboarding_link_save_account">अकाउंट लिंक और सेव करें</string>
-  <string name="onboarding_backup_drive">Drive बैकअप</string>
-  <string name="onboarding_restore_drive">Drive रीस्टोर</string>
-  <string name="onboarding_privacy_note">प्राइवेसी: जब तक आप क्लाउड सिंक या Drive appDataFolder बैकअप न चुनें, स्टडी डेटा लोकल ही रहता है।</string>
+  <string name="onboarding_backup_drive">Cloud बैकअप</string>
+  <string name="onboarding_restore_drive">Cloud रीस्टोर</string>
+  <string name="onboarding_privacy_note">प्राइवेसी: जब तक आप क्लाउड सिंक या Cloud बैकअप न चुनें, स्टडी डेटा लोकल ही रहता है।</string>
   <string name="auth_err_activity_unavailable">Google Sign-In के लिए स्क्रीन उपलब्ध नहीं है।</string>
   <string name="auth_err_activity_generic">स्क्रीन उपलब्ध नहीं है।</string>
   <string name="auth_err_google_open_failed">Google Sign-In नहीं खुल सका। ऑफ़लाइन Guest मोड चालू है।</string>
@@ -59,9 +59,9 @@
   <string name="auth_err_google_failed_code">Google Sign-In विफल रहा (कोड %1$d: %2$s)।</string>
   <string name="auth_err_google_no_token">Google Sign-In से टोकन नहीं मिला। ऑफ़लाइन Guest मोड चालू है।</string>
   <string name="auth_err_google_cancelled">Google Sign-In पूरा नहीं हो सका। अगर आपने इसे रद्द नहीं किया है, तो ऐप की signing key Google Cloud में रजिस्टर नहीं है। Settings -> Diagnostics खोलकर अपना SHA-1 कॉपी करें, फिर इसे अपने Android OAuth client में जोड़ें।</string>
-  <string name="auth_msg_drive_authorized">Google Drive appDataFolder अधिकृत हो गया!</string>
-  <string name="auth_err_drive_failed">Drive प्राधिकरण विफल रहा</string>
-  <string name="auth_err_drive_cancelled">Google Drive प्राधिकरण रद्द किया गया।</string>
+  <string name="auth_msg_drive_authorized">Cloud बैकअप अधिकृत हो गया!</string>
+  <string name="auth_err_drive_failed">Cloud बैकअप प्राधिकरण विफल रहा</string>
+  <string name="auth_err_drive_cancelled">Cloud बैकअप प्राधिकरण रद्द किया गया।</string>
   <string name="auth_err_password_reset_failed">पासवर्ड रीसेट विफल रहा</string>
   <string name="auth_err_invalid_email">सही ईमेल पता दर्ज करें।</string>
   <string name="auth_err_short_password">पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।</string>
@@ -94,7 +94,7 @@
   <string name="settings_stream_title">स्ट्रीम और दैनिक लक्ष्य</string>
   <string name="settings_stream_subtitle">विषय और रोज़ाना फोकस लक्ष्य (प्रोफ़ाइल व बैकअप प्रोफ़ाइल में बदलें)</string>
   <string name="settings_daily_goal">दैनिक फोकस लक्ष्य: %1$dh</string>
-  <string name="settings_edit_profile_cta">प्रोफ़ाइल, परीक्षा लक्ष्य और Drive बैकअप बदलें</string>
+  <string name="settings_edit_profile_cta">प्रोफ़ाइल, परीक्षा लक्ष्य और Cloud बैकअप बदलें</string>
   <string name="settings_appearance_title">थीम और साथी</string>
   <string name="settings_companion_level">Lv.%1$d • %2$s (%3$s) • %4$s</string>
   <string name="settings_companion_name_label">साथी का नाम</string>
@@ -186,7 +186,7 @@
   <string name="profile_custom_subjects">कस्टम विषय टैग (कॉमा से अलग)</string>
   <string name="profile_custom_subjects_placeholder">Sketching, CAD, History, Portfolio</string>
   <string name="profile_exam_target">कक्षा और परीक्षा लक्ष्य</string>
-  <string name="profile_cd_drive_backup">अकाउंट और Google Drive बैकअप</string>
+  <string name="profile_cd_drive_backup">अकाउंट और Cloud बैकअप</string>
   <string name="profile_signed_in_as">%1$s के रूप में साइन इन</string>
   <string name="profile_signed_in_subtitle">मैनेज करने के लिए टैप करें</string>
   <string name="profile_signin_drive_title">साइन इन करें</string>

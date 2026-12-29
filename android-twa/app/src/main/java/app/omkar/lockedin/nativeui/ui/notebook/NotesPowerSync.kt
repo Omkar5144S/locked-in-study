@@ -134,7 +134,7 @@ object NotesPowerSync {
 
     private fun unauthorized(context: Context): Nothing {
         AccountMigrationManager.clearDriveAccessToken(context)
-        error("Re-authorize Google Drive (session expired, HTTP 401).")
+        error("Re-authorize Cloud account (session expired, HTTP 401).")
     }
 
     /** Newest matching file id in appDataFolder, or null when none exists. */
@@ -150,7 +150,7 @@ object NotesPowerSync {
         return try {
             val code = conn.responseCode
             if (code == 401) unauthorized(context)
-            if (code !in 200..299) error("Drive notebook list failed (HTTP $code)")
+            if (code !in 200..299) error("Cloud notebook list failed (HTTP $code)")
             val json = JSONObject(conn.inputStream.bufferedReader(Charsets.UTF_8).readText())
             val files = json.optJSONArray("files")
             if (files != null && files.length() > 0) {
@@ -168,7 +168,7 @@ object NotesPowerSync {
         withContext(Dispatchers.IO) {
             runCatching {
                 val token = driveToken(context)
-                if (token.isBlank()) error("Google Drive authorization required before syncing notebooks.")
+                if (token.isBlank()) error("Cloud backup authorization required before syncing notebooks.")
                 val name = syncFileName(deck.id)
                 val gzBytes = NotesStorage.gzipCompress(NotesStorage.serializeDeck(deck).toString())
                 val existingId = findDriveFileId(token, name, context)
@@ -186,7 +186,7 @@ object NotesPowerSync {
                         conn.outputStream.use { it.write(gzBytes) }
                         val code = conn.responseCode
                         if (code == 401) unauthorized(context)
-                        if (code !in 200..299) error("Drive notebook upload failed (HTTP $code)")
+                        if (code !in 200..299) error("Cloud notebook upload failed (HTTP $code)")
                     } finally {
                         conn.disconnect()
                     }
@@ -214,7 +214,7 @@ object NotesPowerSync {
                         conn.outputStream.use { it.write(payload) }
                         val code = conn.responseCode
                         if (code == 401) unauthorized(context)
-                        if (code !in 200..299) error("Drive notebook upload failed (HTTP $code)")
+                        if (code !in 200..299) error("Cloud notebook upload failed (HTTP $code)")
                     } finally {
                         conn.disconnect()
                     }
@@ -222,7 +222,7 @@ object NotesPowerSync {
                 NotesSyncStatus(
                     state = NotesSyncState.SYNCED,
                     lastSyncedAtMs = System.currentTimeMillis(),
-                    message = "Notebook synced to Drive."
+                    message = "Notebook synced to Cloud."
                 )
             }
         }
@@ -232,7 +232,7 @@ object NotesPowerSync {
         withContext(Dispatchers.IO) {
             runCatching {
                 val token = driveToken(context)
-                if (token.isBlank()) error("Google Drive authorization required before syncing notebooks.")
+                if (token.isBlank()) error("Cloud backup authorization required before syncing notebooks.")
                 val fileId = findDriveFileId(token, syncFileName(deckId), context)
                     ?: return@runCatching null
                 val conn = (URL("$DRIVE_FILES_URL/$fileId?alt=media").openConnection() as HttpURLConnection).apply {
@@ -244,7 +244,7 @@ object NotesPowerSync {
                 val gzBytes = try {
                     val code = conn.responseCode
                     if (code == 401) unauthorized(context)
-                    if (code !in 200..299) error("Drive notebook download failed (HTTP $code)")
+                    if (code !in 200..299) error("Cloud notebook download failed (HTTP $code)")
                     conn.inputStream.readBytes()
                 } finally {
                     conn.disconnect()

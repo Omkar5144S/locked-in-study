@@ -169,8 +169,13 @@ jobs:
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
         run: |
           if [ -z "$FIREBASE_SERVICE_ACCOUNT" ] && [ -z "$FIREBASE_TOKEN" ]; then
-            echo "Skipping firestore.rules deploy (FIREBASE_SERVICE_ACCOUNT / FIREBASE_TOKEN secret not configured)."
-            exit 0
+            if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+              echo "::warning::Skipping firestore.rules deploy on PR (FIREBASE_SERVICE_ACCOUNT / FIREBASE_TOKEN secret not configured)."
+              exit 0
+            else
+              echo "::error::Cannot deploy firestore.rules on release/main: FIREBASE_SERVICE_ACCOUNT / FIREBASE_TOKEN secret is missing."
+              exit 1
+            fi
           fi
           if [ -n "$FIREBASE_SERVICE_ACCOUNT" ]; then
             printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"

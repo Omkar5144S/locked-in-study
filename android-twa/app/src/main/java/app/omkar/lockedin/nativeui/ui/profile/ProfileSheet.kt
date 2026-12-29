@@ -974,14 +974,18 @@ fun ProfileSheet(
             var showBodyDetailSheet by remember { mutableStateOf(false) }
             var referralCount by remember { mutableIntStateOf(ReferralRepository.getKnownReferralCount(context)) }
             LaunchedEffect(Unit) {
-                val coinsAwarded = ReferralRepository.syncReferrerRewards(context)
+                val syncResult = ReferralRepository.syncReferrerRewards(context)
                 referralCount = ReferralRepository.getKnownReferralCount(context)
-                if (coinsAwarded > 0) {
+                if (syncResult.success && syncResult.coinsAwarded > 0) {
                     Toast.makeText(
                         context,
-                        context.getString(R.string.referral_coins_earned_toast, coinsAwarded),
+                        context.getString(R.string.referral_coins_earned_toast, syncResult.coinsAwarded),
                         Toast.LENGTH_SHORT
                     ).show()
+                } else if (!syncResult.success && !syncResult.error.isNullOrBlank() &&
+                    ReferralRepository.shouldShowErrorToast()
+                ) {
+                    Toast.makeText(context, syncResult.error, Toast.LENGTH_SHORT).show()
                 }
             }
             Column(

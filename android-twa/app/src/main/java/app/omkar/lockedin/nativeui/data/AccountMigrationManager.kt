@@ -160,7 +160,7 @@ object AccountMigrationManager {
                     cacheDriveAccessToken(activity, token)
                     cont.resume(Result.success(token))
                 } else {
-                    cont.resume(Result.failure(IllegalStateException("Google Drive authorization returned no access token.")))
+                    cont.resume(Result.failure(IllegalStateException("Cloud backup authorization returned no access token.")))
                 }
             }
             .addOnFailureListener { err ->
@@ -175,7 +175,7 @@ object AccountMigrationManager {
             val authResult = Identity.getAuthorizationClient(activity).getAuthorizationResultFromIntent(data)
             val token = authResult.accessToken
             if (token.isNullOrBlank()) {
-                error("Google Drive authorization cancelled or no token granted.")
+                error("Cloud backup authorization cancelled or no token granted.")
             }
             cacheDriveAccessToken(activity, token)
             token
@@ -419,7 +419,7 @@ object AccountMigrationManager {
     ): Result<String> = withContext(Dispatchers.IO) {
         val token = oauthAccessToken.trim()
         if (token.isBlank()) {
-            return@withContext Result.failure(IllegalArgumentException("Google Drive OAuth token required."))
+            return@withContext Result.failure(IllegalArgumentException("Cloud account token required."))
         }
         runCatching {
             val gzBytes = buildCompressedBackupBytes(context)
@@ -449,12 +449,12 @@ object AccountMigrationManager {
                 val code = conn.responseCode
                 if (code == 401) {
                     clearDriveAccessToken(context)
-                    error("Re-authorize Google Drive (session expired, HTTP 401).")
+                    error("Re-authorize Cloud account (session expired, HTTP 401).")
                 }
                 if (code !in 200..299) {
-                    error("Drive upload failed (HTTP $code)")
+                    error("Cloud backup upload failed (HTTP $code)")
                 }
-                "Uploaded ${gzBytes.size / 1024 + 1} KB backup to Drive appDataFolder."
+                "Uploaded ${gzBytes.size / 1024 + 1} KB backup to Cloud."
             } finally {
                 conn.disconnect()
             }
@@ -467,7 +467,7 @@ object AccountMigrationManager {
     ): Result<String> = withContext(Dispatchers.IO) {
         val token = oauthAccessToken.trim()
         if (token.isBlank()) {
-            return@withContext Result.failure(IllegalArgumentException("Google Drive OAuth token required."))
+            return@withContext Result.failure(IllegalArgumentException("Cloud account token required."))
         }
         runCatching {
             val listUrl = "https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=name%3D%27$DRIVE_BACKUP_NAME%27&orderBy=modifiedTime%20desc&pageSize=1"
@@ -481,10 +481,10 @@ object AccountMigrationManager {
                 val listCode = listConn.responseCode
                 if (listCode == 401) {
                     clearDriveAccessToken(context)
-                    error("Re-authorize Google Drive (session expired, HTTP 401).")
+                    error("Re-authorize Cloud account (session expired, HTTP 401).")
                 }
                 if (listCode !in 200..299) {
-                    error("Drive list failed (HTTP $listCode)")
+                    error("Cloud backup list failed (HTTP $listCode)")
                 }
                 val listJson = JSONObject(listConn.inputStream.bufferedReader().readText())
                 val files = listJson.optJSONArray("files")
@@ -492,7 +492,7 @@ object AccountMigrationManager {
             } finally {
                 listConn.disconnect()
             }
-            if (fileId.isNullOrBlank()) error("No backup found in Drive appDataFolder.")
+            if (fileId.isNullOrBlank()) error("No backup found in Cloud.")
 
             val dlConn = (URL("https://www.googleapis.com/drive/v3/files/$fileId?alt=media").openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
@@ -504,10 +504,10 @@ object AccountMigrationManager {
                 val dlCode = dlConn.responseCode
                 if (dlCode == 401) {
                     clearDriveAccessToken(context)
-                    error("Re-authorize Google Drive (session expired, HTTP 401).")
+                    error("Re-authorize Cloud account (session expired, HTTP 401).")
                 }
                 if (dlCode !in 200..299) {
-                    error("Drive download failed (HTTP $dlCode)")
+                    error("Cloud backup download failed (HTTP $dlCode)")
                 }
                 dlConn.inputStream.readBytes()
             } finally {

@@ -51,7 +51,7 @@ fun PrivacyPolicyContent(modifier: Modifier = Modifier) {
         LegalBullet("Firebase uid and display name")
         LegalBullet("Study minutes and daily focus goal")
         LegalBullet("Streak information")
-        LegalBullet("Google Drive backup data, if enabled")
+        LegalBullet("Cloud backup data, if enabled")
         LegalBullet("Weekly review rating and optional comment")
 
         LegalSection("How we use your data")
@@ -82,7 +82,7 @@ fun PrivacyPolicyContent(modifier: Modifier = Modifier) {
         LegalBullet("Aggregate study session durations")
         LegalBullet("Never shared without consent")
 
-        LegalSection("Google Drive backup")
+        LegalSection("Cloud backup")
         LegalBullet("Optional backup to appDataFolder")
         LegalBullet("User-initiated; no automatic sync")
 
@@ -93,7 +93,7 @@ fun PrivacyPolicyContent(modifier: Modifier = Modifier) {
 
         LegalSection("Third-party services")
         LegalBullet("Firebase: authentication and database")
-        LegalBullet("Google Drive: optional backup")
+        LegalBullet("Cloud backup: optional backup")
         LegalBullet("AI providers (Gemini/OpenAI): your prompt is sent only when you trigger an AI action")
         LegalBullet("YouTube IFrame API: playback")
 

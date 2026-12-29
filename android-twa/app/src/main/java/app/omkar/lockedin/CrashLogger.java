@@ -16,6 +16,7 @@ import java.text.SimpleDateFormat;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 import androidx.core.content.FileProvider;
 
@@ -27,8 +28,20 @@ import androidx.core.content.FileProvider;
 public final class CrashLogger {
     private static final String CRASH_DIR = "crash";
     private static final int MAX_CRASH_FILES = 20;
+    private static final Pattern BEARER_PATTERN = Pattern.compile("Bearer\\s+[A-Za-z0-9._-]+");
+    private static final Pattern GOOGLE_API_KEY_PATTERN = Pattern.compile("AIza[A-Za-z0-9_-]{20,}");
+    private static final Pattern JWT_PATTERN = Pattern.compile("eyJ[A-Za-z0-9._-]{50,}");
 
     private CrashLogger() {}
+
+    /** Strips bearer tokens, Google API keys, and JWTs before persisting crash logs. */
+    public static String sanitize(String raw) {
+        if (raw == null || raw.isEmpty()) return "";
+        String out = BEARER_PATTERN.matcher(raw).replaceAll("Bearer [REDACTED]");
+        out = GOOGLE_API_KEY_PATTERN.matcher(out).replaceAll("[REDACTED]");
+        out = JWT_PATTERN.matcher(out).replaceAll("[REDACTED]");
+        return out;
+    }
 
     public static void install(Context context) {
         if (context == null) return;
@@ -148,7 +161,7 @@ public final class CrashLogger {
         report.append(sw);
 
         try (FileOutputStream fos = new FileOutputStream(outFile)) {
-            fos.write(report.toString().getBytes(StandardCharsets.UTF_8));
+            fos.write(sanitize(report.toString()).getBytes(StandardCharsets.UTF_8));
             fos.getFD().sync();
         } catch (Throwable ignored) {}
 

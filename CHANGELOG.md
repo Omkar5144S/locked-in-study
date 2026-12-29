@@ -1,3 +1,22 @@
+## [3.5.19] — 2026-12-29 (versionCode 366) — Trust Batch (Rules + M-01 + M-11 + UX Truth)
+
+- rules: feedback + timer member branch + size reduction; feedback queue server-ack; CI rules fail-loud on main; Drive→Cloud naming; referral error surfacing; CrashLogger sanitization.
+- **G1 Rules Correctness (`firestore.rules`)**:
+  - Added `isValidFeedback(data)` helper and `match /feedback/{docId}` (H-01: own-uid create, admin read, no update/delete).
+  - Added member timer-only branch to `rooms/{roomId}` `allow update` (H-03: `isRoomMember(roomId)` limited to `['timerState', 'updatedAt']`; host/admin and immutability checks preserved).
+- **G2 Rules Size Reduction (`firestore.rules`)**:
+  - Extracted semantic-preserving helpers (`isNonEmptyString`, `isBoundedString`, `isBoundedNumber`, `isTime`, `isAuthOwner`), compacted `allowedFields` and wrapped `allow` lines (961 → 886 lines, 195 replacements; DNS-01..05 and G1 blocks untouched).
+- **G3 M-01 Queue Server-Ack (`WeeklyReviewLogic.kt`, `WeeklyReviewRepository.kt`, `NativeMainActivity.kt`)**:
+  - Required server confirmation (`Source.SERVER` and `!metadata.isFromCache`) before marking submitted or removing queued entries.
+  - Added queue deduplication and cap (`MAX_QUEUE_SIZE = 10`, dropping oldest).
+  - Stopped flushing on every `onResume()`; flushes once per cold start.
+- **G4 M-11 CI Rules Fail-Loud (`.github/workflows/firestore-rules.yml`, `.github/workflows/android-release.yml`)**:
+  - Missing Firebase credentials now fail (`exit 1`) on `main`/release and warn (`exit 0`) on PRs; added workflow path trigger.
+- **G5 UX Truth**:
+  - Renamed user-facing Drive strings to Cloud / Cloud backup across `strings.xml`, `values-hi/strings.xml`, `CloudSyncDialog.kt`, `PrivacyPolicyScreen.kt`, `AccountMigrationManager.kt`, and `NotesPowerSync.kt` (internal identifiers preserved).
+  - `ReferralRepository.syncReferrerRewards` returns `ReferralSyncResult`, retries once on transient failure, and surfaces throttled (60s) error toast in `ProfileSheet.kt`.
+  - Added `CrashLogger.sanitize(...)` redacting Bearer tokens, Google API keys, and JWTs before persisting logs.
+
 ## [3.5.18] — 2026-12-29 (versionCode 365) — Security Hardening Batch 1 (B-01, H-04, M-07, L-04)
 
 - security: FocusBridgeActivity hardening, ByokVault clear on sign-out, backup rules exclude secrets, exported receiver/service lockdown.

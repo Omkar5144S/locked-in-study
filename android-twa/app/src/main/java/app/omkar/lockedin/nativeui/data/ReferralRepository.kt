@@ -15,6 +15,13 @@ import java.net.URL
 import java.nio.charset.StandardCharsets
 import androidx.core.content.edit
 
+data class ReferralSyncResult(
+    val success: Boolean,
+    val coinsAwarded: Int = 0,
+    val error: String? = null,
+    val isTransient: Boolean = false
+)
+
 /**
  * Coordinates one-level referrals with Firestore REST under `users/{userId}`
  * and awards coins in [EconomyAndPetStore].
@@ -31,6 +38,25 @@ object ReferralRepository {
     private const val KEY_HAS_SESSION = "has_completed_session"
     private const val KEY_REWARDED_COUNT = "rewarded_referral_count"
     private const val KEY_KNOWN_COUNT = "known_referral_count"
+    private const val ERROR_TOAST_THROTTLE_MS = 60_000L
+
+    @Volatile
+    private var lastErrorToastMs: Long = 0L
+
+    fun shouldShowErrorToast(nowMs: Long = System.currentTimeMillis()): Boolean {
+        if (nowMs - lastErrorToastMs < ERROR_TOAST_THROTTLE_MS) return false
+        lastErrorToastMs = nowMs
+        return true
+    }
+
+    internal fun resetErrorToastThrottleForTest() {
+        lastErrorToastMs = 0L
+    }
+
+    @Volatile
+    internal var referralCountFetcher: (uid: String, token: String) -> Int? = { uid, token ->
+        fetchReferralCount(uid, token)
+    }
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_REFERRAL, Context.MODE_PRIVATE)
@@ -124,16 +150,31 @@ object ReferralRepository {
     /**
      * Registers the current user's inviteCode on `users/{uid}` and awards coins for any
      * newly verified referrals in `users/{uid}/referrals` (capped at 10).
+     * Retries once internally on transient failure before returning an error result.
      */
-    suspend fun syncReferrerRewards(context: Context): Int = withContext(Dispatchers.IO) {
+    suspend fun syncReferrerRewards(context: Context): ReferralSyncResult = withContext(Dispatchers.IO) {
         val appCtx = context.applicationContext
-        val token = PresenceAuth.getIdToken(appCtx) ?: return@withContext 0
+        val token = PresenceAuth.getIdToken(appCtx)
+            ?: return@withContext ReferralSyncResult(success = false, error = "Sign in required")
         val uid = PresenceAuth.getUid(appCtx)
-        if (uid.isBlank()) return@withContext 0
+        if (uid.isBlank()) {
+            return@withContext ReferralSyncResult(success = false, error = "Sign in required")
+        }
 
         ensureUserProfileDoc(appCtx, uid, token)
 
-        val verifiedCount = fetchReferralCount(uid, token) ?: return@withContext 0
+        var verifiedCount = referralCountFetcher(uid, token)
+        if (verifiedCount == null) {
+            // Retry once internally on transient network failure.
+            verifiedCount = referralCountFetcher(uid, token)
+        }
+        if (verifiedCount == null) {
+            return@withContext ReferralSyncResult(
+                success = false,
+                error = "Could not refresh referral count — retry",
+                isTransient = true
+            )
+        }
         val p = prefs(appCtx)
         val alreadyRewarded = p.getInt(KEY_REWARDED_COUNT, 0)
         val newReferrals = ReferralLogic.countNewRewardableReferrals(verifiedCount, alreadyRewarded)
@@ -146,11 +187,12 @@ object ReferralRepository {
 
         updateUserReferralCount(appCtx, uid, cappedTotal, token)
 
-        if (newReferrals > 0) {
+        val coins = if (newReferrals > 0) {
             EconomyAndPetStore.awardReferralCoins(appCtx, newReferrals * ReferralLogic.REFERRAL_REWARD_COINS)
         } else {
             0
         }
+        ReferralSyncResult(success = true, coinsAwarded = coins)
     }
 
     private fun ensureUserProfileDoc(context: Context, uid: String, token: String) {

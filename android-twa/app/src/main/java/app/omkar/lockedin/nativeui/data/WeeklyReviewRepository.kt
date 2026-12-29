@@ -8,13 +8,61 @@ import androidx.core.content.edit
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
 
 /**
- * T1: Weekly review persistence + feedback submission (Firestore `feedback/{autoId}`)
- * with a SharedPreferences offline queue retried on the next app open.
+ * T1 / M-01: Weekly review persistence + feedback submission (Firestore `feedback/{autoId}`)
+ * with a SharedPreferences offline queue that only removes entries after server acknowledgement.
  */
 object WeeklyReviewRepository {
     private const val PREFS = "lockedin_weekly_review"
+
+    internal fun interface FeedbackWriter {
+        fun write(entry: FeedbackEntry, uid: String, onResult: (serverAcked: Boolean) -> Unit)
+    }
+
+    @Volatile
+    private var flushedThisColdStart: Boolean = false
+
+    @Volatile
+    internal var uidProvider: () -> String = {
+        runCatching { FirebaseAuth.getInstance().currentUser?.uid.orEmpty() }.getOrDefault("")
+    }
+
+    @Volatile
+    internal var onlineChecker: (Context) -> Boolean = { context -> isOnline(context) }
+
+    @Volatile
+    internal var feedbackWriter: FeedbackWriter = FeedbackWriter { entry, uid, onResult ->
+        val db = runCatching { FirebaseFirestore.getInstance() }.getOrNull()
+        if (db == null) {
+            onResult(false)
+            return@FeedbackWriter
+        }
+        runCatching {
+            db.collection("feedback")
+                .add(feedbackDocData(entry, uid))
+                .addOnSuccessListener { docRef ->
+                    // M-01: Only treat write as acked once confirmed from server (not local SDK cache).
+                    docRef.get(Source.SERVER)
+                        .addOnSuccessListener { snap ->
+                            onResult(!snap.metadata.isFromCache)
+                        }
+                        .addOnFailureListener {
+                            onResult(false)
+                        }
+                }
+                .addOnFailureListener {
+                    onResult(false)
+                }
+        }.onFailure {
+            onResult(false)
+        }
+    }
+
+    internal fun resetForTest() {
+        flushedThisColdStart = false
+    }
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -88,8 +136,7 @@ object WeeklyReviewRepository {
             onDone(false)
             return
         }
-        markSubmitted(context, nowMs)
-        val uid = runCatching { FirebaseAuth.getInstance().currentUser?.uid.orEmpty() }.getOrDefault("")
+        val uid = uidProvider()
         val entry = FeedbackEntry(
             uid = uid,
             rating = rating,
@@ -97,49 +144,41 @@ object WeeklyReviewRepository {
             createdAtMs = nowMs,
             appVersion = appVersion
         )
-        if (uid.isBlank() || !isOnline(context)) {
+        if (uid.isBlank() || !onlineChecker(context)) {
             queue(context, entry)
             onDone(false)
             return
         }
-        val db = runCatching { FirebaseFirestore.getInstance() }.getOrNull()
-        if (db == null) {
-            queue(context, entry)
-            onDone(false)
-            return
-        }
-        runCatching {
-            db.collection("feedback")
-                .add(feedbackDocData(entry, uid))
-                .addOnSuccessListener { onDone(true) }
-                .addOnFailureListener {
-                    queue(context, entry)
-                    onDone(false)
-                }
-        }.onFailure {
-            queue(context, entry)
-            onDone(false)
+        feedbackWriter.write(entry, uid) { serverAcked ->
+            if (serverAcked) {
+                markSubmitted(context, nowMs)
+                onDone(true)
+            } else {
+                queue(context, entry)
+                onDone(false)
+            }
         }
     }
 
-    /** Retries queued feedback entries; stops on first failure or when offline. */
-    fun flushQueue(context: Context) {
+    /**
+     * Retries queued feedback entries at most once per cold start unless [force] is true.
+     * Removes an entry only after server acknowledgement; re-queues / keeps on failure or cache-only write.
+     */
+    fun flushQueue(context: Context, force: Boolean = false) {
+        if (!force && flushedThisColdStart) return
         val p = prefs(context)
         val queueJson = p.getString(WeeklyReviewLogic.KEY_FEEDBACK_QUEUE, "[]") ?: "[]"
-        if (WeeklyReviewLogic.peekAll(queueJson).isEmpty()) return
-        val uid = runCatching { FirebaseAuth.getInstance().currentUser?.uid.orEmpty() }.getOrDefault("")
-        if (uid.isBlank() || !isOnline(context)) return
-        val db = runCatching { FirebaseFirestore.getInstance() }.getOrNull() ?: return
         val first = WeeklyReviewLogic.peekAll(queueJson).firstOrNull() ?: return
-        runCatching {
-            db.collection("feedback")
-                .add(feedbackDocData(first, uid))
-                .addOnSuccessListener {
-                    p.edit { putString(WeeklyReviewLogic.KEY_FEEDBACK_QUEUE, WeeklyReviewLogic.removeFirst(queueJson)) }
-                    flushQueue(context)
-                }
-        }.onFailure {
-            // Keep entry queued for next app open.
+        val uid = uidProvider()
+        if (uid.isBlank() || !onlineChecker(context)) return
+        flushedThisColdStart = true
+        feedbackWriter.write(first, uid) { serverAcked ->
+            if (serverAcked) {
+                val updated = WeeklyReviewLogic.removeFirst(p.getString(WeeklyReviewLogic.KEY_FEEDBACK_QUEUE, "[]"))
+                p.edit { putString(WeeklyReviewLogic.KEY_FEEDBACK_QUEUE, updated) }
+                flushQueue(context, force = true)
+            }
+            // Otherwise leave entry queued for the next cold start.
         }
     }
 }

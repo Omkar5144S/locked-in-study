@@ -22,6 +22,7 @@ data class FeedbackEntry(
  */
 object WeeklyReviewLogic {
     const val MAX_COMMENT_CHARS = 300
+    const val MAX_QUEUE_SIZE = 10
     const val WEEK_MS = 7L * 24L * 60L * 60L * 1000L
     const val KEY_LAST_PROMPT_AT_MS = "weekly_review_last_prompt_at_ms"
     const val KEY_LAST_REVIEW_AT_MS = "weekly_review_last_at_ms"
@@ -56,16 +57,35 @@ object WeeklyReviewLogic {
         rating in 1..5 && comment.trim().length <= MAX_COMMENT_CHARS
 
     fun enqueue(queueJson: String?, entry: FeedbackEntry): String {
-        val arr = runCatching { JSONArray(queueJson.orEmpty().ifBlank { "[]" }) }.getOrElse { JSONArray() }
-        arr.put(
-            JSONObject()
-                .put("uid", entry.uid)
-                .put("rating", entry.rating.coerceIn(1, 5))
-                .put("comment", sanitizeComment(entry.comment))
-                .put("createdAtMs", entry.createdAtMs)
-                .put("appVersion", entry.appVersion)
-                .put("platform", entry.platform)
-        )
+        val current = peekAll(queueJson).toMutableList()
+        val sanitized = entry.copy(comment = sanitizeComment(entry.comment), rating = entry.rating.coerceIn(1, 5))
+        // Deduplicate exact same payload (uid, rating, comment, createdAtMs).
+        val exists = current.any {
+            it.uid == sanitized.uid &&
+                it.rating == sanitized.rating &&
+                it.comment == sanitized.comment &&
+                it.createdAtMs == sanitized.createdAtMs
+        }
+        if (!exists) {
+            current.add(sanitized)
+        }
+        val capped = if (current.size > MAX_QUEUE_SIZE) {
+            current.subList(current.size - MAX_QUEUE_SIZE, current.size)
+        } else {
+            current
+        }
+        val arr = JSONArray()
+        for (item in capped) {
+            arr.put(
+                JSONObject()
+                    .put("uid", item.uid)
+                    .put("rating", item.rating.coerceIn(1, 5))
+                    .put("comment", sanitizeComment(item.comment))
+                    .put("createdAtMs", item.createdAtMs)
+                    .put("appVersion", item.appVersion)
+                    .put("platform", item.platform)
+            )
+        }
         return arr.toString()
     }
 
