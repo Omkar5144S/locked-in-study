@@ -218,7 +218,7 @@ class Patch4CleanupTest {
         val db = AppDatabase.build(context)
         try {
             ByokVault.saveConfig(context, AiProvider.GEMINI, "sk-test-key-1234", "gemini-2.5-flash", "")
-            assertTrue(ByokVault.getConfig(context).isConfigured)
+            assertTrue("Expected ByokVault configured before clear", ByokVault.getConfig(context).isConfigured)
 
             val authPrefs = context.getSharedPreferences("lockedin_auth_onboarding_v1", Context.MODE_PRIVATE)
             authPrefs.edit()
@@ -227,7 +227,7 @@ class Patch4CleanupTest {
                 .commit()
 
             db.studentContextDao().upsert(StudentContextEntity(id = "ctx", json = "{}", refreshedAtMs = 1L))
-            assertTrue(db.studentContextDao().get() != null)
+            assertTrue("Expected Room row present before clear", db.studentContextDao().get() != null)
 
             // Ensure AiKeyStore clearAll works with no exceptions on Robolectric.
             val clearedBackend = object : AiKeyBackend {
@@ -238,13 +238,13 @@ class Patch4CleanupTest {
                 override fun clear() { cleared = true }
             }
             AiKeyStore(clearedBackend).clearAll()
-            assertTrue(clearedBackend.cleared)
+            assertTrue("Expected AiKeyStore cleared", clearedBackend.cleared)
 
             AccountMigrationManager.clearLocalUserData(context)
 
-            assertFalse(ByokVault.getConfig(context).isConfigured)
-            assertTrue(authPrefs.all.isEmpty())
-            assertTrue(db.studentContextDao().get() == null)
+            assertFalse("Expected ByokVault cleared", ByokVault.getConfig(context).isConfigured)
+            assertTrue("Expected PREFS_AUTH cleared", authPrefs.all.isEmpty())
+            assertTrue("Expected Room tables cleared", db.studentContextDao().get() == null)
         } finally {
             runCatching { db.close() }
             ByokVault.encryptedPrefsFactory = origEncryptedFactory

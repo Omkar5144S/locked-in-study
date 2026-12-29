@@ -576,13 +576,13 @@ object AccountMigrationManager {
     /**
      * Clears local credentials, keys, auth prefs, and Room user rows after cloud+auth deletion succeeds.
      */
-    internal fun clearLocalUserData(context: Context) {
+    internal suspend fun clearLocalUserData(context: Context) = withContext(Dispatchers.IO) {
         val appCtx = context.applicationContext
         runCatching { app.omkar.lockedin.nativeui.ai.ByokVault.clearAll(appCtx) }
         runCatching { app.omkar.lockedin.nativeui.ai.AiKeyStore(appCtx).clearAll() }
         runCatching { PresenceAuth.invalidateToken(appCtx) }
         runCatching {
-            appCtx.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit { clear() }
+            appCtx.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit(commit = true) { clear() }
         }
         runCatching {
             val appDb = (appCtx as? app.omkar.lockedin.Application)?.container?.database
