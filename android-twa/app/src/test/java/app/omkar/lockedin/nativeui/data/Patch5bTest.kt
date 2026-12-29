@@ -67,7 +67,7 @@ class Patch5bTest {
         assertTrue(ok)
 
         val expectedSubcols = (FirestoreDocCodec.COLLECTIONS + listOf("progress", "private", "referrals", "sync")).distinct()
-        assertEquals(33, expectedSubcols.size)
+        assertEquals(34, expectedSubcols.size)
         for (col in expectedSubcols) {
             assertTrue("Must enumerate users/uid123/$col", listed.contains("users/uid123/$col"))
         }
