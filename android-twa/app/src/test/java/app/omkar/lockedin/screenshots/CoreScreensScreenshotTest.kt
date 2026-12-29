@@ -1495,4 +1495,31 @@ class CoreScreensLandscapeOsV3516Test {
     fun notebookLandscapeImmersiveStamp() = renderLand("40_notebook_landscape_immersive_stamp") {
         LandscapeImmersiveFitWidthStage(zoomScale = 1.0f, includeStamp = true)
     }
+
+    @Test
+    fun focusLandscapeOsShellPhoneLand() = renderLand("41_focus_landscape_os_shell_phone_land") {
+        LandscapeOsShell(currentRoute = LockedInDestination.Focus.route) { paneMod ->
+            app.omkar.lockedin.nativeui.ui.home.LandscapeDashboard(
+                uiState = app.omkar.lockedin.nativeui.ui.home.FocusUiState(
+                    subjectTag = "Physics",
+                    streakDays = 14,
+                    isRunning = true,
+                    remainingMs = 1_500_000L,
+                    totalDurationMs = 1_800_000L
+                ),
+                reducedMotion = true,
+                microGoal = "Gauss Law PYQs",
+                lastVideoId = null,
+                lastVideoTitle = null,
+                onStartOrResume = {},
+                onPause = {},
+                onAcceptStreakRecovery = {},
+                onOpenDailyPyq = {},
+                onOpenStudyTab = {},
+                onContinueLecture = {},
+                onOpenUsage = {},
+                modifier = paneMod.fillMaxSize()
+            )
+        }
+    }
 }

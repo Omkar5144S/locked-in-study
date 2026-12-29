@@ -1,3 +1,19 @@
+## [3.5.17] — 2026-12-29 (versionCode 364) — Landscape Shell Activation
+
+- **G0 Root Cause Audit**:
+  - Confirmed `CoreScreensScreenshotTest.kt` `renderLand()` hardcoded `LocalWindowSize provides windowSizeOf(800, 360)`, bypassing `rememberWindowSize()` and `LocalConfiguration`.
+  - Confirmed `NativeMainActivity` had no `onConfigurationChanged` hook and relied solely on `LocalConfiguration.current` inside `rememberWindowSize()` with `android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"`.
+  - Confirmed `AdaptiveScaffold` `topBar` read lagged `workspaceState.responsiveTier` (pushed via `LaunchedEffect`) instead of deriving tier directly from active `WindowSize`.
+- **G1 Authoritative Runtime `WindowSize` (`WindowSize.kt`, `NativeMainActivity.kt`)**:
+  - Added `WindowSize.from(...)`, `windowSizeFromPx(...)`, `windowSizeFromConfiguration(...)`, and `resolveAuthoritativeWindowSize(...)`.
+  - Wrapped `NativeMainActivity` root content with `Modifier.onSizeChanged` measuring actual root pixel bounds converted via `LocalDensity` as the authoritative `LocalWindowSize` source (portrait unchanged).
+  - Overrode `onConfigurationChanged(newConfig)` (calling `super`), refreshed in `onResume()`, and updated in `onMultiWindowModeChanged(isInMultiWindowMode, newConfig)` to clear stale measured sizes and trigger immediate `WindowSize` and system-bar inset updates.
+  - Derived `activeTier` directly from `activeWindowSize.widthDp` for `AdaptiveScaffold`'s `topBar` `WorkspaceLayoutPolicy.pinnedTopBarVisible(...)`.
+- **G2 Tests & Golden (`WindowSizeTest.kt`, `LandscapeShellActivationTest.kt`, `CoreScreensScreenshotTest.kt`)**:
+  - Added unit tests for `WindowSize.from`, `windowSizeFromPx`, and `resolveAuthoritativeWindowSize`.
+  - Added Robolectric tests verifying forced landscape qualifiers (`w850dp-h400dp-land-mdpi`) and runtime portrait → landscape configuration transitions switch `LocalWindowSize` and `AdaptiveScaffold` chrome.
+  - Added screenshot golden `41_focus_landscape_os_shell_phone_land`.
+
 ## [3.5.16] — 2026-12-28 (versionCode 363) — Landscape OS: Shell Verify + Auto-Immersive Notebook + Fit-Width Page
 
 - **G0.5 v3.5.14 Coder Recs (`LoopSeal.kt`, `NotebookScreen.kt`)**:

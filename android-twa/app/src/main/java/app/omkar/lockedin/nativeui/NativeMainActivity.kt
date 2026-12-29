@@ -174,7 +174,13 @@ import app.omkar.lockedin.nativeui.ui.theme.LockedInMotion
 import androidx.compose.runtime.CompositionLocalProvider
 import app.omkar.lockedin.nativeui.adaptive.AdaptiveScaffold
 import app.omkar.lockedin.nativeui.adaptive.LocalWindowSize
+import app.omkar.lockedin.nativeui.adaptive.WindowSize
 import app.omkar.lockedin.nativeui.adaptive.rememberWindowSize
+import app.omkar.lockedin.nativeui.adaptive.resolveAuthoritativeWindowSize
+import app.omkar.lockedin.nativeui.adaptive.windowSizeFromConfiguration
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
 import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
 import app.omkar.lockedin.nativeui.motion.Motion
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTheme
@@ -204,6 +210,8 @@ class NativeMainActivity : ComponentActivity() {
     private var pendingQuickCaptureTrigger by mutableIntStateOf(0)
     private var windowInsetsRefreshTick by mutableIntStateOf(0)
     private var isInMultiWindowModeState by mutableStateOf(false)
+    private var configWindowSizeOverride by mutableStateOf<WindowSize?>(null)
+    private var configChangeTick by mutableIntStateOf(0)
 
     private var pendingMediaAction: (() -> Unit)? = null
     private val mediaPermissionLauncher = registerForActivityResult(
@@ -309,7 +317,26 @@ class NativeMainActivity : ComponentActivity() {
 
             val economyState by EconomyAndPetStore.state.collectAsStateWithLifecycle()
             LockedInTheme(activeTheme = economyState.activeTheme) {
-                val windowSize = rememberWindowSize()
+                val density = LocalDensity.current.density
+                val rememberedConfigWindowSize = rememberWindowSize()
+                val effectiveConfigWindowSize = configWindowSizeOverride ?: rememberedConfigWindowSize
+                var rootSizePx by remember(configChangeTick) { mutableStateOf<IntSize?>(null) }
+                val windowSize = remember(rootSizePx, density, effectiveConfigWindowSize) {
+                    resolveAuthoritativeWindowSize(
+                        measuredPx = rootSizePx,
+                        density = density,
+                        configurationWindowSize = effectiveConfigWindowSize
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .onSizeChanged { measured ->
+                            if (measured.width > 0 && measured.height > 0 && measured != rootSizePx) {
+                                rootSizePx = measured
+                            }
+                        }
+                ) {
                 CompositionLocalProvider(
                     LocalReducedMotion provides (rememberMotionDurationScale() == 0f),
                     LocalWindowSize provides windowSize
@@ -572,6 +599,7 @@ class NativeMainActivity : ComponentActivity() {
                     }
                 }
                 val activeWindowSize = LocalWindowSize.current
+                val activeTier = WorkspaceLayoutPolicy.tierFor(activeWindowSize.widthDp)
                 val isLandscape = activeWindowSize.useNavRail || activeWindowSize.isLandscape
                 val motionScale = app.omkar.lockedin.nativeui.ui.theme.rememberMotionDurationScale()
                 LaunchedEffect(activeWindowSize.widthDp, activeWindowSize.heightDp, motionScale) {
@@ -976,7 +1004,7 @@ class NativeMainActivity : ComponentActivity() {
                             if (activeStudyVideo != null) {
                                 // Full-screen player hides status line & top bar
                             } else if (WorkspaceLayoutPolicy.pinnedTopBarVisible(
-                                    tier = workspaceState.responsiveTier,
+                                    tier = activeTier,
                                     isLandscape = isLandscape,
                                     isNotesImmersive = hideGlobalTopBarForNotebookEditor,
                                     hasActiveVideo = false
@@ -2529,6 +2557,7 @@ class NativeMainActivity : ComponentActivity() {
                     }
                 }
                 }
+                }
             }
         }
     }
@@ -2674,8 +2703,16 @@ class NativeMainActivity : ComponentActivity() {
         return out
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        configWindowSizeOverride = windowSizeFromConfiguration(newConfig)
+        configChangeTick++
+        windowInsetsRefreshTick++
+    }
+
     override fun onResume() {
         super.onResume()
+        configWindowSizeOverride = windowSizeFromConfiguration(resources.configuration)
         StudyHistoryStore.recordAppOpened(this)
         focusViewModel.setAppForeground(true)
         focusViewModel.onAppForegrounded()
@@ -2711,6 +2748,8 @@ class NativeMainActivity : ComponentActivity() {
     ) {
         super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
         isInMultiWindowModeState = isInMultiWindowMode
+        configWindowSizeOverride = windowSizeFromConfiguration(newConfig)
+        configChangeTick++
         requestHighestRefreshRate()
         windowInsetsRefreshTick++
     }

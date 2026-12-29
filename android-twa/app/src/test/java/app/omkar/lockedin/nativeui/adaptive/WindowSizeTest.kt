@@ -74,4 +74,49 @@ class WindowSizeTest {
         val forcedConfig = windowSizeOf(widthDp = 400, heightDp = 400, orientationLandscape = true)
         assertTrue(forcedConfig.isLandscape)
     }
+
+    @Test
+    fun windowSizeFromReportsLandscapeAndPortraitCorrectly() {
+        val land = WindowSize.from(widthDp = 800, heightDp = 360)
+        assertTrue(land.isLandscape)
+        assertTrue(land.useNavRail)
+        assertEquals(WindowWidthSizeClass.Medium, land.widthClass)
+
+        val port = WindowSize.from(widthDp = 360, heightDp = 800)
+        assertFalse(port.isLandscape)
+        assertFalse(port.useNavRail)
+        assertEquals(WindowWidthSizeClass.Compact, port.widthClass)
+    }
+
+    @Test
+    fun windowSizeFromPxAndAuthoritativeResolverUpdateOnFlip() {
+        val portraitPx = androidx.compose.ui.unit.IntSize(1080, 2400)
+        val landscapePx = androidx.compose.ui.unit.IntSize(2400, 1080)
+        val stalePortraitConfig = WindowSize.from(widthDp = 360, heightDp = 800)
+
+        val fromPortrait = windowSizeFromPx(portraitPx.width, portraitPx.height, density = 3f)
+        assertFalse(fromPortrait.isLandscape)
+        assertFalse(fromPortrait.useNavRail)
+        assertEquals(360, fromPortrait.widthDp)
+        assertEquals(800, fromPortrait.heightDp)
+
+        val fromLandscape = resolveAuthoritativeWindowSize(
+            measuredPx = landscapePx,
+            density = 3f,
+            configurationWindowSize = stalePortraitConfig
+        )
+        assertTrue(fromLandscape.isLandscape)
+        assertTrue(fromLandscape.useNavRail)
+        assertEquals(800, fromLandscape.widthDp)
+        assertEquals(360, fromLandscape.heightDp)
+
+        val fallback = resolveAuthoritativeWindowSize(
+            measuredPx = null,
+            density = 3f,
+            configurationWindowSize = WindowSize.from(850, 400)
+        )
+        assertTrue(fallback.isLandscape)
+        assertTrue(fallback.useNavRail)
+        assertEquals(WindowWidthSizeClass.Expanded, fallback.widthClass)
+    }
 }

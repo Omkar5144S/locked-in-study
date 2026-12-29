@@ -1,10 +1,13 @@
 package app.omkar.lockedin.nativeui.adaptive
 
+import android.content.res.Configuration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.roundToInt
 
 /**
  * Material-aligned window width size classes computed strictly from dp width
@@ -77,6 +80,18 @@ data class WindowSize(
             WindowWidthSizeClass.Medium -> 3
             WindowWidthSizeClass.Compact -> 2
         }
+
+    companion object {
+        fun from(
+            widthDp: Int,
+            heightDp: Int,
+            orientationLandscape: Boolean = widthDp > heightDp
+        ): WindowSize = windowSizeOf(
+            widthDp = widthDp,
+            heightDp = heightDp,
+            orientationLandscape = orientationLandscape
+        )
+    }
 }
 
 fun windowSizeOf(
@@ -89,6 +104,61 @@ fun windowSizeOf(
     heightDp = heightDp,
     orientationLandscape = orientationLandscape
 )
+
+/**
+ * Computes [WindowSize] from actual laid-out root pixel bounds and display density.
+ * Uses strict `widthPx > heightPx` for landscape orientation so runtime window size
+ * always reflects actual screen/window geometry regardless of stale configuration caches.
+ */
+fun windowSizeFromPx(
+    widthPx: Int,
+    heightPx: Int,
+    density: Float
+): WindowSize {
+    if (widthPx <= 0 || heightPx <= 0 || density <= 0f) {
+        return windowSizeOf(widthDp = 412, heightDp = 800, orientationLandscape = false)
+    }
+    val widthDp = (widthPx / density).roundToInt().coerceAtLeast(1)
+    val heightDp = (heightPx / density).roundToInt().coerceAtLeast(1)
+    return windowSizeOf(
+        widthDp = widthDp,
+        heightDp = heightDp,
+        orientationLandscape = widthPx > heightPx
+    )
+}
+
+/**
+ * Computes [WindowSize] from an Android [Configuration] snapshot.
+ * Used as the immediate fallback before the first root `onSizeChanged` layout pass
+ * and inside `onConfigurationChanged` / `onMultiWindowModeChanged` hooks.
+ */
+fun windowSizeFromConfiguration(configuration: Configuration): WindowSize {
+    val widthDp = configuration.screenWidthDp.coerceAtLeast(1)
+    val heightDp = configuration.screenHeightDp.coerceAtLeast(1)
+    val orientationLandscape =
+        configuration.orientation == Configuration.ORIENTATION_LANDSCAPE || widthDp > heightDp
+    return windowSizeOf(
+        widthDp = widthDp,
+        heightDp = heightDp,
+        orientationLandscape = orientationLandscape
+    )
+}
+
+/**
+ * Resolves the single authoritative [WindowSize] for the shell:
+ * prefers actual root measured pixels when available, falling back to configuration.
+ */
+fun resolveAuthoritativeWindowSize(
+    measuredPx: IntSize?,
+    density: Float,
+    configurationWindowSize: WindowSize
+): WindowSize {
+    return if (measuredPx != null && measuredPx.width > 0 && measuredPx.height > 0 && density > 0f) {
+        windowSizeFromPx(measuredPx.width, measuredPx.height, density)
+    } else {
+        configurationWindowSize
+    }
+}
 
 val LocalWindowSize = compositionLocalOf {
     windowSizeOf(widthDp = 412, heightDp = 800)
@@ -104,7 +174,7 @@ fun rememberWindowSize(): WindowSize {
     val widthDp = configuration.screenWidthDp
     val heightDp = configuration.screenHeightDp
     val orientationLandscape =
-        configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        configuration.orientation == Configuration.ORIENTATION_LANDSCAPE || widthDp > heightDp
     return remember(widthDp, heightDp, orientationLandscape) {
         windowSizeOf(
             widthDp = widthDp,
