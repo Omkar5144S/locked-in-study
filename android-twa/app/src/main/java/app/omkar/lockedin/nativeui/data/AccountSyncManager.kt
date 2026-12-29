@@ -465,6 +465,16 @@ object AccountSyncManager {
 
     // ---------- local snapshot ----------
 
+    /**
+     * H-05 Step 2 (v3.5.31): Defense-in-depth prefs filter for fallback snapshots using
+     * canonical [SyncSerializer.isPrefKeySyncable] in addition to study/device-local exclusions.
+     */
+    internal fun shouldIncludePrefInSnapshot(file: String, key: String): Boolean {
+        if (file == StudyHistoryStore.PREFS_NAME && key in STUDY_OWNED_KEYS) return false
+        if (file == StudyHistoryStore.PREFS_NAME && key in DEVICE_LOCAL_KEYS) return false
+        return SyncSerializer.isPrefKeySyncable(key)
+    }
+
     fun buildLocalSnapshot(context: Context): AccountSyncSnapshot {
         val nowMs = System.currentTimeMillis()
         val syncPrefs = syncPrefs(context)
@@ -484,8 +494,7 @@ object AccountSyncManager {
             val storedValues = prefs.getAll()
             for (key in storedValues.keys) {
                 val value = storedValues[key] ?: continue
-                if (file == StudyHistoryStore.PREFS_NAME && key in STUDY_OWNED_KEYS) continue
-                if (file == StudyHistoryStore.PREFS_NAME && key in DEVICE_LOCAL_KEYS) continue
+                if (!shouldIncludePrefInSnapshot(file, key)) continue
                 val encoded = encodePrefValue(value) ?: continue
                 val composite = AccountSyncMerge.settingKey(file, key)
                 val unchanged = seen[composite] == encoded

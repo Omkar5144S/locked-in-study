@@ -1,3 +1,13 @@
+## [3.5.31] — 2026-12-30 (versionCode 378) — H-05 Steps 1+2 + Audit Pushed
+
+- sync: H-05 Step 1 (guard `ProgressSyncCoordinator` against blind LWW streak/focus-minute regression when `FirestoreSyncManager` is active); H-05 Step 2 (enforce canonical `SyncSerializer.isPrefKeySyncable` filter inside `AccountSyncManager.buildLocalSnapshot`); Batch 3 page pill (`$pageNum/$pageCount`) and page-grid thumbnail dialog (`showPageGridDialog`) verified already present and working — no redundant UI change; pushed `H05_AUDIT.md` (`dc13386f`) to `origin/main`.
+- **G2 H-05 Step 1 (`ProgressSyncRepository.kt`)**:
+  - Added `ProgressSyncCoordinator.shouldApplyProgressStudySnapshot(firestoreActive)` guarding `StudyHistoryStore.applyProgressSnapshot(...)` so `progress/state` cannot regress `FirestoreSyncManager`'s `maxOf` streak or focus totals when Firestore sync is active.
+- **G3 H-05 Step 2 (`AccountSyncManager.kt`)**:
+  - Added `AccountSyncManager.shouldIncludePrefInSnapshot(file, key)` applying canonical `SyncSerializer.isPrefKeySyncable(key)` inside `buildLocalSnapshot` (blocks `ai_key_*`, `ai_provider_selected`, `theme`, `haptics`, `sound_effects` during 3-failure fallback).
+- **Tests (`AccountSyncManagerStateTest.kt`, `Patch5gH05StepsTest.kt`)**:
+  - Added unit tests for `shouldApplyProgressStudySnapshot` and `shouldIncludePrefInSnapshot`.
+
 ## [3.5.30] — 2026-12-29 (versionCode 377) — Flashcard Lift Guard + Block-Anchored Arc
 
 - **G1 Lift Trigger Guard (`BlockAuraAndBloom.kt`, `NotebookScreen.kt`)**:

@@ -560,6 +560,13 @@ object ProgressSyncCoordinator {
         paused = value
     }
 
+    /**
+     * H-05 Step 1 (v3.5.31): Skip blind LWW overwrite of `StudyHistoryStore` streak/focus
+     * counters when `FirestoreSyncManager` is active (Firestore enforces `maxOf` on streak).
+     */
+    internal fun shouldApplyProgressStudySnapshot(firestoreActive: Boolean): Boolean =
+        !firestoreActive
+
     fun start(context: Context) {
         val appCtx = context.applicationContext
         appContext = appCtx
@@ -632,12 +639,19 @@ object ProgressSyncCoordinator {
                                 // computing the baseline below, so the baseline naturally includes
                                 // restored values and the next genuine upload cannot overwrite the
                                 // cloud snapshot with this device's zeros (v2.0.8 follow-up FIX B).
-                                StudyHistoryStore.applyProgressSnapshot(
-                                    ctx,
-                                    streakDays = cloud.streakDays,
-                                    totalFocusMinutes = cloud.totalFocusMinutes,
-                                    lastStudyDate = cloud.lastStudyDate
-                                )
+                                // H-05 Step 1 (v3.5.31): Do not regress maxOf streak/focus minutes with
+                                // blind LWW when FirestoreSyncManager is active.
+                                if (shouldApplyProgressStudySnapshot(
+                                        FirestoreSyncManager.isFirestoreActiveForDedupe(ctx)
+                                    )
+                                ) {
+                                    StudyHistoryStore.applyProgressSnapshot(
+                                        ctx,
+                                        streakDays = cloud.streakDays,
+                                        totalFocusMinutes = cloud.totalFocusMinutes,
+                                        lastStudyDate = cloud.lastStudyDate
+                                    )
+                                }
                                 syncedUid = uid
                                 // Baseline = the restored local payload, so the restore emission
                                 // itself does not trigger an immediate re-upload.
