@@ -240,7 +240,7 @@ class Patch4CleanupTest {
             AiKeyStore(clearedBackend).clearAll()
             assertTrue("Expected AiKeyStore cleared", clearedBackend.cleared)
 
-            AccountMigrationManager.clearLocalUserData(context)
+            AccountMigrationManager.clearLocalUserData(context, databaseOverride = db)
 
             assertFalse("Expected ByokVault cleared", ByokVault.getConfig(context).isConfigured)
             assertTrue("Expected PREFS_AUTH cleared", authPrefs.all.isEmpty())
