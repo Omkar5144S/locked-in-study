@@ -233,41 +233,144 @@ object ProgressSyncRepository {
             result.status in 200..299
         }
 
+    /** H-02: Spark write-quota safety cap per account deletion run. */
+    internal const val MAX_DELETE_WRITES_PER_RUN = 15_000
+
     /**
-     * Deletes every cloud document owned by [uid] (progress, private, referrals, leaderboard
-     * rows, then the user doc). Must run while the auth token is still valid — the caller
-     * deletes the Firebase Auth account afterwards.
+     * H-02: Top-level collections where Firestore rules deny owner delete (require Admin SDK/CF,
+     * which is Blaze-blocked). Left intact and reported transparently.
+     */
+    val ORPHANED_BY_RULES_COLLECTIONS: List<String> = listOf(
+        "feedback",        // allow update, delete: if false (audit trail)
+        "friend_requests", // allow update, delete: if false
+        "wall_of_shame"    // allow delete: if isAdmin()
+    )
+
+    /** Non-PII deletion telemetry counters. */
+    private val deletedDocsCount = java.util.concurrent.atomic.AtomicLong(0L)
+    private val remainingDocsCount = java.util.concurrent.atomic.AtomicLong(0L)
+
+    fun deletionTelemetry(): Map<String, Long> = mapOf(
+        "deleted_docs" to deletedDocsCount.get(),
+        "remaining_docs" to remainingDocsCount.get()
+    )
+
+    /** Testable REST hooks for JVM verification of H-02 deletion ordering & coverage. */
+    internal var listDocsHook: ((context: Context, token: String, collectionPath: String) -> List<String>)? = null
+    internal var deleteDocHook: ((context: Context, token: String, path: String) -> Boolean)? = null
+
+    internal fun resetDeleteHooksForTest() {
+        listDocsHook = null
+        deleteDocHook = null
+        deletedDocsCount.set(0L)
+        remainingDocsCount.set(0L)
+    }
+
+    /** H-02: All subcollections directly under `users/{uid}` eligible for owner deletion. */
+    internal fun userSubcollectionsForDeletion(): List<String> =
+        (FirestoreDocCodec.COLLECTIONS + listOf("progress", "private", "referrals", "sync")).distinct()
+
+    /** H-02: Top-level owner-deletable docs/subcollections tied to `uid`. */
+    internal fun topLevelOwnerPathsForDeletion(uid: String): List<String> {
+        val u = urlEncode(uid)
+        return listOf(
+            progressPath(uid),
+            "leaderboard/daily/entries/$u",
+            "leaderboard/weekly/entries/$u",
+            "leaderboard/all_time/entries/$u",
+            "native_presence/$u",
+            "public_profiles/$u"
+        )
+    }
+
+    /**
+     * H-02: Deletes every owner-deletable cloud document owned by [uid] over REST (no CF):
+     * 1. All 29 synced collections + progress/private/referrals/sync under `users/{uid}/*` (paginated)
+     * 2. Top-level owner-deletable docs (leaderboard daily/weekly/all_time, native_presence, public_profiles)
+     * 3. `friends/{uid}/list/*`
+     * 4. Parent `users/{uid}` document last
+     * Enforces [MAX_DELETE_WRITES_PER_RUN] quota guard and records non-PII counters.
+     * Note: `feedback`, `friend_requests`, and `wall_of_shame` deny owner delete in rules.
      */
     suspend fun deleteAllCloudData(context: Context, uid: String, token: String): Boolean =
         withContext(Dispatchers.IO) {
             var ok = true
-            fun deletePath(path: String): Boolean {
-                val result = request(context, "DELETE", "$BASE_URL/$path", null, token)
-                return result.status in 200..299 || result.status == 404
+            var writesDone = 0
+            var remaining = 0L
+            val u = urlEncode(uid)
+            val lister = listDocsHook ?: { ctx, tok, col -> listAllDocIds(ctx, tok, col) }
+            val deleter = deleteDocHook ?: { ctx, tok, path ->
+                val result = request(ctx, "DELETE", "$BASE_URL/$path", null, tok)
+                result.status in 200..299 || result.status == 404
             }
-            // Progress subcollection (state doc + any others a future writer adds).
-            listDocIds(context, token, "users/${urlEncode(uid)}/progress")
-                .forEach { id -> if (!deletePath("users/${urlEncode(uid)}/progress/${urlEncode(id)}")) ok = false }
-            if (!deletePath(progressPath(uid))) ok = false
-            listDocIds(context, token, "users/${urlEncode(uid)}/private")
-                .forEach { id -> if (!deletePath("users/${urlEncode(uid)}/private/${urlEncode(id)}")) ok = false }
-            listDocIds(context, token, "users/${urlEncode(uid)}/referrals")
-                .forEach { id -> if (!deletePath("users/${urlEncode(uid)}/referrals/${urlEncode(id)}")) ok = false }
-            if (!deletePath("leaderboard/daily/entries/${urlEncode(uid)}")) ok = false
-            if (!deletePath("leaderboard/weekly/entries/${urlEncode(uid)}")) ok = false
-            if (!deletePath("users/${urlEncode(uid)}")) ok = false
-            ok
+
+            fun deletePathGuarded(path: String): Boolean {
+                if (writesDone >= MAX_DELETE_WRITES_PER_RUN) {
+                    remaining++
+                    return false
+                }
+                writesDone++
+                val deleted = deleter(context, token, path)
+                if (deleted) deletedDocsCount.incrementAndGet() else {
+                    ok = false
+                    remaining++
+                }
+                return deleted
+            }
+
+            deletedDocsCount.set(0L)
+            remainingDocsCount.set(0L)
+
+            // 1. Subcollections under users/{uid}/* (docs first, paginated 100/page).
+            for (col in userSubcollectionsForDeletion()) {
+                val colPath = "users/$u/$col"
+                val ids = lister(context, token, colPath)
+                for (id in ids) {
+                    deletePathGuarded("$colPath/${urlEncode(id)}")
+                }
+            }
+
+            // 2. Friends list subcollection.
+            val friendsColPath = "friends/$u/list"
+            for (friendId in lister(context, token, friendsColPath)) {
+                deletePathGuarded("$friendsColPath/${urlEncode(friendId)}")
+            }
+
+            // 3. Top-level owner-deletable docs (includes leaderboard daily/weekly/all_time, presence, public profile).
+            for (path in topLevelOwnerPathsForDeletion(uid)) {
+                deletePathGuarded(path)
+            }
+
+            // 4. Parent users/{uid} document last (only if quota allows).
+            deletePathGuarded("users/$u")
+
+            remainingDocsCount.set(remaining)
+            ok && remaining == 0L
         }
 
-    private fun listDocIds(context: Context, token: String, collectionPath: String): List<String> {
-        val result = request(context, "GET", "$BASE_URL/$collectionPath?pageSize=100", null, token)
-        if (result.status !in 200..299) return emptyList()
-        val docs = result.json?.optJSONArray("documents") ?: return emptyList()
+    /** Paginated REST listing (100 docs per page via `nextPageToken`). */
+    private fun listAllDocIds(context: Context, token: String, collectionPath: String): List<String> {
         val ids = mutableListOf<String>()
-        for (i in 0 until docs.length()) {
-            val name = docs.optJSONObject(i)?.optString("name", "")?.trim().orEmpty()
-            val id = name.substringAfterLast('/')
-            if (id.isNotBlank()) ids.add(id)
+        var pageToken = ""
+        val maxPages = 160 // Safety cap (~16k docs, aligned with Spark write quota guard)
+        for (page in 0 until maxPages) {
+            val tokenParam = if (pageToken.isNotBlank()) "&pageToken=${urlEncode(pageToken)}" else ""
+            val result = request(
+                context,
+                "GET",
+                "$BASE_URL/$collectionPath?pageSize=100$tokenParam",
+                null,
+                token
+            )
+            if (result.status !in 200..299) break
+            val docs = result.json?.optJSONArray("documents") ?: break
+            for (i in 0 until docs.length()) {
+                val name = docs.optJSONObject(i)?.optString("name", "")?.trim().orEmpty()
+                val id = name.substringAfterLast('/')
+                if (id.isNotBlank()) ids.add(id)
+            }
+            pageToken = result.json?.optString("nextPageToken", "")?.trim().orEmpty()
+            if (pageToken.isBlank() || docs.length() == 0) break
         }
         return ids
     }

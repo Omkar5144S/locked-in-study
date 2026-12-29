@@ -711,6 +711,16 @@ object FirestoreSyncManager {
         cloudHasPrefs: Boolean
     ): Boolean = localHasPrefs && (localModifiedAtMs > lastSyncAtMs || !cloudHasPrefs)
 
+    /**
+     * Rec #1 (from v3.5.25): When local prefs have unsynced edits (`localModifiedAtMs > lastSyncAtMs`),
+     * omit cloud prefs from merge so dirty local prefs are never overwritten by a pull.
+     */
+    internal fun effectiveCloudPrefsForMerge(
+        cloudPrefs: Map<String, Any?>,
+        localModifiedAtMs: Long,
+        lastSyncAtMs: Long
+    ): Map<String, Any?> = if (localModifiedAtMs > lastSyncAtMs) emptyMap() else cloudPrefs
+
     internal const val FIREBASE_AUTH_REQUIRED_MESSAGE =
         "Firebase Auth not signed in — sign in again"
 
@@ -959,14 +969,16 @@ object FirestoreSyncManager {
                         if (pullList.isNotEmpty()) toPull[bucket] = pullList
                     }
 
-                    if (toPull.isNotEmpty() || cloudPayload.prefs.isNotEmpty()) {
-                        // Hotfix 5a.5.5 (Rec #2): pass only toPull records so PUSH_LOCAL dirty edits are never touched.
+                    val lastSyncMs = prefs(ctx).getLong(KEY_LAST_SYNC_MS, 0L)
+                    val mergeCloudPrefs = effectiveCloudPrefsForMerge(cloudPayload.prefs, localModifiedMs, lastSyncMs)
+                    if (toPull.isNotEmpty() || mergeCloudPrefs.isNotEmpty()) {
+                        // Hotfix 5a.5.5 (Rec #2) + Patch 5b (Rec #1): pass only toPull records & guard dirty prefs.
                         val pullOnlyCloud = FirestoreConflictEngine.buildPullOnlyPayload(cloudPayload, toPull)
+                            .copy(prefs = mergeCloudPrefs)
                         val merged = SyncConflictResolver.merge(localPayload, pullOnlyCloud, now)
                         applyMergedPayload(ctx, merged)
                     }
                     val syncableLocalPrefs = SyncSerializer.filterSyncablePrefs(localPayload.prefs)
-                    val lastSyncMs = prefs(ctx).getLong(KEY_LAST_SYNC_MS, 0L)
                     val pushPrefs = if (shouldPushPrefs(
                             localModifiedAtMs = localModifiedMs,
                             lastSyncAtMs = lastSyncMs,

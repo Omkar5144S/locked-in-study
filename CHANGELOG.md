@@ -1,3 +1,18 @@
+## [3.5.26] — 2026-12-29 (versionCode 373) — Sync Integrity Part 2 + Batch 4 Dock (Visible)
+
+- sync: H-02 full account deletion (REST-only, all collections enumerated); prefs dirty merge guard (Rec #1 from 5a.5.5); visible: Batch 4 — portrait 5-tool dock + Insert flyout (Shapes/Grid/Insert consolidated), landscape parity.
+- **G1 H-02 Full Account Deletion (`ProgressSyncRepository.kt`)**:
+  - Enumerated all 29 `FirestoreDocCodec.COLLECTIONS` plus `progress`, `private`, `referrals`, `sync`, `friends/{uid}/list`, `leaderboard/{daily,weekly,all_time}/entries/{uid}`, `native_presence/{uid}`, `public_profiles/{uid}`, then parent `users/{uid}`.
+  - Added paginated REST listing (`pageSize=100` + `nextPageToken`), `MAX_DELETE_WRITES_PER_RUN = 15_000` Spark quota guard, and non-PII `deletionTelemetry()`.
+  - Documented `ORPHANED_BY_RULES_COLLECTIONS` (`feedback`, `friend_requests`, `wall_of_shame` deny owner delete in rules).
+- **G2 Rec #1 Prefs Dirty Guard (`FirestoreSyncManager.kt`)**:
+  - Added `effectiveCloudPrefsForMerge(cloudPrefs, localModifiedAtMs, lastSyncAtMs)` skipping cloud prefs when local prefs are dirty.
+- **G3 Batch 4 Portrait 5-Tool Dock (`NotebookEditorChrome.kt`)**:
+  - Reduced portrait `UnifiedEditorToolDock` from 7 tools to 5 (`Pen`, `Hi`, `Erase`, `Lasso`, `Insert`) matching `UnifiedLandscapeToolRail`.
+  - Consolidated `△ Shapes ▾` (opens full 9-shape submenu) and `⊞ Paper / Grid` (opens paper/grid dialog) into the shared `EditorFlyout.INSERT` 3-column grid (11 items, zero feature loss).
+- **G4 Tests (`Patch5bTest.kt`)**:
+  - Covers H-02 collection enumeration + delete order + quota guard, Rec #1 prefs dirty guard, and Batch 4 5-tool dock + Insert flyout parity.
+
 ## [3.5.25] — 2026-12-29 (versionCode 372) — Sync Hotfix 5a.5.5 (Rec #2 Merge Subset + Map Prune)
 
 - sync: hotfix 5a.5.5 — merge pass only toPull records so PUSH_LOCAL dirty edits never touched (Rec #2 from v3.5.24); prune stale last_synced_server_ms entries.

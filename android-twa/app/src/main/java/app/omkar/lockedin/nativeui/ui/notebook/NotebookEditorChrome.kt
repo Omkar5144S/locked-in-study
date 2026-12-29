@@ -1111,6 +1111,22 @@ internal fun CompactEditorTopBar(
     }
 }
 
+internal val BATCH4_DOCK_TOOL_LABELS: List<String> = listOf("Pen", "Hi", "Erase", "Lasso", "Insert")
+
+internal val BATCH4_INSERT_ITEM_LABELS: List<String> = listOf(
+    "△ Shapes ▾",
+    "⊞ Paper / Grid",
+    "∑ Formula",
+    "Text block",
+    "Image / OCR",
+    "Audio clip",
+    "PDF page",
+    "Scratchpad",
+    "Diagram",
+    "Plot f(x)",
+    "Mind Map"
+)
+
 /**
  * v3.5.12 G1 — Shared flyout body reused by both portrait [UnifiedEditorToolDock] and
  * landscape [UnifiedLandscapeToolRail] / [EditorToolFlyoutWing].
@@ -1144,7 +1160,8 @@ internal fun EditorToolFlyoutContent(
     onInsertDiagram: () -> Unit,
     onInsertPlot: () -> Unit,
     onInsertMindMap: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenPaperDialog: () -> Unit = {}
 ) {
     val palette = LocalLockedInPalette.current
     var penStyleDropdownOpen by remember { mutableStateOf(false) }
@@ -1463,15 +1480,47 @@ internal fun EditorToolFlyoutContent(
             }
             EditorFlyout.INSERT -> {
                 val inserts = listOf(
-                    "∑ Formula" to onInsertFormula,
-                    "Text block" to onInsertText,
-                    "Image / OCR" to onInsertImageOrOcr,
-                    "Audio clip" to onInsertAudio,
-                    "PDF page" to onInsertPdf,
-                    "Scratchpad" to onInsertScratchpad,
-                    "Diagram" to onInsertDiagram,
-                    "Plot f(x)" to onInsertPlot,
-                    "Mind Map" to onInsertMindMap
+                    "△ Shapes ▾" to { onSetFlyout(EditorFlyout.SHAPES) },
+                    "⊞ Paper / Grid" to {
+                        onSetFlyout(EditorFlyout.NONE)
+                        onOpenPaperDialog()
+                    },
+                    "∑ Formula" to {
+                        onSetFlyout(EditorFlyout.NONE)
+                        onInsertFormula()
+                    },
+                    "Text block" to {
+                        onSetFlyout(EditorFlyout.NONE)
+                        onInsertText()
+                    },
+                    "Image / OCR" to {
+                        onSetFlyout(EditorFlyout.NONE)
+                        onInsertImageOrOcr()
+                    },
+                    "Audio clip" to {
+                        onSetFlyout(EditorFlyout.NONE)
+                        onInsertAudio()
+                    },
+                    "PDF page" to {
+                        onSetFlyout(EditorFlyout.NONE)
+                        onInsertPdf()
+                    },
+                    "Scratchpad" to {
+                        onSetFlyout(EditorFlyout.NONE)
+                        onInsertScratchpad()
+                    },
+                    "Diagram" to {
+                        onSetFlyout(EditorFlyout.NONE)
+                        onInsertDiagram()
+                    },
+                    "Plot f(x)" to {
+                        onSetFlyout(EditorFlyout.NONE)
+                        onInsertPlot()
+                    },
+                    "Mind Map" to {
+                        onSetFlyout(EditorFlyout.NONE)
+                        onInsertMindMap()
+                    }
                 )
                 Column(
                     modifier = Modifier.padding(Dimens.space2),
@@ -1489,10 +1538,7 @@ internal fun EditorToolFlyoutContent(
                                         .clip(RoundedCornerShape(Dimens.radiusXs))
                                         .background(SlateElevated)
                                         .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusXs))
-                                        .hapticClickable {
-                                            onSetFlyout(EditorFlyout.NONE)
-                                            action()
-                                        }
+                                        .hapticClickable { action() }
                                         .padding(vertical = 7.dp, horizontal = 4.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -1505,6 +1551,11 @@ internal fun EditorToolFlyoutContent(
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis
                                     )
+                                }
+                            }
+                            if (rowItems.size < 3) {
+                                repeat(3 - rowItems.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
                                 }
                             }
                         }
@@ -1607,6 +1658,7 @@ internal fun UnifiedEditorToolDock(
                 onInsertDiagram = onInsertDiagram,
                 onInsertPlot = onInsertPlot,
                 onInsertMindMap = onInsertMindMap,
+                onOpenPaperDialog = onOpenPaperDialog,
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -1673,30 +1725,10 @@ internal fun UnifiedEditorToolDock(
                 }
             )
             DockIconButton(
-                label = "Shapes ▾",
-                glyph = "△",
-                icon = null,
-                active = isShapeActive || activeFlyout == EditorFlyout.SHAPES,
-                onClick = {
-                    onSetFlyout(NotebookEditorChromeLogic.toggleDockToolFlyout(activeTool, EditorDockTool.SHAPES, activeFlyout))
-                }
-            )
-            DockIconButton(
-                label = gridMode.label.take(5),
-                glyph = null,
-                icon = Icons.Rounded.GridOn,
-                active = false,
-                swatchColor = paperBgColor,
-                onClick = {
-                    onSetFlyout(EditorFlyout.NONE)
-                    onOpenPaperDialog()
-                }
-            )
-            DockIconButton(
                 label = "Insert",
                 glyph = null,
                 icon = Icons.Rounded.Add,
-                active = activeFlyout == EditorFlyout.INSERT,
+                active = isShapeActive || activeFlyout == EditorFlyout.INSERT || activeFlyout == EditorFlyout.SHAPES,
                 onClick = {
                     onSetFlyout(NotebookEditorChromeLogic.toggleDockToolFlyout(activeTool, EditorDockTool.INSERT, activeFlyout))
                 }
