@@ -86,7 +86,8 @@ object AccountSyncMerge {
         val out = mutableListOf<SyncEntityRecord>()
         for ((_, entries) in snapshot.study.sessions) {
             for (entry in entries) {
-                val safeId = entry.id.trim().ifBlank { continue }
+                val safeId = entry.id.trim()
+                if (safeId.isBlank()) continue
                 val ts = if (entry.timestampMs > 0L) entry.timestampMs else snapshot.study.updatedAtMs
                 out.add(SyncEntityRecord(id = safeId, updatedAtMs = ts, payloadJson = entry.payload))
             }
