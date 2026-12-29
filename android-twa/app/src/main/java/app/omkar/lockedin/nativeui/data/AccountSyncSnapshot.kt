@@ -61,7 +61,9 @@ data class AccountSyncSnapshot(
     val updatedAtMs: Long = 0L,
     val study: StudySyncData = StudySyncData(),
     val settings: Map<String, StampedValue> = emptyMap(),
-    val economy: EconomySyncData = EconomySyncData()
+    val economy: EconomySyncData = EconomySyncData(),
+    /** Schema version inside payload: 1 = legacy (with embedded study), 2 = slim (settings/economy only). */
+    val schemaVersion: Int = AccountSyncMerge.SCHEMA_VERSION_SLIM
 )
 
 data class AccountMergeOutcome(
@@ -76,6 +78,21 @@ data class AccountMergeOutcome(
 
 object AccountSyncMerge {
     const val SCHEMA = "lockedin_account_sync_v1"
+    const val SCHEMA_VERSION_LEGACY = 1
+    const val SCHEMA_VERSION_SLIM = 2
+
+    /** Extracts legacy snapshot study sessions as Firestore `sessions` records for M-13 migration. */
+    fun extractLegacyStudyRecords(snapshot: AccountSyncSnapshot): List<SyncEntityRecord> {
+        val out = mutableListOf<SyncEntityRecord>()
+        for ((_, entries) in snapshot.study.sessions) {
+            for (entry in entries) {
+                val safeId = entry.id.trim().ifBlank { continue }
+                val ts = if (entry.timestampMs > 0L) entry.timestampMs else snapshot.study.updatedAtMs
+                out.add(SyncEntityRecord(id = safeId, updatedAtMs = ts, payloadJson = entry.payload))
+            }
+        }
+        return out
+    }
 
     /** Settings keys are namespaced by preferences file so two files cannot collide. */
     const val SETTING_KEY_SEPARATOR = "|"

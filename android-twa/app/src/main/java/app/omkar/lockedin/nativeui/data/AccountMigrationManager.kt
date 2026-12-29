@@ -528,9 +528,38 @@ object AccountMigrationManager {
         data class Failure(val message: String) : DeleteAccountResult()
     }
 
+    internal var cloudDeleter: suspend (Context, String, String) -> Boolean = { ctx, uid, token ->
+        ProgressSyncRepository.deleteAllCloudData(ctx, uid, token)
+    }
+
+    internal var authAccountDeleter: (apiKey: String, idToken: String) -> JSONObject? = { apiKey, idToken ->
+        val body = JSONObject().put("idToken", idToken)
+        postJson(
+            "https://identitytoolkit.googleapis.com/v1/accounts:delete?key=$apiKey",
+            body.toString()
+        )
+    }
+
+    internal var localDataClearer: suspend (Context) -> Unit = { ctx ->
+        clearLocalUserData(ctx)
+    }
+
+    internal fun resetDeleteHooksForTest() {
+        cloudDeleter = { ctx, uid, token -> ProgressSyncRepository.deleteAllCloudData(ctx, uid, token) }
+        authAccountDeleter = { apiKey, idToken ->
+            val body = JSONObject().put("idToken", idToken)
+            postJson(
+                "https://identitytoolkit.googleapis.com/v1/accounts:delete?key=$apiKey",
+                body.toString()
+            )
+        }
+        localDataClearer = { ctx -> clearLocalUserData(ctx) }
+    }
+
     /**
      * Deletes all cloud data first (while the token is valid), then the Firebase Auth account
-     * via `accounts:delete`. Guest mode skips cloud + auth entirely.
+     * via `accounts:delete`, then clears local data only on success.
+     * Guest mode skips cloud + auth entirely.
      */
     suspend fun deleteAccount(context: Context): DeleteAccountResult = withContext(Dispatchers.IO) {
         val appCtx = context.applicationContext
@@ -551,16 +580,13 @@ object AccountMigrationManager {
             return@withContext DeleteAccountResult.Failure("No signed-in session to delete.")
         }
 
-        val cloudDeleted = ProgressSyncRepository.deleteAllCloudData(appCtx, uid, token)
+        val cloudDeleted = cloudDeleter(appCtx, uid, token)
         if (!cloudDeleted) {
             return@withContext DeleteAccountResult.Failure("Cloud deletion failed. Please try again.")
         }
 
-        val body = JSONObject().put("idToken", token)
-        val resp = postJson(
-            "https://identitytoolkit.googleapis.com/v1/accounts:delete?key=$apiKey",
-            body.toString()
-        ) ?: return@withContext DeleteAccountResult.Failure("Network error contacting Firebase Auth.")
+        val resp = authAccountDeleter(apiKey, token)
+            ?: return@withContext DeleteAccountResult.Failure("Network error contacting Firebase Auth.")
 
         if (resp.has("error")) {
             val rawCode = resp.optJSONObject("error")?.optString("message", "").orEmpty().uppercase()
@@ -569,7 +595,7 @@ object AccountMigrationManager {
             }
             return@withContext DeleteAccountResult.Failure(mapFirebaseAuthError(rawCode))
         }
-        clearLocalUserData(appCtx)
+        localDataClearer(appCtx)
         DeleteAccountResult.Success
     }
 

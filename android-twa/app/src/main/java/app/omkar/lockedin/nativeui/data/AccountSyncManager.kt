@@ -290,10 +290,25 @@ object AccountSyncManager {
                 }
 
                 val remote = fetchRemote(context, token, uid).getOrThrow()
+                // M-13: One-time migration of legacy study sessions out of /sync/state into `sessions` collection.
+                val legacyRecords = if (remote != null && remote.schemaVersion < AccountSyncMerge.SCHEMA_VERSION_SLIM) {
+                    AccountSyncMerge.extractLegacyStudyRecords(remote)
+                } else {
+                    emptyList()
+                }
+                if (legacyRecords.isNotEmpty()) {
+                    val migratedCount = FirestoreSyncManager.migrateLegacySessions(context, uid, legacyRecords)
+                    if (migratedCount == 0 && legacyRecords.isNotEmpty()) {
+                        error("Legacy study migration pending — keeping old snapshot until sessions write succeeds.")
+                    }
+                    publish(context, AccountSyncState.SYNCING, "Migrated $migratedCount study record(s) to sessions")
+                }
+
                 val studySignatureAtBuild = studySignature(context)
                 val local = buildLocalSnapshot(context).copy(
                     uid = uid,
-                    deviceId = deviceId(context)
+                    deviceId = deviceId(context),
+                    schemaVersion = AccountSyncMerge.SCHEMA_VERSION_SLIM
                 )
                 val previousUid = syncPrefs(context).getString(KEY_LAST_UID, "").orEmpty()
                 val pristine = !AccountSyncMerge.hasMeaningfulLocalData(local) ||
@@ -305,7 +320,7 @@ object AccountSyncManager {
                     nowMs = System.currentTimeMillis(),
                     localPristine = pristine
                 )
-                val merged = outcome.snapshot
+                val merged = outcome.snapshot.copy(schemaVersion = AccountSyncMerge.SCHEMA_VERSION_SLIM)
                 val mergedFingerprint = fingerprint(merged)
 
                 val localChanged = fingerprint(local) != mergedFingerprint
@@ -314,7 +329,8 @@ object AccountSyncManager {
                 val applied = localChanged && studySignature(context) == studySignatureAtBuild
                 if (applied) applySnapshot(context, merged)
 
-                val remoteStale = remote == null || fingerprint(remote) != mergedFingerprint
+                val remoteNeedsSlimUpgrade = remote != null && remote.schemaVersion < AccountSyncMerge.SCHEMA_VERSION_SLIM
+                val remoteStale = remote == null || remoteNeedsSlimUpgrade || fingerprint(remote) != mergedFingerprint
                 var pushed = false
                 if (remoteStale && quota.tryConsume(isRead = false)) {
                     pushRemote(context, token, uid, merged).getOrThrow()
@@ -636,17 +652,17 @@ object AccountSyncManager {
 
     /** gzip+base64, dropping the oldest study days until the document fits the field limit. */
     private fun encodeSnapshot(context: Context, snapshot: AccountSyncSnapshot): String {
-        var current = snapshot
-        while (true) {
-            val raw = snapshotToJson(current).toString()
-            val encoded = Base64.encodeToString(
-                NotesStorage.gzipCompress(raw),
-                Base64.NO_WRAP
-            )
-            if (encoded.length <= MAX_PAYLOAD_CHARS) return encoded
-            current = AccountSyncMerge.dropOldestStudyDay(current)
-                ?: error("Study history is too large to sync in one document.")
+        // M-13: Do not silently drop study days. Snapshot v2 keeps settings/economy only;
+        // study history lives in the `sessions` Firestore collection.
+        val raw = snapshotToJson(snapshot).toString()
+        val encoded = Base64.encodeToString(
+            NotesStorage.gzipCompress(raw),
+            Base64.NO_WRAP
+        )
+        if (encoded.length > MAX_PAYLOAD_CHARS) {
+            error("Account snapshot exceeds limit (${encoded.length}/$MAX_PAYLOAD_CHARS chars) without study history.")
         }
+        return encoded
     }
 
     private fun decodeSnapshot(payload: String): AccountSyncSnapshot {
@@ -690,21 +706,33 @@ object AccountSyncManager {
 
     // ---------- JSON mapping ----------
 
-    private fun snapshotToJson(snapshot: AccountSyncSnapshot): JSONObject = JSONObject().apply {
+    internal fun encodeSnapshotForTest(snapshot: AccountSyncSnapshot): String {
+        val raw = snapshotToJson(snapshot).toString()
+        if (raw.length > MAX_PAYLOAD_CHARS) {
+            error("Account snapshot exceeds limit (${raw.length}/$MAX_PAYLOAD_CHARS chars) without study history.")
+        }
+        return raw
+    }
+
+    internal fun snapshotToJson(snapshot: AccountSyncSnapshot): JSONObject = JSONObject().apply {
         put("schema", AccountSyncMerge.SCHEMA)
+        put("schemaVersion", snapshot.schemaVersion)
         put("uid", snapshot.uid)
         put("deviceId", snapshot.deviceId)
         put("updatedAtMs", snapshot.updatedAtMs)
-        put("study", JSONObject().apply {
-            put("updatedAtMs", snapshot.study.updatedAtMs)
-            put("dailyMinutes", JSONObject().apply {
-                for ((date, minutes) in snapshot.study.dailyMinutes) put(date, minutes)
+        // M-13: Slim snapshots (v2+) omit study history; legacy v1 keeps it for compat.
+        if (snapshot.schemaVersion < AccountSyncMerge.SCHEMA_VERSION_SLIM) {
+            put("study", JSONObject().apply {
+                put("updatedAtMs", snapshot.study.updatedAtMs)
+                put("dailyMinutes", JSONObject().apply {
+                    for ((date, minutes) in snapshot.study.dailyMinutes) put(date, minutes)
+                })
+                put("sessions", entryMapToJson(snapshot.study.sessions))
+                put("powerBreaks", entryMapToJson(snapshot.study.powerBreaks))
+                put("checkpoints", entryMapToJson(snapshot.study.checkpoints))
+                put("resolvedMistakes", JSONArray(snapshot.study.resolvedMistakes.sorted()))
             })
-            put("sessions", entryMapToJson(snapshot.study.sessions))
-            put("powerBreaks", entryMapToJson(snapshot.study.powerBreaks))
-            put("checkpoints", entryMapToJson(snapshot.study.checkpoints))
-            put("resolvedMistakes", JSONArray(snapshot.study.resolvedMistakes.sorted()))
-        })
+        }
         put("settings", JSONObject().apply {
             for ((key, value) in snapshot.settings) {
                 put(key, JSONObject().put("v", value.value).put("t", value.updatedAtMs))
@@ -717,7 +745,7 @@ object AccountSyncManager {
         })
     }
 
-    private fun snapshotFromJson(json: JSONObject): AccountSyncSnapshot {
+    internal fun snapshotFromJson(json: JSONObject): AccountSyncSnapshot {
         if (json.optString("schema") != AccountSyncMerge.SCHEMA) {
             error("Unsupported cloud snapshot schema.")
         }
@@ -736,6 +764,7 @@ object AccountSyncManager {
                 updatedAtMs = item.optLong("t", 0L)
             )
         }
+        val schemaVersion = json.optInt("schemaVersion", AccountSyncMerge.SCHEMA_VERSION_LEGACY)
         return AccountSyncSnapshot(
             uid = json.optString("uid", ""),
             deviceId = json.optString("deviceId", ""),
@@ -753,7 +782,8 @@ object AccountSyncManager {
                 updatedAtMs = economyJson.optLong("updatedAtMs", 0L),
                 backupJson = economyJson.optString("backupJson", ""),
                 progressPoints = economyJson.optInt("progressPoints", 0)
-            )
+            ),
+            schemaVersion = schemaVersion
         )
     }
 
@@ -763,7 +793,8 @@ object AccountSyncManager {
         json.remove("uid")
         json.remove("deviceId")
         json.remove("updatedAtMs")
-        json.optJSONObject("study")?.remove("updatedAtMs")
+        json.remove("schemaVersion")
+        json.remove("study")
         return json.toString()
     }
 

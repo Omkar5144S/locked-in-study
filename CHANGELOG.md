@@ -1,3 +1,18 @@
+## [3.5.23] — 2026-12-29 (versionCode 370) — Sync Integrity Part 1 (H-06 Clock Skew + M-13 Snapshot Slim)
+
+- sync: server-timestamp delta cursor (H-06, prevents clock-skew data loss); snapshot slim to settings/economy (M-13, no silent day drop); delete-account ordering test; feedback diagnostic counters.
+- **G1 M-13 Snapshot Slim (`AccountSyncSnapshot.kt`, `AccountSyncManager.kt`)**:
+  - Removed `dropOldestStudyDay` loop from `encodeSnapshot`; v2 slim snapshots omit embedded `study` block and keep `settings`/`economy` only.
+  - Added one-time migration extracting legacy v1 snapshot study sessions into Firestore `sessions` collection via `FirestoreSyncManager.migrateLegacySessions`.
+  - Oversized slim snapshots fail loudly instead of silently dropping study days; legacy v1 snapshots remain readable.
+- **G2 H-06 Server Timestamps (`FirestoreSyncManager.kt`)**:
+  - Added additive `updatedAtServer` (`FieldValue.serverTimestamp()`) dual-write across synced collections, split deck chunks, `prefs/settings`, and `prefs/sync_meta` while preserving `updatedAtMs` for backward compatibility.
+  - Added dual-query delta cursor (`updatedAtServer > lastServerCursor` union `updatedAtMs > lastClientCursor`) with `dualQueryDedup` and server-timestamp-aware LWW (`resolveRecordWithServerCursor`).
+- **G3 Delete-Account Ordering (`AccountMigrationManager.kt`, `DeleteAccountOrderingTest.kt`)**:
+  - Added testable hooks + unit tests asserting `cloud delete → Auth delete → clearLocalUserData` and confirming local data is preserved on cloud failure or `REQUIRES_RECENT_LOGIN`.
+- **G4 Diagnostic Counters (`WeeklyReviewRepository.kt`, `WeeklyReviewDiagnosticCountersTest.kt`)**:
+  - Added non-PII `ack_timeout_count`, `ack_permission_denied_count`, and `ack_network_error_count` counters with unit test coverage.
+
 ## [3.5.22] — 2026-12-29 (versionCode 369) — Feedback Readback Fix + Test Isolation (Patch 4.5)
 
 - rules: feedback own-uid read (fixes non-admin readback ack timeout, eliminates duplicate submissions); test: ByokVaultAsyncTest @Config isolation.

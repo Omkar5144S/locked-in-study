@@ -12,6 +12,7 @@ import com.google.firebase.firestore.Source
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * T1 / M-01: Weekly review persistence + feedback submission (Firestore `feedback/{autoId}`)
@@ -33,6 +34,30 @@ object WeeklyReviewRepository {
     private var flushedThisColdStart: Boolean = false
 
     private val flushInFlight = AtomicBoolean(false)
+
+    // Non-PII diagnostic counters (visible in crash/dev diagnostics; no UI).
+    private val ackTimeoutCount = AtomicLong(0L)
+    private val ackPermissionDeniedCount = AtomicLong(0L)
+    private val ackNetworkErrorCount = AtomicLong(0L)
+
+    fun diagnosticCounters(): Map<String, Long> = mapOf(
+        "ack_timeout_count" to ackTimeoutCount.get(),
+        "ack_permission_denied_count" to ackPermissionDeniedCount.get(),
+        "ack_network_error_count" to ackNetworkErrorCount.get()
+    )
+
+    internal fun classifyAndRecordAckFailure(err: Throwable?) {
+        val msg = err?.message.orEmpty().uppercase()
+        when {
+            msg.contains("PERMISSION_DENIED") -> ackPermissionDeniedCount.incrementAndGet()
+            err is java.io.IOException ||
+                msg.contains("UNAVAILABLE") ||
+                msg.contains("NETWORK") ||
+                msg.contains("DEADLINE_EXCEEDED") ||
+                msg.contains("TIMEOUT") -> ackNetworkErrorCount.incrementAndGet()
+            else -> ackNetworkErrorCount.incrementAndGet()
+        }
+    }
 
     @Volatile
     internal var ackTimeoutMs: Long = ACK_TIMEOUT_MS
@@ -57,6 +82,7 @@ object WeeklyReviewRepository {
         val settled = AtomicBoolean(false)
         val timeoutFuture = timeoutExecutor.schedule({
             if (settled.compareAndSet(false, true)) {
+                ackTimeoutCount.incrementAndGet()
                 onResult(false)
             }
         }, timeoutMs.coerceAtLeast(1L), TimeUnit.MILLISECONDS)
@@ -86,11 +112,13 @@ object WeeklyReviewRepository {
                         .addOnSuccessListener { snap ->
                             finish(!snap.metadata.isFromCache)
                         }
-                        .addOnFailureListener {
+                        .addOnFailureListener { err ->
+                            classifyAndRecordAckFailure(err)
                             finish(false)
                         }
                 }
-                .addOnFailureListener {
+                .addOnFailureListener { err ->
+                    classifyAndRecordAckFailure(err)
                     finish(false)
                 }
         }
@@ -100,6 +128,9 @@ object WeeklyReviewRepository {
         flushedThisColdStart = false
         flushInFlight.set(false)
         ackTimeoutMs = ACK_TIMEOUT_MS
+        ackTimeoutCount.set(0L)
+        ackPermissionDeniedCount.set(0L)
+        ackNetworkErrorCount.set(0L)
     }
 
     private fun prefs(context: Context): SharedPreferences =
