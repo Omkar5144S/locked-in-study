@@ -25,6 +25,8 @@ class Patch5eTest {
         reps: Int
     ): FlashcardItem = FlashcardItem(
         id = id,
+        deckId = "deck_1",
+        subject = "Physics",
         front = "Q",
         back = "A",
         dueAtMs = dueAtMs,
