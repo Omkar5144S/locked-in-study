@@ -143,7 +143,7 @@ internal fun FlashcardLiftOverlay(
 ) {
     if (!visible && progressOverride == null) return
     val palette = LocalLockedInPalette.current
-    val reducedMotion = app.omkar.lockedin.nativeui.ui.theme.LocalReducedMotion.current
+    val reducedMotion = app.omkar.lockedin.nativeui.motion.LocalReducedMotion.current
     val progressAnim = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
 
     androidx.compose.runtime.LaunchedEffect(visible, progressOverride, reducedMotion) {

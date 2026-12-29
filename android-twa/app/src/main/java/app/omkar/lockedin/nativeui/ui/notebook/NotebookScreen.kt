@@ -4892,7 +4892,7 @@ internal fun ProNotebookStudio(
             if (showLoopSeal) {
                 var loopSealTargeted by remember { mutableStateOf(false) }
                 var flashcardLiftVisible by remember { mutableStateOf(false) }
-                val liftHaptics = app.omkar.lockedin.nativeui.ui.haptics.rememberLockedInHaptics()
+                val liftHaptics = rememberLockedInHaptics()
                 LaunchedEffect(loopSealState.createdCount) {
                     if (loopSealState.createdCount > 0 && loopSealRefreshTick > 0) {
                         flashcardLiftVisible = true
