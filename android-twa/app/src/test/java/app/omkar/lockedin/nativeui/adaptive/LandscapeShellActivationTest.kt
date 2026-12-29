@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -235,9 +236,10 @@ class LandscapeShellActivationTest {
             screenWidthDp = 850
             screenHeightDp = 400
         }
-        composeRule.runOnUiThread {
+        composeRule.runOnIdle {
             configOverride = windowSizeFromConfiguration(landConfig)
             configTick++
+            Snapshot.sendApplyNotifications()
         }
 
         composeRule.waitForIdle()
