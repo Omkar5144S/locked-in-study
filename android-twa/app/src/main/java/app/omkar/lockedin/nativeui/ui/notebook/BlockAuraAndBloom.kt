@@ -117,14 +117,50 @@ object FlashcardLiftLogic {
     const val LIFT_DAMPING = 0.6f
     const val TARGET_SCALE = 0.8f
     const val PEAK_SHADOW_DP = 24f
+    const val DEFAULT_START_X_FRACTION = 0.30f
+    const val DEFAULT_START_Y_FRACTION = 0.45f
+    const val TARGET_X_FRACTION = 0.88f
+    const val TARGET_Y_FRACTION = 0.90f
 
-    fun sampleArc(progress: Float): FlashcardLiftSample {
+    /**
+     * Patch 5f (v3.5.30): Triggers lift animation strictly when card count increases
+     * after a user-initiated refresh (not on initial page load, review, or delete).
+     */
+    fun shouldTriggerLift(
+        previousCreatedCount: Int?,
+        currentCreatedCount: Int,
+        refreshTick: Int
+    ): Boolean {
+        if (refreshTick <= 0 || previousCreatedCount == null) return false
+        return currentCreatedCount > previousCreatedCount
+    }
+
+    /**
+     * Patch 5f (v3.5.30): Resolves normalized center origin `(xFraction, yFraction)`
+     * for a tapped/cloze [ExtraBlock], falling back to the default origin when null.
+     */
+    fun resolveBlockOrigin(
+        block: app.omkar.lockedin.nativeui.ink.ExtraBlock?
+    ): Pair<Float, Float> {
+        if (block == null) return DEFAULT_START_X_FRACTION to DEFAULT_START_Y_FRACTION
+        val cx = (block.x + block.width / 2f).coerceIn(0f, 1f)
+        val cy = (block.y + block.height / 2f).coerceIn(0f, 1f)
+        return cx to cy
+    }
+
+    fun sampleArc(
+        progress: Float,
+        startXFraction: Float = DEFAULT_START_X_FRACTION,
+        startYFraction: Float = DEFAULT_START_Y_FRACTION
+    ): FlashcardLiftSample {
         val t = progress.coerceIn(0f, 1f)
-        // Curved arc from mid-left (0.30, 0.45) to LoopSeal bottom-right (0.88, 0.90).
+        val sx = startXFraction.coerceIn(0f, 1f)
+        val sy = startYFraction.coerceIn(0f, 1f)
+        // Curved arc from block origin (sx, sy) to LoopSeal bottom-right (0.88, 0.90).
         val arcLift = -0.14f * (4f * t * (1f - t))
         return FlashcardLiftSample(
-            xFraction = 0.30f + (0.88f - 0.30f) * t,
-            yFraction = 0.45f + (0.90f - 0.45f) * t + arcLift,
+            xFraction = sx + (TARGET_X_FRACTION - sx) * t,
+            yFraction = sy + (TARGET_Y_FRACTION - sy) * t + arcLift,
             scale = 1.0f + (TARGET_SCALE - 1.0f) * t,
             shadowElevationDp = PEAK_SHADOW_DP * (4f * t * (1f - t)).coerceAtLeast(0.25f),
             alpha = if (t < 0.9f) 1f else ((1f - t) / 0.1f).coerceIn(0f, 1f)
@@ -136,6 +172,8 @@ object FlashcardLiftLogic {
 internal fun FlashcardLiftOverlay(
     visible: Boolean,
     label: String = "Card added",
+    startXFraction: Float = FlashcardLiftLogic.DEFAULT_START_X_FRACTION,
+    startYFraction: Float = FlashcardLiftLogic.DEFAULT_START_Y_FRACTION,
     onTargetApproach: () -> Unit = {},
     onArrived: () -> Unit = {},
     @VisibleForTesting progressOverride: Float? = null,
@@ -167,7 +205,11 @@ internal fun FlashcardLiftOverlay(
     }
 
     val p = progressOverride ?: progressAnim.value
-    val sample = FlashcardLiftLogic.sampleArc(p)
+    val sample = FlashcardLiftLogic.sampleArc(
+        progress = p,
+        startXFraction = startXFraction,
+        startYFraction = startYFraction
+    )
     androidx.compose.foundation.layout.BoxWithConstraints(modifier = modifier) {
         val pxW = constraints.maxWidth.toFloat()
         val pxH = constraints.maxHeight.toFloat()

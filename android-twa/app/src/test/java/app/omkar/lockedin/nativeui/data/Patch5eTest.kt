@@ -92,4 +92,54 @@ class Patch5eTest {
         assertEquals(0.8f, end.scale, 0.01f)
         assertEquals(0f, end.alpha, 0.01f)
     }
+
+    @Test
+    fun shouldTriggerLiftFiresOnlyWhenCreatedCountIncreasesAfterRefresh() {
+        org.junit.Assert.assertFalse(
+            FlashcardLiftLogic.shouldTriggerLift(previousCreatedCount = null, currentCreatedCount = 3, refreshTick = 0)
+        )
+        org.junit.Assert.assertFalse(
+            FlashcardLiftLogic.shouldTriggerLift(previousCreatedCount = null, currentCreatedCount = 3, refreshTick = 1)
+        )
+        org.junit.Assert.assertFalse(
+            FlashcardLiftLogic.shouldTriggerLift(previousCreatedCount = 3, currentCreatedCount = 3, refreshTick = 1)
+        )
+        org.junit.Assert.assertFalse(
+            FlashcardLiftLogic.shouldTriggerLift(previousCreatedCount = 3, currentCreatedCount = 2, refreshTick = 2)
+        )
+        org.junit.Assert.assertFalse(
+            FlashcardLiftLogic.shouldTriggerLift(previousCreatedCount = 2, currentCreatedCount = 3, refreshTick = 0)
+        )
+        assertTrue(
+            FlashcardLiftLogic.shouldTriggerLift(previousCreatedCount = 2, currentCreatedCount = 3, refreshTick = 1)
+        )
+    }
+
+    @Test
+    fun resolveBlockOriginAndCustomArcStartMatchBlockCenter() {
+        val fallback = FlashcardLiftLogic.resolveBlockOrigin(null)
+        assertEquals(FlashcardLiftLogic.DEFAULT_START_X_FRACTION, fallback.first, 0.001f)
+        assertEquals(FlashcardLiftLogic.DEFAULT_START_Y_FRACTION, fallback.second, 0.001f)
+
+        val block = ExtraBlock.ErrorTagBlock(
+            id = "b_origin",
+            x = 0.20f,
+            y = 0.10f,
+            width = 0.40f,
+            height = 0.20f,
+            label = "b_origin",
+            errorTagId = "e_origin"
+        )
+        val origin = FlashcardLiftLogic.resolveBlockOrigin(block)
+        assertEquals(0.40f, origin.first, 0.001f)
+        assertEquals(0.20f, origin.second, 0.001f)
+
+        val start = FlashcardLiftLogic.sampleArc(0f, origin.first, origin.second)
+        assertEquals(0.40f, start.xFraction, 0.001f)
+        assertEquals(0.20f, start.yFraction, 0.001f)
+
+        val end = FlashcardLiftLogic.sampleArc(1f, origin.first, origin.second)
+        assertEquals(FlashcardLiftLogic.TARGET_X_FRACTION, end.xFraction, 0.001f)
+        assertEquals(FlashcardLiftLogic.TARGET_Y_FRACTION, end.yFraction, 0.001f)
+    }
 }

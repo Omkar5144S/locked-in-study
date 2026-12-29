@@ -1,3 +1,14 @@
+## [3.5.30] — 2026-12-29 (versionCode 377) — Flashcard Lift Guard + Block-Anchored Arc
+
+- **G1 Lift Trigger Guard (`BlockAuraAndBloom.kt`, `NotebookScreen.kt`)**:
+  - Added `FlashcardLiftLogic.shouldTriggerLift(previousCreatedCount, currentCreatedCount, refreshTick)` so `flashcardLiftVisible` fires strictly when card count increases after a user-initiated refresh (never on initial page load, review, or delete).
+  - Tracked `previousCreatedCount` keyed to `(loopSealDeckId, loopSealPageId)` in `NotebookScreen.kt`.
+- **G2 Block-Anchored Lift Origin (`BlockAuraAndBloom.kt`, `NotebookScreen.kt`)**:
+  - Added `FlashcardLiftLogic.resolveBlockOrigin(block)` and optional `startXFraction`/`startYFraction` parameters on `sampleArc` and `FlashcardLiftOverlay` (defaulting to `(0.30f, 0.45f)` for non-block creations and backwards compatibility).
+  - Captured cloze block center in `pendingLiftOrigin` on `onCreateClozeCard` and reset to default on arrival.
+- **Tests (`Patch5eTest.kt`)**:
+  - Added unit tests for `shouldTriggerLift`, `resolveBlockOrigin`, and custom-origin `sampleArc`.
+
 ## [3.5.29] — 2026-12-29 (versionCode 376) — Aura Visible Wiring + Flashcard Lift + 32 Stability
 
 - visible: block aura finally wired to caller (blockAuraStates populated from card review state — linked/due/mastered states now visible on real blocks); flashcard lift animation using LoopSeal target-drop hook; 32_shelf_parallax stability verified; bloom DEFERRED pending user decision on InkRenderer seam.

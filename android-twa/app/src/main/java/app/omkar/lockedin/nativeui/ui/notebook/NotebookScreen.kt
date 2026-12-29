@@ -1001,6 +1001,12 @@ internal fun ProNotebookStudio(
     var loopSealLastOpenReady by remember(loopSealDeckId) { mutableStateOf(false) }
     var loopSealSessionPulseFired by remember(loopSealDeckId) { mutableStateOf(false) }
     var loopSealRefreshTick by remember(loopSealDeckId, loopSealPageId) { mutableIntStateOf(0) }
+    var pendingLiftOrigin by remember(loopSealDeckId, loopSealPageId) {
+        mutableStateOf(
+            app.omkar.lockedin.nativeui.ui.notebook.FlashcardLiftLogic.DEFAULT_START_X_FRACTION to
+                app.omkar.lockedin.nativeui.ui.notebook.FlashcardLiftLogic.DEFAULT_START_Y_FRACTION
+        )
+    }
     var loopSealState by remember(loopSealDeckId, loopSealPageId) {
         mutableStateOf(
             LoopSealLogic.computeLoopSealState(
@@ -3915,6 +3921,7 @@ internal fun ProNotebookStudio(
                                     sourcePageId = uiState.activeDeck?.activePage?.pageId,
                                     sourceBlockId = textBlock.id
                                 )
+                                pendingLiftOrigin = app.omkar.lockedin.nativeui.ui.notebook.FlashcardLiftLogic.resolveBlockOrigin(textBlock)
                                 loopSealRefreshTick++
                             }
                         },
@@ -4892,18 +4899,31 @@ internal fun ProNotebookStudio(
             if (showLoopSeal) {
                 var loopSealTargeted by remember { mutableStateOf(false) }
                 var flashcardLiftVisible by remember { mutableStateOf(false) }
+                var previousCreatedCount by remember(loopSealDeckId, loopSealPageId) { mutableStateOf<Int?>(null) }
                 val liftHaptics = rememberLockedInHaptics()
-                LaunchedEffect(loopSealState.createdCount) {
-                    if (loopSealState.createdCount > 0 && loopSealRefreshTick > 0) {
+                LaunchedEffect(loopSealState.createdCount, loopSealRefreshTick) {
+                    val current = loopSealState.createdCount
+                    if (app.omkar.lockedin.nativeui.ui.notebook.FlashcardLiftLogic.shouldTriggerLift(
+                            previousCreatedCount = previousCreatedCount,
+                            currentCreatedCount = current,
+                            refreshTick = loopSealRefreshTick
+                        )
+                    ) {
                         flashcardLiftVisible = true
                     }
+                    previousCreatedCount = current
                 }
                 FlashcardLiftOverlay(
                     visible = flashcardLiftVisible,
+                    startXFraction = pendingLiftOrigin.first,
+                    startYFraction = pendingLiftOrigin.second,
                     onTargetApproach = { loopSealTargeted = true },
                     onArrived = {
                         flashcardLiftVisible = false
                         loopSealTargeted = false
+                        pendingLiftOrigin =
+                            app.omkar.lockedin.nativeui.ui.notebook.FlashcardLiftLogic.DEFAULT_START_X_FRACTION to
+                                app.omkar.lockedin.nativeui.ui.notebook.FlashcardLiftLogic.DEFAULT_START_Y_FRACTION
                         runCatching { liftHaptics.snap() }
                     },
                     modifier = Modifier.fillMaxSize().zIndex(15f)
