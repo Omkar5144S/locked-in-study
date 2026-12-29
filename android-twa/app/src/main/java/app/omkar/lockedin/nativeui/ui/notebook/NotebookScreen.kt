@@ -3862,9 +3862,17 @@ internal fun ProNotebookStudio(
                 // blocks clip and translate identically to ink on landscape zoom-out.
                 val sheetPageIdForBlocks = uiState.activeDeck?.activePage?.pageId
                 if (sheetPageIdForBlocks != null && activePageBlocks.isNotEmpty()) {
+                    val blockAuraStates = remember(activePageBlocks, loopSealState.matchedCards) {
+                        app.omkar.lockedin.nativeui.ui.notebook.BlockAuraLogic.computeBlockAuraStates(
+                            blocks = activePageBlocks,
+                            matchedCards = loopSealState.matchedCards,
+                            nowMs = System.currentTimeMillis()
+                        )
+                    }
                     ExtraBlocksOverlay(
                         blocks = activePageBlocks,
                         selectedBlockId = selectedExtraBlockId,
+                        blockAuraStates = blockAuraStates,
                         onSelectBlock = { selectedExtraBlockId = it },
                         onUpdateBlock = { updated, recordUndo ->
                             attachedVm?.updateBlock(sheetPageIdForBlocks, updated, recordUndo = recordUndo)
@@ -4882,11 +4890,30 @@ internal fun ProNotebookStudio(
                 )
             }
             if (showLoopSeal) {
+                var loopSealTargeted by remember { mutableStateOf(false) }
+                var flashcardLiftVisible by remember { mutableStateOf(false) }
+                val liftHaptics = app.omkar.lockedin.nativeui.ui.haptics.rememberLockedInHaptics()
+                LaunchedEffect(loopSealState.createdCount) {
+                    if (loopSealState.createdCount > 0 && loopSealRefreshTick > 0) {
+                        flashcardLiftVisible = true
+                    }
+                }
+                FlashcardLiftOverlay(
+                    visible = flashcardLiftVisible,
+                    onTargetApproach = { loopSealTargeted = true },
+                    onArrived = {
+                        flashcardLiftVisible = false
+                        loopSealTargeted = false
+                        runCatching { liftHaptics.snap() }
+                    },
+                    modifier = Modifier.fillMaxSize().zIndex(15f)
+                )
                 LoopSeal(
                     state = loopSealState,
                     expanded = loopSealExpanded,
                     onExpandedChange = { loopSealExpanded = it },
                     onReviewNow = onLaunchFlashcards,
+                    isTargeted = loopSealTargeted,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .navigationBarsPadding()

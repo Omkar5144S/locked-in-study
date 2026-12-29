@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -62,6 +64,144 @@ object BlockAuraLogic {
         isMastered -> BlockAuraState.MASTERED
         isDue -> BlockAuraState.DUE
         else -> BlockAuraState.LINKED
+    }
+
+    /**
+     * Patch 5e (v3.5.29): Maps each block on the current page to its [BlockAuraState]
+     * from the page's linked [FlashcardItem] list.
+     * - No linked card (or deleted/orphaned) -> NONE
+     * - Any linked card mastered (`reps >= LoopSealLogic.MASTERY_MIN_REPS`) -> MASTERED
+     * - Else any linked card due (`dueAtMs <= nowMs`) -> DUE
+     * - Else -> LINKED
+     */
+    fun computeBlockAuraStates(
+        blocks: List<app.omkar.lockedin.nativeui.ink.ExtraBlock>,
+        matchedCards: List<app.omkar.lockedin.nativeui.data.FlashcardItem>,
+        nowMs: Long
+    ): Map<String, BlockAuraState> {
+        if (blocks.isEmpty() || matchedCards.isEmpty()) return emptyMap()
+        val cardsByBlockId = matchedCards
+            .filter { !it.sourceBlockId.isNullOrBlank() }
+            .groupBy { it.sourceBlockId!!.trim() }
+        if (cardsByBlockId.isEmpty()) return emptyMap()
+        val out = linkedMapOf<String, BlockAuraState>()
+        for (block in blocks) {
+            val linked = cardsByBlockId[block.id].orEmpty()
+            if (linked.isEmpty()) continue
+            val isMastered = linked.any { it.reps >= LoopSealLogic.MASTERY_MIN_REPS }
+            val isDue = linked.any { it.dueAtMs <= nowMs }
+            out[block.id] = resolveState(
+                hasSourceCardId = true,
+                isDue = isDue,
+                isMastered = isMastered
+            )
+        }
+        return out
+    }
+}
+
+/**
+ * Patch 5e (v3.5.29): Flashcard lift arc math + presentation-only Compose overlay
+ * targeting [LoopSeal] when a flashcard is created from a lasso/cloze block.
+ */
+data class FlashcardLiftSample(
+    val xFraction: Float,
+    val yFraction: Float,
+    val scale: Float,
+    val shadowElevationDp: Float,
+    val alpha: Float
+)
+
+object FlashcardLiftLogic {
+    const val LIFT_STIFFNESS = 500f
+    const val LIFT_DAMPING = 0.6f
+    const val TARGET_SCALE = 0.8f
+    const val PEAK_SHADOW_DP = 24f
+
+    fun sampleArc(progress: Float): FlashcardLiftSample {
+        val t = progress.coerceIn(0f, 1f)
+        // Curved arc from mid-left (0.30, 0.45) to LoopSeal bottom-right (0.88, 0.90).
+        val arcLift = -0.14f * (4f * t * (1f - t))
+        return FlashcardLiftSample(
+            xFraction = 0.30f + (0.88f - 0.30f) * t,
+            yFraction = 0.45f + (0.90f - 0.45f) * t + arcLift,
+            scale = 1.0f + (TARGET_SCALE - 1.0f) * t,
+            shadowElevationDp = PEAK_SHADOW_DP * (4f * t * (1f - t)).coerceAtLeast(0.25f),
+            alpha = if (t < 0.9f) 1f else ((1f - t) / 0.1f).coerceIn(0f, 1f)
+        )
+    }
+}
+
+@Composable
+internal fun FlashcardLiftOverlay(
+    visible: Boolean,
+    label: String = "Card added",
+    onTargetApproach: () -> Unit = {},
+    onArrived: () -> Unit = {},
+    @VisibleForTesting progressOverride: Float? = null,
+    modifier: Modifier = Modifier
+) {
+    if (!visible && progressOverride == null) return
+    val palette = LocalLockedInPalette.current
+    val reducedMotion = app.omkar.lockedin.nativeui.ui.theme.LocalReducedMotion.current
+    val progressAnim = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+
+    androidx.compose.runtime.LaunchedEffect(visible, progressOverride, reducedMotion) {
+        if (progressOverride != null) return@LaunchedEffect
+        if (!visible) return@LaunchedEffect
+        if (reducedMotion) {
+            onTargetApproach()
+            onArrived()
+            return@LaunchedEffect
+        }
+        progressAnim.snapTo(0f)
+        progressAnim.animateTo(
+            targetValue = 1f,
+            animationSpec = androidx.compose.animation.core.spring(
+                dampingRatio = FlashcardLiftLogic.LIFT_DAMPING,
+                stiffness = FlashcardLiftLogic.LIFT_STIFFNESS
+            )
+        )
+        onTargetApproach()
+        onArrived()
+    }
+
+    val p = progressOverride ?: progressAnim.value
+    val sample = FlashcardLiftLogic.sampleArc(p)
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier = modifier) {
+        val pxW = constraints.maxWidth.toFloat()
+        val pxH = constraints.maxHeight.toFloat()
+        androidx.compose.material3.Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = palette.surface,
+            shadowElevation = sample.shadowElevationDp.dp,
+            border = androidx.compose.foundation.BorderStroke(1.5.dp, palette.primaryBright.copy(alpha = 0.85f)),
+            modifier = Modifier
+                .offset {
+                    androidx.compose.ui.unit.IntOffset(
+                        x = (sample.xFraction * pxW).toInt(),
+                        y = (sample.yFraction * pxH).toInt()
+                    )
+                }
+                .graphicsLayer {
+                    scaleX = sample.scale
+                    scaleY = sample.scale
+                    alpha = sample.alpha
+                }
+                .size(width = 88.dp, height = 52.dp)
+        ) {
+            Box(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Style,
+                    contentDescription = label,
+                    tint = palette.primaryBright,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
     }
 }
 

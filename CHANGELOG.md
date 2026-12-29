@@ -1,3 +1,14 @@
+## [3.5.29] — 2026-12-29 (versionCode 376) — Aura Visible Wiring + Flashcard Lift + 32 Stability
+
+- visible: block aura finally wired to caller (blockAuraStates populated from card review state — linked/due/mastered states now visible on real blocks); flashcard lift animation using LoopSeal target-drop hook; 32_shelf_parallax stability verified; bloom DEFERRED pending user decision on InkRenderer seam.
+- **G1 Real Caller Aura Wiring (`BlockAuraAndBloom.kt`, `NotebookScreen.kt`)**:
+  - Added `BlockAuraLogic.computeBlockAuraStates(blocks, matchedCards, nowMs)` deriving `NONE`/`LINKED`/`DUE`/`MASTERED` from `card.sourceBlockId`, `card.dueAtMs`, and `card.reps >= MASTERY_MIN_REPS`.
+  - Passed `blockAuraStates` from `loopSealState.matchedCards` into `ExtraBlocksOverlay` in `NotebookScreen.kt` (updates on page change, card creation, and review).
+- **G2 Flashcard Lift Moment (`BlockAuraAndBloom.kt`, `NotebookScreen.kt`)**:
+  - Added `FlashcardLiftLogic.sampleArc(progress)` (80% target scale, 24dp peak shadow, `spring(500, 0.6)`) and `FlashcardLiftOverlay` targeting `LoopSeal`'s `isTargeted` hook with `haptics.snap()` and `LocalReducedMotion` support.
+- **G3 `32_shelf_parallax_tilted` Stability**:
+  - Verified identical `211 / 2,592,000 (0.0081%)` pixel diff across both 5c (`52562066389`) and 5d (`52566976704`) — zero fluctuation; keep `<= 256px` tolerance.
+
 ## [3.5.28] — 2026-12-29 (versionCode 375) — Wire Batch 5 Aura + 32 Diag + Pagination + LoopSeal Hook
 
 - visible: BlockAuraFrame wired to ErrorTagBlock/RetroBlock/PyqBlock/CheckpointBlock in ExtraBlocksOverlay (linked/due/mastered states); highlighter bloom HALTED (no external wet-stroke seam in InkRenderer.kt — untouched); diagnosed 32_shelf_parallax_tilted Skia CPU resampling (211px / 2.59M = 0.0081%); pagination for cross-user deletion (Rec #2); LoopSeal target-drop handler foundation (Rec #3).

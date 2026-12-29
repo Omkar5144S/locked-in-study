@@ -691,6 +691,73 @@ abstract class BaseCoreScreensScreenshotTest(
     }
 
     @Test
+    fun pageWithLinkedBlockAura() = renderAndCapture("54_page_with_linked_block_aura") {
+        val palette = LocalLockedInPalette.current
+        val block = app.omkar.lockedin.nativeui.ink.ExtraBlock.ErrorTagBlock(
+            id = "page_blk_linked",
+            x = 0.06f, y = 0.25f, width = 0.88f, height = 0.11f,
+            label = "Linked Block: Electrostatics note",
+            errorTagId = "e_p1"
+        )
+        Box(modifier = Modifier.fillMaxSize().background(Color(0xFFFAF8F5))) {
+            app.omkar.lockedin.nativeui.ink.ExtraBlocksOverlay(
+                blocks = listOf(block),
+                selectedBlockId = null,
+                onSelectBlock = {}, onUpdateBlock = { _, _ -> }, onDeleteBlock = {}, onEditFormula = {},
+                blockAuraStates = mapOf(block.id to app.omkar.lockedin.nativeui.ui.notebook.BlockAuraState.LINKED)
+            )
+        }
+    }
+
+    @Test
+    fun pageWithDueBlockAuraPulse() = renderAndCapture("55_page_with_due_block_aura_pulse") {
+        val block = app.omkar.lockedin.nativeui.ink.ExtraBlock.ErrorTagBlock(
+            id = "page_blk_due",
+            x = 0.06f, y = 0.25f, width = 0.88f, height = 0.11f,
+            label = "Due Block: ReviewGaussLaw",
+            errorTagId = "e_p2"
+        )
+        Box(modifier = Modifier.fillMaxSize().background(Color(0xFFFAF8F5))) {
+            app.omkar.lockedin.nativeui.ink.ExtraBlocksOverlay(
+                blocks = listOf(block),
+                selectedBlockId = null,
+                onSelectBlock = {}, onUpdateBlock = { _, _ -> }, onDeleteBlock = {}, onEditFormula = {},
+                blockAuraStates = mapOf(block.id to app.omkar.lockedin.nativeui.ui.notebook.BlockAuraState.DUE)
+            )
+        }
+    }
+
+    @Test
+    fun pageWithMasteredBlockAura() = renderAndCapture("56_page_with_mastered_block_aura") {
+        val block = app.omkar.lockedin.nativeui.ink.ExtraBlock.RetroBlock(
+            id = "page_blk_mastered",
+            x = 0.06f, y = 0.25f, width = 0.88f, height = 0.11f,
+            label = "Mastered Block: Kinematics",
+            retroId = "r_p3"
+        )
+        Box(modifier = Modifier.fillMaxSize().background(Color(0xFFFAF8F5))) {
+            app.omkar.lockedin.nativeui.ink.ExtraBlocksOverlay(
+                blocks = listOf(block),
+                selectedBlockId = null,
+                onSelectBlock = {}, onUpdateBlock = { _, _ -> }, onDeleteBlock = {}, onEditFormula = {},
+                blockAuraStates = mapOf(block.id to app.omkar.lockedin.nativeui.ui.notebook.BlockAuraState.MASTERED)
+            )
+        }
+    }
+
+    @Test
+    fun flashcardLiftMidFlight() = renderAndCapture("57_flashcard_lift_mid_flight") {
+        val palette = LocalLockedInPalette.current
+        Box(modifier = Modifier.fillMaxSize().background(palette.bg)) {
+            app.omkar.lockedin.nativeui.ui.notebook.FlashcardLiftOverlay(
+                visible = true,
+                progressOverride = 0.5f,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+
+    @Test
     fun notebookFormulaStripCollapsed() = renderAndCapture("14_formula_collapsed") {
         val palette = LocalLockedInPalette.current
         Box(modifier = Modifier.fillMaxSize().background(palette.bg).padding(12.dp), contentAlignment = Alignment.TopCenter) {
