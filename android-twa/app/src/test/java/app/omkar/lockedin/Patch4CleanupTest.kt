@@ -226,7 +226,7 @@ class Patch4CleanupTest {
                 .putString("firebase_uid", "uid123")
                 .commit()
 
-            db.studentContextDao().upsert(StudentContextEntity(id = "ctx", json = "{}", refreshedAtMs = 1L))
+            db.studentContextDao().upsert(StudentContextEntity(id = "singleton", json = "{}", refreshedAtMs = 1L))
             assertTrue("Expected Room row present before clear", db.studentContextDao().get() != null)
 
             // Ensure AiKeyStore clearAll works with no exceptions on Robolectric.
