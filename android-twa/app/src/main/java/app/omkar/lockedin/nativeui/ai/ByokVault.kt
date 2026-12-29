@@ -6,6 +6,16 @@ import android.util.Log
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import androidx.core.content.edit
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class ByokEncryptionUnavailableException(
     message: String = "Encrypted storage unavailable — key not saved",
@@ -92,6 +102,15 @@ object ByokVault {
     @Volatile
     private var legacyPlaintextDetected: Boolean = false
 
+    private val cachedConfigRef = AtomicReference<ByokConfig?>(null)
+    private val _configFlow = MutableStateFlow<ByokConfig?>(null)
+    /** Observable cached BYOK configuration loaded off the main thread. */
+    val configFlow: StateFlow<ByokConfig?> = _configFlow.asStateFlow()
+    private val preloadScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @Volatile
+    internal var ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+
     @Volatile
     internal var encryptedPrefsFactory: (Context) -> SharedPreferences = { appCtx ->
         val masterKey = MasterKey.Builder(appCtx)
@@ -115,6 +134,28 @@ object ByokVault {
         cachedPrefs = null
         encryptedBacking = true
         legacyPlaintextDetected = false
+        cachedConfigRef.set(null)
+        _configFlow.value = null
+        ioDispatcher = Dispatchers.IO
+    }
+
+    /** Returns the last loaded BYOK config without touching EncryptedSharedPreferences. */
+    fun cachedConfig(): ByokConfig? = cachedConfigRef.get()
+
+    /** Loads BYOK config off the main thread and updates [configFlow] and in-memory cache. */
+    suspend fun getConfigAsync(context: Context): ByokConfig = withContext(ioDispatcher) {
+        val cfg = getConfig(context.applicationContext)
+        cachedConfigRef.set(cfg)
+        _configFlow.value = cfg
+        cfg
+    }
+
+    /** Cold-start preload triggered from Application.onCreate on a background IO thread. */
+    fun preloadAsync(context: Context) {
+        val appCtx = context.applicationContext
+        preloadScope.launch(ioDispatcher) {
+            runCatching { getConfigAsync(appCtx) }
+        }
     }
 
     fun isLegacyPlaintextPresent(): Boolean = legacyPlaintextDetected
@@ -244,13 +285,14 @@ object ByokVault {
             ?.ifBlank { provider.defaultModel }
             ?: provider.defaultModel
         val baseUrl = p.getString("$KEY_BASE_URL_PREFIX${provider.id}", "")?.trim() ?: ""
-        return ByokConfig(
+        val cfg = ByokConfig(
             provider = provider,
             apiKey = key,
             model = model,
             baseUrl = baseUrl,
             isEncrypted = encryptedBacking && !legacyPlaintextDetected
         )
+        return cfg
     }
 
     @Throws(ByokEncryptionUnavailableException::class)
@@ -270,6 +312,15 @@ object ByokVault {
             putString("$KEY_MODEL_PREFIX${provider.id}", cleanModel)
             putString("$KEY_BASE_URL_PREFIX${provider.id}", cleanBaseUrl)
         }
+        val updated = ByokConfig(
+            provider = provider,
+            apiKey = cleanKey,
+            model = cleanModel,
+            baseUrl = cleanBaseUrl,
+            isEncrypted = encryptedBacking && !legacyPlaintextDetected
+        )
+        cachedConfigRef.set(updated)
+        _configFlow.value = updated
         AiDiagnostics.clearInvalidKey()
     }
 
@@ -280,6 +331,9 @@ object ByokVault {
         if (fallback != null && fallback.contains("$KEY_API_PREFIX${provider.id}")) {
             fallback.edit { remove("$KEY_API_PREFIX${provider.id}") }
         }
+        val refreshed = runCatching { getConfig(context.applicationContext) }.getOrNull()
+        cachedConfigRef.set(refreshed)
+        _configFlow.value = refreshed
     }
 
     /** H-04: Wipes all encrypted + plaintext fallback BYOK keys and resets in-memory caches. */
@@ -293,6 +347,9 @@ object ByokVault {
             cachedPrefs = null
             encryptedBacking = true
             legacyPlaintextDetected = false
+            val cleared = ByokConfig(isEncrypted = true)
+            cachedConfigRef.set(cleared)
+            _configFlow.value = cleared
             AiDiagnostics.clearInvalidKey()
         }
     }

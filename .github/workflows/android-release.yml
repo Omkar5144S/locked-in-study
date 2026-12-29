@@ -163,30 +163,6 @@ jobs:
           FMT_SHA=$(echo "$RAW_SHA" | sed 's/://g' | tr '[:lower:]' '[:upper:]' | sed 's/../&:/g; s/:$//')
           echo "SHA-256 Fingerprint: ${FMT_SHA}"
 
-      - name: Deploy Firestore Rules (when Firebase credentials are configured)
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
-        run: |
-          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ] && [ -z "$FIREBASE_TOKEN" ]; then
-            if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
-              echo "::warning::Skipping firestore.rules deploy on PR (FIREBASE_SERVICE_ACCOUNT / FIREBASE_TOKEN secret not configured)."
-              exit 0
-            else
-              echo "::error::Cannot deploy firestore.rules on release/main: FIREBASE_SERVICE_ACCOUNT / FIREBASE_TOKEN secret is missing."
-              exit 1
-            fi
-          fi
-          if [ -n "$FIREBASE_SERVICE_ACCOUNT" ]; then
-            printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
-            export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-service-account.json"
-          fi
-          if [ -n "$FIREBASE_TOKEN" ]; then
-            npx --yes firebase-tools deploy --only firestore:rules --project my-study-project-c37cd --token "$FIREBASE_TOKEN"
-          else
-            npx --yes firebase-tools deploy --only firestore:rules --project my-study-project-c37cd
-          fi
-
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -211,4 +187,28 @@ jobs:
             gh release create "${TAG_NAME}" "${APK_NAME}" "${APK_NAME}.sha256" locked-in.apk locked-in.apk.sha256 latest.json \
               --title "LOCKED-IN Android ${TAG_NAME}" \
               --notes "Signed Android APK (${APK_NAME}) and SHA-256 checksum. Install steps: Download APK → Allow 'Install unknown apps' → Install → Grant Focus Guard permissions."
+          fi
+
+      - name: Deploy Firestore Rules (when Firebase credentials are configured)
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ] && [ -z "$FIREBASE_TOKEN" ]; then
+            if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+              echo "::warning::Skipping firestore.rules deploy on PR (FIREBASE_SERVICE_ACCOUNT / FIREBASE_TOKEN secret not configured)."
+              exit 0
+            else
+              echo "::error::Cannot deploy firestore.rules on release/main: FIREBASE_SERVICE_ACCOUNT / FIREBASE_TOKEN secret is missing."
+              exit 1
+            fi
+          fi
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
+            export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-service-account.json"
+          fi
+          if [ -n "$FIREBASE_TOKEN" ]; then
+            npx --yes firebase-tools deploy --only firestore:rules --project my-study-project-c37cd --token "$FIREBASE_TOKEN"
+          else
+            npx --yes firebase-tools deploy --only firestore:rules --project my-study-project-c37cd
           fi

@@ -1,3 +1,17 @@
+## [3.5.20] — 2026-12-29 (versionCode 367) — Feel Batch (M-08 + M-12 + Zoom Feel + Workflow Reorder)
+
+- feel: BYOK off main thread (M-08), mid-stroke resize guard (M-12), pinch-centroid zoom + double-tap fit↔2x + rubber-band settle (Batch 6 partial), workflow reorder (release publishes before rules deploy).
+- **G1 Workflow Reorder (`.github/workflows/android-release.yml`)**:
+  - Moved `Deploy Firestore Rules` step after `Create GitHub Release` so APKs publish even if rules deploy fails; M-11 fail-loud behavior preserved on `main`/release.
+- **G2 M-08 BYOK Off Main Thread (`ByokVault.kt`, `Application.java`, AI drawers/screens/repos)**:
+  - Added `ByokVault.getConfigAsync(context)` (runs on `Dispatchers.IO`), `configFlow: StateFlow<ByokConfig?>`, `cachedConfig()`, and cold-start `preloadAsync(context)` in `Application.onCreate`.
+  - Migrated `AiCompanionDrawer`, `CaptureHubScreen`, `LectureDigestScreen`, `NotesStudyLens`, `CopilotController`, `JarvisCheckInPrompt`, `LessonRepository`, and `MasteryRepository` off synchronous `ByokVault.getConfig(context)`.
+- **G3 M-12 Mid-Stroke Resize Guard (`InkRenderer.kt`)**:
+  - Added `InkResizeGuard` (Option A): captures `strokeStartCanvasSize` at stroke start and cancels in-flight stroke cleanly (with `haptics.settle()`) if canvas resizes mid-stroke.
+- **G4 Batch 6 Partial Zoom/Pan Feel (`NotebookEditorChrome.kt`, `NotebookScreen.kt`)**:
+  - Extracted pure-Kotlin `PageFrameLogic.computePinchTransform`, `computeDoubleTapZoom`, `applyRubberBand`, `applyRubberBandPan`, and `clampPanBounds`.
+  - Added rubber-band overscroll resistance on non-infinite canvas pan/pinch with spring-back settle animation and `haptics.settle()` on release.
+
 ## [3.5.19] — 2026-12-29 (versionCode 366) — Trust Batch (Rules + M-01 + M-11 + UX Truth)
 
 - rules: feedback + timer member branch + size reduction; feedback queue server-ack; CI rules fail-loud on main; Drive→Cloud naming; referral error surfacing; CrashLogger sanitization.

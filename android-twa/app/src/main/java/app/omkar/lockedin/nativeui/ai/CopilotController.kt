@@ -27,7 +27,8 @@ class CopilotController(
     val state: StateFlow<CopilotUiState> = _state.asStateFlow()
 
     fun refreshAvailabilityAndCache(copilotContext: CopilotContext? = null) {
-        val hasKey = ByokVault.getConfig(context).isConfigured
+        val cachedCfg = ByokVault.cachedConfig()
+        val hasKey = cachedCfg?.isConfigured == true
         val online = isNetworkOnline(context)
         val availability = CopilotStateLogic.resolveAvailability(online, hasKey)
         val cached = cache.listCachedSummaries(limit = 16).map { entry ->
@@ -45,6 +46,13 @@ class CopilotController(
                 context = copilotContext ?: current.context,
                 cachedArtifacts = cached
             )
+        }
+        if (cachedCfg == null) {
+            scope.launch {
+                val loaded = ByokVault.getConfigAsync(context)
+                val updatedAvailability = CopilotStateLogic.resolveAvailability(isNetworkOnline(context), loaded.isConfigured)
+                _state.update { current -> current.copy(availability = updatedAvailability) }
+            }
         }
     }
 
@@ -73,27 +81,28 @@ class CopilotController(
         val prompt = rawPrompt.trim()
         val currentContext = _state.value.context
         refreshAvailabilityAndCache(currentContext)
-        val availability = _state.value.availability
-        val config = ByokVault.getConfig(context)
-        val hasByokKey = config.isConfigured
-        val online = isNetworkOnline(context)
-        val authUser = runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser }.getOrNull()
-        val route = SenseiRouter.selectRoute(
-            hasByokKey = hasByokKey,
-            isSignedIn = authUser != null,
-            isOnline = online
-        )
-        if (route == SenseiRouter.Route.OFFLINE_FALLBACK && !CopilotStateLogic.canSendLivePrompt(availability, prompt)) {
-            _state.update {
-                it.copy(
-                    errorText = CopilotStateLogic.honestyBanner(availability)
-                )
-            }
-            return
-        }
-
         _state.update { it.copy(isLoading = true, errorText = null) }
         scope.launch {
+            val config = ByokVault.getConfigAsync(context)
+            val hasByokKey = config.isConfigured
+            val online = isNetworkOnline(context)
+            val availability = CopilotStateLogic.resolveAvailability(online, hasByokKey)
+            val authUser = runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser }.getOrNull()
+            val route = SenseiRouter.selectRoute(
+                hasByokKey = hasByokKey,
+                isSignedIn = authUser != null,
+                isOnline = online
+            )
+            if (route == SenseiRouter.Route.OFFLINE_FALLBACK && !CopilotStateLogic.canSendLivePrompt(availability, prompt)) {
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        availability = availability,
+                        errorText = CopilotStateLogic.honestyBanner(availability)
+                    )
+                }
+                return@launch
+            }
             if (route == SenseiRouter.Route.FREE_PROXY && authUser != null) {
                 val projectId = runCatching {
                     com.google.firebase.FirebaseApp.getInstance().options.projectId.orEmpty()

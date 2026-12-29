@@ -22,6 +22,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -62,7 +64,9 @@ fun CaptureHubScreen(
     var busy by remember { mutableStateOf(false) }
     var cameraFile by remember { mutableStateOf<File?>(null) }
 
-    val hasKey = remember { ByokVault.getConfig(context).isConfigured }
+    val cachedByok by ByokVault.configFlow.collectAsState()
+    LaunchedEffect(context) { ByokVault.getConfigAsync(context) }
+    val hasKey = cachedByok?.isConfigured == true
     val aiEnabled = MasteryOfflineQueue.enabled(hasKey, offline = false)
 
     fun addItem(text: String, source: String, title: String = "") {

@@ -157,4 +157,44 @@ class InkRendererTest {
         assertEquals(0.1f, InkHighlighterGlow.glowColor(halfAlpha).alpha, 0.005f)
         assertEquals(0.17f, InkHighlighterGlow.coreColor(halfAlpha).alpha, 0.005f)
     }
+
+    @Test
+    fun resizeGuard_cancelsActiveStrokeOnCanvasResize() {
+        assertTrue(
+            InkResizeGuard.shouldCancelActiveStroke(
+                hasActivePoints = true,
+                startWidth = 800,
+                startHeight = 360,
+                newWidth = 360,
+                newHeight = 800
+            )
+        )
+        assertTrue(
+            !InkResizeGuard.shouldCancelActiveStroke(
+                hasActivePoints = true,
+                startWidth = 800,
+                startHeight = 360,
+                newWidth = 800,
+                newHeight = 360
+            )
+        )
+        assertTrue(
+            !InkResizeGuard.shouldCancelActiveStroke(
+                hasActivePoints = false,
+                startWidth = 800,
+                startHeight = 360,
+                newWidth = 360,
+                newHeight = 800
+            )
+        )
+        assertTrue(
+            !InkResizeGuard.shouldCancelActiveStroke(
+                hasActivePoints = true,
+                startWidth = 0,
+                startHeight = 0,
+                newWidth = 360,
+                newHeight = 800
+            )
+        )
+    }
 }

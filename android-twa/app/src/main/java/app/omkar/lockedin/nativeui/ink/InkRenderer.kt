@@ -31,6 +31,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
+import app.omkar.lockedin.nativeui.haptics.rememberLockedInHaptics
 import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
 import app.omkar.lockedin.nativeui.ui.rooms.InkPoint
 import app.omkar.lockedin.nativeui.ui.rooms.NormalizedPoint
@@ -384,7 +385,9 @@ fun InkRenderer(
         }
     }
     val density = LocalDensity.current.density
+    val haptics = rememberLockedInHaptics()
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+    var strokeStartCanvasSize by remember { mutableStateOf(IntSize.Zero) }
     var bakedBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
 
     val activePoints = remember { mutableStateListOf<InkPointSample>() }
@@ -467,6 +470,20 @@ fun InkRenderer(
             .fillMaxSize()
             .onSizeChanged { newSize ->
                 if (newSize.width > 0 && newSize.height > 0 && newSize != canvasSize) {
+                    if (InkResizeGuard.shouldCancelActiveStroke(
+                            hasActivePoints = activePoints.isNotEmpty(),
+                            startWidth = strokeStartCanvasSize.width,
+                            startHeight = strokeStartCanvasSize.height,
+                            newWidth = newSize.width,
+                            newHeight = newSize.height
+                        )
+                    ) {
+                        // M-12 Option A: cancel in-flight stroke on mid-stroke resize and restore pre-stroke state.
+                        activePoints.clear()
+                        strokeStartCanvasSize = IntSize.Zero
+                        activeTick++
+                        haptics.settle()
+                    }
                     canvasSize = newSize
                 }
             }
@@ -481,6 +498,9 @@ fun InkRenderer(
                         if (primary.pressed) {
                             lastTouchMs = System.currentTimeMillis()
                             focusFrozen = false
+                            if (activePoints.isEmpty()) {
+                                strokeStartCanvasSize = canvasSize
+                            }
                             // Read batched historical samples first (zero extra latency).
                             for (hist in primary.historical) {
                                 activePoints.add(
@@ -508,16 +528,31 @@ fun InkRenderer(
                         } else if (activePoints.isNotEmpty()) {
                             lastTouchMs = System.currentTimeMillis()
                             focusFrozen = false
-                            val completed = InkStrokeData(
-                                points = activePoints.toList(),
-                                color = latestColor,
-                                baseWidthDp = latestBaseWidthDp,
-                                pressureScale = latestPressureScale,
-                                opacity = latestOpacity
-                            )
-                            activePoints.clear()
-                            activeTick++
-                            latestOnStrokeComplete(completed)
+                            if (InkResizeGuard.shouldCancelActiveStroke(
+                                    hasActivePoints = true,
+                                    startWidth = strokeStartCanvasSize.width,
+                                    startHeight = strokeStartCanvasSize.height,
+                                    newWidth = canvasSize.width,
+                                    newHeight = canvasSize.height
+                                )
+                            ) {
+                                activePoints.clear()
+                                strokeStartCanvasSize = IntSize.Zero
+                                activeTick++
+                                haptics.settle()
+                            } else {
+                                val completed = InkStrokeData(
+                                    points = activePoints.toList(),
+                                    color = latestColor,
+                                    baseWidthDp = latestBaseWidthDp,
+                                    pressureScale = latestPressureScale,
+                                    opacity = latestOpacity
+                                )
+                                activePoints.clear()
+                                strokeStartCanvasSize = IntSize.Zero
+                                activeTick++
+                                latestOnStrokeComplete(completed)
+                            }
                             primary.consume()
                         }
                     }
@@ -580,6 +615,26 @@ fun InkRenderer(
                 }
             }
         }
+    }
+}
+
+/**
+ * M-12 Option A guard: cancels an in-flight stroke if the canvas resizes mid-stroke
+ * (e.g., device rotation or split-screen resize) so points are never committed against
+ * a mismatched coordinate frame.
+ */
+internal object InkResizeGuard {
+    fun shouldCancelActiveStroke(
+        hasActivePoints: Boolean,
+        startWidth: Int,
+        startHeight: Int,
+        newWidth: Int,
+        newHeight: Int
+    ): Boolean {
+        if (!hasActivePoints) return false
+        if (startWidth <= 0 || startHeight <= 0) return false
+        if (newWidth <= 0 || newHeight <= 0) return false
+        return startWidth != newWidth || startHeight != newHeight
     }
 }
 

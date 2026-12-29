@@ -16,7 +16,7 @@ object JarvisCheckInPrompt {
     fun request(context: Context, subject: String, distractingApp: String, onPrompt: Consumer<String>) {
         val appContext = context.applicationContext
         scope.launch {
-            val config = withContext(Dispatchers.IO) { ByokVault.getConfig(appContext) }
+            val config = ByokVault.getConfigAsync(appContext)
             if (!config.isConfigured) return@launch
             val response = AiRestClient.generateJarvisCheckIn(config, subject, distractingApp)
             val prompt = response.text.trim().take(180)

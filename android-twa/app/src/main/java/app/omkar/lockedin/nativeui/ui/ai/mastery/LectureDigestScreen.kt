@@ -15,6 +15,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,7 +48,9 @@ fun LectureDigestScreen(
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
 
-    val hasKey = remember { ByokVault.getConfig(context).isConfigured }
+    val cachedByok by ByokVault.configFlow.collectAsState()
+    LaunchedEffect(context) { ByokVault.getConfigAsync(context) }
+    val hasKey = cachedByok?.isConfigured == true
 
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),

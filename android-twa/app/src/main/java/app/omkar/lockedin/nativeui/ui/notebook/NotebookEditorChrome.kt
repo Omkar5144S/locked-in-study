@@ -349,6 +349,19 @@ object PageFrameLogic {
         "${(zoomScale * 100f).roundToInt()}%"
     }
 
+    fun clampPanBounds(
+        zoom: Float,
+        pageWidth: Float,
+        pageHeight: Float,
+        keepVisibleFraction: Float = 0.25f
+    ): Pair<Float, Float> {
+        if (pageWidth <= 1f || pageHeight <= 1f) return 0f to 0f
+        val z = zoom.coerceAtLeast(0.25f)
+        val maxPanX = (pageWidth * 0.5f * z) + pageWidth * (0.5f - keepVisibleFraction).coerceAtLeast(0f)
+        val maxPanY = (pageHeight * 0.5f * z) + pageHeight * (0.5f - keepVisibleFraction).coerceAtLeast(0f)
+        return maxPanX to maxPanY
+    }
+
     /**
      * Clamps pan offsets so the page cannot be dragged completely off-screen.
      * Always keeps at least 25% of the viewport or `marginPx` visible inside the stage.
@@ -361,12 +374,73 @@ object PageFrameLogic {
         pageHeight: Float,
         keepVisibleFraction: Float = 0.25f
     ): Pair<Float, Float> {
-        if (pageWidth <= 1f || pageHeight <= 1f) return 0f to 0f
-        val z = zoom.coerceAtLeast(0.25f)
-        val maxPanX = (pageWidth * 0.5f * z) + pageWidth * (0.5f - keepVisibleFraction).coerceAtLeast(0f)
-        val maxPanY = (pageHeight * 0.5f * z) + pageHeight * (0.5f - keepVisibleFraction).coerceAtLeast(0f)
+        val (maxPanX, maxPanY) = clampPanBounds(zoom, pageWidth, pageHeight, keepVisibleFraction)
         return panX.coerceIn(-maxPanX, maxPanX) to panY.coerceIn(-maxPanY, maxPanY)
     }
+
+    /**
+     * Applies smooth asymptotic rubber-band resistance when [value] extends past [min]..[max].
+     * Returns [value] unchanged while inside bounds.
+     */
+    fun applyRubberBand(
+        value: Float,
+        min: Float,
+        max: Float,
+        maxOverscrollPx: Float = 96f,
+        resist: Float = 0.35f
+    ): Float {
+        if (value in min..max) return value
+        val safeMax = maxOverscrollPx.coerceAtLeast(1f)
+        val excess = if (value > max) value - max else min - value
+        val damped = safeMax * (1f - kotlin.math.exp(-(excess * resist) / safeMax))
+        return if (value > max) max + damped else min - damped
+    }
+
+    /** Applies rubber-band resistance to pan offsets outside [clampPanBounds]. */
+    fun applyRubberBandPan(
+        panX: Float,
+        panY: Float,
+        zoom: Float,
+        pageWidth: Float,
+        pageHeight: Float,
+        keepVisibleFraction: Float = 0.25f,
+        maxOverscrollPx: Float = 96f
+    ): Pair<Float, Float> {
+        val (maxPanX, maxPanY) = clampPanBounds(zoom, pageWidth, pageHeight, keepVisibleFraction)
+        return applyRubberBand(panX, -maxPanX, maxPanX, maxOverscrollPx) to
+            applyRubberBand(panY, -maxPanY, maxPanY, maxOverscrollPx)
+    }
+
+    /**
+     * Computes new pan offset so the world point under ([prevCentroidX], [prevCentroidY])
+     * stays pinned under ([curCentroidX], [curCentroidY]) when scaling from [curZoom] to [nextZoom].
+     */
+    fun computePinchTransform(
+        prevCentroidX: Float,
+        prevCentroidY: Float,
+        curCentroidX: Float,
+        curCentroidY: Float,
+        curZoom: Float,
+        nextZoom: Float,
+        panX: Float,
+        panY: Float,
+        pageWidth: Float,
+        pageHeight: Float
+    ): Pair<Float, Float> {
+        val actualRatio = nextZoom / curZoom.coerceAtLeast(0.01f)
+        val pivotX = pageWidth * 0.5f
+        val pivotY = pageHeight * 0.5f
+        val rawPanX = curCentroidX - pivotX - actualRatio * (prevCentroidX - pivotX - panX)
+        val rawPanY = curCentroidY - pivotY - actualRatio * (prevCentroidY - pivotY - panY)
+        return rawPanX to rawPanY
+    }
+
+    /** Double-tap toggle between fit-page ([fitZoom]) and zoomed-in ([targetZoom]). */
+    fun computeDoubleTapZoom(
+        currentZoom: Float,
+        fitZoom: Float = 1.0f,
+        targetZoom: Float = 2.0f
+    ): Float = if (currentZoom > 1.25f) fitZoom else targetZoom
 
     /**
      * Remaps pixel pan offsets when the page viewport resizes (e.g. portrait <-> landscape)

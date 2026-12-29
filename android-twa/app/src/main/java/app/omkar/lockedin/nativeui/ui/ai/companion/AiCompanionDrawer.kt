@@ -42,6 +42,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -242,10 +243,12 @@ fun AiCompanionDrawer(
     var aiError by remember(video.id) { mutableStateOf<String?>(null) }
     var roadmapError by remember(video.id) { mutableStateOf<String?>(null) }
     var lastSuccessfulDeck by remember(video.id) { mutableStateOf<WhiteboardDeck?>(null) }
+    val cachedByok by ByokVault.configFlow.collectAsState()
+    LaunchedEffect(context) { ByokVault.getConfigAsync(context) }
 
     fun generateRoadmap() {
         if (isGeneratingRoadmap) return
-        val byok = ByokVault.getConfig(context)
+        val byok = cachedByok ?: app.omkar.lockedin.nativeui.ai.ByokConfig(isEncrypted = false)
         if (!byok.isConfigured) {
             // I-1: Instant offline/timestamp fallback when no API key is configured.
             roadmap = VideoRoadmapPlanner.parseChaptersFromText(
@@ -391,7 +394,7 @@ fun AiCompanionDrawer(
 
     fun generateMindMap() {
         if (isGeneratingMindMap) return
-        val byok = ByokVault.getConfig(context)
+        val byok = cachedByok ?: app.omkar.lockedin.nativeui.ai.ByokConfig(isEncrypted = false)
         if (!byok.isConfigured) {
             mindMap = MindMapParser.fallbackOutline("", video.title, video.subject)
             mindMapError = "Offline outline shown. Add API key in Settings for AI Mind-Map."
@@ -430,7 +433,7 @@ fun AiCompanionDrawer(
 
     fun streamActiveNodeExplanation(nodeLabel: String, nodeSummary: String) {
         if (isStreamingExplanation) return
-        val byok = ByokVault.getConfig(context)
+        val byok = cachedByok ?: app.omkar.lockedin.nativeui.ai.ByokConfig(isEncrypted = false)
         if (!byok.isConfigured) return
         isStreamingExplanation = true
         streamedExplanation = ""
@@ -458,7 +461,7 @@ fun AiCompanionDrawer(
 
     fun generateWhiteboard() {
         if (isGeneratingBoard) return
-        val byok = ByokVault.getConfig(context)
+        val byok = cachedByok ?: app.omkar.lockedin.nativeui.ai.ByokConfig(isEncrypted = false)
         if (!byok.isConfigured) {
             aiError = "Add your API key in Settings"
             return
@@ -567,7 +570,7 @@ fun AiCompanionDrawer(
         if (subTab == CompanionSubTab.ROADMAP) {
             val currentRoadmap = roadmap
             if (currentRoadmap == null) {
-                val hasKey = ByokVault.getConfig(context).isConfigured
+                val hasKey = cachedByok?.isConfigured == true
                 Column(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     HonestAiEmptyCard(
                         title = if (isGeneratingRoadmap) "Generating AI Roadmap..." else "AI Lecture Roadmap",
@@ -721,7 +724,7 @@ fun AiCompanionDrawer(
             }
         } else if (subTab == CompanionSubTab.MIND_MAP) {
             val currentMap = mindMap
-            val hasKey = ByokVault.getConfig(context).isConfigured
+            val hasKey = cachedByok?.isConfigured == true
             if (currentMap == null) {
                 Column(
                     modifier = Modifier.weight(1f).fillMaxWidth().padding(Dimens.space3),
@@ -810,7 +813,7 @@ fun AiCompanionDrawer(
                 }
 
                 if (currentDeck == null || currentDeck.steps.isEmpty()) {
-                    val hasKey = ByokVault.getConfig(context).isConfigured
+                    val hasKey = cachedByok?.isConfigured == true
                     HonestAiEmptyCard(
                         title = if (isGeneratingBoard) "Generating Whiteboard..." else "Socratic Whiteboard",
                         message = when {

@@ -14,7 +14,7 @@ object MasteryRepository {
     private const val JSON_RULE = "Return ONLY valid JSON matching the requested schema. No markdown, no prose outside JSON."
 
     suspend fun explain(context: Context, prompt: String, stream: String = "JEE"): Result<String> {
-        val config = ByokVault.getConfig(context)
+        val config = ByokVault.getConfigAsync(context)
         val resp = app.omkar.lockedin.nativeui.ai.SenseiRouter.solveDoubtWithFallback(
             context = context,
             config = config,
@@ -28,7 +28,7 @@ object MasteryRepository {
     }
 
     suspend fun practiceQuestions(context: Context, prompt: String): Result<List<PracticeQuestion>> {
-        val config = ByokVault.getConfig(context)
+        val config = ByokVault.getConfigAsync(context)
         if (!config.isConfigured) return Result.failure(IllegalStateException(NO_KEY))
         val system = "You generate exactly 3 practice MCQs for JEE/NEET students. $JSON_RULE " +
             "Schema: {\"schemaVersion\":1,\"questions\":[{\"id\":\"q1\",\"prompt\":\"...\",\"options\":[\"...\",\"...\"],\"answer_index\":0,\"explanation\":\"...\",\"mistake_tag\":\"\"}]}. " +
@@ -40,7 +40,7 @@ object MasteryRepository {
     }
 
     suspend fun makeFlashcards(context: Context, prompt: String): Result<List<FlashcardDraft>> {
-        val config = ByokVault.getConfig(context)
+        val config = ByokVault.getConfigAsync(context)
         if (!config.isConfigured) return Result.failure(IllegalStateException(NO_KEY))
         val system = "You make atomic flashcards for JEE/NEET revision. $JSON_RULE " +
             "Schema: {\"schemaVersion\":1,\"cards\":[{\"id\":\"c1\",\"front\":\"...\",\"back\":\"...\",\"topic\":\"...\"}]}. Max 10 cards."
@@ -55,7 +55,7 @@ object MasteryRepository {
     }
 
     suspend fun feynman(context: Context, explanation: String, topic: String = ""): Result<FeynmanResult> {
-        val config = ByokVault.getConfig(context)
+        val config = ByokVault.getConfigAsync(context)
         if (!config.isConfigured) return Result.failure(IllegalStateException(NO_KEY))
         val system = "You are a Feynman tutor. The student explains a concept in their own words. " +
             "Identify gaps only. Never give a numeric score. $JSON_RULE " +
@@ -73,7 +73,7 @@ object MasteryRepository {
         transcript: String?,
         transcriptAvailable: Boolean
     ): Result<LectureDigest> {
-        val config = ByokVault.getConfig(context)
+        val config = ByokVault.getConfigAsync(context)
         if (!config.isConfigured) return Result.failure(IllegalStateException(NO_KEY))
         val hasTranscript = transcriptAvailable && !transcript.isNullOrBlank()
         val system = "You build a lecture digest for JEE/NEET revision. $JSON_RULE " +

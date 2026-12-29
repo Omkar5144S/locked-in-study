@@ -14,7 +14,7 @@ object LessonRepository {
     private const val NO_KEY = "No BYOK key configured. Open Settings -> AI Key / BYOK to add one."
 
     suspend fun plan(context: Context, session: LessonSession, stream: String = "JEE"): Result<String> {
-        val config = ByokVault.getConfig(context)
+        val config = ByokVault.getConfigAsync(context)
         if (!config.isConfigured) return Result.failure(IllegalStateException(NO_KEY))
         val user = LessonPrompts.planUser(
             mode = session.mode,
@@ -34,7 +34,7 @@ object LessonRepository {
         attempt: String,
         interrupt: String
     ): Result<String> {
-        val config = ByokVault.getConfig(context)
+        val config = ByokVault.getConfigAsync(context)
         if (!config.isConfigured) return Result.failure(IllegalStateException(NO_KEY))
         val user = LessonPrompts.teachUser(session, attempt, interrupt)
         return callValidated(config, LessonPrompts.TEACH_SYSTEM, user) { raw ->

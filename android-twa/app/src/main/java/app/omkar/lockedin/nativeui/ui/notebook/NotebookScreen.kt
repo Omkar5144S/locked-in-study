@@ -1642,6 +1642,7 @@ internal fun ProNotebookStudio(
     val latestZoom by rememberUpdatedState(wbState.zoomScale)
     val latestPanX by rememberUpdatedState(wbState.panOffsetX)
     val latestPanY by rememberUpdatedState(wbState.panOffsetY)
+    var panSettleJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val latestTool by rememberUpdatedState(wbState.tool)
     val latestStrokes by rememberUpdatedState(wbState.personalStrokes)
     val latestPageBlocks by rememberUpdatedState(activePageBlocks)
@@ -2225,7 +2226,9 @@ internal fun ProNotebookStudio(
                         (pointerState.downPos.y - lastTapScreenPos.y).toDouble()
                     )
                     if (sinceLastTap in 40L..320L && distFromLastTap < 64.0) {
-                        if (latestZoom > 1.25f) onZoomPan(1.0f, 0f, 0f) else onZoomPan(2.0f, 0f, 0f)
+                        panSettleJob?.cancel()
+                        val nextZ = PageFrameLogic.computeDoubleTapZoom(latestZoom)
+                        onZoomPan(nextZ, 0f, 0f)
                         lastTapTimeMs = 0L
                         livePointsBuffer.clear()
                         liveWidthsBuffer.clear()
@@ -2948,21 +2951,30 @@ internal fun ProNotebookStudio(
                                             val scrollConsumedY = if (latestIsLandscapeImmersive && nextZoom <= 1.01f && kotlin.math.abs(panDelta.y) > 0f) {
                                                 immersiveScrollState.dispatchRawDelta(-panDelta.y)
                                             } else 0f
-                                            val actualRatio = nextZoom / latestZoom.coerceAtLeast(0.01f)
-                                            val pivotX = cw * 0.5f
-                                            val pivotY = ch * 0.5f
-                                            val rawPanX = curCentroid.x - pivotX - actualRatio * (pointerState.multiPrevCentroid.x - pivotX - latestPanX)
+                                            val (rawPanX, computedPanY) = PageFrameLogic.computePinchTransform(
+                                                prevCentroidX = pointerState.multiPrevCentroid.x,
+                                                prevCentroidY = pointerState.multiPrevCentroid.y,
+                                                curCentroidX = curCentroid.x,
+                                                curCentroidY = curCentroid.y,
+                                                curZoom = latestZoom,
+                                                nextZoom = nextZoom,
+                                                panX = latestPanX,
+                                                panY = latestPanY,
+                                                pageWidth = cw,
+                                                pageHeight = ch
+                                            )
                                             val rawPanY = if (latestIsLandscapeImmersive && nextZoom <= 1.01f && scrollConsumedY != 0f) {
                                                 0f
                                             } else {
-                                                curCentroid.y - pivotY - actualRatio * (pointerState.multiPrevCentroid.y - pivotY - latestPanY)
+                                                computedPanY
                                             }
-                                            val (clampedX, clampedY) = if (latestIsInfiniteBoard) {
+                                            val (boundedX, boundedY) = if (latestIsInfiniteBoard) {
                                                 rawPanX to rawPanY
                                             } else {
-                                                PageFrameLogic.clampPan(rawPanX, rawPanY, nextZoom, cw, ch)
+                                                PageFrameLogic.applyRubberBandPan(rawPanX, rawPanY, nextZoom, cw, ch)
                                             }
-                                            onZoomPan(nextZoom, clampedX, clampedY)
+                                            panSettleJob?.cancel()
+                                            onZoomPan(nextZoom, boundedX, boundedY)
                                             pointerState.multiPrevCentroid = curCentroid
                                             pointerState.multiPrevSpan = curSpan
                                         }
@@ -3011,12 +3023,13 @@ internal fun ProNotebookStudio(
                                                     immersiveScrollState.dispatchRawDelta(-dy)
                                                 } else 0f
                                                 val effDy = if (scrollConsumedY != 0f) 0f else dy
-                                                val (clampedX, clampedY) = if (latestIsInfiniteBoard) {
+                                                val (boundedX, boundedY) = if (latestIsInfiniteBoard) {
                                                     (latestPanX + dx) to (latestPanY + effDy)
                                                 } else {
-                                                    PageFrameLogic.clampPan(latestPanX + dx, latestPanY + effDy, latestZoom, cw, ch)
+                                                    PageFrameLogic.applyRubberBandPan(latestPanX + dx, latestPanY + effDy, latestZoom, cw, ch)
                                                 }
-                                                onZoomPan(latestZoom, clampedX, clampedY)
+                                                panSettleJob?.cancel()
+                                                onZoomPan(latestZoom, boundedX, boundedY)
                                             }
                                             pointerState.prevPanPos = Offset(sx, sy)
                                         }
@@ -3235,6 +3248,54 @@ internal fun ProNotebookStudio(
                                             }
                                         }
                                         pointerState.suppressMultiTapUndoRedo = false
+                                        if (!latestIsInfiniteBoard) {
+                                            val (targetX, targetY) = PageFrameLogic.clampPan(latestPanX, latestPanY, latestZoom, cw, ch)
+                                            if (kotlin.math.abs(targetX - latestPanX) > 0.5f || kotlin.math.abs(targetY - latestPanY) > 0.5f) {
+                                                val startX = latestPanX
+                                                val startY = latestPanY
+                                                val settleZoom = latestZoom
+                                                panSettleJob?.cancel()
+                                                panSettleJob = ioScope.launch {
+                                                    androidx.compose.animation.core.animate(
+                                                        initialValue = 0f,
+                                                        targetValue = 1f,
+                                                        animationSpec = Motion.settleSpring()
+                                                    ) { t, _ ->
+                                                        onZoomPan(
+                                                            settleZoom,
+                                                            startX + (targetX - startX) * t,
+                                                            startY + (targetY - startY) * t
+                                                        )
+                                                    }
+                                                    haptics.settle()
+                                                }
+                                            }
+                                        }
+                                    }
+                                    StudioGestureMode.HANDS_PAN -> {
+                                        if (!latestIsInfiniteBoard) {
+                                            val (targetX, targetY) = PageFrameLogic.clampPan(latestPanX, latestPanY, latestZoom, cw, ch)
+                                            if (kotlin.math.abs(targetX - latestPanX) > 0.5f || kotlin.math.abs(targetY - latestPanY) > 0.5f) {
+                                                val startX = latestPanX
+                                                val startY = latestPanY
+                                                val settleZoom = latestZoom
+                                                panSettleJob?.cancel()
+                                                panSettleJob = ioScope.launch {
+                                                    androidx.compose.animation.core.animate(
+                                                        initialValue = 0f,
+                                                        targetValue = 1f,
+                                                        animationSpec = Motion.settleSpring()
+                                                    ) { t, _ ->
+                                                        onZoomPan(
+                                                            settleZoom,
+                                                            startX + (targetX - startX) * t,
+                                                            startY + (targetY - startY) * t
+                                                        )
+                                                    }
+                                                    haptics.settle()
+                                                }
+                                            }
+                                        }
                                     }
                                     StudioGestureMode.LASSO_GROUP_DRAG -> {
                                         commitLassoOverlayToModel(true)
