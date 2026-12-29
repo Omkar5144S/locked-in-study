@@ -82,8 +82,9 @@ object AccountMigrationManager {
         AccountSyncManager.onSignedOut()
         SyncRepository.clearSyncStateOnSignOut(context)
         runCatching { FirebaseAuth.getInstance().signOut() }
-        // Milestone C4: BYOK keys are per-account secrets; wipe on sign-out.
+        // Milestone C4 / H-04: BYOK keys are per-account secrets; wipe both stores on sign-out.
         runCatching { app.omkar.lockedin.nativeui.ai.AiKeyStore(context).clearAll() }
+        runCatching { app.omkar.lockedin.nativeui.ai.ByokVault.clearAll(context) }
         PresenceAuth.invalidateToken(context)
         context.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit {
             remove(KEY_SIGNED_IN_EMAIL)
@@ -568,6 +569,7 @@ object AccountMigrationManager {
             }
             return@withContext DeleteAccountResult.Failure(mapFirebaseAuthError(rawCode))
         }
+        runCatching { app.omkar.lockedin.nativeui.ai.ByokVault.clearAll(appCtx) }
         DeleteAccountResult.Success
     }
 

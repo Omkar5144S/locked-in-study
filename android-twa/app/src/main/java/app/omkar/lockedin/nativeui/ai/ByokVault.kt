@@ -281,4 +281,19 @@ object ByokVault {
             fallback.edit { remove("$KEY_API_PREFIX${provider.id}") }
         }
     }
+
+    /** H-04: Wipes all encrypted + plaintext fallback BYOK keys and resets in-memory caches. */
+    fun clearAll(context: Context) {
+        val appCtx = context.applicationContext
+        synchronized(this) {
+            val enc = runCatching { cachedPrefs ?: encryptedPrefsFactory(appCtx) }.getOrNull()
+            runCatching { enc?.edit()?.clear()?.commit() }
+            val fallback = runCatching { fallbackPrefsFactory(appCtx) }.getOrNull()
+            runCatching { fallback?.edit()?.clear()?.commit() }
+            cachedPrefs = null
+            encryptedBacking = true
+            legacyPlaintextDetected = false
+            AiDiagnostics.clearInvalidKey()
+        }
+    }
 }

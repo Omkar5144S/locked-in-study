@@ -1,3 +1,19 @@
+## [3.5.18] — 2026-12-29 (versionCode 365) — Security Hardening Batch 1 (B-01, H-04, M-07, L-04)
+
+- security: FocusBridgeActivity hardening, ByokVault clear on sign-out, backup rules exclude secrets, exported receiver/service lockdown.
+- **B-01 / L-06 (`AndroidManifest.xml`, `FocusBridgeActivity.java`)**:
+  - Retired `FocusBridgeActivity` export (`android:exported="false"`, removed `lockedin://focus` intent filter; native shortcuts/widgets target `NativeMainActivity` directly).
+  - Removed `/presence-start` URI query-parameter overrides (`key`/`room`/`peer`/`name`); now requires internal `lockedin_presence_prefs` and rejects if missing.
+  - Validated `/allowlist` and `/start` package names against installed packages via `PackageManager`.
+  - Removed dead `https://localhost/locked-in-study/index.html` return-URL helpers.
+- **H-04 (`ByokVault.kt`, `AccountMigrationManager.kt`)**:
+  - Added `ByokVault.clearAll(context)` clearing encrypted and plaintext fallback vaults and resetting in-memory caches.
+  - Wired into `signOutToGuest` and `deleteAccount` success paths.
+- **M-07 (`res/xml/backup_rules.xml`, `res/xml/data_extraction_rules.xml`, `AndroidManifest.xml`)**:
+  - Excluded BYOK vaults, presence prefs, and `files/crash` logs from auto-backup and device transfer while keeping `android:allowBackup="true"` and Room DB backed up.
+- **L-04 (`AndroidManifest.xml`)**:
+  - Locked down `PresenceBootReceiver` and `FocusSoundscapeService` to `android:exported="false"`.
+
 ## [3.5.17] — 2026-12-29 (versionCode 364) — Landscape Shell Activation
 
 - **G0 Root Cause Audit**:

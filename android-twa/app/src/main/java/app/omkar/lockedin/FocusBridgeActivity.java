@@ -9,14 +9,19 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
-import java.util.Set;
+import org.json.JSONArray;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 /**
- * Custom URL scheme bridge (`lockedin://focus/...`) for TWA <-> Native communication.
- * Handles /start, /stop, /allowlist, /pick-apps, /sync-status, and /permissions.
+ * Legacy internal bridge activity (`lockedin://focus/...`).
+ * Export disabled (B-01): native shortcuts/widgets target NativeMainActivity directly.
+ * Dead TWA localhost return-URL helpers removed (L-06).
  */
 public class FocusBridgeActivity extends Activity {
-    private static final String PWA_BASE_URL = "https://localhost/locked-in-study/index.html";
+    private static final String PRESENCE_PREFS = "lockedin_presence_prefs";
+    private static final String KEY_PRESENCE_API = "api_key";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -25,7 +30,7 @@ public class FocusBridgeActivity extends Activity {
         finish();
     }
 
-    private void handleUri(Uri uri) {
+    void handleUri(Uri uri) {
         if (uri == null) return;
         String path = uri.getPath() != null ? uri.getPath() : "";
 
@@ -40,7 +45,7 @@ public class FocusBridgeActivity extends Activity {
                 String s = uri.getQueryParameter("seconds");
                 if (s != null) secs = Integer.parseInt(s);
             } catch (Exception ignored) {}
-            String allow = uri.getQueryParameter("allow");
+            String allow = filterInstalledPackagesCsv(this, uri.getQueryParameter("allow"));
             FocusConfigStore.startSession(this, mins, secs, allow);
             FocusMonitorService.refreshAllowlistInMemory(this);
 
@@ -57,13 +62,13 @@ public class FocusBridgeActivity extends Activity {
             svc.setAction(FocusMonitorService.ACTION_STOP);
             startService(svc);
         } else if ("/presence-start".equals(path)) {
-            PresenceAuth.configure(this, uri.getQueryParameter("key"));
-            FocusConfigStore.setPresenceTarget(
-                    this,
-                    uri.getQueryParameter("room"),
-                    uri.getQueryParameter("peer"),
-                    uri.getQueryParameter("name")
-            );
+            // B-01: Never accept key/room/peer/name overrides from URI query parameters.
+            // Require internal presence prefs to already be configured; otherwise reject.
+            String apiKey = getSharedPreferences(PRESENCE_PREFS, Context.MODE_PRIVATE)
+                    .getString(KEY_PRESENCE_API, "");
+            if (apiKey == null || apiKey.trim().isEmpty() || !FocusConfigStore.hasPresenceTarget(this)) {
+                return;
+            }
             Intent svc = new Intent(this, FocusMonitorService.class);
             svc.setAction(FocusMonitorService.ACTION_START);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -79,7 +84,8 @@ public class FocusBridgeActivity extends Activity {
             startService(svc);
         } else if ("/allowlist".equals(path)) {
             String pkgs = uri.getQueryParameter("packages");
-            FocusConfigStore.setAllowlistJson(this, pkgs);
+            String validatedJson = filterInstalledPackagesJson(this, pkgs);
+            FocusConfigStore.setAllowlistJson(this, validatedJson);
             FocusMonitorService.refreshAllowlistInMemory(this);
         } else if ("/pick-apps".equals(path)) {
             Intent picker = new Intent(this, AppPickerActivity.class);
@@ -88,10 +94,6 @@ public class FocusBridgeActivity extends Activity {
                 picker.putExtra(AppPickerActivity.EXTRA_SELECTED_CSV, selected);
             }
             startActivity(picker);
-        } else if ("/sync-allowlist".equals(path)) {
-            redirectBackWithAllowlist();
-        } else if ("/sync-status".equals(path)) {
-            redirectBackWithStatus();
         } else if ("/onboarding".equals(path)) {
             startActivity(new Intent(this, OnboardingActivity.class));
         } else if ("/permissions".equals(path)) {
@@ -110,68 +112,67 @@ public class FocusBridgeActivity extends Activity {
                 openOverlaySettings();
             } else if (!isIgnoringBatteryOptimizations(this)) {
                 openBatteryOptimizationSettings();
-            } else {
-                redirectBackWithStatus();
             }
         }
+    }
+
+    static boolean isPackageInstalled(Context ctx, String pkg) {
+        if (ctx == null || pkg == null) return false;
+        String clean = pkg.trim();
+        if (clean.isEmpty()) return false;
+        try {
+            ctx.getPackageManager().getApplicationInfo(clean, 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static List<String> parsePackageCandidates(String raw) {
+        List<String> out = new ArrayList<>();
+        if (raw == null || raw.trim().isEmpty()) return out;
+        try {
+            JSONArray arr = new JSONArray(raw);
+            for (int i = 0; i < arr.length(); i++) {
+                String p = arr.optString(i, "").trim();
+                if (!p.isEmpty()) out.add(p);
+            }
+        } catch (Exception ignored) {
+            for (String item : Arrays.asList(raw.split(","))) {
+                String p = item.trim();
+                if (!p.isEmpty()) out.add(p);
+            }
+        }
+        return out;
+    }
+
+    static String filterInstalledPackagesJson(Context ctx, String raw) {
+        JSONArray valid = new JSONArray();
+        for (String pkg : parsePackageCandidates(raw)) {
+            if (isPackageInstalled(ctx, pkg)) {
+                valid.put(pkg);
+            }
+        }
+        return valid.toString();
+    }
+
+    static String filterInstalledPackagesCsv(Context ctx, String raw) {
+        StringBuilder sb = new StringBuilder();
+        for (String pkg : parsePackageCandidates(raw)) {
+            if (isPackageInstalled(ctx, pkg)) {
+                if (sb.length() > 0) sb.append(',');
+                sb.append(pkg);
+            }
+        }
+        return sb.toString();
     }
 
     public static boolean isIgnoringBatteryOptimizations(Context ctx) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true;
         PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
         return pm != null && pm.isIgnoringBatteryOptimizations(ctx.getPackageName());
-    }
-
-    private void redirectBackWithStatus() {
-        String usage = FocusMonitorService.hasUsageStatsPermission(this) ? "1" : "0";
-        String overlay = (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)) ? "1" : "0";
-        String battery = isIgnoringBatteryOptimizations(this) ? "1" : "0";
-
-        Uri returnUri = Uri.parse(PWA_BASE_URL).buildUpon()
-                .appendQueryParameter("fg_usage", usage)
-                .appendQueryParameter("fg_overlay", overlay)
-                .appendQueryParameter("fg_battery", battery)
-                .build();
-
-        Intent back = new Intent(this, app.omkar.lockedin.nativeui.NativeMainActivity.class);
-        back.setData(returnUri);
-        back.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        startActivity(back);
-    }
-
-    private void redirectBackWithAllowlist() {
-        Set<String> allowlist = FocusConfigStore.getAllowlist(this);
-        PackageManager pm = getPackageManager();
-        StringBuilder pkgs = new StringBuilder();
-        StringBuilder labels = new StringBuilder();
-
-        for (String pkg : allowlist) {
-            if (pkg == null || pkg.trim().isEmpty()) continue;
-            String cleanPkg = pkg.trim();
-            String label = cleanPkg;
-            try {
-                CharSequence seq = pm.getApplicationLabel(pm.getApplicationInfo(cleanPkg, 0));
-                if (seq != null && seq.length() > 0) {
-                    label = seq.toString();
-                }
-            } catch (Exception ignored) {}
-            if (pkgs.length() > 0) {
-                pkgs.append(',');
-                labels.append('|');
-            }
-            pkgs.append(cleanPkg);
-            labels.append(label.replace("|", " ").replace(",", " "));
-        }
-
-        Uri returnUri = Uri.parse(PWA_BASE_URL).buildUpon()
-                .appendQueryParameter("fg_allowlist", pkgs.toString())
-                .appendQueryParameter("fg_allowlist_labels", labels.toString())
-                .build();
-
-        Intent back = new Intent(this, app.omkar.lockedin.nativeui.NativeMainActivity.class);
-        back.setData(returnUri);
-        back.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        startActivity(back);
     }
 
     private void openUsageAccess() {
