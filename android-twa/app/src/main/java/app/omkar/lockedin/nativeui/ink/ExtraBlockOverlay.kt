@@ -660,6 +660,7 @@ fun ExtraBlocksOverlay(
     zoomScale: Float = 1f,
     panOffsetX: Float = 0f,
     panOffsetY: Float = 0f,
+    blockAuraStates: Map<String, app.omkar.lockedin.nativeui.ui.notebook.BlockAuraState> = emptyMap(),
     modifier: Modifier = Modifier
 ) {
     if (blocks.isEmpty()) return
@@ -1247,44 +1248,57 @@ fun ExtraBlocksOverlay(
                             is ExtraBlock.RetroBlock -> block.label
                             else -> ""
                         }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainer)
-                                .border(1.dp, palette.primary, RoundedCornerShape(8.dp))
-                                .hapticClickable {
-                                    onSelectBlock(block.id)
-                                    onOpenCrossLink(block)
-                                }
-                                .padding(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        val auraState = blockAuraStates[block.id]
+                            ?: app.omkar.lockedin.nativeui.ui.notebook.BlockAuraState.NONE
+                        app.omkar.lockedin.nativeui.ui.notebook.BlockAuraFrame(
+                            auraState = auraState,
+                            modifier = Modifier.fillMaxSize()
                         ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = label,
-                                tint = palette.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = palette.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            IconButton(
-                                onClick = { onDeleteBlock(block.id) },
-                                modifier = Modifier.size(20.dp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                                    .then(
+                                        if (auraState == app.omkar.lockedin.nativeui.ui.notebook.BlockAuraState.NONE) {
+                                            Modifier.border(1.dp, palette.primary, RoundedCornerShape(8.dp))
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                                    .hapticClickable {
+                                        onSelectBlock(block.id)
+                                        onOpenCrossLink(block)
+                                    }
+                                    .padding(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(
-                                    Icons.Rounded.Delete,
-                                    contentDescription = stringResource(R.string.block_delete),
-                                    tint = palette.textSecondary,
-                                    modifier = Modifier.size(14.dp)
+                                    imageVector = icon,
+                                    contentDescription = label,
+                                    tint = palette.primary,
+                                    modifier = Modifier.size(16.dp)
                                 )
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = palette.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = { onDeleteBlock(block.id) },
+                                    modifier = Modifier.size(20.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Delete,
+                                        contentDescription = stringResource(R.string.block_delete),
+                                        tint = palette.textSecondary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
                             }
                         }
                     }

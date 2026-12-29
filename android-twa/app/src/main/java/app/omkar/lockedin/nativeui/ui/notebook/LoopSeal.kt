@@ -79,8 +79,13 @@ internal fun LoopSeal(
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     onReviewNow: (RevisionDeck) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isTargeted: Boolean = false,
+    onTargetReached: (Boolean) -> Unit = {}
 ) {
+    LaunchedEffect(isTargeted) {
+        onTargetReached(isTargeted)
+    }
     val palette = LocalLockedInPalette.current
     val haptics = rememberLockedInHaptics()
     val reducedMotion = LocalReducedMotion.current

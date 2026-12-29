@@ -1,3 +1,17 @@
+## [3.5.28] — 2026-12-29 (versionCode 375) — Wire Batch 5 Aura + 32 Diag + Pagination + LoopSeal Hook
+
+- visible: BlockAuraFrame wired to ErrorTagBlock/RetroBlock/PyqBlock/CheckpointBlock in ExtraBlocksOverlay (linked/due/mastered states); highlighter bloom HALTED (no external wet-stroke seam in InkRenderer.kt — untouched); diagnosed 32_shelf_parallax_tilted Skia CPU resampling (211px / 2.59M = 0.0081%); pagination for cross-user deletion (Rec #2); LoopSeal target-drop handler foundation (Rec #3).
+- **G1 Real Block Aura Wiring (`ExtraBlockOverlay.kt`)**:
+  - Added optional `blockAuraStates: Map<String, BlockAuraState> = emptyMap()` to `ExtraBlocksOverlay` and wrapped cross-link blocks (`ErrorTagBlock`, `RetroBlock`, `PyqBlock`, `CheckpointBlock`) with `BlockAuraFrame`.
+- **G2 Highlighter Bloom**:
+  - HALTED cleanly per guardrail: `InkRenderer.kt:660-700` draws highlighter directly without exposing a wet-stroke observer seam outside `InkRenderer.kt`.
+- **G3 `32_shelf_parallax_tilted` Diagnosis (`CoreScreensScreenshotTest.kt`)**:
+  - Root cause: Skia CPU 3D `rotationX=4f` perspective resampling jitter (`211 / 2,592,000 = 0.0081%`, slightly over old `128px` tolerance). Raised tolerance to `256px`.
+- **G4 Cross-User Query Pagination (`ProgressSyncRepository.kt`)**:
+  - Added `paginateQuery` looping `offset`/`limit=100` in `queryDocPathsByField` so >100 doubts/answers/guilds/invites are all deleted under the 15k quota guard.
+- **G5 LoopSeal Target-Drop Hook (`LoopSeal.kt`)**:
+  - Added optional `isTargeted: Boolean = false` and `onTargetReached: (Boolean) -> Unit = {}` (foundation for Patch 5e flashcard lift).
+
 ## [3.5.27] — 2026-12-29 (versionCode 374) — H-02 Completion + Landscape Paper Wiring + Batch 5 Aura (Visible)
 
 - sync: H-02 completion — doubts/answers/guilds/guild_invites/rooms cleanup; landscape Paper/Grid dialog wiring (Rec #2); visible: Batch 5 aura partial — block aura (linked/due/mastered) + highlighter bloom.

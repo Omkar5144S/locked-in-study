@@ -386,7 +386,26 @@ object ProgressSyncRepository {
             ok && remaining == 0L
         }
 
-    /** Single-field REST `runQuery` returning relative document paths (matches ReferralRepository pattern). */
+    internal const val QUERY_PAGE_SIZE = 100
+
+    /** Pure pagination helper looping `offset` until a page returns fewer than [pageSize] items. */
+    internal fun paginateQuery(
+        pageSize: Int = QUERY_PAGE_SIZE,
+        maxPages: Int = 160,
+        fetchPage: (offset: Int, limit: Int) -> List<String>
+    ): List<String> {
+        val all = mutableListOf<String>()
+        val safePageSize = pageSize.coerceAtLeast(1)
+        for (page in 0 until maxPages) {
+            val batch = fetchPage(page * safePageSize, safePageSize)
+            if (batch.isEmpty()) break
+            all.addAll(batch)
+            if (batch.size < safePageSize) break
+        }
+        return all.distinct()
+    }
+
+    /** Paginated single-field REST `runQuery` returning all matching relative document paths. */
     private fun queryDocPathsByField(
         context: Context,
         token: String,
@@ -394,7 +413,7 @@ object ProgressSyncRepository {
         fieldPath: String,
         value: String,
         allDescendants: Boolean
-    ): List<String> {
+    ): List<String> = paginateQuery(pageSize = QUERY_PAGE_SIZE) { offset, limit ->
         val fromObj = JSONObject().put("collectionId", collectionId)
         if (allDescendants) fromObj.put("allDescendants", true)
         val body = JSONObject().put(
@@ -411,18 +430,19 @@ object ProgressSyncRepository {
                             .put("value", JSONObject().put("stringValue", value))
                     )
                 )
-                .put("limit", 100)
+                .put("offset", offset)
+                .put("limit", limit)
         )
         val result = request(context, "POST", "$BASE_URL:runQuery", body.toString(), token)
-        if (result.status !in 200..299) return emptyList()
-        val docs = result.json?.optJSONArray("documents") ?: return emptyList()
+        if (result.status !in 200..299) return@paginateQuery emptyList()
+        val docs = result.json?.optJSONArray("documents") ?: return@paginateQuery emptyList()
         val paths = mutableListOf<String>()
         for (i in 0 until docs.length()) {
             val name = docs.optJSONObject(i)?.optString("name", "")?.trim().orEmpty()
             val rel = name.substringAfter("/documents/", "")
             if (rel.isNotBlank()) paths.add(rel)
         }
-        return paths
+        paths
     }
 
     /** Paginated REST listing (100 docs per page via `nextPageToken`). */
