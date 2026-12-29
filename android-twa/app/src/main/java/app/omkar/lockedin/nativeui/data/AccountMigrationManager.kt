@@ -528,6 +528,12 @@ object AccountMigrationManager {
         data class Failure(val message: String) : DeleteAccountResult()
     }
 
+    internal var sessionTokenAndUidProvider: (Context) -> Pair<String, String> = { ctx ->
+        val token = PresenceAuth.getIdToken(ctx).orEmpty()
+        val uid = PresenceAuth.getUid(ctx).ifBlank { PresenceAuth.uidFromIdToken(token) }
+        token to uid
+    }
+
     internal var cloudDeleter: suspend (Context, String, String) -> Boolean = { ctx, uid, token ->
         ProgressSyncRepository.deleteAllCloudData(ctx, uid, token)
     }
@@ -545,6 +551,11 @@ object AccountMigrationManager {
     }
 
     internal fun resetDeleteHooksForTest() {
+        sessionTokenAndUidProvider = { ctx ->
+            val token = PresenceAuth.getIdToken(ctx).orEmpty()
+            val uid = PresenceAuth.getUid(ctx).ifBlank { PresenceAuth.uidFromIdToken(token) }
+            token to uid
+        }
         cloudDeleter = { ctx, uid, token -> ProgressSyncRepository.deleteAllCloudData(ctx, uid, token) }
         authAccountDeleter = { apiKey, idToken ->
             val body = JSONObject().put("idToken", idToken)
@@ -573,9 +584,7 @@ object AccountMigrationManager {
         if (apiKey.isBlank()) {
             return@withContext DeleteAccountResult.Failure("Firebase Auth is not configured.")
         }
-        val token = PresenceAuth.getIdToken(appCtx).orEmpty()
-        val uid = PresenceAuth.getUid(appCtx)
-            .ifBlank { PresenceAuth.uidFromIdToken(token) }
+        val (token, uid) = sessionTokenAndUidProvider(appCtx)
         if (token.isBlank() || uid.isBlank()) {
             return@withContext DeleteAccountResult.Failure("No signed-in session to delete.")
         }

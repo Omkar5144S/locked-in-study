@@ -36,14 +36,7 @@ class DeleteAccountOrderingTest {
             .putBoolean("is_guest_mode", false)
             .commit()
         PresenceAuth.configure(context, "test-api-key")
-        PresenceAuth.storeSession(
-            context,
-            JSONObject()
-                .put("idToken", "test-id-token")
-                .put("refreshToken", "test-refresh-token")
-                .put("localId", "test-uid")
-                .put("expiresIn", "3600")
-        )
+        AccountMigrationManager.sessionTokenAndUidProvider = { "test-id-token" to "test-uid" }
     }
 
     @After
