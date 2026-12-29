@@ -28,7 +28,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], application = android.app.Application::class)
 class Patch4CleanupTest {
 
     private fun findMainSourceRoot(): File {
@@ -206,38 +206,50 @@ class Patch4CleanupTest {
     @Test
     fun `clearLocalUserData clears ByokVault, auth prefs, and Room tables`() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
+        val origEncryptedFactory = ByokVault.encryptedPrefsFactory
+        val origFallbackFactory = ByokVault.fallbackPrefsFactory
+        val fakeEncPrefs: SharedPreferences = context.getSharedPreferences("test_byok_clear_enc", Context.MODE_PRIVATE)
+        val fakeFbPrefs: SharedPreferences = context.getSharedPreferences("test_byok_clear_fb", Context.MODE_PRIVATE)
+        fakeEncPrefs.edit().clear().commit()
+        fakeFbPrefs.edit().clear().commit()
         ByokVault.resetForTest()
-        val fakePrefs: SharedPreferences = context.getSharedPreferences("test_byok_clear", Context.MODE_PRIVATE)
-        ByokVault.encryptedPrefsFactory = { fakePrefs }
-        ByokVault.saveConfig(context, AiProvider.GEMINI, "sk-test-key-1234", "gemini-2.5-flash", "")
-        assertTrue(ByokVault.getConfig(context).isConfigured)
-
-        val authPrefs = context.getSharedPreferences("lockedin_auth_onboarding_v1", Context.MODE_PRIVATE)
-        authPrefs.edit()
-            .putString("signed_in_email", "user@example.com")
-            .putString("firebase_uid", "uid123")
-            .commit()
-
+        ByokVault.encryptedPrefsFactory = { fakeEncPrefs }
+        ByokVault.fallbackPrefsFactory = { fakeFbPrefs }
         val db = AppDatabase.build(context)
-        db.studentContextDao().upsert(StudentContextEntity(id = "ctx", json = "{}", refreshedAtMs = 1L))
-        assertTrue(db.studentContextDao().get() != null)
+        try {
+            ByokVault.saveConfig(context, AiProvider.GEMINI, "sk-test-key-1234", "gemini-2.5-flash", "")
+            assertTrue(ByokVault.getConfig(context).isConfigured)
 
-        // Ensure AiKeyStore clearAll works with no exceptions on Robolectric.
-        val clearedBackend = object : AiKeyBackend {
-            var cleared = false
-            override fun getString(key: String): String? = null
-            override fun putString(key: String, value: String) {}
-            override fun remove(key: String) {}
-            override fun clear() { cleared = true }
+            val authPrefs = context.getSharedPreferences("lockedin_auth_onboarding_v1", Context.MODE_PRIVATE)
+            authPrefs.edit()
+                .putString("signed_in_email", "user@example.com")
+                .putString("firebase_uid", "uid123")
+                .commit()
+
+            db.studentContextDao().upsert(StudentContextEntity(id = "ctx", json = "{}", refreshedAtMs = 1L))
+            assertTrue(db.studentContextDao().get() != null)
+
+            // Ensure AiKeyStore clearAll works with no exceptions on Robolectric.
+            val clearedBackend = object : AiKeyBackend {
+                var cleared = false
+                override fun getString(key: String): String? = null
+                override fun putString(key: String, value: String) {}
+                override fun remove(key: String) {}
+                override fun clear() { cleared = true }
+            }
+            AiKeyStore(clearedBackend).clearAll()
+            assertTrue(clearedBackend.cleared)
+
+            AccountMigrationManager.clearLocalUserData(context)
+
+            assertFalse(ByokVault.getConfig(context).isConfigured)
+            assertTrue(authPrefs.all.isEmpty())
+            assertTrue(db.studentContextDao().get() == null)
+        } finally {
+            runCatching { db.close() }
+            ByokVault.encryptedPrefsFactory = origEncryptedFactory
+            ByokVault.fallbackPrefsFactory = origFallbackFactory
+            ByokVault.resetForTest()
         }
-        AiKeyStore(clearedBackend).clearAll()
-        assertTrue(clearedBackend.cleared)
-
-        AccountMigrationManager.clearLocalUserData(context)
-
-        assertFalse(ByokVault.getConfig(context).isConfigured)
-        assertTrue(authPrefs.all.isEmpty())
-        assertTrue(db.studentContextDao().get() == null)
-        ByokVault.resetForTest()
     }
 }
