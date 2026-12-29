@@ -64,7 +64,7 @@ object SenseiSuggestionEngine {
         getCachedForToday(context, nowMs)?.let { return it }
 
         if (OfflineStateManager.isOffline.value) return null
-        val config = ByokVault.getConfig(context)
+        val config = ByokVault.getConfigAsync(context)
         val authUser = runCatching {
             com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
         }.getOrNull()

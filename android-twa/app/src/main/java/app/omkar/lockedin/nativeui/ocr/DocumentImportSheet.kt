@@ -235,8 +235,8 @@ fun DocumentImportSheet(
             errorMessage = "OCR text is empty."
             return
         }
-        val config = ByokVault.getConfig(context)
         scope.launch {
+            val config = ByokVault.getConfigAsync(context)
             isBusy = true
             busyMessage = "Extracting structured questions via Gemini..."
             errorMessage = null
@@ -282,8 +282,8 @@ fun DocumentImportSheet(
 
     fun runApprovedVisionFallback() {
         val file = pendingProcessedImageFile ?: return
-        val config = ByokVault.getConfig(context)
         scope.launch {
+            val config = ByokVault.getConfigAsync(context)
             isBusy = true
             busyMessage = "Sending approved image to Gemini Vision..."
             errorMessage = null

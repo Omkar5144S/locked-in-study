@@ -1,3 +1,22 @@
+## [3.5.21] — 2026-12-29 (versionCode 368) — Cleanup Batch (Patch 4: M-08 Complete + Focal + Sanitize + Manifest)
+
+- cleanup: M-08 repo-wide completion, double-tap focal zoom, FeedbackWriter timeout guard, CrashLogger key=/token= redaction, delete-account local cleanup, dead code removal, manifest audit.
+- **G1 M-08 Completion (11 `src/main` files, 19 remaining call sites)**:
+  - Migrated all remaining synchronous `ByokVault.getConfig(context)` callers in `SenseiSuggestionEngine`, `DocumentImportSheet`, `AiDoubtViewModel`, `PyqBankScreen`, `StudyCoach`, `TodayCommandCenter`, `ConstellationScreen`, `FormulaBankScreen`, `MockTestScreen`, `NotebookScreen`, and `PlaceholderScreens` to `getConfigAsync` / `cachedConfig`.
+  - Zero `ByokVault.getConfig(` calls remain in `src/main` outside `ByokVault.kt`.
+- **G2 Double-Tap Focal Zoom (`NotebookEditorChrome.kt`, `NotebookScreen.kt`)**:
+  - Added `PageFrameLogic.computeDoubleTapTransform(...)` reusing `computePinchTransform` so double-tapping zooms 2x into the tap coordinate and a second double-tap resets to fit-page.
+- **G3 FeedbackWriter Timeout & Inflight Guard (`WeeklyReviewRepository.kt`)**:
+  - Added single-settlement `runWithAckTimeout` (`10_000L` ms) and `flushInFlight` guard while preserving M-01 server-ack semantics so hanging/flaky writes stay queued without duplicate flush writes.
+- **G4 CrashLogger Query Secret Redaction (`CrashLogger.java`)**:
+  - Added `QUERY_SECRET_PATTERN` redacting `key=`, `token=`, `api_key=`, and `access_token=` query params while preserving existing `Bearer`, `AIza`, and `eyJ` patterns.
+- **G5 Delete-Account Local Cleanup (`AccountMigrationManager.kt`)**:
+  - Added `clearLocalUserData(context)` clearing `ByokVault`, `AiKeyStore`, `PresenceAuth`, `PREFS_AUTH`, and Room `AppDatabase` tables after cloud+auth deletion succeeds.
+- **G6 Dead Code Cleanup (`SyncRepository.kt`, `FirestoreSyncManager.kt`)**:
+  - Removed dead `resolveConflict(choice)` + `ConflictResolutionChoice` enum and unused `COLLECTION_STREAK_STATE` constant; documented `focus_goals` legacy bucket mapping to `focus_goal`.
+- **G7 Manifest Audit**:
+  - Verified `FocusAccessibilityService` (`BIND_ACCESSIBILITY_SERVICE`), `FocusDeviceAdminReceiver` (`BIND_DEVICE_ADMIN`), `EntryGateActivity` (launcher), and `NativeMainActivity` (QS tile prefs, deep link, share intents) — no missing permissions.
+
 ## [3.5.20] — 2026-12-29 (versionCode 367) — Feel Batch (M-08 + M-12 + Zoom Feel + Workflow Reorder)
 
 - feel: BYOK off main thread (M-08), mid-stroke resize guard (M-12), pinch-centroid zoom + double-tap fit↔2x + rubber-band settle (Batch 6 partial), workflow reorder (release publishes before rules deploy).

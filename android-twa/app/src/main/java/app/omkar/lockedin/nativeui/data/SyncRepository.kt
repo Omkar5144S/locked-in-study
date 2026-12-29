@@ -42,12 +42,6 @@ data class SyncPayload(
     val prefs: Map<String, Any?> = emptyMap()
 )
 
-enum class ConflictResolutionChoice {
-    USE_CLOUD,
-    USE_LOCAL,
-    MERGE
-}
-
 data class SyncConflictInfo(
     val localModifiedAtMs: Long,
     val cloudUpdatedAtMs: Long,
@@ -103,6 +97,7 @@ object SyncSerializer {
         "mock_tests",
         "mock_results",
         "definition_bank",
+        // Legacy sync bucket name; FirestoreSyncManager maps "focus_goals" -> COLLECTION_FOCUS_GOAL ("focus_goal").
         "focus_goals",
         "session_templates",
         "student_context",
@@ -453,11 +448,6 @@ object SyncRepository {
         context: Context,
         userInitiated: Boolean = true
     ): Result<String> = FirestoreSyncManager.syncNow(context, userInitiated)
-
-    suspend fun resolveConflict(
-        context: Context,
-        @Suppress("UNUSED_PARAMETER") choice: ConflictResolutionChoice
-    ): Result<String> = FirestoreSyncManager.syncNow(context, userInitiated = true)
 
     suspend fun forceRedownloadFromCloud(context: Context): Result<String> =
         FirestoreSyncManager.forceRedownloadFromCloud(context)

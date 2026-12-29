@@ -171,7 +171,7 @@ fun FormulaBankScreen(
                                         subject = entry.subject
                                     )
                                     scope.launch {
-                                        val byok = app.omkar.lockedin.nativeui.ai.ByokVault.getConfig(context)
+                                        val byok = app.omkar.lockedin.nativeui.ai.ByokVault.getConfigAsync(context)
                                         val streamed = StringBuilder()
                                         val res = if (byok.isConfigured) {
                                             val sErr = runCatching {

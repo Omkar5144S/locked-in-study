@@ -603,7 +603,7 @@ fun ConstellationScreen(
                             scope.launch {
                                 isGeneratingSummary = true
                                 clusterSummaryError = null
-                                val cfg = withContext(Dispatchers.IO) { ByokVault.getConfig(context) }
+                                val cfg = ByokVault.getConfigAsync(context)
                                 val contextBlock = withContext(Dispatchers.IO) {
                                     runCatching {
                                         app.omkar.lockedin.nativeui.ai.SenseiContextAssembler.loadLiveBlock(context)

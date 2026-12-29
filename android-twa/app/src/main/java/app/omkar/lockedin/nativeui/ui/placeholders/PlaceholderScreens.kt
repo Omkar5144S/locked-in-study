@@ -177,13 +177,23 @@ fun NativeSettingsSheet(
     val hasA11yPerm = remember { FocusAccessibilityService.isServiceEnabled(context) }
 
     // 4. BYOK Vault state
-    val initialConfig = remember { ByokVault.getConfig(context) }
+    val initialConfig = remember { ByokVault.cachedConfig() ?: app.omkar.lockedin.nativeui.ai.ByokConfig() }
     var selectedProvider by remember { mutableStateOf(initialConfig.provider) }
     var apiKeyInput by remember { mutableStateOf(initialConfig.apiKey) }
     var modelInput by remember { mutableStateOf(initialConfig.model) }
     var baseUrlInput by remember { mutableStateOf(initialConfig.baseUrl) }
     var showApiKey by remember { mutableStateOf(false) }
     var showAdvancedModels by remember { mutableStateOf(initialConfig.model.trim() in EXPERIMENTAL_GEMINI_MODELS) }
+    LaunchedEffect(context) {
+        val loaded = runCatching { ByokVault.getConfigAsync(context) }.getOrNull() ?: return@LaunchedEffect
+        if (apiKeyInput.isBlank() && loaded.apiKey.isNotBlank()) {
+            selectedProvider = loaded.provider
+            apiKeyInput = loaded.apiKey
+            modelInput = loaded.model
+            baseUrlInput = loaded.baseUrl
+            showAdvancedModels = loaded.model.trim() in EXPERIMENTAL_GEMINI_MODELS
+        }
+    }
     var isTestingKey by remember { mutableStateOf(false) }
     var keyTestStatus by remember { mutableStateOf<String?>(null) }
     var keyTestOk by remember { mutableStateOf<Boolean?>(null) }
@@ -1415,19 +1425,21 @@ fun NativeSettingsSheet(
                     if (app.omkar.lockedin.BuildConfig.DEBUG) {
                         OutlinedButton(
                             onClick = {
-                                try {
-                                    val current = ByokVault.getConfig(context)
-                                    ByokVault.saveConfig(
-                                        context = context,
-                                        provider = AiProvider.GEMINI,
-                                        apiKey = current.apiKey,
-                                        model = "gemini-4-hydrogen",
-                                        baseUrl = current.baseUrl
-                                    )
-                                    onByokSaved()
-                                    Toast.makeText(context, "Diagnostic model set: gemini-4-hydrogen", Toast.LENGTH_SHORT).show()
-                                } catch (_: app.omkar.lockedin.nativeui.ai.ByokEncryptionUnavailableException) {
-                                    Toast.makeText(context, context.getString(R.string.byok_encrypted_storage_unavailable), Toast.LENGTH_SHORT).show()
+                                scope.launch {
+                                    try {
+                                        val current = ByokVault.getConfigAsync(context)
+                                        ByokVault.saveConfig(
+                                            context = context,
+                                            provider = AiProvider.GEMINI,
+                                            apiKey = current.apiKey,
+                                            model = "gemini-4-hydrogen",
+                                            baseUrl = current.baseUrl
+                                        )
+                                        onByokSaved()
+                                        Toast.makeText(context, "Diagnostic model set: gemini-4-hydrogen", Toast.LENGTH_SHORT).show()
+                                    } catch (_: app.omkar.lockedin.nativeui.ai.ByokEncryptionUnavailableException) {
+                                        Toast.makeText(context, context.getString(R.string.byok_encrypted_storage_unavailable), Toast.LENGTH_SHORT).show()
+                                    }
                                 }
                             },
                             modifier = Modifier.fillMaxWidth()

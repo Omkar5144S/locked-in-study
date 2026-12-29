@@ -34,7 +34,6 @@ object FirestoreDocCodec {
 
     const val COLLECTION_PREFS = "prefs"
     const val COLLECTION_FOCUS_GOAL = "focus_goal"
-    const val COLLECTION_STREAK_STATE = "streak_state"
     const val COLLECTION_DECKS = "decks"
     const val DOC_PREFS_SINGLETON = "settings"
     const val DOC_FOCUS_GOAL_SINGLETON = "default"

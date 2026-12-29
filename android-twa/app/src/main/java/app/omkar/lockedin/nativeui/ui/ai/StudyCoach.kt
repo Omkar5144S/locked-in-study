@@ -262,7 +262,7 @@ object StudyCoachRepository {
     suspend fun generatePlanResult(context: Context): WeeklyCoachResult {
         val input = collectInput(context)
         val fallback = StudyCoachEngine.buildRuleBasedPlan(input)
-        val config = ByokVault.getConfig(context)
+        val config = ByokVault.getConfigAsync(context)
         if (!config.isConfigured) {
             return WeeklyCoachResult(fallback, null)
         }

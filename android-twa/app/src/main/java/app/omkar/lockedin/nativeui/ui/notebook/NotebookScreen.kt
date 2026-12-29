@@ -1353,7 +1353,7 @@ internal fun ProNotebookStudio(
     val runOfflineSummary: (String) -> Unit = { noteText ->
         try {
             offlineSummaryText = app.omkar.lockedin.nativeui.study.OfflineStudyEngine.localSummary(noteText)
-            offlineSummaryHasByok = app.omkar.lockedin.nativeui.ai.ByokVault.getConfig(context).isConfigured
+            offlineSummaryHasByok = app.omkar.lockedin.nativeui.ai.ByokVault.cachedConfig()?.isConfigured == true
             offlineSummaryPrompt = NotebookEditorChromeLogic.buildSummarizePrompt(
                 noteTitle = uiState.activeDeck?.title ?: uiState.selectedFolder,
                 noteText = noteText
@@ -1372,16 +1372,20 @@ internal fun ProNotebookStudio(
         if (noteText.isBlank()) {
             Toast.makeText(context, "Add some writing or a text block to summarize", Toast.LENGTH_LONG).show()
         } else {
-            val hasByok = app.omkar.lockedin.nativeui.ai.ByokVault.getConfig(context).isConfigured
-            offlineSummaryHasByok = hasByok
-            offlineSummaryPrompt = NotebookEditorChromeLogic.buildSummarizePrompt(
-                noteTitle = uiState.activeDeck?.title ?: uiState.selectedFolder,
-                noteText = noteText
-            )
-            if (!hasByok) {
-                runOfflineSummary(noteText)
-            } else {
-                showSummarizeByokDialog = true
+            ioScope.launch {
+                val hasByok = runCatching {
+                    app.omkar.lockedin.nativeui.ai.ByokVault.getConfigAsync(context).isConfigured
+                }.getOrDefault(false)
+                offlineSummaryHasByok = hasByok
+                offlineSummaryPrompt = NotebookEditorChromeLogic.buildSummarizePrompt(
+                    noteTitle = uiState.activeDeck?.title ?: uiState.selectedFolder,
+                    noteText = noteText
+                )
+                if (!hasByok) {
+                    runOfflineSummary(noteText)
+                } else {
+                    showSummarizeByokDialog = true
+                }
             }
         }
     }
@@ -2227,8 +2231,19 @@ internal fun ProNotebookStudio(
                     )
                     if (sinceLastTap in 40L..320L && distFromLastTap < 64.0) {
                         panSettleJob?.cancel()
-                        val nextZ = PageFrameLogic.computeDoubleTapZoom(latestZoom)
-                        onZoomPan(nextZ, 0f, 0f)
+                        val cw = latestCanvasSize.width.toFloat().coerceAtLeast(1f)
+                        val ch = latestCanvasSize.height.toFloat().coerceAtLeast(1f)
+                        val (nextZ, targetPanX, targetPanY) = PageFrameLogic.computeDoubleTapTransform(
+                            tapX = pointerState.downPos.x,
+                            tapY = pointerState.downPos.y,
+                            currentZoom = latestZoom,
+                            panX = latestPanX,
+                            panY = latestPanY,
+                            pageWidth = cw,
+                            pageHeight = ch,
+                            clampBounded = !latestIsInfiniteBoard
+                        )
+                        onZoomPan(nextZ, targetPanX, targetPanY)
                         lastTapTimeMs = 0L
                         livePointsBuffer.clear()
                         liveWidthsBuffer.clear()

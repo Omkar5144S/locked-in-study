@@ -1575,7 +1575,7 @@ private fun PracticePyqView(
                                 hintLoading = true
                                 hintText = ""
                                 hintScope.launch {
-                                    val byok = app.omkar.lockedin.nativeui.ai.ByokVault.getConfig(context)
+                                    val byok = app.omkar.lockedin.nativeui.ai.ByokVault.getConfigAsync(context)
                                     val sysCtx = runCatching {
                                         withContext(Dispatchers.IO) { container?.studentContextRepository?.asSystemContext().orEmpty() }
                                     }.getOrDefault("")
@@ -1693,7 +1693,7 @@ private fun PracticePyqView(
                                     gradeLoading = true
                                     gradeResultText = ""
                                     hintScope.launch {
-                                        val byok = app.omkar.lockedin.nativeui.ai.ByokVault.getConfig(context)
+                                        val byok = app.omkar.lockedin.nativeui.ai.ByokVault.getConfigAsync(context)
                                         val sysCtx = runCatching {
                                             withContext(Dispatchers.IO) { container?.studentContextRepository?.asSystemContext().orEmpty() }
                                         }.getOrDefault("")

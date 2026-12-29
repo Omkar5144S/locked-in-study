@@ -443,6 +443,47 @@ object PageFrameLogic {
     ): Float = if (currentZoom > 1.25f) fitZoom else targetZoom
 
     /**
+     * Computes target (zoom, panX, panY) for a double-tap at ([tapX], [tapY]).
+     * Zooming in pins the tapped point under the finger via [computePinchTransform];
+     * zooming back out resets to fit-page with pan (0, 0).
+     */
+    fun computeDoubleTapTransform(
+        tapX: Float,
+        tapY: Float,
+        currentZoom: Float,
+        panX: Float,
+        panY: Float,
+        pageWidth: Float,
+        pageHeight: Float,
+        clampBounded: Boolean = true,
+        fitZoom: Float = 1.0f,
+        targetZoom: Float = 2.0f
+    ): Triple<Float, Float, Float> {
+        val nextZoom = computeDoubleTapZoom(currentZoom, fitZoom, targetZoom)
+        if (nextZoom <= fitZoom + 0.01f) {
+            return Triple(nextZoom, 0f, 0f)
+        }
+        val (rawPanX, rawPanY) = computePinchTransform(
+            prevCentroidX = tapX,
+            prevCentroidY = tapY,
+            curCentroidX = tapX,
+            curCentroidY = tapY,
+            curZoom = currentZoom,
+            nextZoom = nextZoom,
+            panX = panX,
+            panY = panY,
+            pageWidth = pageWidth,
+            pageHeight = pageHeight
+        )
+        val (finalX, finalY) = if (clampBounded) {
+            clampPan(rawPanX, rawPanY, nextZoom, pageWidth, pageHeight)
+        } else {
+            rawPanX to rawPanY
+        }
+        return Triple(nextZoom, finalX, finalY)
+    }
+
+    /**
      * Remaps pixel pan offsets when the page viewport resizes (e.g. portrait <-> landscape)
      * so the viewport center stays anchored to the same normalized page coordinate.
      * Zoom scale is preserved unchanged; bounded pages are clamped via [clampPan].

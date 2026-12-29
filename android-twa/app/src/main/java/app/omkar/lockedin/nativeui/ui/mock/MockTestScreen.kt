@@ -140,13 +140,18 @@ fun MockTestScreen(
     var isSubmitting by remember { mutableStateOf(false) }
     var gradeResult by remember { mutableStateOf<MockGradeResult?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var byokConfig by remember(context) { mutableStateOf(runCatching { ByokVault.getConfig(context) }.getOrNull()) }
+    var byokConfig by remember(context) { mutableStateOf(ByokVault.cachedConfig()) }
     val hasByokKey = byokConfig?.isConfigured == true
+    LaunchedEffect(context) {
+        byokConfig = runCatching { ByokVault.getConfigAsync(context) }.getOrNull()
+    }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, context) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                byokConfig = runCatching { ByokVault.getConfig(context) }.getOrNull()
+                scope.launch {
+                    byokConfig = runCatching { ByokVault.getConfigAsync(context) }.getOrNull()
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -320,8 +325,10 @@ fun MockTestScreen(
                 onSubjectFilterChange = { subjectFilter = it },
                 onBack = onClose,
                 onGenerateAiMock = {
-                    byokConfig = runCatching { ByokVault.getConfig(context) }.getOrNull()
-                    showAiMockModal = true
+                    scope.launch {
+                        byokConfig = runCatching { ByokVault.getConfigAsync(context) }.getOrNull()
+                        showAiMockModal = true
+                    }
                 },
                 onStart = {
                     val config = MockTestConfig(

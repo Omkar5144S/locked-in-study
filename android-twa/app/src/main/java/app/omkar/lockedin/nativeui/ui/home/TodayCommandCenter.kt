@@ -1460,7 +1460,7 @@ private fun ConceptOfTheDayCard(
                 }
             }
             val finalEntry = if (cached == null) {
-                val config = runCatching { ByokVault.getConfig(ctx) }.getOrNull() ?: app.omkar.lockedin.nativeui.ai.ByokConfig()
+                val config = runCatching { ByokVault.getConfigAsync(ctx) }.getOrNull() ?: app.omkar.lockedin.nativeui.ai.ByokConfig()
                 val isOnline = !app.omkar.lockedin.nativeui.data.OfflineStateManager.isOffline.value
                 val isSignedIn = runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser != null }.getOrDefault(false)
                 val route = app.omkar.lockedin.nativeui.ai.SenseiRouter.selectRoute(

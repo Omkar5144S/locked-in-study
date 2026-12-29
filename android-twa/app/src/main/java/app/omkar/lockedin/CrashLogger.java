@@ -31,15 +31,17 @@ public final class CrashLogger {
     private static final Pattern BEARER_PATTERN = Pattern.compile("Bearer\\s+[A-Za-z0-9._-]+");
     private static final Pattern GOOGLE_API_KEY_PATTERN = Pattern.compile("AIza[A-Za-z0-9_-]{20,}");
     private static final Pattern JWT_PATTERN = Pattern.compile("eyJ[A-Za-z0-9._-]{50,}");
+    private static final Pattern QUERY_SECRET_PATTERN = Pattern.compile("([?&](?:api_key|access_token|key|token)=)[^&\\s#\"']+", Pattern.CASE_INSENSITIVE);
 
     private CrashLogger() {}
 
-    /** Strips bearer tokens, Google API keys, and JWTs before persisting crash logs. */
+    /** Strips bearer tokens, Google API keys, JWTs, and secret query params before persisting crash logs. */
     public static String sanitize(String raw) {
         if (raw == null || raw.isEmpty()) return "";
         String out = BEARER_PATTERN.matcher(raw).replaceAll("Bearer [REDACTED]");
         out = GOOGLE_API_KEY_PATTERN.matcher(out).replaceAll("[REDACTED]");
         out = JWT_PATTERN.matcher(out).replaceAll("[REDACTED]");
+        out = QUERY_SECRET_PATTERN.matcher(out).replaceAll("$1[REDACTED]");
         return out;
     }
 

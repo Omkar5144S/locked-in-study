@@ -9,6 +9,9 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * T1 / M-01: Weekly review persistence + feedback submission (Firestore `feedback/{autoId}`)
@@ -16,6 +19,11 @@ import com.google.firebase.firestore.Source
  */
 object WeeklyReviewRepository {
     private const val PREFS = "lockedin_weekly_review"
+    internal const val ACK_TIMEOUT_MS = 10_000L
+
+    private val timeoutExecutor = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "WeeklyReviewAckTimeout").apply { isDaemon = true }
+    }
 
     internal fun interface FeedbackWriter {
         fun write(entry: FeedbackEntry, uid: String, onResult: (serverAcked: Boolean) -> Unit)
@@ -23,6 +31,11 @@ object WeeklyReviewRepository {
 
     @Volatile
     private var flushedThisColdStart: Boolean = false
+
+    private val flushInFlight = AtomicBoolean(false)
+
+    @Volatile
+    internal var ackTimeoutMs: Long = ACK_TIMEOUT_MS
 
     @Volatile
     internal var uidProvider: () -> String = {
@@ -32,6 +45,31 @@ object WeeklyReviewRepository {
     @Volatile
     internal var onlineChecker: (Context) -> Boolean = { context -> isOnline(context) }
 
+    /**
+     * Invokes [block] with a single-settlement timeout guard so hanging writes/acks
+     * cannot fire [onResult] twice or stall queue flushing indefinitely.
+     */
+    internal fun runWithAckTimeout(
+        timeoutMs: Long = ackTimeoutMs,
+        onResult: (Boolean) -> Unit,
+        block: (finish: (Boolean) -> Unit) -> Unit
+    ) {
+        val settled = AtomicBoolean(false)
+        val timeoutFuture = timeoutExecutor.schedule({
+            if (settled.compareAndSet(false, true)) {
+                onResult(false)
+            }
+        }, timeoutMs.coerceAtLeast(1L), TimeUnit.MILLISECONDS)
+
+        val finish: (Boolean) -> Unit = { acked ->
+            if (settled.compareAndSet(false, true)) {
+                timeoutFuture.cancel(false)
+                onResult(acked)
+            }
+        }
+        runCatching { block(finish) }.onFailure { finish(false) }
+    }
+
     @Volatile
     internal var feedbackWriter: FeedbackWriter = FeedbackWriter { entry, uid, onResult ->
         val db = runCatching { FirebaseFirestore.getInstance() }.getOrNull()
@@ -39,29 +77,29 @@ object WeeklyReviewRepository {
             onResult(false)
             return@FeedbackWriter
         }
-        runCatching {
+        runWithAckTimeout(ackTimeoutMs, onResult) { finish ->
             db.collection("feedback")
                 .add(feedbackDocData(entry, uid))
                 .addOnSuccessListener { docRef ->
                     // M-01: Only treat write as acked once confirmed from server (not local SDK cache).
                     docRef.get(Source.SERVER)
                         .addOnSuccessListener { snap ->
-                            onResult(!snap.metadata.isFromCache)
+                            finish(!snap.metadata.isFromCache)
                         }
                         .addOnFailureListener {
-                            onResult(false)
+                            finish(false)
                         }
                 }
                 .addOnFailureListener {
-                    onResult(false)
+                    finish(false)
                 }
-        }.onFailure {
-            onResult(false)
         }
     }
 
     internal fun resetForTest() {
         flushedThisColdStart = false
+        flushInFlight.set(false)
+        ackTimeoutMs = ACK_TIMEOUT_MS
     }
 
     private fun prefs(context: Context): SharedPreferences =
@@ -166,13 +204,22 @@ object WeeklyReviewRepository {
      */
     fun flushQueue(context: Context, force: Boolean = false) {
         if (!force && flushedThisColdStart) return
+        if (!flushInFlight.compareAndSet(false, true)) return
         val p = prefs(context)
         val queueJson = p.getString(WeeklyReviewLogic.KEY_FEEDBACK_QUEUE, "[]") ?: "[]"
-        val first = WeeklyReviewLogic.peekAll(queueJson).firstOrNull() ?: return
+        val first = WeeklyReviewLogic.peekAll(queueJson).firstOrNull()
+        if (first == null) {
+            flushInFlight.set(false)
+            return
+        }
         val uid = uidProvider()
-        if (uid.isBlank() || !onlineChecker(context)) return
+        if (uid.isBlank() || !onlineChecker(context)) {
+            flushInFlight.set(false)
+            return
+        }
         flushedThisColdStart = true
         feedbackWriter.write(first, uid) { serverAcked ->
+            flushInFlight.set(false)
             if (serverAcked) {
                 val updated = WeeklyReviewLogic.removeFirst(p.getString(WeeklyReviewLogic.KEY_FEEDBACK_QUEUE, "[]"))
                 p.edit { putString(WeeklyReviewLogic.KEY_FEEDBACK_QUEUE, updated) }

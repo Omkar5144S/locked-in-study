@@ -208,9 +208,16 @@ HAVING SUM(minutes) >= 120;
     val uiState: StateFlow<AiDoubtUiState> = _uiState.asStateFlow()
     private var activeJob: Job? = null
 
+    init {
+        viewModelScope.launch {
+            val config = runCatching { ByokVault.getConfigAsync(appContext) }.getOrNull() ?: return@launch
+            _uiState.update { it.copy(byokConfig = config) }
+        }
+    }
+
     private fun loadInitialState(): AiDoubtUiState {
         val stream = AcademicStreams.getSelectedStream(focusPrefs)
-        val config = ByokVault.getConfig(appContext)
+        val config = ByokVault.cachedConfig() ?: app.omkar.lockedin.nativeui.ai.ByokConfig()
         val history = loadHistory()
         return AiDoubtUiState(
             streamId = stream.id,
@@ -225,16 +232,18 @@ HAVING SUM(minutes) >= 120;
 
     fun refreshConfigAndStream() {
         val stream = AcademicStreams.getSelectedStream(focusPrefs)
-        val config = ByokVault.getConfig(appContext)
         _uiState.update { state ->
             val subjectStillValid = stream.subjects.contains(state.selectedSubject)
             state.copy(
                 streamId = stream.id,
                 streamName = stream.displayName,
                 subjects = stream.subjects,
-                selectedSubject = if (subjectStillValid) state.selectedSubject else (stream.subjects.firstOrNull() ?: "General"),
-                byokConfig = config
+                selectedSubject = if (subjectStillValid) state.selectedSubject else (stream.subjects.firstOrNull() ?: "General")
             )
+        }
+        viewModelScope.launch {
+            val config = runCatching { ByokVault.getConfigAsync(appContext) }.getOrNull() ?: return@launch
+            _uiState.update { it.copy(byokConfig = config) }
         }
     }
 
@@ -434,11 +443,11 @@ HAVING SUM(minutes) >= 120;
             return
         }
 
-        val config = ByokVault.getConfig(appContext)
-        if (!config.isConfigured) {
-            // v3.5.6 G2: offline retrieval fallback (zero key, zero network)
-            activeJob?.cancel()
-            activeJob = viewModelScope.launch {
+        activeJob?.cancel()
+        activeJob = viewModelScope.launch {
+            val config = ByokVault.getConfigAsync(appContext)
+            if (!config.isConfigured) {
+                // v3.5.6 G2: offline retrieval fallback (zero key, zero network)
                 _uiState.update {
                     it.copy(
                         byokConfig = config,
@@ -516,12 +525,9 @@ HAVING SUM(minutes) >= 120;
                         byokConfig = config
                     )
                 }
+                return@launch
             }
-            return
-        }
 
-        activeJob?.cancel()
-        activeJob = viewModelScope.launch {
             val now = System.currentTimeMillis()
             val streamId = "doubt_$now"
             val draftEntry = DoubtHistoryEntry(

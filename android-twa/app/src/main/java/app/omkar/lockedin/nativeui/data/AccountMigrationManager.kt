@@ -569,8 +569,34 @@ object AccountMigrationManager {
             }
             return@withContext DeleteAccountResult.Failure(mapFirebaseAuthError(rawCode))
         }
-        runCatching { app.omkar.lockedin.nativeui.ai.ByokVault.clearAll(appCtx) }
+        clearLocalUserData(appCtx)
         DeleteAccountResult.Success
+    }
+
+    /**
+     * Clears local credentials, keys, auth prefs, and Room user rows after cloud+auth deletion succeeds.
+     */
+    internal fun clearLocalUserData(context: Context) {
+        val appCtx = context.applicationContext
+        runCatching { app.omkar.lockedin.nativeui.ai.ByokVault.clearAll(appCtx) }
+        runCatching { app.omkar.lockedin.nativeui.ai.AiKeyStore(appCtx).clearAll() }
+        runCatching { PresenceAuth.invalidateToken(appCtx) }
+        runCatching {
+            appCtx.getSharedPreferences(PREFS_AUTH, Context.MODE_PRIVATE).edit { clear() }
+        }
+        runCatching {
+            val appDb = (appCtx as? app.omkar.lockedin.Application)?.container?.database
+            if (appDb != null) {
+                appDb.clearAllTables()
+            } else {
+                val db = app.omkar.lockedin.data.db.AppDatabase.build(appCtx)
+                try {
+                    db.clearAllTables()
+                } finally {
+                    db.close()
+                }
+            }
+        }
     }
 
     private fun postJson(urlStr: String, jsonBody: String): JSONObject? = runCatching {
