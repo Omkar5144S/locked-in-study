@@ -1,3 +1,13 @@
+## [3.5.25] — 2026-12-29 (versionCode 372) — Sync Hotfix 5a.5.5 (Rec #2 Merge Subset + Map Prune)
+
+- sync: hotfix 5a.5.5 — merge pass only toPull records so PUSH_LOCAL dirty edits never touched (Rec #2 from v3.5.24); prune stale last_synced_server_ms entries.
+- **G1 Rec #2 Option A (`FirestoreSyncManager.kt`)**:
+  - Added `FirestoreConflictEngine.buildPullOnlyPayload(cloudPayload, toPull)` and passed it to `SyncConflictResolver.merge` in `syncNow` so `PUSH_LOCAL` dirty edits can never be overwritten when another record triggers a cloud pull.
+- **G3 Rec #1 Map Pruning (`FirestoreSyncManager.kt`)**:
+  - Added `pruneLastSyncedServerMsMap` dropping entries for unknown collections and capping `record_last_synced_server_ms_json` at `5_000` newest entries.
+- **G4 Tests (`SyncHotfix5a55Test.kt`)**:
+  - Two-record `PUSH_LOCAL` + `toPull` regression test proving dirty edit survives while cloud record pulls, plus map pruning tests for overflow and removed-collection cleanup.
+
 ## [3.5.24] — 2026-12-29 (versionCode 371) — Sync Hotfix (localServerMs Regression + Migration Progress)
 
 - sync: hotfix localServerMs regression (Rec #1 from v3.5.23) — offline local edits no longer silently overwritten by older cloud docs; migration progress persisted across sync cycles for large users.

@@ -526,6 +526,15 @@ object FirestoreConflictEngine {
         return resolveRecordWithServerCursor(collection, l, c, localLastSyncedServerMs, cloudServerMs)
     }
 
+    /**
+     * Hotfix 5a.5.5 (Rec #2): Filters a cloud payload down to only the records in [toPull]
+     * so `SyncConflictResolver.merge` never re-touches or overwrites `PUSH_LOCAL` dirty edits.
+     */
+    fun buildPullOnlyPayload(
+        cloudPayload: SyncPayload,
+        toPull: Map<String, List<SyncEntityRecord>>
+    ): SyncPayload = cloudPayload.copy(data = toPull)
+
     fun mergeStreakRecord(local: SyncEntityRecord, cloud: SyncEntityRecord): SyncEntityRecord {
         val localJson = runCatching { JSONObject(local.payloadJson) }.getOrElse { JSONObject() }
         val cloudJson = runCatching { JSONObject(cloud.payloadJson) }.getOrElse { JSONObject() }
@@ -583,6 +592,7 @@ object FirestoreSyncManager {
     const val KEY_LOCAL_MODIFIED_MS = "local_modified_at_ms"
     const val KEY_MIGRATION_V1_DONE = "firestore_sync_v1_done"
     const val KEY_RECORD_LAST_SYNCED_SERVER_MS = "record_last_synced_server_ms_json"
+    internal const val MAX_SYNC_STATE_ENTRIES = 5_000
 
     private const val DEBOUNCE_MS = SyncDiagnostics.LOCAL_WRITE_DEBOUNCE_MS
     private const val META_DOC_ID = "sync_meta"
@@ -627,9 +637,30 @@ object FirestoreSyncManager {
         }.getOrDefault(mutableMapOf())
     }
 
+    /**
+     * Hotfix 5a.5.5 (Rec #1): Prunes `record_last_synced_server_ms_json` by dropping entries
+     * for unknown/removed collections and capping total entries at [maxEntries] (keeping newest).
+     */
+    internal fun pruneLastSyncedServerMsMap(
+        map: Map<String, Long>,
+        validCollections: Set<String> = FirestoreDocCodec.COLLECTIONS.toSet(),
+        maxEntries: Int = MAX_SYNC_STATE_ENTRIES
+    ): Map<String, Long> {
+        val filtered = map.filter { (key, ts) ->
+            ts > 0L && key.contains("|") && key.substringBefore("|") in validCollections
+        }
+        val cap = maxEntries.coerceAtLeast(1)
+        if (filtered.size <= cap) return filtered
+        return filtered.entries
+            .sortedByDescending { it.value }
+            .take(cap)
+            .associate { it.key to it.value }
+    }
+
     internal fun saveLastSyncedServerMsMap(context: Context, map: Map<String, Long>) {
+        val pruned = pruneLastSyncedServerMsMap(map)
         val obj = JSONObject()
-        for ((k, v) in map) {
+        for ((k, v) in pruned) {
             if (v > 0L) obj.put(k, v)
         }
         prefs(context).edit { putString(KEY_RECORD_LAST_SYNCED_SERVER_MS, obj.toString()) }
@@ -929,7 +960,9 @@ object FirestoreSyncManager {
                     }
 
                     if (toPull.isNotEmpty() || cloudPayload.prefs.isNotEmpty()) {
-                        val merged = SyncConflictResolver.merge(localPayload, cloudPayload, now)
+                        // Hotfix 5a.5.5 (Rec #2): pass only toPull records so PUSH_LOCAL dirty edits are never touched.
+                        val pullOnlyCloud = FirestoreConflictEngine.buildPullOnlyPayload(cloudPayload, toPull)
+                        val merged = SyncConflictResolver.merge(localPayload, pullOnlyCloud, now)
                         applyMergedPayload(ctx, merged)
                     }
                     val syncableLocalPrefs = SyncSerializer.filterSyncablePrefs(localPayload.prefs)
