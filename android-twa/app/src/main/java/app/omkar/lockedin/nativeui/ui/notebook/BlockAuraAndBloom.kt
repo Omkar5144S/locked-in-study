@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChangeHistory
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material3.Icon
@@ -133,7 +133,7 @@ internal fun BlockAuraFrame(
             }
             val badgeIcon = when (auraState) {
                 BlockAuraState.LINKED -> Icons.Rounded.Style
-                BlockAuraState.DUE -> Icons.Rounded.ChangeHistory
+                BlockAuraState.DUE -> Icons.Rounded.Warning
                 BlockAuraState.MASTERED -> Icons.Rounded.Check
                 BlockAuraState.NONE -> Icons.Rounded.Style
             }
