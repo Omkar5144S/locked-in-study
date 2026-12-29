@@ -159,22 +159,23 @@ class LandscapeShellActivationTest {
     @Test
     @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w360dp-h800dp-port-mdpi")
     fun runtimeConfigChangeSwitchesPortraitChromeToLandscapeShell() {
-        var configOverride by mutableStateOf<WindowSize?>(null)
-        var configTick by mutableIntStateOf(0)
-        var latestWindowSize: WindowSize? = null
+        val configOverrideState = mutableStateOf<WindowSize?>(null)
+        val configTickState = mutableIntStateOf(0)
+        val latestWindowSizeState = mutableStateOf<WindowSize?>(null)
 
         composeRule.setContent {
             LockedInTheme {
                 val density = LocalDensity.current.density
                 val remembered = rememberWindowSize()
-                val effectiveConfig = configOverride ?: remembered
+                val effectiveConfig = configOverrideState.value ?: remembered
+                val configTick = configTickState.intValue
                 var rootSizePx by remember(configTick) { mutableStateOf<IntSize?>(null) }
                 val activeWindowSize = resolveAuthoritativeWindowSize(
                     measuredPx = rootSizePx,
                     density = density,
                     configurationWindowSize = effectiveConfig
                 )
-                latestWindowSize = activeWindowSize
+                latestWindowSizeState.value = activeWindowSize
 
                 CompositionLocalProvider(
                     LocalReducedMotion provides true,
@@ -225,7 +226,7 @@ class LandscapeShellActivationTest {
         }
 
         composeRule.waitForIdle()
-        assertFalse(requireNotNull(latestWindowSize).isLandscape)
+        assertFalse(requireNotNull(latestWindowSizeState.value).isLandscape)
         composeRule.onNodeWithTag("portrait_bottom_bar").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("landscape_rail").fetchSemanticsNodes().size)
 
@@ -237,17 +238,21 @@ class LandscapeShellActivationTest {
             screenHeightDp = 400
         }
         composeRule.runOnIdle {
-            configOverride = windowSizeFromConfiguration(landConfig)
-            configTick++
-            Snapshot.sendApplyNotifications()
+            Snapshot.withMutableSnapshot {
+                configOverrideState.value = windowSizeFromConfiguration(landConfig)
+                configTickState.intValue++
+            }
         }
-
+        composeRule.mainClock.advanceTimeByFrame()
         composeRule.waitForIdle()
-        val updated = requireNotNull(latestWindowSize)
-        assertTrue("Expected landscape after config change, got $updated", updated.isLandscape)
-        assertTrue("Expected useNavRail=true after config change, got $updated", updated.useNavRail)
+
         composeRule.onNodeWithTag("landscape_rail").assertIsDisplayed()
         composeRule.onNodeWithTag("landscape_top_bar").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("portrait_bottom_bar").fetchSemanticsNodes().size)
+        val updated = requireNotNull(latestWindowSizeState.value)
+        assertTrue("Expected landscape after config change, got $updated", updated.isLandscape)
+        assertTrue("Expected useNavRail=true after config change, got $updated", updated.useNavRail)
+        assertEquals(850, updated.widthDp)
+        assertEquals(400, updated.heightDp)
     }
 }
