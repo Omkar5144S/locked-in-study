@@ -285,9 +285,9 @@ object ProgressSyncRepository {
 
     /**
      * H-02: Deletes every owner-deletable cloud document owned by [uid] over REST (no CF):
-     * 1. All 29 synced collections + progress/private/referrals/sync under `users/{uid}/*` (paginated)
+     * 1. All 29 synced collections + progress/private/referrals/sync under `users/{uid}/<col>` (paginated)
      * 2. Top-level owner-deletable docs (leaderboard daily/weekly/all_time, native_presence, public_profiles)
-     * 3. `friends/{uid}/list/*`
+     * 3. `friends/{uid}/list/<friendUid>`
      * 4. Parent `users/{uid}` document last
      * Enforces [MAX_DELETE_WRITES_PER_RUN] quota guard and records non-PII counters.
      * Note: `feedback`, `friend_requests`, and `wall_of_shame` deny owner delete in rules.
