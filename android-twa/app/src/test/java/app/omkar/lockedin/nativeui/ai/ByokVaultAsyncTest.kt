@@ -65,7 +65,11 @@ class ByokVaultAsyncTest {
 
             val loaded = ByokVault.getConfigAsync(context)
             assertEquals("sk-test-123", loaded.apiKey)
-            assertEquals("byok-io-test-worker", executedThread.get())
+            // coroutine debug mode appends ' @coroutine#N' to Thread.name; assert prefix, not exact
+            assertTrue(
+                "thread name should start with byok-io-test-worker, got ${executedThread.get()}",
+                executedThread.get()?.startsWith("byok-io-test-worker") == true
+            )
             assertNotEquals(callingThread, executedThread.get())
             assertEquals(loaded, ByokVault.cachedConfig())
             assertEquals(loaded, ByokVault.configFlow.value)
