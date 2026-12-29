@@ -30,7 +30,8 @@ class TrustBatchRulesTest {
         val feedbackIdx = rules.indexOf("match /feedback/{docId}")
         assertTrue("match /feedback/{docId} missing", feedbackIdx > 0)
         val feedbackBlock = rules.substring(feedbackIdx)
-        assertTrue(feedbackBlock.contains("allow read: if isAdmin();"))
+        assertTrue(feedbackBlock.contains("allow read: if isAdmin() ||"))
+        assertTrue(feedbackBlock.contains("(isAuthenticated() && resource.data.uid == request.auth.uid);"))
         assertTrue(feedbackBlock.contains("allow create: if isAuthenticated() && isValidFeedback(request.resource.data);"))
         assertTrue(feedbackBlock.contains("allow update, delete: if false;"))
     }

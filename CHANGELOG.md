@@ -1,3 +1,13 @@
+## [3.5.22] — 2026-12-29 (versionCode 369) — Feedback Readback Fix + Test Isolation (Patch 4.5)
+
+- rules: feedback own-uid read (fixes non-admin readback ack timeout, eliminates duplicate submissions); test: ByokVaultAsyncTest @Config isolation.
+- **G1 Firestore Rules (`firestore.rules`)**:
+  - Updated `match /feedback/{docId}` `allow read` to `isAdmin() || (isAuthenticated() && resource.data.uid == request.auth.uid)` so M-01 `get(Source.SERVER)` readback succeeds for non-admin submitters while preserving admin read, own-uid create, and denied update/delete.
+- **G2 Test Isolation (`ByokVaultAsyncTest.kt`)**:
+  - Added `@Config(application = android.app.Application::class)` to prevent `Application.onCreate()` `preloadAsync` from racing the test's `encryptedPrefsFactory` override.
+- **G3 Rules Test (`FeedbackReadTest.kt`)**:
+  - Added structural/policy assertions verifying own-uid read allowed, cross-user read denied, admin read allowed, and update/delete denied on `/feedback/{docId}`.
+
 ## [3.5.21] — 2026-12-29 (versionCode 368) — Cleanup Batch (Patch 4: M-08 Complete + Focal + Sanitize + Manifest)
 
 - cleanup: M-08 repo-wide completion, double-tap focal zoom, FeedbackWriter timeout guard, CrashLogger key=/token= redaction, delete-account local cleanup, dead code removal, manifest audit.

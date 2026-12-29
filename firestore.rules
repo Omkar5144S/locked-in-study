@@ -878,7 +878,8 @@ service cloud.firestore {
     }
 
     match /feedback/{docId} {
-      allow read: if isAdmin();
+      allow read: if isAdmin() ||
+        (isAuthenticated() && resource.data.uid == request.auth.uid);
       allow create: if isAuthenticated() && isValidFeedback(request.resource.data);
       allow update, delete: if false;
     }
