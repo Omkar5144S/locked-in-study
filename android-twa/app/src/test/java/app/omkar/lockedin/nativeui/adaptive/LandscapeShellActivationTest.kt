@@ -230,8 +230,9 @@ class LandscapeShellActivationTest {
         composeRule.onNodeWithTag("portrait_bottom_bar").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("landscape_rail").fetchSemanticsNodes().size)
 
-        // Simulate runtime configuration change (e.g., Zen Landscape toggle or physical rotation).
-        RuntimeEnvironment.setQualifiers("w850dp-h400dp-land-mdpi")
+        // Simulate runtime configuration change delivered to NativeMainActivity.onConfigurationChanged
+        // (avoids RuntimeEnvironment.setQualifiers recreating the bare test ComponentActivity which
+        // does not declare android:configChanges).
         val landConfig = Configuration(RuntimeEnvironment.getApplication().resources.configuration).apply {
             orientation = Configuration.ORIENTATION_LANDSCAPE
             screenWidthDp = 850
