@@ -59,21 +59,21 @@ internal fun OfflineSummaryDialog(
         containerColor = palette.surface,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = when (activePresetKey) {
-                            "studio.structured" -> "Auto-format Notes"
-                            "studio.meeting" -> "Meeting Brief"
-                            else -> "Offline Summary"
-                        },
-                        color = palette.textPrimary,
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    if (isPresetOutdated) {
+                if (isPresetOutdated) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = when (activePresetKey) {
+                                "studio.structured" -> "Auto-format Notes"
+                                "studio.meeting" -> "Meeting Brief"
+                                else -> "Offline Summary"
+                            },
+                            color = palette.textPrimary,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium
+                        )
                         Surface(
                             shape = RoundedCornerShape(4.dp),
                             color = app.omkar.lockedin.nativeui.ui.theme.AmberStreak.copy(alpha = 0.2f),
@@ -87,9 +87,24 @@ internal fun OfflineSummaryDialog(
                             )
                         }
                     }
+                } else {
+                    Text(
+                        text = when (activePresetKey) {
+                            "studio.structured" -> "Auto-format Notes"
+                            "studio.meeting" -> "Meeting Brief"
+                            else -> "Offline Summary"
+                        },
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium
+                    )
                 }
                 Text(
-                    text = "Extractive • Original note untouched • No API key required",
+                    text = if (onSelectPreset != null) {
+                        "Extractive • Original note untouched • No API key required"
+                    } else {
+                        "Extractive • No network • No API key"
+                    },
                     color = palette.textSecondary,
                     style = MaterialTheme.typography.labelSmall
                 )
@@ -99,7 +114,7 @@ internal fun OfflineSummaryDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 380.dp)
+                    .heightIn(max = if (onSelectPreset != null) 380.dp else 360.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
