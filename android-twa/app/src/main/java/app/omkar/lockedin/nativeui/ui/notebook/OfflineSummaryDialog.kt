@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -47,6 +48,9 @@ internal fun OfflineSummaryDialog(
     onRegenerate: () -> Unit,
     onOpenAiSettings: () -> Unit,
     onUseSensei: (() -> Unit)? = null,
+    activePresetKey: String = "summary",
+    isPresetOutdated: Boolean = false,
+    onSelectPreset: ((String) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val palette = LocalLockedInPalette.current
@@ -55,14 +59,37 @@ internal fun OfflineSummaryDialog(
         containerColor = palette.surface,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = when (activePresetKey) {
+                            "studio.structured" -> "Auto-format Notes"
+                            "studio.meeting" -> "Meeting Brief"
+                            else -> "Offline Summary"
+                        },
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    if (isPresetOutdated) {
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = app.omkar.lockedin.nativeui.ui.theme.AmberStreak.copy(alpha = 0.2f),
+                            border = BorderStroke(1.dp, app.omkar.lockedin.nativeui.ui.theme.AmberStreak.copy(alpha = 0.6f))
+                        ) {
+                            Text(
+                                text = "Outdated",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = app.omkar.lockedin.nativeui.ui.theme.AmberStreak,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
                 Text(
-                    text = "Offline Summary",
-                    color = palette.textPrimary,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Text(
-                    text = "Extractive • No network • No API key",
+                    text = "Extractive • Original note untouched • No API key required",
                     color = palette.textSecondary,
                     style = MaterialTheme.typography.labelSmall
                 )
@@ -72,10 +99,29 @@ internal fun OfflineSummaryDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 360.dp)
+                    .heightIn(max = 380.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                if (onSelectPreset != null) {
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf(
+                            "summary" to "Summary",
+                            "studio.structured" to "Auto-format",
+                            "studio.meeting" to "Meeting brief"
+                        ).forEach { (key, label) ->
+                            FilterChip(
+                                selected = activePresetKey == key,
+                                onClick = { onSelectPreset(key) },
+                                label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                            )
+                        }
+                    }
+                }
                 Surface(
                     shape = RoundedCornerShape(Dimens.radiusSm),
                     color = palette.bg,

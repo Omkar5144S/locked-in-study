@@ -654,6 +654,44 @@ internal fun ProNotebookStudio(
     var offlineSummaryText by remember { mutableStateOf("") }
     var offlineSummaryPrompt by remember { mutableStateOf("") }
     var offlineSummaryHasByok by remember { mutableStateOf(false) }
+    var activeStudioPresetKey by remember { mutableStateOf("summary") }
+    var isStudioPresetOutdated by remember { mutableStateOf(false) }
+    // v3.6.4 G1: Spatial Memory Ghost Overlays (off by default; zero DB I/O until enabled) & Constellation 2D
+    var ghostOverlayEnabled by remember { mutableStateOf(false) }
+    var showConstellation2dDialog by remember { mutableStateOf(false) }
+    var ghostOverlayClusters by remember {
+        mutableStateOf<List<app.omkar.lockedin.nativeui.spatial.GhostOverlayCluster>>(emptyList())
+    }
+    var constellation2dGraph by remember {
+        mutableStateOf(app.omkar.lockedin.nativeui.spatial.Constellation2dGraph.EMPTY)
+    }
+    // v3.6.4 G2: Non-destructive Smudge displacements & ephemeral Laser pointer variants (~900ms fade)
+    var smudgeModeEnabled by remember { mutableStateOf(false) }
+    var smudgeDisplacements by remember {
+        mutableStateOf<List<app.omkar.lockedin.nativeui.ink.SmudgeDisplacement>>(emptyList())
+    }
+    var lastSmudgeNorm by remember { mutableStateOf<NormalizedPoint?>(null) }
+    var laserVariant by remember { mutableStateOf(app.omkar.lockedin.nativeui.ink.LaserVariant.DOT) }
+    var ephemeralLaserTrail by remember {
+        mutableStateOf<List<app.omkar.lockedin.nativeui.ink.LaserTrailSample>>(emptyList())
+    }
+    var laserFrameNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(ephemeralLaserTrail.isNotEmpty()) {
+        while (ephemeralLaserTrail.isNotEmpty()) {
+            val now = System.currentTimeMillis()
+            laserFrameNowMs = now
+            val pruned = app.omkar.lockedin.nativeui.ink.LaserFadeEngine.pruneExpired(
+                ephemeralLaserTrail,
+                now
+            )
+            if (pruned.size != ephemeralLaserTrail.size) {
+                ephemeralLaserTrail = pruned
+            }
+            if (ephemeralLaserTrail.isEmpty()) break
+            delay(32L)
+        }
+    }
+    val ghostDbRef = remember { mutableStateOf<app.omkar.lockedin.data.spatial.SpatialMemoryDatabase?>(null) }
     var pendingDeletePageIndex by remember { mutableStateOf<Int?>(null) }
     var templateTargetPageIndex by remember { mutableStateOf<Int?>(null) }
     var noteSearchCurrentOnly by remember { mutableStateOf(true) }
@@ -1223,6 +1261,73 @@ internal fun ProNotebookStudio(
     }
 
     val ioScope = rememberCoroutineScope()
+
+    // v3.6.4 G1: Constellation 2D graph loader & lazy Spatial Memory Ghost Overlay controller
+    LaunchedEffect(showConstellation2dDialog, uiState.decks) {
+        if (!showConstellation2dDialog) return@LaunchedEffect
+        val built = withContext(Dispatchers.IO) {
+            val baseConfig = app.omkar.lockedin.nativeui.data.ClassLevelFilter.readConfig(context)
+            val questions = app.omkar.lockedin.nativeui.data.ClassLevelFilter.filterQuestions(
+                runCatching { app.omkar.lockedin.nativeui.data.PyqBankStore.loadBundled(context) }.getOrDefault(emptyList()),
+                baseConfig
+            )
+            val stats = runCatching { app.omkar.lockedin.nativeui.data.PyqBankStore.getStats(context) }.getOrDefault(emptyMap())
+            val mistakes = runCatching {
+                app.omkar.lockedin.nativeui.data.StudyHistoryStore.getAllFlaggedMistakes(context).mistakes
+            }.getOrDefault(emptyList())
+            val baseGraph = app.omkar.lockedin.nativeui.data.ConstellationEngine.buildGraph(
+                questions = questions,
+                statsById = stats,
+                mistakes = mistakes,
+                nowMs = System.currentTimeMillis()
+            )
+            val noteNodes = uiState.decks.filterNot { it.isTrashed }.map { d ->
+                app.omkar.lockedin.nativeui.spatial.NoteLinkNode(
+                    noteId = d.id,
+                    title = d.title,
+                    folderName = d.folderName,
+                    linkedConceptIds = d.tags,
+                    updatedAtMs = d.updatedAtMs
+                )
+            }
+            app.omkar.lockedin.nativeui.spatial.Constellation2dEngine.buildGraph(
+                constellationGraph = baseGraph,
+                notes = noteNodes,
+                flaggedMistakes = mistakes
+            )
+        }
+        constellation2dGraph = built
+    }
+    val ghostController = remember(ghostOverlayEnabled) {
+        if (!ghostOverlayEnabled) null
+        else {
+            val db = ghostDbRef.value ?: app.omkar.lockedin.data.spatial.SpatialMemoryDatabase.build(context)
+                .also { ghostDbRef.value = it }
+            app.omkar.lockedin.nativeui.spatial.GhostOverlayController(
+                searcher = app.omkar.lockedin.nativeui.spatial.SpatialMemorySearcher(
+                    dao = db.spatialMemoryDao(),
+                    computeDispatcher = Dispatchers.Default,
+                    ioDispatcher = Dispatchers.IO
+                ),
+                scope = ioScope
+            )
+        }
+    }
+    LaunchedEffect(ghostController) {
+        if (ghostController == null) {
+            ghostOverlayClusters = emptyList()
+        } else {
+            ghostController.state.collect { st ->
+                ghostOverlayClusters = st.clusters
+            }
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            ghostDbRef.value?.close()
+            ghostDbRef.value = null
+        }
+    }
 
     // D7: OCR-gated AI check of lassoed rough work. Garbled text never reaches the AI.
     val runCheckStep: (String) -> Unit = { rough ->
@@ -2151,6 +2256,19 @@ internal fun ProNotebookStudio(
                     liveWidthsBuffer.add(initialPressureW)
                     if (resolvedTool == WhiteboardTool.LASER) {
                         onEmitLaser(snappedStart.x, snappedStart.y)
+                        val now = System.currentTimeMillis()
+                        val sample = app.omkar.lockedin.nativeui.ink.LaserTrailSample(
+                            id = "${now}_s",
+                            x = snappedStart.x,
+                            y = snappedStart.y,
+                            createdAtMs = now,
+                            colorArgb = wbState.selectedColorArgb,
+                            variant = laserVariant
+                        )
+                        ephemeralLaserTrail = (app.omkar.lockedin.nativeui.ink.LaserFadeEngine.pruneExpired(ephemeralLaserTrail, now) + sample).takeLast(96)
+                    }
+                    if (smudgeModeEnabled && resolvedTool == WhiteboardTool.PEN) {
+                        lastSmudgeNorm = snappedStart
                     }
                 }
                 if (!isFrontBufferInUse() || latencyDebugEnabled) {
@@ -2208,7 +2326,39 @@ internal fun ProNotebookStudio(
                     return
                 }
                 if (pointerState.effectiveTool == WhiteboardTool.LASER) {
+                    val now = System.currentTimeMillis()
+                    val sample = app.omkar.lockedin.nativeui.ink.LaserTrailSample(
+                        id = "${now}_${ephemeralLaserTrail.size}",
+                        x = pt.x,
+                        y = pt.y,
+                        createdAtMs = now,
+                        colorArgb = wbState.selectedColorArgb,
+                        variant = laserVariant
+                    )
+                    ephemeralLaserTrail = (app.omkar.lockedin.nativeui.ink.LaserFadeEngine.pruneExpired(ephemeralLaserTrail, now) + sample).takeLast(96)
                     if (isFinalSample) onEmitLaser(pt.x, pt.y)
+                    return
+                }
+                if (smudgeModeEnabled && pointerState.effectiveTool == WhiteboardTool.PEN) {
+                    val prev = lastSmudgeNorm
+                    if (prev != null) {
+                        val dx = pt.x - prev.x
+                        val dy = pt.y - prev.y
+                        val added = app.omkar.lockedin.nativeui.ink.SmudgeEngine.computeDisplacements(
+                            strokes = latestStrokes,
+                            pointerX = pt.x,
+                            pointerY = pt.y,
+                            deltaX = dx,
+                            deltaY = dy
+                        )
+                        if (added.isNotEmpty()) {
+                            smudgeDisplacements = app.omkar.lockedin.nativeui.ink.SmudgeEngine.mergeDisplacements(
+                                smudgeDisplacements,
+                                added
+                            )
+                        }
+                    }
+                    lastSmudgeNorm = pt
                     return
                 }
                 if (pointerState.activeRulerEdgeSign != null) {
@@ -2657,7 +2807,8 @@ internal fun ProNotebookStudio(
                 canvasSize,
                 lassoSelectedIds,
                 activeSingleDragId,
-                isLightPaper
+                isLightPaper,
+                smudgeDisplacements
             ) {
                 val w = canvasSize.width.toFloat().coerceAtLeast(1f)
                 val h = canvasSize.height.toFloat().coerceAtLeast(1f)
@@ -2670,7 +2821,17 @@ internal fun ProNotebookStudio(
                         } else {
                             Color(WhiteboardModel.calibrateInkColorForPaper(stroke.colorArgb, isLightPaper))
                         }
-                        InkStrokeAdapter.fromSharedStroke(stroke, w, h, colorOverride = color)
+                        val renderStroke = if (smudgeDisplacements.isNotEmpty()) {
+                            stroke.copy(
+                                points = app.omkar.lockedin.nativeui.ink.SmudgeEngine.applyDisplacementsForRender(
+                                    stroke,
+                                    smudgeDisplacements
+                                )
+                            )
+                        } else {
+                            stroke
+                        }
+                        InkStrokeAdapter.fromSharedStroke(renderStroke, w, h, colorOverride = color)
                     }
                     .toList()
             }
@@ -3625,6 +3786,34 @@ internal fun ProNotebookStudio(
                     )
                 }
 
+                // v3.6.4 G1: Spatial Memory Ghost Overlay beneath active ink (alpha blending in drawWithCache, zero blur).
+                LaunchedEffect(ghostController, wbState.zoomScale, wbState.panOffsetX, wbState.panOffsetY, canvasSize, uiState.activeDeck?.id) {
+                    val ctrl = ghostController ?: return@LaunchedEffect
+                    val w = canvasSize.width.toFloat().coerceAtLeast(1f)
+                    val h = canvasSize.height.toFloat().coerceAtLeast(1f)
+                    val excludePage = uiState.activeDeck?.activePage?.pageId?.hashCode()?.toLong() ?: -1L
+                    ctrl.onViewportChanged(
+                        GhostOverlayRenderMath.viewportToNormalizedQuery(
+                            panX = wbState.panOffsetX,
+                            panY = wbState.panOffsetY,
+                            zoomScale = wbState.zoomScale,
+                            viewportWidth = w,
+                            viewportHeight = h,
+                            excludePageId = excludePage
+                        )
+                    )
+                }
+                if (ghostOverlayEnabled && ghostOverlayClusters.isNotEmpty()) {
+                    GhostOverlayLayer(
+                        clusters = ghostOverlayClusters,
+                        zoomScale = wbState.zoomScale,
+                        panOffsetX = wbState.panOffsetX,
+                        panOffsetY = wbState.panOffsetY,
+                        isLightPaper = isLightPaper,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
                 // Layer 1b: v3.4.1.1 G1 / v3.5.36 G2 / v3.5.37 G1 — InkRenderer with drawWithCache
                 // + synchronous wet-to-dry handoff cleanup isolated in dedicated child composable.
                 PendingHandoffCleanupEffect(
@@ -4005,8 +4194,45 @@ internal fun ProNotebookStudio(
                         }
 
                         for (pulse in laserPulses) {
-                            drawCircle(Color(pulse.colorArgb).copy(alpha = 0.25f), 22f, Offset(pulse.x * w, pulse.y * h))
-                            drawCircle(Color(pulse.colorArgb), 8f, Offset(pulse.x * w, pulse.y * h))
+                            val ageAlpha = app.omkar.lockedin.nativeui.ink.LaserFadeEngine.computeAlpha(pulse.createdAtMs, laserFrameNowMs)
+                            if (ageAlpha > 0.01f) {
+                                drawCircle(Color(pulse.colorArgb).copy(alpha = 0.25f * ageAlpha), 22f, Offset(pulse.x * w, pulse.y * h))
+                                drawCircle(Color(pulse.colorArgb).copy(alpha = ageAlpha), 8f, Offset(pulse.x * w, pulse.y * h))
+                            }
+                        }
+                        if (ephemeralLaserTrail.isNotEmpty()) {
+                            val now = laserFrameNowMs
+                            val nTrail = ephemeralLaserTrail.size
+                            for (idx in ephemeralLaserTrail.indices) {
+                                val sample = ephemeralLaserTrail[idx]
+                                val alpha = app.omkar.lockedin.nativeui.ink.LaserFadeEngine.computeAlpha(sample.createdAtMs, now)
+                                if (alpha <= 0.01f) continue
+                                val ptColor = if (sample.variant == app.omkar.lockedin.nativeui.ink.LaserVariant.RAINBOW) {
+                                    Color(app.omkar.lockedin.nativeui.ink.LaserFadeEngine.rainbowColorArgb(idx.toFloat() / nTrail.coerceAtLeast(1)))
+                                } else {
+                                    Color(sample.colorArgb)
+                                }
+                                val curr = Offset(sample.x * w, sample.y * h)
+                                if (sample.variant == app.omkar.lockedin.nativeui.ink.LaserVariant.DOT || idx == 0) {
+                                    drawCircle(ptColor.copy(alpha = 0.28f * alpha), 18f, curr)
+                                    drawCircle(ptColor.copy(alpha = alpha), 6.5f, curr)
+                                } else {
+                                    val prev = ephemeralLaserTrail[idx - 1]
+                                    if (app.omkar.lockedin.nativeui.ink.LaserFadeEngine.isConnectedSegment(prev, sample)) {
+                                        drawLine(
+                                            color = ptColor.copy(alpha = alpha),
+                                            start = Offset(prev.x * w, prev.y * h),
+                                            end = curr,
+                                            strokeWidth = if (sample.variant == app.omkar.lockedin.nativeui.ink.LaserVariant.RAINBOW) 8f else 5.5f,
+                                            cap = StrokeCap.Round
+                                        )
+                                    }
+                                    if (idx == nTrail - 1) {
+                                        drawCircle(ptColor.copy(alpha = 0.35f * alpha), 14f, curr)
+                                        drawCircle(ptColor.copy(alpha = alpha), 5f, curr)
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -6501,15 +6727,12 @@ internal fun ProNotebookStudio(
         }
     }
 
+    val shelfReducedMotion = LocalReducedMotion.current
     AnimatedContent(
         targetState = uiState.notesShelfLevel,
         transitionSpec = {
-            (fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMedium)) +
-                scaleIn(initialScale = 0.96f, animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)))
-                .togetherWith(
-                    fadeOut(animationSpec = spring(stiffness = Spring.StiffnessMedium)) +
-                        scaleOut(targetScale = 0.96f, animationSpec = spring(stiffness = Spring.StiffnessMedium))
-                )
+            val forward = targetState.ordinal >= initialState.ordinal
+            Motion.sharedAxisX(forward = forward, reducedMotion = shelfReducedMotion)
         },
         modifier = modifier.fillMaxSize(),
         label = "goodnotes_shelf_transition"
@@ -8183,6 +8406,63 @@ internal fun ProNotebookStudio(
                         }
                         Switch(checked = prefHandsScrollPanOnly, onCheckedChange = { prefHandsScrollPanOnly = it })
                     }
+                    // v3.6.4 G1/G2: Spatial Memory Ghost Overlays, Constellation 2D, Smudge & Laser variants
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = Dimens.space2)) {
+                            Text("Spatial Ghost Overlays", style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
+                            Text("Show faded related strokes beneath ink", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                        }
+                        Switch(checked = ghostOverlayEnabled, onCheckedChange = { ghostOverlayEnabled = it })
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = Dimens.space2)) {
+                            Text("Smudge tool (non-destructive)", style = MaterialTheme.typography.bodySmall, color = palette.textPrimary)
+                            Text("Displace wet ink visually without altering raw strokes", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                        }
+                        Switch(checked = smudgeModeEnabled, onCheckedChange = { smudgeModeEnabled = it })
+                    }
+                    Text("Laser pointer style (~900ms fade)", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)) {
+                        app.omkar.lockedin.nativeui.ink.LaserVariant.entries.forEach { variant ->
+                            val active = laserVariant == variant
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(Dimens.radiusXs))
+                                    .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
+                                    .hapticClickable { laserVariant = variant }
+                                    .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
+                            ) {
+                                Text(variant.label, style = MaterialTheme.typography.labelSmall, color = if (active) LocalLockedInPalette.current.primaryBright else palette.textPrimary)
+                            }
+                        }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
+                        OutlinedButton(
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                setNotebookSettingsVisible(false)
+                                showConstellation2dDialog = true
+                            }
+                        ) {
+                            Text("Constellation 2D", style = MaterialTheme.typography.labelSmall)
+                        }
+                        if (smudgeDisplacements.isNotEmpty()) {
+                            OutlinedButton(
+                                modifier = Modifier.weight(1f),
+                                onClick = { smudgeDisplacements = emptyList() }
+                            ) {
+                                Text("Clear Smudge", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
                     Text(stringResource(R.string.nb_stylus_primary), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                     @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4), verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)) {
@@ -8600,9 +8880,42 @@ internal fun ProNotebookStudio(
         )
     }
     if (showOfflineSummaryDialog) {
+        val loadPresetForKey: (String) -> Unit = { key ->
+            activeStudioPresetKey = key
+            val activePage = uiState.activeDeck?.activePage
+            val noteText = NotebookEditorChromeLogic.extractNoteTextForSummary(activePage)
+            val noteTitle = uiState.activeDeck?.title ?: uiState.selectedFolder
+            if (key == "summary") {
+                isStudioPresetOutdated = false
+                offlineSummaryText = runCatching {
+                    app.omkar.lockedin.nativeui.study.OfflineStudyEngine.localSummary(noteText)
+                }.getOrDefault(noteText.ifBlank { "Add some writing or a text block to summarize." })
+            } else {
+                val kind = app.omkar.lockedin.nativeui.study.StudioPresetKind.fromKey(key)
+                    ?: app.omkar.lockedin.nativeui.study.StudioPresetKind.STRUCTURED
+                val currentHash = app.omkar.lockedin.nativeui.study.StudioPresetsEngine.computeSourceHash(noteText)
+                val existing = activePage?.studioOutputs?.get(kind.key)
+                if (existing != null) {
+                    offlineSummaryText = existing.markdown
+                    isStudioPresetOutdated = existing.isOutdated(currentHash)
+                } else {
+                    val generated = app.omkar.lockedin.nativeui.study.StudioPresetsEngine.generateOffline(
+                        kind = kind,
+                        sourceText = noteText,
+                        title = noteTitle
+                    )
+                    offlineSummaryText = generated.markdown
+                    isStudioPresetOutdated = false
+                    attachedVm?.saveStudioPresetOutput(generated)
+                }
+            }
+        }
         OfflineSummaryDialog(
             summaryMarkdown = offlineSummaryText,
             hasByok = offlineSummaryHasByok,
+            activePresetKey = activeStudioPresetKey,
+            isPresetOutdated = isStudioPresetOutdated,
+            onSelectPreset = loadPresetForKey,
             onCopy = {
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 cm?.setPrimaryClip(ClipData.newPlainText("Summary", offlineSummaryText))
@@ -8611,11 +8924,27 @@ internal fun ProNotebookStudio(
             onInsertAsTextBlock = {
                 onCommitText(0.08f, 0.14f, offlineSummaryText)
                 showOfflineSummaryDialog = false
-                Toast.makeText(context, "Inserted summary onto page", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Inserted onto page", Toast.LENGTH_SHORT).show()
             },
             onRegenerate = {
-                val noteText = NotebookEditorChromeLogic.extractNoteTextForSummary(uiState.activeDeck?.activePage)
-                runOfflineSummary(noteText)
+                val activePage = uiState.activeDeck?.activePage
+                val noteText = NotebookEditorChromeLogic.extractNoteTextForSummary(activePage)
+                val noteTitle = uiState.activeDeck?.title ?: uiState.selectedFolder
+                if (activeStudioPresetKey == "summary") {
+                    runOfflineSummary(noteText)
+                    isStudioPresetOutdated = false
+                } else {
+                    val kind = app.omkar.lockedin.nativeui.study.StudioPresetKind.fromKey(activeStudioPresetKey)
+                        ?: app.omkar.lockedin.nativeui.study.StudioPresetKind.STRUCTURED
+                    val generated = app.omkar.lockedin.nativeui.study.StudioPresetsEngine.generateOffline(
+                        kind = kind,
+                        sourceText = noteText,
+                        title = noteTitle
+                    )
+                    offlineSummaryText = generated.markdown
+                    isStudioPresetOutdated = false
+                    attachedVm?.saveStudioPresetOutput(generated)
+                }
             },
             onOpenAiSettings = {
                 showOfflineSummaryDialog = false
@@ -8627,7 +8956,25 @@ internal fun ProNotebookStudio(
                     onSummarizeWithSensei(offlineSummaryPrompt)
                 }
             } else null,
-            onDismiss = { showOfflineSummaryDialog = false }
+            onDismiss = {
+                activeStudioPresetKey = "summary"
+                isStudioPresetOutdated = false
+                showOfflineSummaryDialog = false
+            }
+        )
+    }
+
+    if (showConstellation2dDialog) {
+        Constellation2dOverlayDialog(
+            graph = constellation2dGraph,
+            onOpenNote = { deckId ->
+                showConstellation2dDialog = false
+                val target = uiState.decks.firstOrNull { it.id == deckId }
+                if (target != null) {
+                    attachedVm?.openNotebookDeck(target)
+                }
+            },
+            onDismiss = { showConstellation2dDialog = false }
         )
     }
 

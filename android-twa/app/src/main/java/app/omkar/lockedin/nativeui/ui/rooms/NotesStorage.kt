@@ -109,7 +109,9 @@ data class NotePage(
     val extraBlocks: List<ExtraBlock> = emptyList(),
     /** v3.6.3 G3/G4: extracted PDF text and timestamped audio transcript segments (no 3h cap). Additive. */
     val pdfExtractedText: String = "",
-    val transcriptSegments: List<app.omkar.lockedin.nativeui.ui.notebook.TranscriptSegment> = emptyList()
+    val transcriptSegments: List<app.omkar.lockedin.nativeui.ui.notebook.TranscriptSegment> = emptyList(),
+    /** v3.6.4 G3: Studio auto-format/meeting brief outputs stored separately with sourceHash. Additive. */
+    val studioOutputs: Map<String, app.omkar.lockedin.nativeui.study.StudioPresetOutput> = emptyMap()
 )
 
 data class NoteDeck(
@@ -1206,6 +1208,9 @@ object NotesStorage {
             if (page.transcriptSegments.isNotEmpty()) {
                 put("transcriptSegments", app.omkar.lockedin.nativeui.ui.notebook.AudioTranscriptPolicy.toJsonArray(page.transcriptSegments))
             }
+            if (page.studioOutputs.isNotEmpty()) {
+                put("studioOutputs", app.omkar.lockedin.nativeui.study.StudioPresetOutput.mapToJson(page.studioOutputs))
+            }
             if (page.updatedAtMs != 0L) put("updatedAtMs", page.updatedAtMs)
             if (page.audioPath.isNotEmpty()) {
                 put("audioPath", page.audioPath)
@@ -1346,6 +1351,9 @@ object NotesStorage {
             pdfExtractedText = pObj.optString("pdfExtractedText", ""),
             transcriptSegments = app.omkar.lockedin.nativeui.ui.notebook.AudioTranscriptPolicy.fromJsonArray(
                 pObj.optJSONArray("transcriptSegments")
+            ),
+            studioOutputs = app.omkar.lockedin.nativeui.study.StudioPresetOutput.mapFromJson(
+                pObj.optJSONObject("studioOutputs")
             )
         )
     }
@@ -1365,6 +1373,9 @@ object NotesStorage {
             pdfExtractedText = pObj.optString("pdfExtractedText", ""),
             transcriptSegments = app.omkar.lockedin.nativeui.ui.notebook.AudioTranscriptPolicy.fromJsonArray(
                 pObj.optJSONArray("transcriptSegments")
+            ),
+            studioOutputs = app.omkar.lockedin.nativeui.study.StudioPresetOutput.mapFromJson(
+                pObj.optJSONObject("studioOutputs")
             )
         )
     }

@@ -2556,6 +2556,37 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         )
     }
 
+    /** v3.6.4 G3: Saves Studio preset output separately on active page without touching original notes. */
+    fun saveStudioPresetOutput(output: app.omkar.lockedin.nativeui.study.StudioPresetOutput) {
+        val deck = _state.value.activeDeck ?: return
+        val idx = deck.safePageIndex
+        if (idx !in deck.pages.indices) return
+        val page = deck.pages[idx]
+        val updatedOutputs = page.studioOutputs + (output.key to output)
+        val updatedPages = deck.pages.toMutableList()
+        updatedPages[idx] = page.copy(studioOutputs = updatedOutputs, updatedAtMs = System.currentTimeMillis())
+        val updatedDeck = deck.copy(pages = updatedPages, updatedAtMs = System.currentTimeMillis())
+        viewModelScope.launch(Dispatchers.IO) {
+            NotesStorage.saveDeck(getApplication(), updatedDeck)
+        }
+        _state.update { it.copy(activeDeck = updatedDeck, savePulseCount = it.savePulseCount + 1) }
+    }
+
+    /** v3.6.4 G2: Moves a tape block rigidly as a single object, preserving underlying ink. */
+    fun moveTapeStroke(strokeId: String, dx: Float, dy: Float) {
+        val current = _whiteboardState.value.personalStrokes
+        val target = current.firstOrNull { it.id == strokeId && (it.isTape || it.shape == "tape") } ?: return
+        val moved = app.omkar.lockedin.nativeui.ink.TapeEngine.moveTapeStroke(target, dx, dy)
+        if (moved == target) return
+        val next = current.map { if (it.id == strokeId) moved else it }
+        pushCommand(app.omkar.lockedin.nativeui.ink.NoteCommand.BulkStrokeCommand(current, next))
+        _whiteboardState.update { it.copy(personalStrokes = next, personalRedoStack = emptyList()) }
+        if (_state.value.isNotebookOpen || _state.value.activeDeck != null) {
+            syncActiveDeckFromPersonalBoard()
+        }
+        persistPersonalWhiteboard()
+    }
+
     private fun persistPersonalWhiteboard() {
         personalWriteJob?.cancel()
         personalWriteJob = viewModelScope.launch(Dispatchers.IO) {

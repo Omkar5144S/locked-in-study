@@ -1,3 +1,23 @@
+## [3.6.4] — 2026-12-30 (versionCode 399) — Spatial UI, Samsung UX Injection & Final Polish
+
+- feat: grand finale release wiring Constellation 2D knowledge links and Spatial Memory Ghost Overlays, non-destructive Smudge/Tape/Laser ink tools, offline Studio Auto-format & Meeting brief presets stored separately with staleness detection, and zero-friction GPU-isolated screen transitions. All 143 baseline screenshot goldens and ProGuard/R8 hard pins remain strictly untouched.
+- **G1 Spatial Memory UI (`Constellation2dEngine.kt`, `SpatialGhostOverlay.kt`, `NotebookScreen.kt`)**:
+  - Added deterministic `Constellation2dEngine` combining Living Syllabus closure table links, Mistake DNA links, and Note nodes with radial-ring + bounded relaxation layout and zoom/pan hit-testing.
+  - Added `Constellation2dOverlayDialog` zoomable/pannable modal with edge-type filters (Syllabus, Mistake DNA, Notes).
+  - Wired `GhostOverlayLayer` beneath `InkRenderer` using pure alpha blending inside `drawWithCache` (zero `RenderEffect.createBlurEffect`, zero active stroke hoisting) fed by the debounced 2-stage R*-Tree `GhostOverlayController`.
+- **G2 Advanced Ink Tools (`AdvancedInkTools.kt`, `NotebookScreen.kt`, `NotebookViewModel.kt`)**:
+  - Added non-destructive `SmudgeEngine` local Gaussian displacement overlay (never mutates raw `SharedStroke` geometry).
+  - Added `TapeEngine` rigid opaque mask blocks (`moveTapeStroke`, hit-test, reveal toggle, `isPointMasked`) preserving underlying ink non-destructively.
+  - Added `LaserVariant` (`DOT`, `LINE`, `RAINBOW`) and `LaserFadeEngine` (~900ms decay, automatic pruning, deterministic rainbow HSV math with zero procedural noise).
+- **G3 Studio Auto-Format Presets (`StudioPresetsEngine.kt`, `OfflineSummaryDialog.kt`, `NotesStorage.kt`, `NotebookViewModel.kt`)**:
+  - Added `studio.structured` ("Auto-format notes": Overview, Key points, Key terms) and `studio.meeting` ("Meeting brief": Attendees, Decisions, Action items, Open questions) with offline extractive engine and optional BYOK prompts.
+  - Persists outputs separately in `NotePage.studioOutputs` with SHA-256 `sourceHash` and timestamp; automatically marks stale outputs as `"Outdated"` when source context changes. Original notes are never overwritten.
+- **G4 Zero-Friction Transitions & Final Polish (`NotebookScreen.kt`)**:
+  - Upgraded `NotesShelfLevel` `AnimatedContent` transition to phase-isolated directional `Motion.sharedAxisX` respecting `LocalReducedMotion`.
+  - Preserved `<16ms` 60Hz frame-floor performance with viewport-culled `drawWithCache` layers and hoisted `PathEffect`.
+- **G5 Tests (`V364GrandFinaleTest.kt`)**:
+  - Added unit tests for Constellation 2D layout/edges/hit-test, Ghost Overlay alpha blending & viewport culling, Smudge/Tape non-destructive geometry, Laser ~900ms fade timing & deterministic rainbow color, Studio presets offline fallback & staleness detection, and 500+ stroke perf-floor budget.
+
 ## [3.6.3] — 2026-12-30 (versionCode 398) — Organization, Search Polish & Sensei Settings Fix
 
 - feat: added closure-table folder hierarchy (`CategoryTreeClosure`), unlimited multi-tag filtering, soft-delete 30-day Trash with two-click Empty Trash confirmation, offline zero-AI Note Covers (templates + auto-generated preview), upgraded unified per-page `NoteSearchIndex` with explicit `indexVersion` and pre-match locked-note exclusion, timestamped Audio Transcript Anchors with no 3-hour cap, and prominent 1-tap Sensei Local AI access from both Settings and Studio engine pill. All 143 baseline screenshot goldens and ProGuard/R8 hard pins remain strictly untouched.
