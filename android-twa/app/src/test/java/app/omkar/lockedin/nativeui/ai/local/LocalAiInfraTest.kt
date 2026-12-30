@@ -1,6 +1,5 @@
 package app.omkar.lockedin.nativeui.ai.local
 
-import android.content.ComponentCallbacks2
 import android.os.PowerManager
 import app.omkar.lockedin.data.db.StrokeGroupDao
 import app.omkar.lockedin.data.db.StrokeGroupEntity
@@ -292,10 +291,10 @@ class LocalAiInfraTest {
         try {
             trimSession.prepare(LocalAiModelCatalog.GEMMA_3_1B, ThermalGuardrail.mapHeadroomToBudget(0.90f))
             assertTrue(registryCpu.isLoaded)
-            LocalAiSessionRegistry.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)
+            LocalAiSessionRegistry.onTrimMemory(LiteRtInferenceSession.TRIM_MEMORY_LOW_THRESHOLD)
             assertFalse(registryCpu.isLoaded)
             assertNull(trimSession.currentLoadedSpec)
-            assertEquals(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW, trimSession.lastTrimMemoryUnloadLevel)
+            assertEquals(LiteRtInferenceSession.TRIM_MEMORY_LOW_THRESHOLD, trimSession.lastTrimMemoryUnloadLevel)
         } finally {
             trimSession.close()
         }

@@ -196,9 +196,9 @@ fun LockedInChip(
             .clip(RoundedCornerShape(Dimens.radiusPill))
             .background(if (selected) palette.primary else palette.surface2)
             .border(1.dp, borderColor, RoundedCornerShape(Dimens.radiusPill))
+            .then(if (onClick != null) Modifier.hapticClickable { onClick() } else Modifier)
             .padding(horizontal = Dimens.space3, vertical = Dimens.space1)
-            .heightIn(min = 40.dp)
-            .then(if (onClick != null) Modifier.hapticClickable { onClick() } else Modifier),
+            .heightIn(min = 40.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Dimens.space1)
     ) {

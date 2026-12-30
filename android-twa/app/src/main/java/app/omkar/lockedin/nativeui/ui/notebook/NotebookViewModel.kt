@@ -263,7 +263,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         _state.update { it.copy(activeDeck = updatedDeck, savePulseCount = it.savePulseCount + 1) }
     }
 
-    /** v3.5.6 G3: persist per-notebook page size / orientation format. */
+    /** v3.5.6 G3 + v3.5.42 G1: persist per-notebook page size / orientation format across activeDeck and decks list. */
     fun setCanvasFormat(format: NotebookCanvasFormat) {
         val deck = _state.value.activeDeck ?: return
         if (deck.canvasFormat == format) return
@@ -272,6 +272,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         _state.update {
             it.copy(
                 activeDeck = updatedDeck,
+                decks = it.decks.map { existing -> if (existing.id == updatedDeck.id) updatedDeck else existing },
                 inkStatusMessage = "Paper: ${format.label}",
                 savePulseCount = it.savePulseCount + 1
             )

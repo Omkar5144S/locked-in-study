@@ -1,6 +1,5 @@
 package app.omkar.lockedin.nativeui.ai.local
 
-import android.content.ComponentCallbacks2
 import org.json.JSONObject
 import java.util.concurrent.CopyOnWriteArraySet
 
@@ -218,8 +217,7 @@ class LiteRtInferenceSession(
             unload()
             return activeBackend
         }
-        val canTryGpu = enableGpuDelegate && gpuEngine != null && !gpuPermanentlyDisabledForSession
-        if (canTryGpu && gpuEngine != null) {
+        if (enableGpuDelegate && gpuEngine != null && !gpuPermanentlyDisabledForSession) {
             val loaded = gpuEngine.loadModel(spec, budget)
             if (loaded && runGpuChecksumSelfTest(gpuEngine)) {
                 cpuEngine.unload()
@@ -362,7 +360,7 @@ class LiteRtInferenceSession(
      * Unloads model weights immediately when system reports low memory pressure.
      */
     fun onTrimMemory(level: Int) {
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+        if (level >= TRIM_MEMORY_LOW_THRESHOLD) {
             lastTrimMemoryUnloadLevel = level
             unload()
         }
@@ -394,6 +392,8 @@ class LiteRtInferenceSession(
         const val DEFAULT_TEMPERATURE: Float = 0.15f
         const val MAX_RETRIES: Int = 3
         const val MAX_OUTPUT_TOKENS: Int = 256
+        // Matches legacy ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW (10) without deprecation warnings on API 34+.
+        const val TRIM_MEMORY_LOW_THRESHOLD: Int = 10
 
         const val GPU_SELF_TEST_SYSTEM_PROMPT =
             "Return strictly valid JSON: {\"ok\":true,\"id\":N} with no extra text."

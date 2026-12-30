@@ -155,4 +155,49 @@ class SpatialMemoryDatabaseTest {
             context.deleteDatabase(dbName)
         }
     }
+
+    @Test
+    fun onOpenDoesNotReExecuteDdlAfterInitialCreation(): Unit = runBlocking {
+        val context: Context = RuntimeEnvironment.getApplication()
+        val dbName = "spatial_memory_reopen_v3542.db"
+        context.deleteDatabase(dbName)
+
+        var ddlCreateCount = 0
+        var openCount = 0
+
+        val cb = SpatialMemoryDatabase.createCallback(
+            onDdlCreated = { ddlCreateCount++ },
+            onOpened = { openCount++ }
+        )
+
+        val db1 = androidx.room.Room.databaseBuilder(context, SpatialMemoryDatabase::class.java, dbName)
+            .setDriver(BundledSQLiteDriver())
+            .addCallback(cb)
+            .build()
+        try {
+            assertEquals(0, db1.spatialMemoryDao().countClusters())
+            assertEquals("DDL must run once on initial creation", 1, ddlCreateCount)
+            assertEquals(1, openCount)
+        } finally {
+            db1.close()
+        }
+
+        val db2 = androidx.room.Room.databaseBuilder(context, SpatialMemoryDatabase::class.java, dbName)
+            .setDriver(BundledSQLiteDriver())
+            .addCallback(cb)
+            .build()
+        try {
+            assertEquals(0, db2.spatialMemoryDao().countClusters())
+            assertEquals("onOpen must NOT re-execute DDL on reopen", 1, ddlCreateCount)
+            assertEquals(2, openCount)
+            val triggerCount = querySingleLong(
+                db2,
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('trg_cluster_ai','trg_cluster_au','trg_cluster_ad')"
+            )
+            assertEquals(3L, triggerCount)
+        } finally {
+            db2.close()
+            context.deleteDatabase(dbName)
+        }
+    }
 }

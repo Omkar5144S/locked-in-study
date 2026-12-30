@@ -1,3 +1,19 @@
+## [3.5.42] — 2026-12-30 (versionCode 389) — Notebook Page System Hotfix (Tap-to-Switch) + v3.5.41 Cleanup
+
+- fix: restored tap-to-switch page size/mode changing (`A4 ↔ Infinite Canvas Board` and all 9 `NotebookCanvasFormat` presets) in the Notes tab and cleaned up v3.5.41 Kotlin warnings and `SpatialMemoryDatabase.onOpen` DDL overhead.
+- **G1 Notebook Page System Hotfix (`NativeMainActivity.kt`, `NotebookScreen.kt`, `NotebookViewModel.kt`, `LockedInComponents.kt`)**:
+  - Wired missing `onSetCanvasFormat = notebookViewModel::setCanvasFormat` (plus missing `onMovePage` and `onSetPageTemplateAt`) into `ProNotebookStudio` at `NativeMainActivity.kt` (previously fell back to a no-op default lambda `{}`).
+  - Added `attachedVm.setCanvasFormat(fmt)` fallback inside `PaperAndGridDialog` wiring in `NotebookScreen.kt` matching `onSelectGrid`.
+  - Updated `NotebookViewModel.setCanvasFormat` to keep `state.decks` synchronized with `state.activeDeck` across page/notebook switches.
+  - Moved `LockedInChip` `.hapticClickable` before `.padding(...)` so the entire rounded pill surface is tappable.
+- **G2 v3.5.41 Cleanup — Kotlin Compiler Warnings (`LiteRtInferenceSession.kt`, `LocalAiInfraTest.kt`)**:
+  - Removed redundant `canTryGpu && gpuEngine != null` smart-cast check in `LiteRtInferenceSession.prepare`.
+  - Replaced deprecated `ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW` references with `LiteRtInferenceSession.TRIM_MEMORY_LOW_THRESHOLD = 10` (API 34+ warning-free).
+- **G3 v3.5.41 Cleanup — `SpatialMemoryDatabase.onOpen` Optimization (`SpatialMemoryDatabase.kt`)**:
+  - Moved `ensureRtreeAndTriggers` strictly to `onCreate(SQLiteConnection)` only; `onOpen` now runs lightweight PRAGMAs with zero repeated DDL on reopen.
+- **Tests (`PageSystemSwitchTest.kt`, `SpatialMemoryDatabaseTest.kt`)**:
+  - Added pure-JVM + Robolectric tests verifying page size switcher wiring, `setCanvasFormat` persistence across active/decks/disk/page flips, chip click-area ordering, and `onOpen` skipping DDL after initial creation.
+
 ## [3.5.41] — 2026-12-30 (versionCode 388) — Offline Spatial Memory Engine (R*-Tree + BundledSQLiteDriver) + v3.5.40 Cleanup
 
 - feat: added zero-UI Offline Spatial Memory Engine backed by a dedicated `SpatialMemoryDatabase` using `BundledSQLiteDriver` (`androidx.sqlite:sqlite-bundled:2.7.1`) with WAL tuning, vertically partitioned schema (`stroke_clusters`, `cluster_payloads`, `brushes`), 3D `rtree_i32` virtual table + sync triggers, and a two-stage coarse-to-exact region/lasso search pipeline. Zero UI changes; ghost overlay rendering remains deferred to v3.7.1.

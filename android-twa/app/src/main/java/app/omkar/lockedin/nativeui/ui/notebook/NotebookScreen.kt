@@ -8412,7 +8412,7 @@ internal fun ProNotebookStudio(
             },
             currentCanvasFormat = uiState.activeDeck?.canvasFormat,
             onSelectCanvasFormat = { fmt ->
-                onSetCanvasFormat(fmt)
+                if (attachedVm != null) attachedVm.setCanvasFormat(fmt) else onSetCanvasFormat(fmt)
             },
             onDismiss = { showPaperGridDialog = false }
         )

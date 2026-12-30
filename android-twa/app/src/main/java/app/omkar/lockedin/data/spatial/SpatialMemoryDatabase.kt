@@ -72,13 +72,17 @@ abstract class SpatialMemoryDatabase : RoomDatabase() {
             value.coerceIn(0, COORD_SCALE).toFloat() / COORD_SCALE.toFloat()
 
         /**
-         * Creates the `SQLiteConnection`-based Room callback configuring WAL pragmas,
-         * FK cascades, recursive triggers (for `INSERT OR REPLACE` R*-Tree sync),
-         * the 3D `rtree_i32` virtual table, and the 3 sync triggers.
+         * Creates the `SQLiteConnection`-based Room callback configuring:
+         * - `onCreate`: 3D `rtree_i32` virtual table and 3 sync triggers (runs once on initial creation).
+         * - `onOpen`: lightweight WAL, timeout, FK, and recursive-trigger PRAGMAs only (no repeated DDL).
          */
-        fun createCallback(): Callback = object : Callback() {
+        fun createCallback(
+            onDdlCreated: (() -> Unit)? = null,
+            onOpened: (() -> Unit)? = null
+        ): Callback = object : Callback() {
             override fun onCreate(connection: SQLiteConnection) {
                 ensureRtreeAndTriggers(connection)
+                onDdlCreated?.invoke()
             }
 
             override fun onOpen(connection: SQLiteConnection) {
@@ -88,7 +92,7 @@ abstract class SpatialMemoryDatabase : RoomDatabase() {
                 connection.execSQL("PRAGMA wal_autocheckpoint=1000")
                 connection.execSQL("PRAGMA foreign_keys=ON")
                 connection.execSQL("PRAGMA recursive_triggers=ON")
-                ensureRtreeAndTriggers(connection)
+                onOpened?.invoke()
             }
         }
 
