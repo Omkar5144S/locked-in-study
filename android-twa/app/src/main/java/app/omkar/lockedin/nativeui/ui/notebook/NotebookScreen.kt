@@ -4035,7 +4035,9 @@ internal fun ProNotebookStudio(
                 }
             } // end inner page sheet Box
             } // end sheet stage wrapper Box
-                if (!isInfiniteBoard && pageNum >= pageCount) {
+                val curPageNum = (uiState.activeDeck?.safePageIndex ?: 0) + 1
+                val totalPageCount = uiState.activeDeck?.pages?.size ?: 1
+                if (!isInfiniteBoard && curPageNum >= totalPageCount) {
                     OutlinedButton(
                         onClick = onAddPage,
                         shape = RoundedCornerShape(50),
