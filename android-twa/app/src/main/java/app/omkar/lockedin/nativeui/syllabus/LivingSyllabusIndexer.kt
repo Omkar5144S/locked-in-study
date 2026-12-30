@@ -92,7 +92,10 @@ class LivingSyllabusIndexer(
 
     private val inMemoryGroups = ConcurrentHashMap<String, List<StrokeGroup>>()
     private val idleJobs = ConcurrentHashMap<String, Job>()
-    private val pagePersistMutexes = ConcurrentHashMap<String, Mutex>()
+    // v3.5.40 G1: Single global writer lock eliminates unbounded per-page Mutex retention.
+    private val persistMutex = Mutex()
+
+    internal fun trackedMutexCount(): Int = 1
 
     /**
      * In-memory Tier 0 update invoked on stroke commit.
@@ -178,9 +181,8 @@ class LivingSyllabusIndexer(
 
         val dao = runCatching { strokeGroupDaoProvider() }.getOrNull() ?: return
         val newEntities = classified.map { it.toEntity() }
-        val mutex = pagePersistMutexes.getOrPut(pageId) { Mutex() }
         withContext(ioDispatcher) {
-            mutex.withLock {
+            persistMutex.withLock {
                 runCatching {
                     val oldGroups = dao.getGroupsForPage(pageId)
                     val oldIds = oldGroups.map { it.id }.toSet()

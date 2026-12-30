@@ -1,0 +1,153 @@
+package app.omkar.lockedin.nativeui.ai.local
+
+import android.content.Context
+import android.os.Build
+import android.os.PerformanceHintManager
+import androidx.core.content.edit
+
+/**
+ * v3.5.40 G5: Opt-in delivery source for local Sensei weights.
+ */
+enum class LocalAiDeliverySource {
+    DISABLED,
+    BYOK_OPT_IN,
+    PLAY_ASSET_DELIVERY
+}
+
+/**
+ * RAM-gated local model specification.
+ */
+data class LocalModelSpec(
+    val id: String,
+    val displayName: String,
+    val tier: DeviceAiTier,
+    val quantization: String,
+    val diskSizeBytes: Long,
+    val estimatedResidentRamBytes: Long
+)
+
+/**
+ * Catalog and RAM-gated selector for on-device Sensei models.
+ */
+object LocalAiModelCatalog {
+    val GEMMA_3_1B = LocalModelSpec(
+        id = "gemma-3-1b-w4-afp16",
+        displayName = "Gemma 3 1B",
+        tier = DeviceAiTier.TIER_1_GEMMA_3_1B,
+        quantization = "W4_AFP16",
+        diskSizeBytes = 770_000_000L, // ~0.77 GB on disk
+        estimatedResidentRamBytes = 1_100_000_000L
+    )
+
+    val GEMMA_4_E2B = LocalModelSpec(
+        id = "gemma-4-e2b-local",
+        displayName = "Gemma 4 E2B",
+        tier = DeviceAiTier.TIER_2_GEMMA_4_E2B,
+        quantization = "INT4",
+        diskSizeBytes = 2_590_000_000L, // ~2.59 GB on disk
+        estimatedResidentRamBytes = 2_860_000_000L // ~2.86 GB resident on Mali GPU
+    )
+
+    fun specForTier(tier: DeviceAiTier): LocalModelSpec? = when (tier) {
+        DeviceAiTier.DISABLED -> null
+        DeviceAiTier.TIER_1_GEMMA_3_1B -> GEMMA_3_1B
+        DeviceAiTier.TIER_2_GEMMA_4_E2B -> GEMMA_4_E2B
+    }
+
+    /**
+     * Resolves which model spec may be loaded given hardware [tier] and explicit user opt-in.
+     */
+    fun resolveModelToLoad(
+        tier: DeviceAiTier,
+        optInEnabled: Boolean,
+        deliverySource: LocalAiDeliverySource
+    ): LocalModelSpec? {
+        if (!optInEnabled || deliverySource == LocalAiDeliverySource.DISABLED) return null
+        return specForTier(tier)
+    }
+}
+
+/**
+ * Opt-in SharedPreferences gate for local Sensei weights (defaults to disabled).
+ */
+object LocalAiOptInPreferences {
+    private const val PREFS_NAME = "lockedin_local_ai_prefs"
+    private const val KEY_OPT_IN_ENABLED = "local_ai_opt_in_enabled"
+    private const val KEY_DELIVERY_SOURCE = "local_ai_delivery_source"
+
+    fun isEnabled(context: Context): Boolean =
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_OPT_IN_ENABLED, false)
+
+    fun getDeliverySource(context: Context): LocalAiDeliverySource {
+        val raw = context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_DELIVERY_SOURCE, LocalAiDeliverySource.DISABLED.name)
+        return LocalAiDeliverySource.entries.firstOrNull { it.name == raw }
+            ?: LocalAiDeliverySource.DISABLED
+    }
+
+    fun setPreference(
+        context: Context,
+        enabled: Boolean,
+        deliverySource: LocalAiDeliverySource
+    ) {
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit {
+                putBoolean(KEY_OPT_IN_ENABLED, enabled)
+                putString(KEY_DELIVERY_SOURCE, deliverySource.name)
+            }
+    }
+}
+
+/**
+ * AutoCloseable wrapper around `PerformanceHintManager.Session` (API 31+) for sustained
+ * mid-range CPU/GPU clocks during Sensei post-commit inference.
+ */
+class LocalAiHintSessionHandle internal constructor(
+    private val closeAction: () -> Unit,
+    private val reportAction: (Long) -> Unit
+) : AutoCloseable {
+    fun reportActualWorkDuration(actualDurationNanos: Long) {
+        if (actualDurationNanos > 0L) {
+            runCatching { reportAction(actualDurationNanos) }
+        }
+    }
+
+    override fun close() {
+        runCatching { closeAction() }
+    }
+
+    companion object {
+        val NO_OP = LocalAiHintSessionHandle(closeAction = {}, reportAction = {})
+    }
+}
+
+object LocalAiPerformanceHintManager {
+    const val DEFAULT_TARGET_DURATION_NANOS: Long = 16_666_666L
+
+    fun createHintSession(
+        context: Context,
+        threadIds: IntArray,
+        targetDurationNanos: Long = DEFAULT_TARGET_DURATION_NANOS
+    ): LocalAiHintSessionHandle {
+        if (threadIds.isEmpty() || targetDurationNanos <= 0L) {
+            return LocalAiHintSessionHandle.NO_OP
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return LocalAiHintSessionHandle.NO_OP
+        }
+        return runCatching {
+            val phm = context.applicationContext.getSystemService(PerformanceHintManager::class.java)
+                ?: return@runCatching LocalAiHintSessionHandle.NO_OP
+            val session = phm.createHintSession(threadIds, targetDurationNanos)
+                ?: return@runCatching LocalAiHintSessionHandle.NO_OP
+            LocalAiHintSessionHandle(
+                closeAction = { session.close() },
+                reportAction = { actual -> session.reportActualWorkDuration(actual) }
+            )
+        }.getOrDefault(LocalAiHintSessionHandle.NO_OP)
+    }
+}

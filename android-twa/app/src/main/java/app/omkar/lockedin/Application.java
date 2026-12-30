@@ -38,6 +38,13 @@ public class Application extends android.app.Application {
       );
   }
 
+  @Override
+  public void onTrimMemory(int level) {
+      super.onTrimMemory(level);
+      // v3.5.40 G4: Unload any active local Sensei model immediately under memory pressure.
+      app.omkar.lockedin.nativeui.ai.local.LocalAiSessionRegistry.INSTANCE.onTrimMemory(level);
+  }
+
   public AppContainer getContainer() {
       AppContainer current = container;
       if (current == null) {

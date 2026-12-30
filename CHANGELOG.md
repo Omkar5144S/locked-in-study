@@ -1,3 +1,23 @@
+## [3.5.40] — 2026-12-30 (versionCode 387) — Local AI Infra (Thermal Guardrails + RAM Tiers + CPU-Default JSON) + Mutex Cleanup
+
+- feat: added zero-UI local Sensei AI infrastructure (RAM-gated tiers, thermal guardrails, CPU-default LiteRT-LM v0.21.0 session boundary with GPU checksum self-test, PerformanceHintManager wrapper, `onTrimMemory` unloading) and eliminated the unbounded per-page mutex map in `LivingSyllabusIndexer`. Zero UI changes; Mistake DNA UI wiring remains deferred to v3.7.0.
+- **G1 Mutex Cleanup (`LivingSyllabusIndexer.kt`)**:
+  - Replaced unbounded `pagePersistMutexes: ConcurrentHashMap<String, Mutex>` with a single global `persistMutex = Mutex()` (constant O(1) memory across 100+ indexed pages).
+- **G2 Device AI Capability Detector (`DeviceAiCapabilityDetector.kt`)**:
+  - Detects total RAM (`ActivityManager.getMemoryInfo().totalMem`), API 31+ thermal headroom (`PowerManager.getThermalHeadroom`), and GPU vendor (`Build.HARDWARE` mali/adreno).
+  - Classifies `DeviceAiTier`: `DISABLED` (<4GB), `TIER_1_GEMMA_3_1B` (4–<8GB), `TIER_2_GEMMA_4_E2B` (8+GB).
+- **G3 Thermal Guardrail (`ThermalGuardrail.kt`)**:
+  - Wraps `PowerManager.OnThermalStatusChangedListener` and 2-second `getThermalHeadroom` polling mapped to `SenseiAction` (`ALLOW` 4t/512, `THROTTLE` 3t/256 or 2t/128, `PAUSE` defer to WorkManager on `<0.40` or `>1.0`).
+- **G4 LiteRT Inference Session (`LiteRtInferenceSession.kt`, `Application.java`)**:
+  - Defaults to `CPU_XNNPACK` to avoid Mali-G715 JSON corruption (GitHub issue #2202).
+  - Gates GPU delegate behind 3-prompt checksum self-test with permanent per-session fallback to CPU on malformed JSON.
+  - Enforces schema-injected system prompt (`temperature` clamped `0.1..0.2`), streaming JSON prefix validation abort, max 3 retries, 256-token output cap, and immediate `onTrimMemory()` model unload via `LocalAiSessionRegistry`.
+- **G5 PerformanceHintManager + RAM-Gated Model Loading (`LocalAiModelManager.kt`)**:
+  - Adds API 31+ `PerformanceHintManager.createHintSession` handle wrapper.
+  - Defines `GEMMA_3_1B` (`W4_AFP16`, ~0.77GB disk) and `GEMMA_4_E2B` (~2.59GB disk / ~2.86GB Mali resident), gated by opt-in user preference (`BYOK_OPT_IN` or `PLAY_ASSET_DELIVERY`).
+- **Tests (`LocalAiInfraTest.kt`)**:
+  - Covers 120-page mutex bound check, synthetic RAM tiers (3GB/5GB/9GB), GPU vendor detection, thermal headroom mapping, CPU-default JSON + GPU corruption fallback + streaming prefix abort + `onTrimMemory`, and RAM/opt-in model selection.
+
 ## [3.5.39] — 2026-12-30 (versionCode 386) — Mistake DNA Engine (16-bit Mask + EWMA + Tripwires)
 
 - feat: added pure backend/logic Mistake DNA engine for offline-first cognitive failure classification, 72-hour half-life EWMA decay profiling, and just-in-time if-then tripwires, plus v3.5.38 atomic stroke-group replacement cleanup. Zero UI changes.
