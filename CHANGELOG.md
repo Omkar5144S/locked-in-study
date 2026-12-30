@@ -1,3 +1,22 @@
+## [3.5.39] — 2026-12-30 (versionCode 386) — Mistake DNA Engine (16-bit Mask + EWMA + Tripwires)
+
+- feat: added pure backend/logic Mistake DNA engine for offline-first cognitive failure classification, 72-hour half-life EWMA decay profiling, and just-in-time if-then tripwires, plus v3.5.38 atomic stroke-group replacement cleanup. Zero UI changes.
+- **G1 v3.5.38 Cleanup — Data Integrity (`Daos.kt`, `LivingSyllabusIndexer.kt`)**:
+  - Added `@Transaction` helpers `replaceGroupsForPage(pageId, groups)` and `replaceGroupsForPageWithXrefs(pageId, groups, preservedXrefs)` to `StrokeGroupDao` so concurrent readers never observe an empty page snapshot between delete and upsert.
+  - Added `LivingSyllabusIndexer.planXrefMigration(...)` to preserve/remap `stroke_group_syllabus_xref` rows across stroke merges/erases (highest overlap, max confidence on conflict) and cascade-delete orphaned `stroke_group_id` rows atomically.
+  - Serialized per-page Room persistence via `Mutex` + `withContext(ioDispatcher)`.
+- **G2 16-bit Failure Mode Mask + Heuristic Classifier (`FailureModeMask.kt`, `MistakeDnaClassifier.kt`, `PyqBankStore.kt`)**:
+  - Implemented 16-bit failure mode mask covering bits 0–5 (`SIGN_FLIP`, `UNIT_MISMATCH_CGS_SI`, `INVERSE_RATIO_TRAP`, `NEGATION_MISREAD`, `BOUNDARY_CONDITION_SKIP`, `CONCEPTUAL_GAP`).
+  - Added backward-compatible optional `distractorMasks` and `expectedTrapMask` fields to `PyqQuestion` and `PyqBankLogic.parse`/`toJsonArray`.
+  - Classified MCQ distractors by 16-bit content-side masks and Section B numeric answers by deterministic trap transforms (`-expected`, `*1000`, `/1000`, `*100`, `/100`, `1/expected`, combined sign+unit) with `Dispatchers.Default` async emission and zero user tapping.
+- **G3 Room Schema v19 & EWMA Profile (`Entities.kt`, `Daos.kt`, `AppDatabase.kt`, `UuidV7.kt`, `MistakeDnaEwma.kt`)**:
+  - Added `mistake_events` (UUIDv7 PK, indices on `(failureMode, timestampMs)`, `(syncState)`, `(conceptId, timestampMs)`) and `dna_profile_local` (`failureMode` PK, `ewmaScore`, `cleanSolveStreak`, `lastTriggeredMs`, `lastUpdatedMs`) with `MIGRATION_18_19` and WAL mode preserved.
+  - Added RFC 9562 monotonic `UuidV7` generator and 72-hour half-life `MistakeDnaEwma` decay projection + streak updater.
+- **G4 Just-in-Time If-Then Tripwires (`MistakeDnaTripwire.kt`)**:
+  - Implemented `MistakeDnaTripwire.evaluate` and `TripwireSessionTracker` emitting non-modal micro-chip cues (`<= 48` chars) only when `expectedTrapMask` intersects the 72-hour decay vector above threshold, enforcing a 5-question hard cooldown and auto-silencing after 2 consecutive clean solves.
+- **Tests (`MistakeDnaTest.kt`, `MistakeDnaMigrationTest.kt`)**:
+  - Added 50 real JEE Main Physics/Chemistry trap tuples asserting deterministic off-thread classification, UUIDv7 monotonicity/uniqueness, 72h EWMA decay, tripwire rules, and Robolectric v18→v19 migration + atomic xref preservation/cascade delete tests.
+
 ## [3.5.38] — 2026-12-30 (versionCode 385) — Living Syllabus Tier 0 & 1 (Spatial Grouping + $Q Recognizer)
 
 - feat: added pure backend/logic Living Syllabus Tier 0 (spatial stroke clustering) and Tier 1 (`$Q` Super-Quick Point-Cloud Recognizer) with Room schema v18 (`stroke_groups`, `stroke_group_syllabus_xref`) and explicit WAL mode. Zero UI changes, zero ink rendering changes.

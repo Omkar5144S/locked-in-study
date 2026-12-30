@@ -164,8 +164,9 @@ class LivingSyllabusTier01Test {
     @Test
     fun appDatabaseEnablesVersion18AndWalMode() {
         val appDb = File("src/main/java/app/omkar/lockedin/data/db/AppDatabase.kt").readText()
-        assertTrue("AppDatabase must be bumped to version = 18", appDb.contains("version = 18"))
+        assertTrue("AppDatabase must be at least version = 18", appDb.contains("version = 19") || appDb.contains("version = 18"))
         assertTrue("AppDatabase must explicitly enable WAL", appDb.contains("JournalMode.WRITE_AHEAD_LOGGING"))
         assertTrue("AppDatabase must register MIGRATION_17_18", appDb.contains("MIGRATION_17_18"))
+        assertTrue("AppDatabase must register MIGRATION_18_19", appDb.contains("MIGRATION_18_19"))
     }
 }

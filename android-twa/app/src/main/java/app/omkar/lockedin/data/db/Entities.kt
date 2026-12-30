@@ -398,3 +398,34 @@ data class StrokeGroupSyllabusXrefEntity(
     @ColumnInfo(name = "source_tier") val sourceTier: Int = 0,
     @ColumnInfo(name = "updated_at_ms") val updatedAtMs: Long = 0L
 )
+
+/** v3.5.39 G3: Mistake DNA immutable cognitive failure event row with UUIDv7 key. */
+@Entity(
+    tableName = "mistake_events",
+    indices = [
+        Index(value = ["failureMode", "timestampMs"]),
+        Index(value = ["syncState"]),
+        Index(value = ["conceptId", "timestampMs"])
+    ]
+)
+data class MistakeEventEntity(
+    @PrimaryKey val id: String,
+    val questionId: String,
+    val conceptId: String,
+    val failureMode: Int,
+    val failureMask: Int,
+    val weight: Float,
+    val sourceType: String,
+    val timestampMs: Long,
+    val syncState: Int = 0
+)
+
+/** v3.5.39 G3: Local decayed EWMA cognitive failure profile per failureMode bit. */
+@Entity(tableName = "dna_profile_local")
+data class DnaProfileLocalEntity(
+    @PrimaryKey val failureMode: Int,
+    val ewmaScore: Float,
+    val cleanSolveStreak: Int = 0,
+    val lastTriggeredMs: Long = 0L,
+    val lastUpdatedMs: Long = 0L
+)

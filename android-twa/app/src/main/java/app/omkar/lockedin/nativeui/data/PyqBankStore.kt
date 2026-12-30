@@ -31,7 +31,11 @@ data class PyqQuestion(
     val solution: String,
     val trap: String,
     val tags: List<String>,
-    val source: String
+    val source: String,
+    /** v3.5.39 G2: Compact 16-bit failure mode mask per MCQ option index. */
+    val distractorMasks: List<Int> = emptyList(),
+    /** v3.5.39 G2/G4: Combined 16-bit expected cognitive trap mask for tripwire matching. */
+    val expectedTrapMask: Int = 0
 )
 
 data class PyqAttemptStat(
@@ -89,6 +93,13 @@ object PyqBankLogic {
             } else {
                 emptyList()
             }
+            val masksArr = obj.optJSONArray("distractorMasks") ?: obj.optJSONArray("failureModeMasks")
+            val distractorMasks = if (masksArr != null) {
+                (0 until masksArr.length()).map { idx -> masksArr.optInt(idx, 0) and 0xFFFF }
+            } else {
+                emptyList()
+            }
+            val expectedTrapMask = obj.optInt("expectedTrapMask", 0) and 0xFFFF
             val q = normalizeQuestion(
                 id = obj.optString("id", ""),
                 subject = obj.optString("subject", ""),
@@ -102,6 +113,8 @@ object PyqBankLogic {
                 trap = obj.optString("trap", ""),
                 tags = tags,
                 source = obj.optString("source", ""),
+                distractorMasks = distractorMasks,
+                expectedTrapMask = expectedTrapMask,
                 index = i
             )
             if (q != null) result.add(q)
@@ -122,6 +135,8 @@ object PyqBankLogic {
         trap: String = "",
         tags: List<String> = emptyList(),
         source: String = "",
+        distractorMasks: List<Int> = emptyList(),
+        expectedTrapMask: Int = 0,
         index: Int = 0
     ): PyqQuestion? {
         val qText = q.trim()
@@ -151,7 +166,9 @@ object PyqBankLogic {
             solution = cleanSolution,
             trap = cleanTrap,
             tags = cleanTags,
-            source = cleanSource
+            source = cleanSource,
+            distractorMasks = distractorMasks.map { it and 0xFFFF },
+            expectedTrapMask = expectedTrapMask and 0xFFFF
         )
     }
 
@@ -207,6 +224,12 @@ object PyqBankLogic {
                 put("trap", item.trap)
                 put("tags", JSONArray(item.tags))
                 put("source", item.source)
+                if (item.distractorMasks.isNotEmpty()) {
+                    put("distractorMasks", JSONArray(item.distractorMasks.map { it and 0xFFFF }))
+                }
+                if (item.expectedTrapMask != 0) {
+                    put("expectedTrapMask", item.expectedTrapMask and 0xFFFF)
+                }
             })
         }
         return arr.toString()

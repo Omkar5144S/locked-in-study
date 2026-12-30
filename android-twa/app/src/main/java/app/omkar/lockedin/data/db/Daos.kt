@@ -726,4 +726,117 @@ interface StrokeGroupDao {
 
     @Query("DELETE FROM stroke_group_syllabus_xref WHERE stroke_group_id = :groupId")
     suspend fun deleteXrefsForGroup(groupId: String)
+
+    @Query("SELECT * FROM stroke_group_syllabus_xref WHERE stroke_group_id IN (:groupIds)")
+    suspend fun getXrefsForGroups(groupIds: List<String>): List<StrokeGroupSyllabusXrefEntity>
+
+    @Query("DELETE FROM stroke_group_syllabus_xref WHERE stroke_group_id IN (:groupIds)")
+    suspend fun deleteXrefsForGroups(groupIds: List<String>)
+
+    /**
+     * v3.5.39 G1: Atomically replaces all stroke groups for [pageId] so concurrent readers
+     * never observe an empty page snapshot between delete and upsert, and cascade-deletes
+     * orphaned `stroke_group_syllabus_xref` rows whose deterministic group IDs disappeared.
+     */
+    @Transaction
+    suspend fun replaceGroupsForPage(pageId: String, groups: List<StrokeGroupEntity>) {
+        replaceGroupsForPageWithXrefs(pageId = pageId, groups = groups, preservedXrefs = emptyList())
+    }
+
+    /**
+     * v3.5.39 G1: Atomically replaces all stroke groups for [pageId], preserves any
+     * [preservedXrefs] mapped onto the surviving/new group IDs, and cascade-deletes
+     * orphaned `stroke_group_syllabus_xref` rows for removed group IDs.
+     */
+    @Transaction
+    suspend fun replaceGroupsForPageWithXrefs(
+        pageId: String,
+        groups: List<StrokeGroupEntity>,
+        preservedXrefs: List<StrokeGroupSyllabusXrefEntity>
+    ) {
+        val oldIds = getGroupsForPage(pageId).map { it.id }.toSet()
+        val newIds = groups.map { it.id }.toSet()
+        val orphanedIds = (oldIds - newIds).toList()
+
+        deleteGroupsForPage(pageId)
+        if (groups.isNotEmpty()) {
+            upsertGroups(groups)
+        }
+        if (orphanedIds.isNotEmpty()) {
+            for (chunk in orphanedIds.chunked(900)) {
+                deleteXrefsForGroups(chunk)
+            }
+        }
+        val validPreserved = preservedXrefs.filter { it.strokeGroupId in newIds }
+        if (validPreserved.isNotEmpty()) {
+            upsertXrefs(validPreserved)
+        }
+    }
+}
+
+/** v3.5.39 G3: Mistake DNA cognitive failure events and local EWMA profile DAO. */
+@Dao
+interface MistakeDnaDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertEvent(event: MistakeEventEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertEvents(events: List<MistakeEventEntity>)
+
+    @Query("SELECT * FROM mistake_events WHERE id = :id LIMIT 1")
+    suspend fun getEventById(id: String): MistakeEventEntity?
+
+    @Query(
+        "SELECT * FROM mistake_events WHERE failureMode = :failureMode AND timestampMs >= :sinceMs " +
+            "ORDER BY timestampMs DESC, id DESC"
+    )
+    suspend fun getEventsByModeSince(failureMode: Int, sinceMs: Long): List<MistakeEventEntity>
+
+    @Query(
+        "SELECT * FROM mistake_events WHERE conceptId = :conceptId AND timestampMs >= :sinceMs " +
+            "ORDER BY timestampMs DESC, id DESC"
+    )
+    suspend fun getEventsByConceptSince(conceptId: String, sinceMs: Long): List<MistakeEventEntity>
+
+    @Query("SELECT * FROM mistake_events WHERE syncState = :syncState ORDER BY id ASC LIMIT :limit")
+    suspend fun getEventsBySyncState(syncState: Int = 0, limit: Int = 200): List<MistakeEventEntity>
+
+    @Query("UPDATE mistake_events SET syncState = :newSyncState WHERE id IN (:ids)")
+    suspend fun updateSyncState(ids: List<String>, newSyncState: Int)
+
+    @Query("SELECT COUNT(*) FROM mistake_events")
+    suspend fun countEvents(): Int
+
+    @Query("DELETE FROM mistake_events")
+    suspend fun clearEvents()
+
+    @Query("SELECT * FROM dna_profile_local WHERE failureMode = :failureMode LIMIT 1")
+    suspend fun getProfile(failureMode: Int): DnaProfileLocalEntity?
+
+    @Query("SELECT * FROM dna_profile_local ORDER BY failureMode ASC")
+    suspend fun getAllProfiles(): List<DnaProfileLocalEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertProfile(profile: DnaProfileLocalEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertProfiles(profiles: List<DnaProfileLocalEntity>)
+
+    @Query("DELETE FROM dna_profile_local")
+    suspend fun clearProfiles()
+
+    @Transaction
+    suspend fun recordFailureEventsAndProfiles(
+        events: List<MistakeEventEntity>,
+        updatedProfiles: List<DnaProfileLocalEntity>
+    ) {
+        if (events.isNotEmpty()) insertEvents(events)
+        if (updatedProfiles.isNotEmpty()) upsertProfiles(updatedProfiles)
+    }
+
+    @Transaction
+    suspend fun markTripwireTriggered(failureMode: Int, nowMs: Long) {
+        val existing = getProfile(failureMode) ?: return
+        upsertProfile(existing.copy(lastTriggeredMs = nowMs))
+    }
 }

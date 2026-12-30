@@ -42,9 +42,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         GuildInviteEntity::class,
         BodyCheckInEntity::class,
         StrokeGroupEntity::class,
-        StrokeGroupSyllabusXrefEntity::class
+        StrokeGroupSyllabusXrefEntity::class,
+        MistakeEventEntity::class,
+        DnaProfileLocalEntity::class
     ],
-    version = 18,
+    version = 19,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -76,6 +78,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun guildDao(): GuildDao
     abstract fun bodyCheckInDao(): BodyCheckInDao
     abstract fun strokeGroupDao(): StrokeGroupDao
+    abstract fun mistakeDnaDao(): MistakeDnaDao
 
     companion object {
         const val DB_NAME = "lockedin.db"
@@ -468,6 +471,46 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v18 -> v19: v3.5.39 Mistake DNA tables (`mistake_events`, `dna_profile_local`) and indices. */
+        val MIGRATION_18_19: Migration = object : Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `mistake_events` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`questionId` TEXT NOT NULL, " +
+                        "`conceptId` TEXT NOT NULL, " +
+                        "`failureMode` INTEGER NOT NULL, " +
+                        "`failureMask` INTEGER NOT NULL, " +
+                        "`weight` REAL NOT NULL, " +
+                        "`sourceType` TEXT NOT NULL, " +
+                        "`timestampMs` INTEGER NOT NULL, " +
+                        "`syncState` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_mistake_events_failureMode_timestampMs` " +
+                        "ON `mistake_events` (`failureMode`, `timestampMs`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_mistake_events_syncState` " +
+                        "ON `mistake_events` (`syncState`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_mistake_events_conceptId_timestampMs` " +
+                        "ON `mistake_events` (`conceptId`, `timestampMs`)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `dna_profile_local` (" +
+                        "`failureMode` INTEGER NOT NULL, " +
+                        "`ewmaScore` REAL NOT NULL, " +
+                        "`cleanSolveStreak` INTEGER NOT NULL, " +
+                        "`lastTriggeredMs` INTEGER NOT NULL, " +
+                        "`lastUpdatedMs` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`failureMode`))"
+                )
+            }
+        }
+
         fun build(context: Context, name: String = DB_NAME): AppDatabase {
             // Milestone D10: Room deletes corrupt files itself, so detect a bad
             // header first and record the recovery notice before reopening.
@@ -507,7 +550,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_14_15,
                     MIGRATION_15_16,
                     MIGRATION_16_17,
-                    MIGRATION_17_18
+                    MIGRATION_17_18,
+                    MIGRATION_18_19
                 )
                 .build()
             // Room opens lazily; force it so corruption is caught by the wrapper, not a later query.
