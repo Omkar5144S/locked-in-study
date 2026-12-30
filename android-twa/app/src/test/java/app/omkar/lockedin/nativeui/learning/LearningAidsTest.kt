@@ -125,7 +125,7 @@ class LearningAidsTest {
 
         // Gate 2: thermal pause blocks inference even when model is verified
         val hotGuardrail = ThermalGuardrail(context = null).apply {
-            sampleNow(headroom = null, thermalStatus = PowerManager.THERMAL_STATUS_SEVERE)
+            sampleNow(headroom = null, thermalStatus = PowerManager.THERMAL_STATUS_CRITICAL)
         }
         val readyStatus = SenseiModelStatus.Ready(LocalAiModelCatalog.GEMMA_3_1B, "/models/gemma.litertlm", 770_000_000L, verifiedSha256 = true)
         val pausedController = SocraticHintController(
