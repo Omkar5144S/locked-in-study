@@ -50,6 +50,8 @@ internal fun OfflineSummaryDialog(
     onUseSensei: (() -> Unit)? = null,
     activePresetKey: String = "summary",
     isPresetOutdated: Boolean = false,
+    canRevertPreset: Boolean = false,
+    onRevertPreset: (() -> Unit)? = null,
     onSelectPreset: ((String) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
@@ -68,6 +70,9 @@ internal fun OfflineSummaryDialog(
                             text = when (activePresetKey) {
                                 "studio.structured" -> "Auto-format Notes"
                                 "studio.meeting" -> "Meeting Brief"
+                                "studio.cards" -> "Flashcards"
+                                "studio.quiz" -> "Quiz"
+                                "studio.podcast" -> "Podcast Script"
                                 else -> "Offline Summary"
                             },
                             color = palette.textPrimary,
@@ -80,7 +85,7 @@ internal fun OfflineSummaryDialog(
                             border = BorderStroke(1.dp, app.omkar.lockedin.nativeui.ui.theme.AmberStreak.copy(alpha = 0.6f))
                         ) {
                             Text(
-                                text = "Outdated",
+                                text = "Outdated — Regenerate?",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = app.omkar.lockedin.nativeui.ui.theme.AmberStreak,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -92,6 +97,9 @@ internal fun OfflineSummaryDialog(
                         text = when (activePresetKey) {
                             "studio.structured" -> "Auto-format Notes"
                             "studio.meeting" -> "Meeting Brief"
+                            "studio.cards" -> "Flashcards"
+                            "studio.quiz" -> "Quiz"
+                            "studio.podcast" -> "Podcast Script"
                             else -> "Offline Summary"
                         },
                         color = palette.textPrimary,
@@ -127,7 +135,10 @@ internal fun OfflineSummaryDialog(
                         listOf(
                             "summary" to "Summary",
                             "studio.structured" to "Auto-format",
-                            "studio.meeting" to "Meeting brief"
+                            "studio.meeting" to "Meeting brief",
+                            "studio.cards" to "Cards",
+                            "studio.quiz" to "Quiz",
+                            "studio.podcast" to "Podcast"
                         ).forEach { (key, label) ->
                             FilterChip(
                                 selected = activePresetKey == key,
@@ -164,6 +175,11 @@ internal fun OfflineSummaryDialog(
                     }
                     OutlinedButton(onClick = onRegenerate) {
                         Text("Regenerate", style = MaterialTheme.typography.labelSmall)
+                    }
+                    if (canRevertPreset && onRevertPreset != null) {
+                        OutlinedButton(onClick = onRevertPreset) {
+                            Text("Revert", style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                     if (hasByok && onUseSensei != null) {
                         Button(onClick = onUseSensei) {

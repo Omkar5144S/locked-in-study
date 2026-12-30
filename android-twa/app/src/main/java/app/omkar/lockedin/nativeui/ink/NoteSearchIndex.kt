@@ -36,25 +36,85 @@ data class NoteSearchResult(
     val matchedField: String = "title"
 )
 
+data class NoteSearchFilters(
+    val tag: String? = null,
+    val kind: String? = null,
+    val sinceMs: Long = 0L
+)
+
 /**
- * v3.4.1.4 G5 + v3.6.3 G3: Unified per-page full-text search index derived from canonical docs:
- * title, Markdown/text body, transcript segments, PDF extracted text, confirmed HWR text,
- * formulas, and tags.
+ * v3.4.1.4 G5 + v3.6.3 G3 + v3.6.5 G3: Unified per-page full-text search index with
+ * inverted token index (`token -> Set<pageId>`), `<mark>` snippet highlighting, and filters:
+ * tag, kind, date.
  *
  * - Explicit [currentIndexVersion] prevents stale shadow tables (Samsung SN-09 avoidance).
- * - **Pre-match locked-note exclusion**: locked note plaintext NEVER enters the index.
- *   Locked entries store only `title = "Locked note"` with empty body fields and `isLocked = true`.
+ * - **Pre-match locked-note exclusion**: locked note plaintext NEVER enters the index or
+ *   inverted token map. Locked entries store only `title = "Locked note"` with empty body fields.
  */
 object NoteSearchIndex {
     const val LOCKED_NOTE_LABEL = "Locked note"
 
     private val index = ConcurrentHashMap<String, SearchableNoteContent>()
+    private val invertedIndex = ConcurrentHashMap<String, MutableSet<String>>()
+    private val TOKEN_REGEX = Regex("""[\p{L}\p{N}]{2,}""")
     private val allFoldersIndexed = AtomicBoolean(false)
     private val lazyIndexInProgress = AtomicBoolean(false)
     private val indexVersion = AtomicLong(0L)
 
     /** Explicit monotonic version bumped on every write, removal, rebuild, or clear. */
     fun currentIndexVersion(): Long = indexVersion.get()
+
+    /** Number of distinct tokens currently indexed in the inverted index. */
+    fun invertedTokenCount(): Int = invertedIndex.size
+
+    /** Looks up page IDs matching [token] directly from the inverted index (never includes locked text). */
+    fun lookupToken(token: String): Set<String> {
+        val norm = token.trim().lowercase()
+        if (norm.isEmpty()) return emptySet()
+        return invertedIndex[norm]?.toSet().orEmpty()
+    }
+
+    /** Wraps case-insensitive query hits inside `<mark>...</mark>` for UI highlighting. */
+    fun highlightSnippet(snippet: String, query: String): String {
+        if (snippet.isBlank()) return ""
+        val q = query.trim()
+        if (q.isEmpty()) return snippet
+        val escaped = Regex.escape(q)
+        return Regex(escaped, RegexOption.IGNORE_CASE).replace(snippet) { m -> "<mark>${m.value}</mark>" }
+    }
+
+    private fun tokenizeEntry(entry: SearchableNoteContent): Set<String> {
+        if (entry.isLocked) return emptySet()
+        val combined = listOf(
+            entry.title,
+            entry.textContent,
+            entry.ocrContent,
+            entry.formulaContent,
+            entry.transcriptContent,
+            entry.pdfExtractedText,
+            entry.tags.joinToString(" ")
+        ).joinToString(" ")
+        return TOKEN_REGEX.findAll(combined.lowercase())
+            .map { it.value }
+            .toSet()
+    }
+
+    private fun removeFromInverted(pageId: String) {
+        val iter = invertedIndex.entries.iterator()
+        while (iter.hasNext()) {
+            val e = iter.next()
+            e.value.remove(pageId)
+            if (e.value.isEmpty()) iter.remove()
+        }
+    }
+
+    private fun putInInverted(entry: SearchableNoteContent) {
+        removeFromInverted(entry.pageId)
+        if (entry.isLocked) return
+        for (tok in tokenizeEntry(entry)) {
+            invertedIndex.getOrPut(tok) { ConcurrentHashMap.newKeySet() }.add(entry.pageId)
+        }
+    }
 
     fun ensureAllFoldersIndexedLazy(deckLoader: () -> List<NoteDeck>): Boolean {
         if (allFoldersIndexed.get()) return false
@@ -100,6 +160,7 @@ object NoteSearchIndex {
                 tags = emptyList(),
                 isLocked = true
             )
+            removeFromInverted(page.pageId)
             indexVersion.incrementAndGet()
             return
         }
@@ -119,7 +180,7 @@ object NoteSearchIndex {
             .trim()
         val boundStrokeIds = page.extraBlocks.flatMap { it.strokeIds }.distinct()
 
-        index[page.pageId] = SearchableNoteContent(
+        val stored = SearchableNoteContent(
             pageId = page.pageId,
             deckId = deckId,
             pageIndex = pageIndex,
@@ -134,6 +195,8 @@ object NoteSearchIndex {
             tags = TagFilterLogic.normalizeTags(tags),
             isLocked = false
         )
+        index[page.pageId] = stored
+        putInInverted(stored)
         indexVersion.incrementAndGet()
     }
 
@@ -143,7 +206,10 @@ object NoteSearchIndex {
         val staleKeys = index.values
             .filter { it.deckId == deck.id && it.pageId !in currentPageIds }
             .map { it.pageId }
-        staleKeys.forEach { index.remove(it) }
+        staleKeys.forEach {
+            index.remove(it)
+            removeFromInverted(it)
+        }
 
         if (deck.isTrashed) {
             removeDeck(deck.id)
@@ -163,6 +229,7 @@ object NoteSearchIndex {
 
     fun removePage(pageId: String) {
         if (index.remove(pageId) != null) {
+            removeFromInverted(pageId)
             indexVersion.incrementAndGet()
         }
     }
@@ -170,14 +237,18 @@ object NoteSearchIndex {
     fun removeDeck(deckId: String) {
         val keys = index.values.filter { it.deckId == deckId }.map { it.pageId }
         if (keys.isNotEmpty()) {
-            keys.forEach { index.remove(it) }
+            keys.forEach {
+                index.remove(it)
+                removeFromInverted(it)
+            }
             indexVersion.incrementAndGet()
         }
     }
 
-    /** Full canonical rebuild — replaces all entries and bumps [currentIndexVersion]. */
+    /** Full canonical rebuild — replaces all entries and inverted tokens, bumping [currentIndexVersion]. */
     fun rebuildAll(decks: List<NoteDeck>) {
         index.clear()
+        invertedIndex.clear()
         for (deck in decks) {
             if (!deck.isTrashed) {
                 indexDeck(deck)
@@ -187,19 +258,26 @@ object NoteSearchIndex {
         indexVersion.incrementAndGet()
     }
 
-    fun search(query: String, limit: Int = 20): List<NoteSearchResult> =
-        searchInternal(query = query, deckIdFilter = null, limit = limit)
+    fun search(query: String, limit: Int = 20, filters: NoteSearchFilters = NoteSearchFilters()): List<NoteSearchResult> =
+        searchInternal(query = query, deckIdFilter = null, limit = limit, filters = filters)
 
     /** Search strictly within a single notebook [deckId]. */
-    fun searchInDeck(deckId: String, query: String, limit: Int = 20): List<NoteSearchResult> =
-        searchInternal(query = query, deckIdFilter = deckId, limit = limit)
+    fun searchInDeck(deckId: String, query: String, limit: Int = 20, filters: NoteSearchFilters = NoteSearchFilters()): List<NoteSearchResult> =
+        searchInternal(query = query, deckIdFilter = deckId, limit = limit, filters = filters)
 
-    private fun searchInternal(query: String, deckIdFilter: String?, limit: Int): List<NoteSearchResult> {
+    private fun searchInternal(
+        query: String,
+        deckIdFilter: String?,
+        limit: Int,
+        filters: NoteSearchFilters = NoteSearchFilters()
+    ): List<NoteSearchResult> {
         val q = query.trim().lowercase()
-        val entries = if (deckIdFilter != null) {
-            index.values.filter { it.deckId == deckIdFilter }
-        } else {
-            index.values
+        val tagNorm = filters.tag?.let { TagFilterLogic.normalizeTag(it) }?.takeIf { it.isNotEmpty() }
+        val kindNorm = filters.kind?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+        val entries = index.values.filter { e ->
+            (deckIdFilter == null || e.deckId == deckIdFilter) &&
+                (filters.sinceMs <= 0L || e.updatedAtMs >= filters.sinceMs) &&
+                (tagNorm == null || (!e.isLocked && e.tags.any { it.equals(tagNorm, ignoreCase = true) }))
         }
         if (q.isEmpty()) {
             return entries
@@ -242,7 +320,7 @@ object NoteSearchIndex {
                 e.tags.any { it.lowercase().contains(q) } -> "tag"
                 else -> null
             }
-            if (field != null) {
+            if (field != null && (kindNorm == null || field.equals(kindNorm, ignoreCase = true))) {
                 matches.add(e to field)
             }
         }
@@ -293,6 +371,7 @@ object NoteSearchIndex {
 
     fun clear() {
         index.clear()
+        invertedIndex.clear()
         allFoldersIndexed.set(false)
         lazyIndexInProgress.set(false)
         indexVersion.incrementAndGet()

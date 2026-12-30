@@ -1,3 +1,25 @@
+## [3.6.5] — 2026-12-31 (versionCode 400) — Premium Notebook Polish: Lock, Living Outputs, Search, Tags/Folders, OCR & Multi-Page
+
+- feat: hardened AES-256-GCM note locking (SN-03 fix), 6-kind Living Studio outputs with `sourceHash` tracking & revert, inverted-index full-text search with `<mark>` highlighting & filters, closure-table folder/tag management with drag-move support, multi-language offline OCR bridge (`eng+tur+hin+ara+chi_sim+jpn+kor`), and canonical multi-page canvas schema with block lasso operations. All 143 baseline screenshot goldens and ProGuard/R8 hard pins remain strictly untouched.
+- **G1 Note Lock AES-GCM (`NoteLockCrypto.kt`, `NotebookViewModel.kt`)**:
+  - Added PBKDF2-HMAC-SHA-256 (≥600,000 iterations) + AES-256-GCM (unique 12-byte nonces, 128-bit auth tag) encrypting body, snippet, transcript, thumbnail, and audio blobs with zero plaintext passphrase storage.
+  - Added `KeystoreKeyWrapper` helpers (wraps derived key without replacing it), `AutoLockTimeout` (`1m`/`5m`/`15m`/`never`), and `NoteLockSessionManager`.
+  - Preserved strict pre-match locked-note exclusion in `NoteSearchIndex` (zero locked tokens enter the inverted index).
+- **G2 Living Studio Outputs (`StudioPresetsEngine.kt`, `OfflineSummaryDialog.kt`)**:
+  - Extended `StudioPresetKind` to all 6 outputs (`studio.summary`, `studio.structured`, `studio.meeting`, `studio.cards`, `studio.quiz`, `studio.podcast`).
+  - Added `engine`, `previousMarkdown`, `previousSourceHash`, `withRegenerated`, and `revertToPrevious` plus `"Outdated — Regenerate?"` badge and one-click Revert (preserving previous output on failure).
+- **G3 Inverted-Index Full-Text Search (`NoteSearchIndex.kt`, `NotebookScreen.kt`)**:
+  - Added `invertedIndex` (`token -> Set<pageId>`) with monotonic `currentIndexVersion()`, `NoteSearchFilters` (tag, kind, date), and `<mark>` hit highlighting.
+  - Updated search dialog UI with styled hit highlights, `indexVersion` badge, filter controls, lock indicator, and exact page jump on tap.
+- **G4 Tags/Folders & Trash (`NotebookViewModel.kt`, `NotebookOrganizationUi.kt`)**:
+  - Added `moveDeckToFolderNode` wired to `CategoryTreeClosure`, unlimited multi-tag support, breadcrumbs, and 30-day soft-delete Trash with two-click Empty Trash confirmation.
+- **G5 Multi-Language Offline OCR (`MultiLangOcrEngine.kt`)**:
+  - Added `OcrLanguage` (`eng`, `tur`, `hin`, `ara`, `chi_sim`, `jpn`, `kor`), lazy `TesseractOcrBridge` interface with automatic offline ML Kit fallback running strictly off the main thread, and `"OCR image → notes"` Markdown formatter.
+- **G6 Multi-Page Canvas Schema & Block Lasso (`MultiPageCanvasSchema.kt`)**:
+  - Added `CanvasPageSchema` (`{bg, strokes, textBlocks, imageBlocks}`) with lossless `NotePage` roundtrip and `BlockLassoEngine` (select, move, scale, duplicate across text and image blocks).
+- **G7 Tests (`V365PremiumPolishTest.kt`)**:
+  - Added unit tests for AES-GCM encryption/decryption & auto-lock, Living Studio `sourceHash`/revert, inverted-index search/filters/`<mark>`/locked exclusion, folder closure operations, multi-language OCR formatting/bridge, and multi-page block lasso ops.
+
 ## [3.6.4] — 2026-12-30 (versionCode 399) — Spatial UI, Samsung UX Injection & Final Polish
 
 - feat: grand finale release wiring Constellation 2D knowledge links and Spatial Memory Ghost Overlays, non-destructive Smudge/Tape/Laser ink tools, offline Studio Auto-format & Meeting brief presets stored separately with staleness detection, and zero-friction GPU-isolated screen transitions. All 143 baseline screenshot goldens and ProGuard/R8 hard pins remain strictly untouched.

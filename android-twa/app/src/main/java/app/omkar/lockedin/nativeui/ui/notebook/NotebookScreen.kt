@@ -88,6 +88,10 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -8006,9 +8010,41 @@ internal fun ProNotebookStudio(
     }
 
     if (showNoteSearchDialog) {
+        var searchKindFilter by remember { mutableStateOf<String?>(null) }
+        var searchTagFilter by remember { mutableStateOf<String?>(null) }
+        val allSearchTags = remember(uiState.decks) { TagFilterLogic.collectAllTags(uiState.decks) }
+        val filteredResults = remember(noteSearchResults, noteSearchQuery, noteSearchCurrentOnly, searchKindFilter, searchTagFilter, uiState.activeDeck?.id) {
+            val f = app.omkar.lockedin.nativeui.ink.NoteSearchFilters(
+                tag = searchTagFilter,
+                kind = searchKindFilter
+            )
+            if (searchKindFilter != null || searchTagFilter != null) {
+                val deckId = uiState.activeDeck?.id
+                if (noteSearchCurrentOnly && deckId != null) {
+                    app.omkar.lockedin.nativeui.ink.NoteSearchIndex.searchInDeck(deckId, noteSearchQuery, filters = f)
+                } else {
+                    app.omkar.lockedin.nativeui.ink.NoteSearchIndex.search(noteSearchQuery, filters = f)
+                }
+            } else {
+                noteSearchResults
+            }
+        }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showNoteSearchDialog = false },
-            title = { Text(stringResource(R.string.notes_search_title)) },
+            title = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(stringResource(R.string.notes_search_title))
+                    Text(
+                        text = "idx v${app.omkar.lockedin.nativeui.ink.NoteSearchIndex.currentIndexVersion()}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textMuted
+                    )
+                }
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -8044,6 +8080,39 @@ internal fun ProNotebookStudio(
                             )
                         }
                     }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(
+                            null to "All",
+                            "body" to "Body",
+                            "transcript" to "Transcript",
+                            "pdf" to "PDF",
+                            "hwr" to "HWR",
+                            "tag" to "Tag"
+                        ).forEach { (kindVal, label) ->
+                            FilterChip(
+                                selected = searchKindFilter == kindVal,
+                                onClick = { searchKindFilter = kindVal },
+                                label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                            )
+                        }
+                    }
+                    if (allSearchTags.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            allSearchTags.take(8).forEach { tag ->
+                                FilterChip(
+                                    selected = searchTagFilter == tag,
+                                    onClick = { searchTagFilter = if (searchTagFilter == tag) null else tag },
+                                    label = { Text("#$tag", style = MaterialTheme.typography.labelSmall) }
+                                )
+                            }
+                        }
+                    }
                     OutlinedTextField(
                         value = noteSearchQuery,
                         onValueChange = { noteSearchQuery = it },
@@ -8051,7 +8120,7 @@ internal fun ProNotebookStudio(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    if (noteSearchResults.isEmpty()) {
+                    if (filteredResults.isEmpty()) {
                         Text(
                             text = if (noteSearchQuery.isBlank()) {
                                 stringResource(R.string.notes_search_placeholder)
@@ -8063,7 +8132,7 @@ internal fun ProNotebookStudio(
                         )
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            noteSearchResults.take(8).forEach { result ->
+                            filteredResults.take(8).forEach { result ->
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
                                     color = palette.surface1,
@@ -8081,14 +8150,31 @@ internal fun ProNotebookStudio(
                                 ) {
                                     Column(modifier = Modifier.padding(8.dp)) {
                                         Text(
-                                            text = "${result.title.ifBlank { "Untitled" }} • Page ${result.pageIndex + 1}",
+                                            text = if (result.isLocked) {
+                                                "Locked note • Page ${result.pageNumber}"
+                                            } else {
+                                                "${result.title.ifBlank { "Untitled" }} • Page ${result.pageNumber} (${result.matchedField})"
+                                            },
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.SemiBold,
                                             color = palette.textPrimary
                                         )
-                                        if (result.snippet.isNotBlank()) {
+                                        if (!result.isLocked && result.snippet.isNotBlank()) {
+                                            val marked = app.omkar.lockedin.nativeui.ink.NoteSearchIndex.highlightSnippet(result.snippet, noteSearchQuery)
+                                            val annotated = buildAnnotatedString {
+                                                var cursor = 0
+                                                val markRegex = Regex("""<mark>(.*?)</mark>""")
+                                                for (m in markRegex.findAll(marked)) {
+                                                    if (m.range.first > cursor) append(marked.substring(cursor, m.range.first))
+                                                    withStyle(SpanStyle(color = palette.primaryBright, fontWeight = FontWeight.Bold)) {
+                                                        append(m.groupValues[1])
+                                                    }
+                                                    cursor = m.range.last + 1
+                                                }
+                                                if (cursor < marked.length) append(marked.substring(cursor))
+                                            }
                                             Text(
-                                                text = result.snippet,
+                                                text = annotated,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = palette.textSecondary,
                                                 maxLines = 2
@@ -8657,6 +8743,38 @@ internal fun ProNotebookStudio(
                     }
                     }
                     if (settingsSection == "Export") {
+                        Text("Note Lock (AES-256-GCM auto-lock)", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                        var selectedAutoLock by remember {
+                            mutableStateOf(
+                                attachedVm?.getNoteAutoLockTimeout()
+                                    ?: app.omkar.lockedin.nativeui.security.AutoLockTimeout.FIVE_MIN
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)) {
+                            app.omkar.lockedin.nativeui.security.AutoLockTimeout.entries.forEach { t ->
+                                val active = selectedAutoLock == t
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(Dimens.radiusXs))
+                                        .background(if (active) LocalLockedInPalette.current.primaryDim else SlateElevated)
+                                        .hapticClickable {
+                                            selectedAutoLock = t
+                                            attachedVm?.setNoteAutoLockTimeout(t)
+                                        }
+                                        .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
+                                ) {
+                                    Text(t.label, style = MaterialTheme.typography.labelSmall, color = if (active) LocalLockedInPalette.current.primaryBright else palette.textPrimary)
+                                }
+                            }
+                        }
+                        uiState.activeDeck?.let { currentDeck ->
+                            OutlinedButton(
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { attachedVm?.setDeckLocked(currentDeck.id, !currentDeck.isLocked) }
+                            ) {
+                                Text(if (currentDeck.isLocked) "Unlock this note" else "Lock this note (hide from search)")
+                            }
+                        }
                         Text(stringResource(R.string.nb_export_actions_note), style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.space2)) {
                             OutlinedButton(modifier = Modifier.weight(1f), onClick = { pdfPicker.launch(arrayOf("application/pdf")) }) { Text(stringResource(R.string.nb_import_pdf)) }
@@ -8851,6 +8969,11 @@ internal fun ProNotebookStudio(
                             Toast.makeText(context, "Copied OCR text", Toast.LENGTH_SHORT).show()
                         }) { Text(stringResource(R.string.nb_copy)) }
                         TextButton(onClick = {
+                            val md = app.omkar.lockedin.nativeui.ink.MultiLangOcrEngine.formatAsMarkdownSection(editableOcr)
+                            onCommitText(0.08f, 0.16f, md)
+                            attachedVm?.clearOcrExtractedText()
+                        }) { Text("OCR → notes") }
+                        TextButton(onClick = {
                             onSetPinnedFormula(editableOcr.replace('\n', ' ').take(140))
                             formulaStripExpanded = true
                             attachedVm?.clearOcrExtractedText()
@@ -8910,11 +9033,24 @@ internal fun ProNotebookStudio(
                 }
             }
         }
+        val activeStoredPreset = uiState.activeDeck?.activePage?.studioOutputs?.get(activeStudioPresetKey)
         OfflineSummaryDialog(
             summaryMarkdown = offlineSummaryText,
             hasByok = offlineSummaryHasByok,
             activePresetKey = activeStudioPresetKey,
             isPresetOutdated = isStudioPresetOutdated,
+            canRevertPreset = activeStoredPreset?.canRevert == true,
+            onRevertPreset = activeStoredPreset?.takeIf { it.canRevert }?.let { prev ->
+                {
+                    val reverted = prev.revertToPrevious()
+                    offlineSummaryText = reverted.markdown
+                    val noteText = NotebookEditorChromeLogic.extractNoteTextForSummary(uiState.activeDeck?.activePage)
+                    isStudioPresetOutdated = reverted.isOutdated(
+                        app.omkar.lockedin.nativeui.study.StudioPresetsEngine.computeSourceHash(noteText)
+                    )
+                    attachedVm?.saveStudioPresetOutput(reverted)
+                }
+            },
             onSelectPreset = loadPresetForKey,
             onCopy = {
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -8939,7 +9075,8 @@ internal fun ProNotebookStudio(
                     val generated = app.omkar.lockedin.nativeui.study.StudioPresetsEngine.generateOffline(
                         kind = kind,
                         sourceText = noteText,
-                        title = noteTitle
+                        title = noteTitle,
+                        previous = activePage?.studioOutputs?.get(kind.key)
                     )
                     offlineSummaryText = generated.markdown
                     isStudioPresetOutdated = false

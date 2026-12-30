@@ -9,8 +9,12 @@ import java.security.MessageDigest
  */
 @Keep
 enum class StudioPresetKind(val key: String, val label: String) {
+    SUMMARY("studio.summary", "Summary"),
     STRUCTURED("studio.structured", "Auto-format notes"),
-    MEETING("studio.meeting", "Meeting brief");
+    MEETING("studio.meeting", "Meeting brief"),
+    CARDS("studio.cards", "Flashcards"),
+    QUIZ("studio.quiz", "Quiz"),
+    PODCAST("studio.podcast", "Podcast script");
 
     companion object {
         fun fromKey(key: String?): StudioPresetKind? =
@@ -19,9 +23,10 @@ enum class StudioPresetKind(val key: String, val label: String) {
 }
 
 /**
- * v3.6.4 G3: Stored output for a Studio preset (`studio.structured` or `studio.meeting`).
- * Tracks [sourceHash] and [generatedAtMs] so stale outputs are automatically marked "Outdated"
- * when source notes or transcripts change. Never overwrites the user's original notes.
+ * v3.6.4 G3 + v3.6.5 G2: Stored output for a Living Studio preset (`summary`, `structured`,
+ * `meeting`, `cards`, `quiz`, `podcast`).
+ * Tracks `{sourceHash, generatedAtMs, engine}` and preserves previous output for one-click revert.
+ * Never overwrites the user's original notes.
  */
 @Keep
 data class StudioPresetOutput(
@@ -29,10 +34,42 @@ data class StudioPresetOutput(
     val markdown: String,
     val sourceHash: String,
     val generatedAtMs: Long,
-    val usedCloudAi: Boolean = false
+    val usedCloudAi: Boolean = false,
+    val engine: String = if (usedCloudAi) "byok" else "offline",
+    val previousMarkdown: String? = null,
+    val previousSourceHash: String? = null
 ) {
+    val canRevert: Boolean
+        get() = !previousMarkdown.isNullOrBlank()
+
     fun isOutdated(currentSourceHash: String): Boolean =
         sourceHash.isBlank() || sourceHash != currentSourceHash
+
+    fun withRegenerated(
+        newMarkdown: String,
+        newSourceHash: String,
+        newEngine: String,
+        usedCloud: Boolean,
+        nowMs: Long = System.currentTimeMillis()
+    ): StudioPresetOutput = copy(
+        markdown = newMarkdown,
+        sourceHash = newSourceHash,
+        generatedAtMs = nowMs,
+        usedCloudAi = usedCloud,
+        engine = newEngine,
+        previousMarkdown = markdown,
+        previousSourceHash = sourceHash
+    )
+
+    fun revertToPrevious(): StudioPresetOutput {
+        val prev = previousMarkdown ?: return this
+        return copy(
+            markdown = prev,
+            sourceHash = previousSourceHash ?: sourceHash,
+            previousMarkdown = null,
+            previousSourceHash = null
+        )
+    }
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("key", key)
@@ -40,6 +77,9 @@ data class StudioPresetOutput(
         put("sourceHash", sourceHash)
         put("generatedAtMs", generatedAtMs)
         put("usedCloudAi", usedCloudAi)
+        put("engine", engine)
+        if (!previousMarkdown.isNullOrBlank()) put("previousMarkdown", previousMarkdown)
+        if (!previousSourceHash.isNullOrBlank()) put("previousSourceHash", previousSourceHash)
     }
 
     companion object {
@@ -49,12 +89,16 @@ data class StudioPresetOutput(
             val markdown = obj.optString("markdown", "")
             val sourceHash = obj.optString("sourceHash", "")
             if (key.isEmpty() || markdown.isBlank()) return null
+            val cloud = obj.optBoolean("usedCloudAi", false)
             return StudioPresetOutput(
                 key = key,
                 markdown = markdown,
                 sourceHash = sourceHash,
                 generatedAtMs = obj.optLong("generatedAtMs", 0L),
-                usedCloudAi = obj.optBoolean("usedCloudAi", false)
+                usedCloudAi = cloud,
+                engine = obj.optString("engine", if (cloud) "byok" else "offline").ifBlank { if (cloud) "byok" else "offline" },
+                previousMarkdown = obj.optString("previousMarkdown", "").takeIf { it.isNotBlank() },
+                previousSourceHash = obj.optString("previousSourceHash", "").takeIf { it.isNotBlank() }
             )
         }
 
@@ -121,19 +165,79 @@ object StudioPresetsEngine {
         kind: StudioPresetKind,
         sourceText: String,
         title: String = "",
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        previous: StudioPresetOutput? = null
     ): StudioPresetOutput {
         val markdown = when (kind) {
+            StudioPresetKind.SUMMARY -> runCatching { OfflineStudyEngine.localSummary(sourceText) }
+                .getOrElse { generateStructuredNotesOffline(sourceText, title) }
             StudioPresetKind.STRUCTURED -> generateStructuredNotesOffline(sourceText, title)
             StudioPresetKind.MEETING -> generateMeetingBriefOffline(sourceText, title)
+            StudioPresetKind.CARDS -> generateFlashcardsMarkdownOffline(sourceText, title)
+            StudioPresetKind.QUIZ -> generateQuizMarkdownOffline(sourceText, title)
+            StudioPresetKind.PODCAST -> generatePodcastScriptOffline(sourceText, title)
         }
-        return StudioPresetOutput(
+        val hash = computeSourceHash(sourceText)
+        return previous?.withRegenerated(
+            newMarkdown = markdown,
+            newSourceHash = hash,
+            newEngine = "offline",
+            usedCloud = false,
+            nowMs = nowMs
+        ) ?: StudioPresetOutput(
             key = kind.key,
             markdown = markdown,
-            sourceHash = computeSourceHash(sourceText),
+            sourceHash = hash,
             generatedAtMs = nowMs,
-            usedCloudAi = false
+            usedCloudAi = false,
+            engine = "offline"
         )
+    }
+
+    private fun generateFlashcardsMarkdownOffline(sourceText: String, title: String): String {
+        val cards = runCatching { OfflineStudyEngine.localCards(sourceText, count = 6) }.getOrDefault(emptyList())
+        if (cards.isEmpty()) return "## Flashcards\n- Add a few sentences to generate offline flashcards."
+        return buildString {
+            if (title.isNotBlank()) appendLine("# Flashcards: ${title.trim()}\n")
+            appendLine("## Flashcards")
+            cards.forEachIndexed { idx, c ->
+                appendLine("- **Q${idx + 1}:** ${c.front}")
+                appendLine("  - **A:** ${c.back}")
+            }
+            append("\n> Generated offline (`studio.cards`).")
+        }.trim()
+    }
+
+    private fun generateQuizMarkdownOffline(sourceText: String, title: String): String {
+        val quiz = runCatching { OfflineStudyEngine.localQuiz(sourceText, count = 4) }.getOrDefault(emptyList())
+        if (quiz.isEmpty()) return "## Quiz\n- Add more terms/definitions to generate an offline quiz."
+        return buildString {
+            if (title.isNotBlank()) appendLine("# Quiz: ${title.trim()}\n")
+            appendLine("## Quiz")
+            quiz.forEachIndexed { idx, q ->
+                appendLine("${idx + 1}. **${q.question}**")
+                q.options.forEachIndexed { oIdx, opt ->
+                    val mark = if (oIdx == q.answerIndex) "✓" else " "
+                    appendLine("   - [$mark] $opt")
+                }
+            }
+            append("\n> Generated offline (`studio.quiz`).")
+        }.trim()
+    }
+
+    private fun generatePodcastScriptOffline(sourceText: String, title: String): String {
+        val points = OfflineStudyEngine.topSentences(sourceText, 5)
+        if (points.isEmpty()) return "## Podcast Script\n- Add notes or transcript text to generate a two-host recap."
+        return buildString {
+            appendLine("## Podcast Script${if (title.isNotBlank()) ": ${title.trim()}" else ""}")
+            appendLine("- **Host A:** Welcome back! Today we are breaking down ${title.ifBlank { "this note" }}.")
+            points.forEachIndexed { idx, line ->
+                val speaker = if (idx % 2 == 0) "Host B" else "Host A"
+                appendLine("- **$speaker:** ${OfflineStudyEngine.stripMd(line)}")
+            }
+            appendLine("- **Host A:** Quick takeaway: review the highlighted concepts before your next session!")
+            append("\n> Generated offline (`studio.podcast`).")
+        }.trim()
     }
 
     /**
@@ -292,10 +396,18 @@ object StudioPresetsEngine {
     fun buildByokPrompt(kind: StudioPresetKind, title: String, sourceText: String): String {
         val safeTitle = title.trim().ifBlank { "Untitled Note" }
         return when (kind) {
+            StudioPresetKind.SUMMARY ->
+                "Summarize this note into concise exam-ready bullet points.\n\nTitle: $safeTitle\n\n$sourceText"
             StudioPresetKind.STRUCTURED ->
                 "Reformat this note into clean Markdown with exact headings: ## Overview, ## Key points, ## Key terms. Preserve all facts.\n\nTitle: $safeTitle\n\n$sourceText"
             StudioPresetKind.MEETING ->
                 "Extract a crisp meeting brief with exact headings: ## Attendees, ## Decisions, ## Action items, ## Open questions. Preserve all facts.\n\nTitle: $safeTitle\n\n$sourceText"
+            StudioPresetKind.CARDS ->
+                "Generate 6 concise Q/A study flashcards in Markdown from this note.\n\nTitle: $safeTitle\n\n$sourceText"
+            StudioPresetKind.QUIZ ->
+                "Generate 4 MCQ practice questions with answers and explanations from this note.\n\nTitle: $safeTitle\n\n$sourceText"
+            StudioPresetKind.PODCAST ->
+                "Write a short two-host study podcast dialogue recapping this note.\n\nTitle: $safeTitle\n\n$sourceText"
         }
     }
 }

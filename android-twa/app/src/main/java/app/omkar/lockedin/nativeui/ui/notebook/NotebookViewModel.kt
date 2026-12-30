@@ -1750,6 +1750,26 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /** v3.6.5 G4: Moves a deck into a closure-table folder node and reindexes search. */
+    fun moveDeckToFolderNode(deckId: String, folderNodeId: String) {
+        val ctx = getApplication<Application>()
+        val target = (_state.value.decks + _state.value.trashedDecks).firstOrNull { it.id == deckId } ?: return
+        val updated = target.copy(folderNodeId = folderNodeId.trim(), updatedAtMs = System.currentTimeMillis())
+        viewModelScope.launch(Dispatchers.IO) {
+            NotesStorage.saveDeck(ctx, updated)
+            app.omkar.lockedin.nativeui.ink.NoteSearchIndex.indexDeck(updated)
+            refreshFolderLibrary()
+        }
+    }
+
+    /** v3.6.5 G1: Persists auto-lock timeout preference for locked notes. */
+    fun setNoteAutoLockTimeout(timeout: app.omkar.lockedin.nativeui.security.AutoLockTimeout) {
+        wbPrefs.edit { putString("note_auto_lock_timeout", timeout.id) }
+    }
+
+    fun getNoteAutoLockTimeout(): app.omkar.lockedin.nativeui.security.AutoLockTimeout =
+        app.omkar.lockedin.nativeui.security.AutoLockTimeout.fromId(wbPrefs.getString("note_auto_lock_timeout", null))
+
     /** v3.6.3 G1: Explicit Empty Trash action requiring two-step confirmation flag. */
     fun emptyTrash(confirmed: Boolean): Boolean {
         if (!confirmed) return false
