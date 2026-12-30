@@ -712,6 +712,28 @@ private fun CbtActiveRunner(
     onUpdateSession: (CbtSessionState) -> Unit
 ) {
     val activeQ = session.questions.getOrElse(session.currentQuestion - 1) { session.questions.first() }
+    val cbtContext = LocalContext.current
+    val tripwireTracker = remember(session.sessionId) {
+        app.omkar.lockedin.nativeui.mistake.TripwireSessionTracker()
+    }
+    val tripwireDecision by androidx.compose.runtime.produceState<app.omkar.lockedin.nativeui.mistake.TripwireDecision?>(
+        initialValue = null,
+        key1 = activeQ.number,
+        key2 = activeQ.expectedTrapMask
+    ) {
+        value = if (activeQ.expectedTrapMask == 0) {
+            null
+        } else {
+            runCatching {
+                val lockedInApp = cbtContext.applicationContext as? app.omkar.lockedin.Application ?: return@runCatching null
+                app.omkar.lockedin.nativeui.mistake.MistakeDnaPipeline.evaluateTripwireFromLog(
+                    dao = lockedInApp.getContainer().database.mistakeDnaDao(),
+                    tracker = tripwireTracker,
+                    expectedTrapMask = activeQ.expectedTrapMask
+                )
+            }.getOrNull()
+        }
+    }
     val sectionBounds = remember(session.sessionId, session.questions.size) {
         val list = mutableListOf<Triple<String, Int, Int>>()
         var startIdx = 0
@@ -799,6 +821,9 @@ private fun CbtActiveRunner(
 
             if (activeQ.hasRichQuestion) {
                 FormattedMarkdownAnswer(markdown = activeQ.prompt)
+                tripwireDecision?.takeIf { it.shouldShow }?.let { decision ->
+                    app.omkar.lockedin.nativeui.mistake.TripwireMicroChip(decision = decision)
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     activeQ.options.forEachIndexed { idx, optText ->
                         val letter = OPTION_LETTERS.getOrElse(idx) { "${idx + 1}" }

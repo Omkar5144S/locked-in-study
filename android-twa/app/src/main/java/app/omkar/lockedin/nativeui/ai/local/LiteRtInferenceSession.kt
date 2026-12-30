@@ -1,5 +1,7 @@
 package app.omkar.lockedin.nativeui.ai.local
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.util.concurrent.CopyOnWriteArraySet
 
@@ -38,6 +40,8 @@ data class StructuredJsonResult(
     val attempts: Int,
     val abortedInvalidPrefix: Boolean = false,
     val fellBackToCpu: Boolean = false,
+    val thermalThrottled: Boolean = false,
+    val thermalPaused: Boolean = false,
     val error: String? = null
 )
 
@@ -180,7 +184,8 @@ class LiteRtInferenceSession(
     private val cpuEngine: LiteRtBackendEngine,
     private val gpuEngine: LiteRtBackendEngine? = null,
     private val enableGpuDelegate: Boolean = false,
-    private val registerForTrimMemory: Boolean = true
+    private val registerForTrimMemory: Boolean = true,
+    private val thermalGuardrail: ThermalGuardrail? = null
 ) {
     @Volatile
     var activeBackend: LiteRtBackend = LiteRtBackend.CPU_XNNPACK
@@ -211,27 +216,30 @@ class LiteRtInferenceSession(
      */
     suspend fun prepare(
         spec: LocalModelSpec,
-        budget: ThermalBudget
-    ): LiteRtBackend {
-        if (budget.action == SenseiAction.PAUSE) {
+        budget: ThermalBudget = thermalGuardrail?.sampleCurrent() ?: ThermalGuardrail.mapHeadroomToBudget(null)
+    ): LiteRtBackend = withContext(Dispatchers.Default) {
+        val effectiveBudget = thermalGuardrail?.sampleCurrent()?.let { live ->
+            if (live.action == SenseiAction.PAUSE || live.threads < budget.threads) live else budget
+        } ?: budget
+        if (effectiveBudget.action == SenseiAction.PAUSE) {
             unload()
-            return activeBackend
+            return@withContext activeBackend
         }
         if (enableGpuDelegate && gpuEngine != null && !gpuPermanentlyDisabledForSession) {
-            val loaded = gpuEngine.loadModel(spec, budget)
+            val loaded = gpuEngine.loadModel(spec, effectiveBudget)
             if (loaded && runGpuChecksumSelfTest(gpuEngine)) {
                 cpuEngine.unload()
                 activeBackend = LiteRtBackend.GPU_DELEGATE
                 currentLoadedSpec = spec
-                return activeBackend
+                return@withContext activeBackend
             }
             gpuEngine.unload()
             gpuPermanentlyDisabledForSession = true
         }
-        cpuEngine.loadModel(spec, budget)
+        cpuEngine.loadModel(spec, effectiveBudget)
         activeBackend = LiteRtBackend.CPU_XNNPACK
         currentLoadedSpec = spec
-        return activeBackend
+        activeBackend
     }
 
     /**
@@ -281,9 +289,23 @@ class LiteRtInferenceSession(
         temperature: Float = DEFAULT_TEMPERATURE,
         maxOutputTokens: Int = MAX_OUTPUT_TOKENS,
         maxRetries: Int = MAX_RETRIES
-    ): StructuredJsonResult {
+    ): StructuredJsonResult = withContext(Dispatchers.Default) {
+        val thermalBudget = thermalGuardrail?.budget?.value
+        if (thermalBudget?.action == SenseiAction.PAUSE) {
+            unload()
+            return@withContext StructuredJsonResult(
+                ok = false,
+                json = null,
+                backendUsed = activeBackend,
+                attempts = 0,
+                thermalPaused = true,
+                error = "thermal_paused"
+            )
+        }
+        val isThrottled = thermalBudget?.action == SenseiAction.THROTTLE
+        val effectiveTokenCap = if (isThrottled) minOf(MAX_OUTPUT_TOKENS, thermalBudget?.batchSize?.takeIf { it > 0 } ?: 128) else MAX_OUTPUT_TOKENS
         val safeTemp = temperature.coerceIn(MIN_TEMPERATURE, MAX_TEMPERATURE)
-        val safeMaxTokens = maxOutputTokens.coerceIn(16, MAX_OUTPUT_TOKENS)
+        val safeMaxTokens = maxOutputTokens.coerceIn(16, effectiveTokenCap)
         val safeRetries = maxRetries.coerceIn(1, MAX_RETRIES)
         val systemPrompt = LiteRtJsonValidator.buildSchemaSystemPrompt(baseSystemPrompt, jsonSchema)
 
@@ -323,13 +345,14 @@ class LiteRtInferenceSession(
 
             val candidate = raw.ifBlank { streamBuffer.toString() }.trim()
             if (!prefixAbortedThisAttempt && LiteRtJsonValidator.isValidCompleteJsonObject(candidate)) {
-                return StructuredJsonResult(
+                return@withContext StructuredJsonResult(
                     ok = true,
                     json = candidate,
                     backendUsed = activeBackend,
                     attempts = attempts,
                     abortedInvalidPrefix = abortedPrefix,
-                    fellBackToCpu = fellBack
+                    fellBackToCpu = fellBack,
+                    thermalThrottled = isThrottled
                 )
             }
 
@@ -345,13 +368,14 @@ class LiteRtInferenceSession(
             }
         }
 
-        return StructuredJsonResult(
+        StructuredJsonResult(
             ok = false,
             json = null,
             backendUsed = activeBackend,
             attempts = attempts,
             abortedInvalidPrefix = abortedPrefix,
             fellBackToCpu = fellBack,
+            thermalThrottled = isThrottled,
             error = lastError ?: "max_retries_exceeded"
         )
     }

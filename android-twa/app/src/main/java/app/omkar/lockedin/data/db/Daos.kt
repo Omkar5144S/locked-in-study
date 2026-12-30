@@ -1066,6 +1066,21 @@ interface MistakeDnaDao {
         if (updatedProfiles.isNotEmpty()) upsertProfiles(updatedProfiles)
     }
 
+    @Query("SELECT * FROM mistake_events ORDER BY timestampMs ASC, id ASC")
+    suspend fun getAllEventsChronological(): List<MistakeEventEntity>
+
+    @Transaction
+    suspend fun computeDecayedScoreFromLog(
+        failureMode: Int,
+        nowMs: Long,
+        sinceMs: Long = 0L
+    ): Float {
+        val events = getEventsByModeSince(failureMode = failureMode, sinceMs = sinceMs)
+        return app.omkar.lockedin.nativeui.mistake.MistakeDnaEwma
+            .deriveProfileFromEventLog(events = events, failureModeBit = failureMode, nowMs = nowMs)
+            .ewmaScore
+    }
+
     @Transaction
     suspend fun markTripwireTriggered(failureMode: Int, nowMs: Long) {
         val existing = getProfile(failureMode) ?: return

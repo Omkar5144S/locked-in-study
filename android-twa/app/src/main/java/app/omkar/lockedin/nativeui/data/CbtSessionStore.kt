@@ -3,6 +3,7 @@ package app.omkar.lockedin.nativeui.data
 import android.content.Context
 import android.os.SystemClock
 import app.omkar.lockedin.Application as LockedInApplication
+import app.omkar.lockedin.nativeui.mistake.MistakeDnaPipeline
 import app.omkar.lockedin.nativeui.ui.ai.lesson.MiniJson
 import org.json.JSONArray
 import org.json.JSONObject
@@ -116,7 +117,9 @@ data class CbtQuestionState(
     val trap: String = "",
     val tags: List<String> = emptyList(),
     val sillyMistake: Boolean = false,
-    val confident: Boolean = false
+    val confident: Boolean = false,
+    val distractorMasks: List<Int> = emptyList(),
+    val expectedTrapMask: Int = 0
 ) {
     val hasAnswerKey: Boolean get() = correctOption != null
     val hasRichQuestion: Boolean get() = prompt.isNotBlank() && options.size >= 2
@@ -308,7 +311,9 @@ object CbtSessionStore {
             correctOption = if (hasValidKey) OPTION_LABELS.getOrNull(pyq.ans) else null,
             solution = pyq.solution,
             trap = pyq.trap,
-            tags = pyq.tags
+            tags = pyq.tags,
+            distractorMasks = pyq.distractorMasks.map { it and 0xFFFF },
+            expectedTrapMask = pyq.expectedTrapMask and 0xFFFF
         )
     }
 
@@ -472,6 +477,25 @@ object CbtSessionStore {
                     errorClass = if (q.isCorrect == false) "CONCEPT" else null,
                     sourceScreen = "CbtArena"
                 )
+                // v3.5.45 G1: Record 16-bit distractor failureModeMask outcome into Mistake DNA.
+                runCatching {
+                    val dnaDao = app.getContainer().database.mistakeDnaDao()
+                    val selIdx = MistakeDnaPipeline.optionLetterToIndex(q.selectedOption)
+                    val corIdx = MistakeDnaPipeline.optionLetterToIndex(q.correctOption)
+                    if (selIdx >= 0 && corIdx >= 0) {
+                        MistakeDnaPipeline.recordMcqOutcome(
+                            dao = dnaDao,
+                            questionId = qId,
+                            conceptId = q.chapter,
+                            stemText = q.prompt,
+                            selectedOptionIndex = selIdx,
+                            correctOptionIndex = corIdx,
+                            distractorFailureMasks = q.distractorMasks,
+                            expectedTrapMask = q.expectedTrapMask,
+                            nowMs = nowWallMs
+                        )
+                    }
+                }
             }
         }
         // Milestone D9: CBT wrong answers also seed the pyq_wrong deck (batched, deduped).
@@ -612,6 +636,8 @@ object CbtSessionStore {
                 put("tags", q.tags)
                 put("sillyMistake", q.sillyMistake)
                 put("confident", q.confident)
+                if (q.distractorMasks.isNotEmpty()) put("distractorMasks", q.distractorMasks.map { it and 0xFFFF })
+                if (q.expectedTrapMask != 0) put("expectedTrapMask", q.expectedTrapMask and 0xFFFF)
             }
         }
         val root = linkedMapOf<String, Any?>(
@@ -664,7 +690,9 @@ object CbtSessionStore {
                 trap = MiniJson.text(qo["trap"]),
                 tags = tags,
                 sillyMistake = MiniJson.bool(qo["sillyMistake"]) ?: false,
-                confident = MiniJson.bool(qo["confident"]) ?: false
+                confident = MiniJson.bool(qo["confident"]) ?: false,
+                distractorMasks = MiniJson.arr(qo["distractorMasks"]).orEmpty().map { MiniJson.number(it, 0.0).toInt() and 0xFFFF },
+                expectedTrapMask = MiniJson.number(qo["expectedTrapMask"], 0.0).toInt() and 0xFFFF
             )
         }
         val secObj = MiniJson.obj(obj["sectionActiveSeconds"])

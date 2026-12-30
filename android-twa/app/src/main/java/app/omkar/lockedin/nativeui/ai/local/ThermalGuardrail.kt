@@ -109,6 +109,11 @@ class ThermalGuardrail(
         thermalExecutor = null
     }
 
+    fun sampleCurrent(): ThermalBudget {
+        val pm = context?.applicationContext?.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        return updateBudget(readHeadroom(pm), latestThermalStatus)
+    }
+
     fun sampleNow(headroom: Float?, thermalStatus: Int = latestThermalStatus): ThermalBudget {
         latestThermalStatus = thermalStatus
         return updateBudget(headroom, thermalStatus)

@@ -680,6 +680,20 @@ fun PyqBankScreen(
                             errorClass = if (correct) null else MistakeErrorClass.CONCEPT.name,
                             sourceScreen = if (isDaily) "DailySet" else "PracticeMode"
                         )
+                        // v3.5.45 G1: Record 16-bit distractor failureModeMask outcome into Mistake DNA.
+                        runCatching {
+                            val dnaDao = appContainer?.database?.mistakeDnaDao() ?: return@runCatching
+                            app.omkar.lockedin.nativeui.mistake.MistakeDnaPipeline.recordMcqOutcome(
+                                dao = dnaDao,
+                                questionId = q.id,
+                                conceptId = q.chapter,
+                                stemText = q.q,
+                                selectedOptionIndex = optIdx,
+                                correctOptionIndex = q.ans,
+                                distractorFailureMasks = q.distractorMasks,
+                                expectedTrapMask = q.expectedTrapMask
+                            )
+                        }
                     }
                 },
                 onToggleSolution = { showSolution = !showSolution },
@@ -1494,6 +1508,30 @@ private fun PracticePyqView(
                 }
             }
             InlineMarkdownLatexText(text = q.q)
+            // v3.5.45 G3: Just-in-Time Mistake DNA tripwire micro-chip (zero-recomposition phase isolation).
+            val tripwireTracker = remember(queue.size) {
+                app.omkar.lockedin.nativeui.mistake.TripwireSessionTracker()
+            }
+            val tripwireDecision by androidx.compose.runtime.produceState<app.omkar.lockedin.nativeui.mistake.TripwireDecision?>(
+                initialValue = null,
+                key1 = q.id
+            ) {
+                value = if (q.expectedTrapMask == 0) {
+                    null
+                } else {
+                    runCatching {
+                        val dnaDao = container?.database?.mistakeDnaDao() ?: return@runCatching null
+                        app.omkar.lockedin.nativeui.mistake.MistakeDnaPipeline.evaluateTripwireFromLog(
+                            dao = dnaDao,
+                            tracker = tripwireTracker,
+                            expectedTrapMask = q.expectedTrapMask
+                        )
+                    }.getOrNull()
+                }
+            }
+            tripwireDecision?.takeIf { it.shouldShow }?.let { decision ->
+                app.omkar.lockedin.nativeui.mistake.TripwireMicroChip(decision = decision)
+            }
             // Milestone H11: Prerequisite Reminder chip (F11) — non-blocking gap nudge.
             val prereqGap by androidx.compose.runtime.produceState<app.omkar.lockedin.nativeui.data.PrereqReminderLogic.PrereqGap?>(
                 initialValue = null,
@@ -1915,6 +1953,19 @@ private fun TimedPyqView(
                         sourceScreen = "TimedTest",
                         seedWrongCard = false
                     )
+                    runCatching {
+                        val lockedInApp = appCtx as? Application ?: return@runCatching
+                        app.omkar.lockedin.nativeui.mistake.MistakeDnaPipeline.recordMcqOutcome(
+                            dao = lockedInApp.getContainer().database.mistakeDnaDao(),
+                            questionId = q.id,
+                            conceptId = q.chapter,
+                            stemText = q.q,
+                            selectedOptionIndex = chosen,
+                            correctOptionIndex = q.ans,
+                            distractorFailureMasks = q.distractorMasks,
+                            expectedTrapMask = q.expectedTrapMask
+                        )
+                    }
                 }
             }
             seedWrongPyqCardsToRoom(context, wrongPairs)

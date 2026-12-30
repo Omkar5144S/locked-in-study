@@ -1,3 +1,19 @@
+## [3.5.45] — 2026-12-30 (versionCode 392) — Mistake DNA UI Wiring & Logic
+
+- feat: wired Mistake DNA end-to-end into CBT and PYQ flows (16-bit `failureModeMask` distractors, immutable UUIDv7 event logs, 72h EWMA decay derived in Room DAOs, 1-in-5 tripwire cooldown + 2-clean-solve auto-silence), enforced CPU-default XNNPACK + `ThermalGuardrail` inference gating in `LiteRtInferenceSession`, and added the zero-recomposition `TripwireMicroChip` Compose component. All 143 screenshot goldens remain unchanged.
+- **G1 Mistake DNA Core Logic Wiring (`MistakeDnaPipeline.kt`, `MistakeDnaEwma.kt`, `Daos.kt`, `CbtSessionStore.kt`, `PyqBankScreen.kt`)**:
+  - Added `MistakeDnaEwma.deriveProfileFromEventLog(...)` and `buildDecayVectorFromLog(...)` plus `MistakeDnaDao.computeDecayedScoreFromLog(...)` / `getAllEventsChronological()` so 72h half-life decay is derived strictly from immutable UUIDv7 `mistake_events` logs.
+  - Added `MistakeDnaPipeline` wiring MCQ classification (`recordMcqOutcome`, `persistOutcome`) and tripwire evaluation (`evaluateTripwireFromLog`) with 1-in-5 cooldown and 2-clean-solve auto-silence.
+  - Threaded 16-bit `distractorMasks` and `expectedTrapMask` through `CbtQuestionState` serialization/deserialization and wired `MistakeDnaPipeline.recordMcqOutcome(...)` into CBT submission (`submitSessionIdempotent`), PYQ Practice (`onSelectOption`), and PYQ Timed Test (`submitTest`).
+- **G2 Sensei Local AI Integration Constraints (`LiteRtInferenceSession.kt`, `ThermalGuardrail.kt`)**:
+  - Added optional `ThermalGuardrail` injection + `sampleCurrent()` and gated both `prepare(...)` and `classifyStructuredJson(...)` off the main thread (`Dispatchers.Default`).
+  - Critical thermal headroom / `PAUSE` unloads the model and returns `thermalPaused = true` without running inference; `THROTTLE` caps output tokens; initialization remains strictly CPU-default (`CPU_XNNPACK`).
+- **G3 Mistake DNA UI (`TripwireMicroChip.kt`, `CbtScreen.kt`, `PyqBankScreen.kt`)**:
+  - Added non-modal `TripwireMicroChip` using strict phase isolation (`Modifier.offset { ... }`, `Modifier.graphicsLayer { ... }`, `Modifier.drawWithCache { ... }`), zero hoisted interaction state, zero `RenderEffect.createBlurEffect`, and zero per-frame procedural noise.
+  - Mounted `TripwireMicroChip` below question stems in `CbtActiveRunner` and `PracticePyqView` (renders only when an active tripwire triggers).
+- **Tests (`MistakeDnaV3545Test.kt`)**:
+  - Verified 72h EWMA half-life derivation strictly from immutable event logs, UUIDv7 monotonicity across same-ms bursts and backward clock jumps, 1-in-5 tripwire cooldown + 2-clean-solve auto-silence, CBT 16-bit mask round-trip serialization, `ThermalGuardrail` `PAUSE`/`THROTTLE`/`ALLOW` gating in `LiteRtInferenceSession`, and `TripwireMicroChip` Flow State UI source invariants.
+
 ## [3.5.44] — 2026-12-30 (versionCode 391) — HLC Sync Engine
 
 - feat: added client-side Hybrid Logical Clock (HLC) sync foundation, field-level Last-Write-Wins (LWW) conflict resolution, explicit Firestore memory-only cache configuration, Room v21 `deletedAtHlc` soft-delete tombstones, safe multi-replica Tombstone Garbage Collection, and an immutable append-only `economy_ledger` Room table. Zero Composable UI edits; zero Cloud Functions.

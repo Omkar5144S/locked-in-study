@@ -85,6 +85,68 @@ object MistakeDnaEwma {
     }
 
     /**
+     * v3.5.45 G1: Pure fold deriving a mode's 72-hour EWMA score strictly from immutable
+     * `mistake_events` logs sorted chronologically (UUIDv7 / timestampMs order).
+     * Zero mutable state is carried between evaluations.
+     */
+    fun deriveProfileFromEventLog(
+        events: List<app.omkar.lockedin.data.db.MistakeEventEntity>,
+        failureModeBit: Int,
+        nowMs: Long,
+        alpha: Float = DEFAULT_ALPHA
+    ): DnaProfileLocalEntity {
+        val relevant = events
+            .filter { it.failureMode == failureModeBit }
+            .sortedWith(compareBy<app.omkar.lockedin.data.db.MistakeEventEntity> { it.timestampMs }.thenBy { it.id })
+        if (relevant.isEmpty()) {
+            return DnaProfileLocalEntity(
+                failureMode = failureModeBit,
+                ewmaScore = 0f,
+                cleanSolveStreak = 0,
+                lastTriggeredMs = 0L,
+                lastUpdatedMs = nowMs
+            )
+        }
+        var current: DnaProfileLocalEntity? = null
+        for (ev in relevant) {
+            current = applyFailure(
+                existing = current,
+                failureModeBit = failureModeBit,
+                weight = ev.weight,
+                nowMs = ev.timestampMs,
+                alpha = alpha
+            )
+        }
+        val finalScore = projectedScore(
+            ewmaScore = current!!.ewmaScore,
+            lastUpdatedMs = current.lastUpdatedMs,
+            nowMs = nowMs
+        )
+        return current.copy(
+            ewmaScore = finalScore,
+            lastUpdatedMs = nowMs
+        )
+    }
+
+    /**
+     * Builds a 16-element decay vector strictly derived from immutable [events].
+     */
+    fun buildDecayVectorFromLog(
+        events: List<app.omkar.lockedin.data.db.MistakeEventEntity>,
+        nowMs: Long,
+        alpha: Float = DEFAULT_ALPHA
+    ): FloatArray {
+        val vector = FloatArray(16)
+        val byBit = events.groupBy { it.failureMode }
+        for ((bit, modeEvents) in byBit) {
+            if (bit in 0..15) {
+                vector[bit] = deriveProfileFromEventLog(modeEvents, bit, nowMs, alpha).ewmaScore
+            }
+        }
+        return vector
+    }
+
+    /**
      * Builds a 16-element decay vector indexed by failure mode bit `0..15`.
      */
     fun buildDecayVector(
