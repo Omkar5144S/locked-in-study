@@ -1,5 +1,6 @@
 package app.omkar.lockedin.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -359,4 +360,41 @@ data class BodyCheckInEntity(
     val exerciseMin: Int,
     val xpAwarded: Int,
     val checkedInAt: Long
+)
+
+/** v3.5.38 G3: Living Syllabus Tier 0/1 spatial stroke cluster row. */
+@Entity(
+    tableName = "stroke_groups",
+    indices = [Index(value = ["page_id", "index_state"])]
+)
+data class StrokeGroupEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "page_id") val pageId: String,
+    @ColumnInfo(name = "notebook_id") val notebookId: String,
+    val kind: String,
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float,
+    @ColumnInfo(name = "stroke_ids_csv") val strokeIdsCsv: String,
+    @ColumnInfo(name = "index_state") val indexState: Int = 0,
+    @ColumnInfo(name = "detected_shape_tag") val detectedShapeTag: String? = null,
+    @ColumnInfo(name = "updated_at_ms") val updatedAtMs: Long = 0L
+)
+
+/** v3.5.38 G3: Many-to-many junction between `stroke_groups` and syllabus tree nodes. */
+@Entity(
+    tableName = "stroke_group_syllabus_xref",
+    primaryKeys = ["stroke_group_id", "node_id"],
+    indices = [
+        Index(value = ["node_id"]),
+        Index(value = ["node_id", "confidence"])
+    ]
+)
+data class StrokeGroupSyllabusXrefEntity(
+    @ColumnInfo(name = "stroke_group_id") val strokeGroupId: String,
+    @ColumnInfo(name = "node_id") val nodeId: String,
+    val confidence: Float,
+    @ColumnInfo(name = "source_tier") val sourceTier: Int = 0,
+    @ColumnInfo(name = "updated_at_ms") val updatedAtMs: Long = 0L
 )

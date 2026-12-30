@@ -119,6 +119,16 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
     private var snapshotJob: Job? = null
     /** R3 Step 7: debounced Drive sync, cancelled when a newer save supersedes it. */
     private var syncJob: Job? = null
+    /** v3.5.38 G1/G2: Silent background Living Syllabus Tier 0 & 1 indexer (zero UI/ink blocking). */
+    internal val livingSyllabusIndexer = app.omkar.lockedin.nativeui.syllabus.LivingSyllabusIndexer(
+        scope = viewModelScope,
+        strokeGroupDaoProvider = {
+            (getApplication<Application>() as? app.omkar.lockedin.Application)
+                ?.getContainer()
+                ?.database
+                ?.strokeGroupDao()
+        }
+    )
 
     private val _whiteboardState = MutableStateFlow(
         DualWhiteboardState(
@@ -1041,6 +1051,14 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             syncActiveDeckFromPersonalBoard()
         }
         if (modeAtCommit == WhiteboardMode.PERSONAL) {
+            val activeDeck = _state.value.activeDeck
+            if (activeDeck != null) {
+                livingSyllabusIndexer.onStrokeCommitted(
+                    pageId = activeDeck.activePage.pageId,
+                    notebookId = activeDeck.id,
+                    pageStrokes = _whiteboardState.value.personalStrokes
+                )
+            }
             persistPersonalWhiteboard()
         } else {
             sharedHooks.onStrokeCommitted(stroke, wb.clearEpoch)
@@ -1918,6 +1936,13 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
 
     private fun switchToDeckPage(deck: NoteDeck, targetIdx: Int) {
         val safeTarget = targetIdx.coerceIn(0, deck.pages.lastIndex)
+        if (safeTarget != deck.safePageIndex) {
+            livingSyllabusIndexer.onPageFlip(
+                pageId = deck.activePage.pageId,
+                notebookId = deck.id,
+                pageStrokes = _whiteboardState.value.personalStrokes
+            )
+        }
         val applySwitch: (NoteDeck) -> Unit = { hydrated ->
             _state.update { it.copy(activeDeck = hydrated) }
             commandStack.clear()

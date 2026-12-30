@@ -690,3 +690,40 @@ interface BodyCheckInDao {
     @Query("DELETE FROM body_checkins WHERE date = :date")
     suspend fun deleteByDate(date: String)
 }
+
+/** v3.5.38 G3: Living Syllabus Tier 0/1 StrokeGroup + Syllabus XRef DAO. */
+@Dao
+interface StrokeGroupDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertGroup(group: StrokeGroupEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertGroups(groups: List<StrokeGroupEntity>)
+
+    @Query("SELECT * FROM stroke_groups WHERE page_id = :pageId ORDER BY top ASC, left ASC")
+    suspend fun getGroupsForPage(pageId: String): List<StrokeGroupEntity>
+
+    @Query("SELECT * FROM stroke_groups WHERE page_id = :pageId AND index_state = :indexState")
+    suspend fun getGroupsForPageByState(pageId: String, indexState: Int): List<StrokeGroupEntity>
+
+    @Query("UPDATE stroke_groups SET detected_shape_tag = :shapeTag, index_state = :indexState, updated_at_ms = :updatedAtMs WHERE id = :groupId")
+    suspend fun updateShapeTag(groupId: String, shapeTag: String?, indexState: Int, updatedAtMs: Long)
+
+    @Query("DELETE FROM stroke_groups WHERE page_id = :pageId")
+    suspend fun deleteGroupsForPage(pageId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertXref(xref: StrokeGroupSyllabusXrefEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertXrefs(xrefs: List<StrokeGroupSyllabusXrefEntity>)
+
+    @Query("SELECT * FROM stroke_group_syllabus_xref WHERE node_id = :nodeId ORDER BY confidence DESC")
+    suspend fun getXrefsForNode(nodeId: String): List<StrokeGroupSyllabusXrefEntity>
+
+    @Query("SELECT * FROM stroke_group_syllabus_xref WHERE stroke_group_id = :groupId ORDER BY confidence DESC")
+    suspend fun getXrefsForGroup(groupId: String): List<StrokeGroupSyllabusXrefEntity>
+
+    @Query("DELETE FROM stroke_group_syllabus_xref WHERE stroke_group_id = :groupId")
+    suspend fun deleteXrefsForGroup(groupId: String)
+}

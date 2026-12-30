@@ -1,3 +1,19 @@
+## [3.5.38] — 2026-12-30 (versionCode 385) — Living Syllabus Tier 0 & 1 (Spatial Grouping + $Q Recognizer)
+
+- feat: added pure backend/logic Living Syllabus Tier 0 (spatial stroke clustering) and Tier 1 (`$Q` Super-Quick Point-Cloud Recognizer) with Room schema v18 (`stroke_groups`, `stroke_group_syllabus_xref`) and explicit WAL mode. Zero UI changes, zero ink rendering changes.
+- **G1 Tier 0 Spatial Grouping (`StrokeSpatialGrouper.kt`, `LivingSyllabusIndexer.kt`, `NotebookViewModel.kt`)**:
+  - Union-Find clustering groups finalized strokes by bounding-box overlap and vertical centroid alignment into `TEXT_LINE`, `DIAGRAM`, and `MARGIN_DOODLE`.
+  - Runs strictly on `Dispatchers.Default` on stroke commit (in-memory only; zero DB writes during active drawing).
+- **G2 Tier 1 `$Q` Shape Recognizer (`DollarQRecognizer.kt`, `LivingSyllabusIndexer.kt`)**:
+  - Pure-Kotlin Vatavu/Anthony/Wobbrock `$Q` recognizer with 32-point clouds, 64×64 spatial LUTs, and early-abandoning lower bounds.
+  - Detects `PULLEY_CIRCLE`, `RESISTOR_ZIGZAG`, `SINE_WAVE`, `BENZENE_RING`, `VECTOR`, `RECTANGLE`, `TRIANGLE`, `ARROW`, and `ELLIPSE`.
+  - Triggers on `DIAGRAM` groups after 6s page idle threshold or on page flip, persisting `detected_shape_tag` and `index_state`.
+- **G3 Room Schema v18 & WAL (`Entities.kt`, `Daos.kt`, `AppDatabase.kt`, `BodyMigrationTest.kt`)**:
+  - Added `StrokeGroupEntity` (`stroke_groups`, index on `(page_id, index_state)`), `StrokeGroupSyllabusXrefEntity` (`stroke_group_syllabus_xref`, indices on `(node_id)` and `(node_id, confidence)`), `StrokeGroupDao`, and `MIGRATION_17_18`.
+  - Explicitly enabled `RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING` in `AppDatabase.open`.
+- **Tests (`LivingSyllabusTier01Test.kt`, `StrokeGroupMigrationTest.kt`)**:
+  - Added pure-JVM spatial grouping + `$Q` synthetic shape accuracy (>90% across 9 shapes) tests and Robolectric v17→v18 migration + WAL mode test.
+
 ## [3.5.37] — 2026-12-30 (versionCode 384) — Flow State UI (Pointer-Anchored Radial Menu) + v3.5.36 Cleanup
 
 - feat: added always-mounted, zero-recomposition pointer-anchored radial wedge menu (`PointerRadialMenuOverlay`) spawning on sustained stylus hover-button press or touch long-press with single drag-and-release selection. Cleaned up both v3.5.36 follow-up items in `NotebookScreen.kt`. Zero ink rendering changes.

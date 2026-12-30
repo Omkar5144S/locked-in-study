@@ -40,9 +40,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         GuildEntity::class,
         GuildMemberEntity::class,
         GuildInviteEntity::class,
-        BodyCheckInEntity::class
+        BodyCheckInEntity::class,
+        StrokeGroupEntity::class,
+        StrokeGroupSyllabusXrefEntity::class
     ],
-    version = 17,
+    version = 18,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -73,6 +75,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun publicProfileDao(): PublicProfileDao
     abstract fun guildDao(): GuildDao
     abstract fun bodyCheckInDao(): BodyCheckInDao
+    abstract fun strokeGroupDao(): StrokeGroupDao
 
     companion object {
         const val DB_NAME = "lockedin.db"
@@ -422,6 +425,49 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v17 -> v18: v3.5.38 Living Syllabus Tier 0/1 stroke_groups + xref tables and indices. */
+        val MIGRATION_17_18: Migration = object : Migration(17, 18) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `stroke_groups` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`page_id` TEXT NOT NULL, " +
+                        "`notebook_id` TEXT NOT NULL, " +
+                        "`kind` TEXT NOT NULL, " +
+                        "`left` REAL NOT NULL, " +
+                        "`top` REAL NOT NULL, " +
+                        "`right` REAL NOT NULL, " +
+                        "`bottom` REAL NOT NULL, " +
+                        "`stroke_ids_csv` TEXT NOT NULL, " +
+                        "`index_state` INTEGER NOT NULL, " +
+                        "`detected_shape_tag` TEXT, " +
+                        "`updated_at_ms` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_stroke_groups_page_id_index_state` " +
+                        "ON `stroke_groups` (`page_id`, `index_state`)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `stroke_group_syllabus_xref` (" +
+                        "`stroke_group_id` TEXT NOT NULL, " +
+                        "`node_id` TEXT NOT NULL, " +
+                        "`confidence` REAL NOT NULL, " +
+                        "`source_tier` INTEGER NOT NULL, " +
+                        "`updated_at_ms` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`stroke_group_id`, `node_id`))"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_stroke_group_syllabus_xref_node_id` " +
+                        "ON `stroke_group_syllabus_xref` (`node_id`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_stroke_group_syllabus_xref_node_id_confidence` " +
+                        "ON `stroke_group_syllabus_xref` (`node_id`, `confidence`)"
+                )
+            }
+        }
+
         fun build(context: Context, name: String = DB_NAME): AppDatabase {
             // Milestone D10: Room deletes corrupt files itself, so detect a bad
             // header first and record the recovery notice before reopening.
@@ -443,6 +489,7 @@ abstract class AppDatabase : RoomDatabase() {
 
         private fun open(context: Context, name: String): AppDatabase {
             val db = Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, name)
+                .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
                 .addMigrations(
                     MIGRATION_1_2,
                     MIGRATION_2_3,
@@ -459,7 +506,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_13_14,
                     MIGRATION_14_15,
                     MIGRATION_15_16,
-                    MIGRATION_16_17
+                    MIGRATION_16_17,
+                    MIGRATION_17_18
                 )
                 .build()
             // Room opens lazily; force it so corruption is caught by the wrapper, not a later query.
