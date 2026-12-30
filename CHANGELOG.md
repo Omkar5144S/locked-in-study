@@ -1,3 +1,24 @@
+## [3.6.3] — 2026-12-30 (versionCode 398) — Organization, Search Polish & Sensei Settings Fix
+
+- feat: added closure-table folder hierarchy (`CategoryTreeClosure`), unlimited multi-tag filtering, soft-delete 30-day Trash with two-click Empty Trash confirmation, offline zero-AI Note Covers (templates + auto-generated preview), upgraded unified per-page `NoteSearchIndex` with explicit `indexVersion` and pre-match locked-note exclusion, timestamped Audio Transcript Anchors with no 3-hour cap, and prominent 1-tap Sensei Local AI access from both Settings and Studio engine pill. All 143 baseline screenshot goldens and ProGuard/R8 hard pins remain strictly untouched.
+- **G1 Organization (`NotebookOrganization.kt`, `NotebookOrganizationUi.kt`, `NotesStorage.kt`, `NotebookViewModel.kt`)**:
+  - Added `CategoryTreeClosure` (`category_tree_closure` pattern, unlimited depth, cycle-free moves, breadcrumbs, subtree queries; isolated from Living Syllabus's `syllabus_closure`).
+  - Added `TagFilterLogic` (unlimited multi-tag chips, OR/AND filtering, tag search) and `TrashLifecycle` (30-day soft-delete auto-purge + `EmptyTrashConfirmButton` two-click confirm).
+  - Added additive `tags`, `isLocked`, `coverTemplate`, `coverImageUri`, and `folderNodeId` fields on `NoteDeck` (safe defaults for existing `.json.gz` files).
+- **G2 Note Covers (`NoteCoverEngine.kt`)**:
+  - Added `CoverTemplate` (`AUTO`, `BLANK`, `RULED`, `GRADIENT`, `IMAGE`), offline `NoteCoverEngine.buildCoverSpec` (zero AI dependency, zero minimum char limit; suppresses preview text for locked notes), GPU-isolated `NoteCoverCard`, and `NoteCoverPickerRow`.
+- **G3 Per-Page Search Index (`NoteSearchIndex.kt`, `NotesStorage.kt`)**:
+  - Added explicit monotonic `currentIndexVersion()` bumped on every write/delete/rebuild/clear (zero stale shadow tables).
+  - Unified title, text/Markdown body, `transcriptSegments`, `pdfExtractedText`, confirmed HWR (`recognizedText`), formulas, and tags with 1-based `pageNumber` jump metadata and `matchedField`.
+  - Enforced pre-match locked-note exclusion: locked plaintext NEVER enters the index; locked entries surface only as `"Locked note"` with empty snippet.
+- **G4 Audio Transcript Anchors (`AudioTranscriptModels.kt`, `NotesStorage.kt`)**:
+  - Added `TranscriptSegment(t0Ms, t1Ms, text)`, `AudioTranscriptPolicy` (3h warning banner only — zero hard cutoff or silent audio drop; UI chunk pagination without truncation), JSON serialization, and clickable seek-to-`t0` `TranscriptAnchorsView`.
+- **G5 Sensei AI Settings Wiring Fix (`SettingsHub.kt`, `NotebookScreen.kt`)**:
+  - Added prominent top-level `"Sensei Local AI"` row in `SettingsHub` opening `SenseiModelSettingsDialog` in 1 tap.
+  - Added `"Sensei AI"` pill in Studio chrome opening `SenseiModelSettingsDialog` in 1 tap.
+- **G6 Tests (`SamsungP1OrganizationSearchAndTranscriptTest.kt`)**:
+  - Added unit tests for closure-table operations/cycle prevention/unlimited depth, tag filtering, trash 30-day auto-purge timing, offline cover generation, per-page search index rebuild & version bumps, pre-match locked-note exclusion, and transcript seek math / >3h policy.
+
 ## [3.6.2] — 2026-12-30 (versionCode 397) — The Notebook Feel Mega-Patch: Samsung P0 Ink UX
 
 - feat: implemented Samsung P0 Ink UX improvements across eraser filtering/area erase with single-snapshot undo, dwell-to-straighten (350–420ms, π/4 snap within 0.13 rad) & closed-loop shape snapping with `originalPoints` undo preservation, Drag-to-Insert-Room + 2.5× Zoom Writing Pad overlay, and exact InkFlow pressure math + `[x, y, force]` resampling + 2500ms palm rejection. All 143 baseline screenshot goldens, Flow State UI isolation, and ProGuard/R8 hard pins remain strictly untouched.

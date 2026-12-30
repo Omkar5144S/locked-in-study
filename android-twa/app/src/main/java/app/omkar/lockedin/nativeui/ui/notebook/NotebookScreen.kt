@@ -730,6 +730,7 @@ internal fun ProNotebookStudio(
     // v3.4.1.1 G1: InkRenderer engine state (default BALLPOINT + palette.primary)
     var inkEnginePenStyle by remember(palette.primary) { mutableStateOf(InkEnginePenStyle.ballpoint(palette.primary)) }
     var showInkPenPicker by remember { mutableStateOf(false) }
+    var showSenseiModelDialog by remember { mutableStateOf(false) }
     var inkSnapToastShape by remember { mutableStateOf<DetectedShape?>(null) }
     var inkSnapToastMessage by remember { mutableStateOf<String?>(null) }
     var activeDockFlyout by remember { mutableStateOf(EditorFlyout.NONE) }
@@ -4284,6 +4285,27 @@ internal fun ProNotebookStudio(
                                 text = stringResource(localPageTemplate.labelResId),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.textPrimary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = palette.surface.copy(alpha = 0.92f),
+                        border = BorderStroke(1.dp, palette.primary.copy(alpha = 0.65f)),
+                        modifier = Modifier.hapticClickable { showSenseiModelDialog = true }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Sensei AI",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.primaryBright,
+                                fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -8571,6 +8593,12 @@ internal fun ProNotebookStudio(
     }
 
 
+    if (showSenseiModelDialog) {
+        app.omkar.lockedin.nativeui.ui.settings.SenseiModelSettingsDialog(
+            palette = palette,
+            onDismiss = { showSenseiModelDialog = false }
+        )
+    }
     if (showOfflineSummaryDialog) {
         OfflineSummaryDialog(
             summaryMarkdown = offlineSummaryText,

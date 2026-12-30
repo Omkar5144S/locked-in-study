@@ -1741,9 +1741,61 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val ctx = getApplication<Application>()
         val targets = (_state.value.trashedDecks + _state.value.decks).filter { it.id in ids }
         viewModelScope.launch(Dispatchers.IO) {
-            targets.forEach { deck -> NotesStorage.deleteDeck(ctx, deck) }
+            targets.forEach { deck ->
+                NotesStorage.deleteDeck(ctx, deck)
+                app.omkar.lockedin.nativeui.ink.NoteSearchIndex.removeDeck(deck.id)
+            }
             refreshFolderLibrary()
             _state.update { it.copy(inkStatusMessage = "Deleted ${targets.size} notebook(s) forever") }
+        }
+    }
+
+    /** v3.6.3 G1: Explicit Empty Trash action requiring two-step confirmation flag. */
+    fun emptyTrash(confirmed: Boolean): Boolean {
+        if (!confirmed) return false
+        val trashedIds = _state.value.trashedDecks.map { it.id }.toSet()
+        if (trashedIds.isEmpty()) return false
+        deleteDecksForever(trashedIds)
+        return true
+    }
+
+    /** v3.6.3 G1: Updates unlimited multi-tag list on a deck and reindexes search. */
+    fun updateDeckTags(deckId: String, tags: List<String>) {
+        val ctx = getApplication<Application>()
+        val target = (_state.value.decks + _state.value.trashedDecks).firstOrNull { it.id == deckId } ?: return
+        val normalized = TagFilterLogic.normalizeTags(tags)
+        val updated = target.copy(tags = normalized, updatedAtMs = System.currentTimeMillis())
+        viewModelScope.launch(Dispatchers.IO) {
+            NotesStorage.saveDeck(ctx, updated)
+            app.omkar.lockedin.nativeui.ink.NoteSearchIndex.indexDeck(updated)
+            refreshFolderLibrary()
+        }
+    }
+
+    /** v3.6.3 G3: Locks/unlocks a deck and immediately purges plaintext from search index when locked. */
+    fun setDeckLocked(deckId: String, locked: Boolean) {
+        val ctx = getApplication<Application>()
+        val target = (_state.value.decks + _state.value.trashedDecks).firstOrNull { it.id == deckId } ?: return
+        val updated = target.copy(isLocked = locked, updatedAtMs = System.currentTimeMillis())
+        viewModelScope.launch(Dispatchers.IO) {
+            NotesStorage.saveDeck(ctx, updated)
+            app.omkar.lockedin.nativeui.ink.NoteSearchIndex.indexDeck(updated)
+            refreshFolderLibrary()
+        }
+    }
+
+    /** v3.6.3 G2: Sets offline cover template / image URI per notebook. */
+    fun setDeckCover(deckId: String, template: CoverTemplate, imageUri: String = "") {
+        val ctx = getApplication<Application>()
+        val target = (_state.value.decks + _state.value.trashedDecks).firstOrNull { it.id == deckId } ?: return
+        val updated = target.copy(
+            coverTemplate = template.id,
+            coverImageUri = imageUri.trim(),
+            updatedAtMs = System.currentTimeMillis()
+        )
+        viewModelScope.launch(Dispatchers.IO) {
+            NotesStorage.saveDeck(ctx, updated)
+            refreshFolderLibrary()
         }
     }
 

@@ -137,6 +137,7 @@ fun SettingsHub(
     val driveSyncState by app.omkar.lockedin.nativeui.data.SyncRepository.uiState.collectAsStateWithLifecycle()
     var showAiAssistant by remember { mutableStateOf(false) }
     var showSenseiSettings by remember { mutableStateOf(false) }
+    var showSenseiLocalAiDialog by remember { mutableStateOf(false) }
     var showStudyPods by remember { mutableStateOf(false) }
     var showSyllabusGapDialog by remember { mutableStateOf(false) }
     var showGoalDialog by remember { mutableStateOf(false) }
@@ -322,6 +323,13 @@ fun SettingsHub(
                 )
                 SettingsRowDivider(palette)
                 SettingsRow("Study Plan", "Full-syllabus monthly roadmap & weekly checkpoints", Icons.Rounded.Book, onClick = { showStudyPlanDialog = true })
+                SettingsRowDivider(palette)
+                SettingsRow(
+                    "Sensei Local AI",
+                    "LiteRT-LM v0.21.0 · storage path, download & status",
+                    Icons.Rounded.Info,
+                    onClick = { showSenseiLocalAiDialog = true }
+                )
                 SettingsRowDivider(palette)
                 SettingsRow(
                     "Sensei settings",
@@ -589,6 +597,12 @@ fun SettingsHub(
     if (showWhatsNewDialog) {
         app.omkar.lockedin.nativeui.data.ChangelogDialog(
             onDismiss = { showWhatsNewDialog = false }
+        )
+    }
+    if (showSenseiLocalAiDialog) {
+        SenseiModelSettingsDialog(
+            palette = palette,
+            onDismiss = { showSenseiLocalAiDialog = false }
         )
     }
     if (showSenseiSettings) {

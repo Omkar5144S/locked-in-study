@@ -1,10 +1,12 @@
 package app.omkar.lockedin.nativeui.ink
 
+import app.omkar.lockedin.nativeui.ui.notebook.TagFilterLogic
 import app.omkar.lockedin.nativeui.ui.rooms.NoteDeck
 import app.omkar.lockedin.nativeui.ui.rooms.NotePage
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 data class SearchableNoteContent(
     val pageId: String,
@@ -15,7 +17,11 @@ data class SearchableNoteContent(
     val ocrContent: String,
     val formulaContent: String,
     val updatedAtMs: Long = 0L,
-    val strokeIds: List<UUID> = emptyList()
+    val strokeIds: List<UUID> = emptyList(),
+    val transcriptContent: String = "",
+    val pdfExtractedText: String = "",
+    val tags: List<String> = emptyList(),
+    val isLocked: Boolean = false
 )
 
 data class NoteSearchResult(
@@ -24,22 +30,32 @@ data class NoteSearchResult(
     val pageIndex: Int,
     val title: String,
     val snippet: String,
-    val strokeIds: List<UUID> = emptyList()
+    val strokeIds: List<UUID> = emptyList(),
+    val pageNumber: Int = pageIndex + 1,
+    val isLocked: Boolean = false,
+    val matchedField: String = "title"
 )
 
 /**
- * v3.4.1.4 G5: In-memory full-text search index fallback (avoids Room v17->v18 FTS4 migration risk).
- * Fast for <500 notes, rebuilt incrementally on load and every [NotesStorage.saveDeck].
+ * v3.4.1.4 G5 + v3.6.3 G3: Unified per-page full-text search index derived from canonical docs:
+ * title, Markdown/text body, transcript segments, PDF extracted text, confirmed HWR text,
+ * formulas, and tags.
+ *
+ * - Explicit [currentIndexVersion] prevents stale shadow tables (Samsung SN-09 avoidance).
+ * - **Pre-match locked-note exclusion**: locked note plaintext NEVER enters the index.
+ *   Locked entries store only `title = "Locked note"` with empty body fields and `isLocked = true`.
  */
 object NoteSearchIndex {
+    const val LOCKED_NOTE_LABEL = "Locked note"
+
     private val index = ConcurrentHashMap<String, SearchableNoteContent>()
     private val allFoldersIndexed = AtomicBoolean(false)
     private val lazyIndexInProgress = AtomicBoolean(false)
+    private val indexVersion = AtomicLong(0L)
 
-    /**
-     * v3.4.1.5 G1: Concurrency-safe one-shot lazy indexing across all existing folders.
-     * Keeps the in-memory [ConcurrentHashMap] (Room FTS4 remains deferred until 13.json cleanup).
-     */
+    /** Explicit monotonic version bumped on every write, removal, rebuild, or clear. */
+    fun currentIndexVersion(): Long = indexVersion.get()
+
     fun ensureAllFoldersIndexedLazy(deckLoader: () -> List<NoteDeck>): Boolean {
         if (allFoldersIndexed.get()) return false
         if (!lazyIndexInProgress.compareAndSet(false, true)) return false
@@ -59,7 +75,35 @@ object NoteSearchIndex {
 
     fun isAllFoldersIndexed(): Boolean = allFoldersIndexed.get()
 
-    fun indexPage(deckId: String, title: String, pageIndex: Int, page: NotePage) {
+    fun indexPage(
+        deckId: String,
+        title: String,
+        pageIndex: Int,
+        page: NotePage,
+        isLocked: Boolean = false,
+        tags: List<String> = emptyList()
+    ) {
+        if (isLocked) {
+            // CRITICAL: Never persist locked plaintext anywhere in the search index (pre-match exclusion).
+            index[page.pageId] = SearchableNoteContent(
+                pageId = page.pageId,
+                deckId = deckId,
+                pageIndex = pageIndex,
+                title = LOCKED_NOTE_LABEL,
+                textContent = "",
+                ocrContent = "",
+                formulaContent = "",
+                updatedAtMs = page.updatedAtMs,
+                strokeIds = emptyList(),
+                transcriptContent = "",
+                pdfExtractedText = "",
+                tags = emptyList(),
+                isLocked = true
+            )
+            indexVersion.incrementAndGet()
+            return
+        }
+
         val blockText = page.extraBlocks
             .filterIsInstance<ExtraBlock.TextBlock>()
             .joinToString(" ") { it.content }
@@ -70,8 +114,12 @@ object NoteSearchIndex {
         val formulaContent = page.extraBlocks
             .filterIsInstance<ExtraBlock.FormulaBlock>()
             .joinToString(" ") { "${it.displayLatex} ${it.latex}".trim() }
+        val transcriptContent = page.transcriptSegments
+            .joinToString(" ") { it.text.trim() }
+            .trim()
         val boundStrokeIds = page.extraBlocks.flatMap { it.strokeIds }.distinct()
-        val entry = SearchableNoteContent(
+
+        index[page.pageId] = SearchableNoteContent(
             pageId = page.pageId,
             deckId = deckId,
             pageIndex = pageIndex,
@@ -80,19 +128,63 @@ object NoteSearchIndex {
             ocrContent = page.recognizedText,
             formulaContent = formulaContent,
             updatedAtMs = page.updatedAtMs,
-            strokeIds = boundStrokeIds
+            strokeIds = boundStrokeIds,
+            transcriptContent = transcriptContent,
+            pdfExtractedText = page.pdfExtractedText,
+            tags = TagFilterLogic.normalizeTags(tags),
+            isLocked = false
         )
-        index[page.pageId] = entry
+        indexVersion.incrementAndGet()
     }
 
     fun indexDeck(deck: NoteDeck) {
+        // Remove stale pages belonging to this deck before indexing current pages (no stale hits).
+        val currentPageIds = deck.pages.mapTo(HashSet()) { it.pageId }
+        val staleKeys = index.values
+            .filter { it.deckId == deck.id && it.pageId !in currentPageIds }
+            .map { it.pageId }
+        staleKeys.forEach { index.remove(it) }
+
+        if (deck.isTrashed) {
+            removeDeck(deck.id)
+            return
+        }
         deck.pages.forEachIndexed { idx, page ->
-            indexPage(deck.id, deck.title, idx, page)
+            indexPage(
+                deckId = deck.id,
+                title = deck.title,
+                pageIndex = idx,
+                page = page,
+                isLocked = deck.isLocked,
+                tags = deck.tags
+            )
         }
     }
 
     fun removePage(pageId: String) {
-        index.remove(pageId)
+        if (index.remove(pageId) != null) {
+            indexVersion.incrementAndGet()
+        }
+    }
+
+    fun removeDeck(deckId: String) {
+        val keys = index.values.filter { it.deckId == deckId }.map { it.pageId }
+        if (keys.isNotEmpty()) {
+            keys.forEach { index.remove(it) }
+            indexVersion.incrementAndGet()
+        }
+    }
+
+    /** Full canonical rebuild — replaces all entries and bumps [currentIndexVersion]. */
+    fun rebuildAll(decks: List<NoteDeck>) {
+        index.clear()
+        for (deck in decks) {
+            if (!deck.isTrashed) {
+                indexDeck(deck)
+            }
+        }
+        allFoldersIndexed.set(true)
+        indexVersion.incrementAndGet()
     }
 
     fun search(query: String, limit: Int = 20): List<NoteSearchResult> =
@@ -121,38 +213,71 @@ object NoteSearchIndex {
                         pageId = e.pageId,
                         deckId = e.deckId,
                         pageIndex = e.pageIndex,
-                        title = e.title,
-                        snippet = buildSnippet(e, ""),
-                        strokeIds = e.strokeIds
+                        title = if (e.isLocked) LOCKED_NOTE_LABEL else e.title,
+                        snippet = if (e.isLocked) "" else buildSnippet(e, ""),
+                        strokeIds = if (e.isLocked) emptyList() else e.strokeIds,
+                        pageNumber = e.pageIndex + 1,
+                        isLocked = e.isLocked,
+                        matchedField = if (e.isLocked) "locked" else "title"
                     )
                 }
         }
-        return entries
-            .filter { e ->
-                e.title.lowercase().contains(q) ||
-                    e.textContent.lowercase().contains(q) ||
-                    e.ocrContent.lowercase().contains(q) ||
-                    e.formulaContent.lowercase().contains(q)
+
+        val matches = ArrayList<Pair<SearchableNoteContent, String>>()
+        for (e in entries) {
+            if (e.isLocked) {
+                // Locked notes never match secret body text; only explicit "locked" placeholder query matches.
+                if (LOCKED_NOTE_LABEL.lowercase().contains(q)) {
+                    matches.add(e to "locked")
+                }
+                continue
             }
+            val field = when {
+                e.title.lowercase().contains(q) -> "title"
+                e.textContent.lowercase().contains(q) -> "body"
+                e.transcriptContent.lowercase().contains(q) -> "transcript"
+                e.pdfExtractedText.lowercase().contains(q) -> "pdf"
+                e.ocrContent.lowercase().contains(q) -> "hwr"
+                e.formulaContent.lowercase().contains(q) -> "formula"
+                e.tags.any { it.lowercase().contains(q) } -> "tag"
+                else -> null
+            }
+            if (field != null) {
+                matches.add(e to field)
+            }
+        }
+
+        return matches
             .sortedWith(
-                if (deckIdFilter != null) compareBy { it.pageIndex }
-                else compareByDescending { it.updatedAtMs }
+                if (deckIdFilter != null) compareBy { it.first.pageIndex }
+                else compareByDescending { it.first.updatedAtMs }
             )
             .take(limit)
-            .map { e ->
+            .map { (e, field) ->
                 NoteSearchResult(
                     pageId = e.pageId,
                     deckId = e.deckId,
                     pageIndex = e.pageIndex,
-                    title = e.title,
-                    snippet = buildSnippet(e, q),
-                    strokeIds = e.strokeIds
+                    title = if (e.isLocked) LOCKED_NOTE_LABEL else e.title,
+                    snippet = if (e.isLocked) "" else buildSnippet(e, q),
+                    strokeIds = if (e.isLocked) emptyList() else e.strokeIds,
+                    pageNumber = e.pageIndex + 1,
+                    isLocked = e.isLocked,
+                    matchedField = field
                 )
             }
     }
 
     private fun buildSnippet(entry: SearchableNoteContent, queryLower: String): String {
-        val candidates = listOf(entry.textContent, entry.formulaContent, entry.ocrContent, entry.title)
+        if (entry.isLocked) return ""
+        val candidates = listOf(
+            entry.textContent,
+            entry.transcriptContent,
+            entry.pdfExtractedText,
+            entry.formulaContent,
+            entry.ocrContent,
+            entry.title
+        )
         if (queryLower.isEmpty()) {
             return candidates.firstOrNull { it.isNotBlank() }?.take(80).orEmpty()
         }
@@ -170,5 +295,6 @@ object NoteSearchIndex {
         index.clear()
         allFoldersIndexed.set(false)
         lazyIndexInProgress.set(false)
+        indexVersion.incrementAndGet()
     }
 }

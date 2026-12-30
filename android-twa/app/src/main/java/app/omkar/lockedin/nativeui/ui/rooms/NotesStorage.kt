@@ -106,7 +106,10 @@ data class NotePage(
     /** v3.4.1.1 G2: per-page template name (BLANK, RULED, GRID_SMALL, GRID_LARGE, DOT_GRID, CORNELL). */
     val template: String = "BLANK",
     /** v3.4.1.2 G2: typed mixed-mode overlay blocks (text, image, formula). Additive (old files default to empty). */
-    val extraBlocks: List<ExtraBlock> = emptyList()
+    val extraBlocks: List<ExtraBlock> = emptyList(),
+    /** v3.6.3 G3/G4: extracted PDF text and timestamped audio transcript segments (no 3h cap). Additive. */
+    val pdfExtractedText: String = "",
+    val transcriptSegments: List<app.omkar.lockedin.nativeui.ui.notebook.TranscriptSegment> = emptyList()
 )
 
 data class NoteDeck(
@@ -127,7 +130,13 @@ data class NoteDeck(
     val trashedAtMs: Long = 0L,
     val librarySortOrder: Int = 0,
     /** Transient (never serialized): on-disk .json.gz size filled by loaders. */
-    val fileSizeBytes: Long = 0L
+    val fileSizeBytes: Long = 0L,
+    /** v3.6.3 G1/G2/G3: unlimited tags, lock flag, offline cover template, closure folder node id. Additive. */
+    val tags: List<String> = emptyList(),
+    val isLocked: Boolean = false,
+    val coverTemplate: String = "AUTO",
+    val coverImageUri: String = "",
+    val folderNodeId: String = ""
 ) {
     val safePageIndex: Int
         get() = currentPageIndex.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
@@ -1193,6 +1202,10 @@ object NotesStorage {
             put("redoStack", redoArr)
             // R3: additive fields — absent in old files, all default on read.
             if (page.recognizedText.isNotEmpty()) put("recognizedText", page.recognizedText)
+            if (page.pdfExtractedText.isNotEmpty()) put("pdfExtractedText", page.pdfExtractedText)
+            if (page.transcriptSegments.isNotEmpty()) {
+                put("transcriptSegments", app.omkar.lockedin.nativeui.ui.notebook.AudioTranscriptPolicy.toJsonArray(page.transcriptSegments))
+            }
             if (page.updatedAtMs != 0L) put("updatedAtMs", page.updatedAtMs)
             if (page.audioPath.isNotEmpty()) {
                 put("audioPath", page.audioPath)
@@ -1254,6 +1267,11 @@ object NotesStorage {
                 put("trashedAtMs", deck.trashedAtMs)
             }
             if (deck.librarySortOrder != 0) put("librarySortOrder", deck.librarySortOrder)
+            if (deck.tags.isNotEmpty()) put("tags", JSONArray(deck.tags))
+            if (deck.isLocked) put("isLocked", true)
+            if (deck.coverTemplate != "AUTO" && deck.coverTemplate.isNotBlank()) put("coverTemplate", deck.coverTemplate)
+            if (deck.coverImageUri.isNotBlank()) put("coverImageUri", deck.coverImageUri)
+            if (deck.folderNodeId.isNotBlank()) put("folderNodeId", deck.folderNodeId)
             put("pages", pagesArr)
         }
     }
@@ -1324,7 +1342,11 @@ object NotesStorage {
             audioRecordedAtMs = pObj.optLong("audioRecordedAtMs", 0L),
             audioDurationMs = pObj.optLong("audioDurationMs", 0L),
             template = pObj.optString("template", "BLANK").ifBlank { "BLANK" },
-            extraBlocks = ExtraBlock.listFromJson(pObj.optJSONArray("extraBlocks"), legacyStrokes = strokes)
+            extraBlocks = ExtraBlock.listFromJson(pObj.optJSONArray("extraBlocks"), legacyStrokes = strokes),
+            pdfExtractedText = pObj.optString("pdfExtractedText", ""),
+            transcriptSegments = app.omkar.lockedin.nativeui.ui.notebook.AudioTranscriptPolicy.fromJsonArray(
+                pObj.optJSONArray("transcriptSegments")
+            )
         )
     }
 
@@ -1339,7 +1361,11 @@ object NotesStorage {
             recognizedText = pObj.optString("recognizedText", ""),
             updatedAtMs = pObj.optLong("updatedAtMs", 0L),
             template = pObj.optString("template", "BLANK").ifBlank { "BLANK" },
-            extraBlocks = ExtraBlock.listFromJson(pObj.optJSONArray("extraBlocks"))
+            extraBlocks = ExtraBlock.listFromJson(pObj.optJSONArray("extraBlocks")),
+            pdfExtractedText = pObj.optString("pdfExtractedText", ""),
+            transcriptSegments = app.omkar.lockedin.nativeui.ui.notebook.AudioTranscriptPolicy.fromJsonArray(
+                pObj.optJSONArray("transcriptSegments")
+            )
         )
     }
 
@@ -1384,7 +1410,14 @@ object NotesStorage {
             isFavourite = obj.optBoolean("isFavourite", false),
             isTrashed = obj.optBoolean("isTrashed", false),
             trashedAtMs = obj.optLong("trashedAtMs", 0L),
-            librarySortOrder = obj.optInt("librarySortOrder", 0)
+            librarySortOrder = obj.optInt("librarySortOrder", 0),
+            tags = obj.optJSONArray("tags")?.let { arr ->
+                (0 until arr.length()).mapNotNull { i -> arr.optString(i).trim().takeIf { it.isNotEmpty() } }
+            }.orEmpty(),
+            isLocked = obj.optBoolean("isLocked", false),
+            coverTemplate = obj.optString("coverTemplate", "AUTO").ifBlank { "AUTO" },
+            coverImageUri = obj.optString("coverImageUri", ""),
+            folderNodeId = obj.optString("folderNodeId", "")
         )
     }
 
