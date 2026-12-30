@@ -66,7 +66,7 @@ object OutlineInk {
     /**
      * Computes stroke half-width (radius) from base stroke width, force, and sensitivity:
      * `r = (baseWidth / 2) * (1 + sensitivity * 2.43 * (force - 0.29))`
-     * clamped to `[baseWidth * 0.09, baseWidth * 1.3]`.
+     * clamped to `[baseWidth * 0.09, baseWidth * 1.3]` (`[base * 0.18, base * 2.6] / 2`).
      */
     fun strokeRadius(baseWidth: Float, force: Float, sensitivity: Float): Float {
         if (!baseWidth.isFinite() || baseWidth <= 0f) return 0f
@@ -74,6 +74,59 @@ object OutlineInk {
         val safeSens = (if (sensitivity.isFinite()) sensitivity else 0f).coerceIn(0.0f, 1.0f)
         val raw = (baseWidth * 0.5f) * (1f + safeSens * 2.43f * (safeForce - 0.29f))
         return raw.coerceIn(baseWidth * 0.09f, baseWidth * 1.3f)
+    }
+
+    /**
+     * v3.6.2 G4: Exact InkFlow full stroke width law:
+     * `width = base * (1 + sensitivity * 2.43 * (force - 0.29))`, clamped to `[base * 0.18, base * 2.6]`.
+     */
+    fun inkFlowWidth(baseWidth: Float, force: Float, sensitivity: Float): Float =
+        strokeRadius(baseWidth, force, sensitivity) * 2f
+
+    /**
+     * v3.6.2 G4: Uniform arc-length resampling strictly preserving `[x, y, force]` triples
+     * so force/pressure data is never dropped and NaN coordinates are never emitted.
+     */
+    fun resampleWithForce(points: List<Sample>, targetStepPx: Float): List<Sample> {
+        if (points.size <= 1) return points.filter { it.x.isFinite() && it.y.isFinite() }.map {
+            Sample(it.x, it.y, if (it.force.isFinite()) it.force.coerceIn(0.05f, 1f) else 0.5f)
+        }
+        val finite = points.filter { it.x.isFinite() && it.y.isFinite() }.map {
+            Sample(it.x, it.y, if (it.force.isFinite()) it.force.coerceIn(0.05f, 1f) else 0.5f)
+        }
+        if (finite.size <= 1) return finite
+        val step = targetStepPx.coerceAtLeast(0.25f)
+        val out = ArrayList<Sample>(finite.size)
+        out.add(finite[0])
+        var carryDist = 0f
+        var prev = finite[0]
+        for (i in 1 until finite.size) {
+            val curr = finite[i]
+            val segLen = hypot(curr.x - prev.x, curr.y - prev.y)
+            if (!segLen.isFinite() || segLen < 1e-4f) {
+                prev = curr
+                continue
+            }
+            var distAlong = step - carryDist
+            while (distAlong <= segLen) {
+                val t = (distAlong / segLen).coerceIn(0f, 1f)
+                out.add(
+                    Sample(
+                        x = prev.x + (curr.x - prev.x) * t,
+                        y = prev.y + (curr.y - prev.y) * t,
+                        force = (prev.force + (curr.force - prev.force) * t).coerceIn(0.05f, 1f)
+                    )
+                )
+                distAlong += step
+            }
+            carryDist = (carryDist + segLen) % step
+            prev = curr
+        }
+        val last = finite.last()
+        if (hypot(out.last().x - last.x, out.last().y - last.y) > 1e-3f) {
+            out.add(last)
+        }
+        return out
     }
 
     /**

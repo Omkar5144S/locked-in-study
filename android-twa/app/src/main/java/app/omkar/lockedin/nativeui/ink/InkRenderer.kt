@@ -145,6 +145,21 @@ object InkGeometry {
     }
 
     /**
+     * v3.6.2 G4: Exact InkFlow pressure law width in px:
+     * `width = base * (1 + sensitivity * 2.43 * (force - 0.29))`, clamped to `[base * 0.18, base * 2.6]`.
+     */
+    fun computeInkFlowWidthPx(
+        baseWidthDp: Float,
+        density: Float,
+        force: Float,
+        sensitivity: Float
+    ): Float = OutlineInk.inkFlowWidth(
+        baseWidth = (baseWidthDp * density).coerceAtLeast(0.5f),
+        force = force,
+        sensitivity = sensitivity
+    )
+
+    /**
      * Averages pointer pressure across a stroke for uniform-path rendering.
      */
     fun averagePressure(points: List<InkPointSample>): Float {

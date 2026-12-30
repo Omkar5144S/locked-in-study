@@ -144,4 +144,34 @@ sealed class NoteCommand {
         override fun apply(state: NoteCommandState): NoteCommandState = newState
         override fun reverse(state: NoteCommandState): NoteCommandState = oldState
     }
+
+    /**
+     * v3.6.2 G2: Shape snap / dwell-to-straighten undo command keeping [originalPoints]
+     * and [originalRawPoints] verbatim so undo and SVG export can restore exact raw ink.
+     */
+    data class SnapShapeCommand(
+        val oldStroke: SharedStroke,
+        val newStroke: SharedStroke,
+        val originalPoints: List<app.omkar.lockedin.nativeui.ui.rooms.NormalizedPoint> = oldStroke.points,
+        val originalRawPoints: List<app.omkar.lockedin.nativeui.ui.rooms.InkPoint> = oldStroke.rawPoints
+    ) : NoteCommand() {
+        override val affectedStrokeIds: List<UUID>
+            get() = listOf(OiiXBinding.toUUID(oldStroke.id), OiiXBinding.toUUID(newStroke.id)).distinct()
+
+        override fun apply(state: NoteCommandState): NoteCommandState =
+            state.copy(
+                strokes = state.strokes.map { if (it.id == oldStroke.id) newStroke else it }
+            )
+
+        override fun reverse(state: NoteCommandState): NoteCommandState =
+            state.copy(
+                strokes = state.strokes.map {
+                    if (it.id == newStroke.id) {
+                        oldStroke.copy(points = originalPoints, rawPoints = originalRawPoints)
+                    } else {
+                        it
+                    }
+                }
+            )
+    }
 }

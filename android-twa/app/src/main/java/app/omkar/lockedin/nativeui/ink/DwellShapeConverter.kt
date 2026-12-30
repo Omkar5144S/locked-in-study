@@ -104,6 +104,92 @@ sealed class DwellShape {
  */
 object DwellShapeConverter {
     const val DWELL_DELAY_MS = 650L
+    /** v3.6.2 G2: Fast dwell-to-straighten window (~350–420ms at stroke end). */
+    const val DWELL_STRAIGHTEN_MIN_MS = 350L
+    const val DWELL_STRAIGHTEN_MAX_MS = 420L
+    /** v3.6.2 G2: Snap angle to nearest π/4 multiple iff within 0.13 rad (~7.45°). */
+    const val LINE_ANGLE_SNAP_RAD = 0.13
+    const val LINE_ANGLE_SNAP_STEP_RAD = PI / 4.0
+
+    fun isDwellStraightenWindow(dwellDurationMs: Long): Boolean =
+        dwellDurationMs in DWELL_STRAIGHTEN_MIN_MS..DWELL_STRAIGHTEN_MAX_MS
+
+    /**
+     * Snaps [angleRad] to the nearest `k * (π / 4)` multiple iff within [toleranceRad] (0.13 rad).
+     * Angles outside tolerance remain untouched so deliberate diagonal lines stay honest.
+     */
+    fun snapLineAngleRad(
+        angleRad: Double,
+        toleranceRad: Double = LINE_ANGLE_SNAP_RAD
+    ): Double {
+        if (!angleRad.isFinite()) return 0.0
+        val nearest = kotlin.math.round(angleRad / LINE_ANGLE_SNAP_STEP_RAD) * LINE_ANGLE_SNAP_STEP_RAD
+        return if (abs(angleRad - nearest) <= toleranceRad.coerceAtLeast(0.0)) nearest else angleRad
+    }
+
+    /**
+     * v3.6.2 G2: Pure-geometry dwell-to-straighten.
+     * Fits a line between endpoints when straightness passes [LINE_STRAIGHTNESS_MIN] (rejects
+     * deliberate curves) and snaps angle to the nearest π/4 multiple if within 0.13 rad.
+     */
+    fun straightenLineIfEligible(
+        points: List<InkPointSample>,
+        density: Float = 1f,
+        strokeId: UUID = UUID.randomUUID()
+    ): DwellShape.Line? {
+        if (points.size < 2 || points.any { !it.x.isFinite() || !it.y.isFinite() }) return null
+        val safeDensity = density.coerceAtLeast(0.5f)
+        val bounds = computeBounds(points)
+        val minSizePx = mmToPx(MIN_SHAPE_SIZE_MM, safeDensity)
+        val len = pathLength(points)
+        if (bounds.maxDim < minSizePx || len < minSizePx) return null
+        val first = points.first()
+        val last = points.last()
+        val dx = last.x - first.x
+        val dy = last.y - first.y
+        val endpointDist = hypot(dx, dy)
+        val straightness = if (len > 1e-4f) endpointDist / len else 0f
+        // Reject deliberate curves.
+        if (straightness <= LINE_STRAIGHTNESS_MIN || endpointDist < 1e-3f) return null
+
+        val rawAngle = kotlin.math.atan2(dy.toDouble(), dx.toDouble())
+        val snappedAngle = snapLineAngleRad(rawAngle, LINE_ANGLE_SNAP_RAD)
+        val halfLen = endpointDist * 0.5f
+        val midX = (first.x + last.x) * 0.5f
+        val midY = (first.y + last.y) * 0.5f
+        val cosA = kotlin.math.cos(snappedAngle).toFloat()
+        val sinA = kotlin.math.sin(snappedAngle).toFloat()
+        val p0 = first.copy(x = midX - cosA * halfLen, y = midY - sinA * halfLen)
+        val p1 = last.copy(x = midX + cosA * halfLen, y = midY + sinA * halfLen)
+        return DwellShape.Line(
+            start = p0,
+            end = p1,
+            sourceStrokeId = strokeId,
+            bounds = computeBounds(listOf(p0, p1))
+        )
+    }
+
+    /**
+     * v3.6.2 G2: Smart shape snapping strictly for rough closed loops -> clean Rectangle or Ellipse
+     * using RDP simplification and circularity scoring. Returns null for open strokes or scribbles.
+     */
+    fun snapClosedLoopToShape(
+        points: List<InkPointSample>,
+        density: Float = 1f,
+        strokeId: UUID = UUID.randomUUID()
+    ): DwellShape? {
+        if (points.size < 4 || points.any { !it.x.isFinite() || !it.y.isFinite() }) return null
+        val bounds = computeBounds(points)
+        val minSizePx = mmToPx(MIN_SHAPE_SIZE_MM, density.coerceAtLeast(0.5f))
+        if (bounds.maxDim < minSizePx) return null
+        val endpointDist = hypot(points.last().x - points.first().x, points.last().y - points.first().y)
+        if (endpointDist >= CLOSED_LOOP_RATIO * bounds.maxDim) return null
+        val classified = classify(points, density, strokeId) ?: return null
+        return when (classified) {
+            is DwellShape.Rectangle, is DwellShape.Ellipse -> classified
+            else -> null
+        }
+    }
 
     const val RDP_EPSILON_RATIO = 0.055f
     const val RDP_EPSILON_MIN_MM = 1.2f

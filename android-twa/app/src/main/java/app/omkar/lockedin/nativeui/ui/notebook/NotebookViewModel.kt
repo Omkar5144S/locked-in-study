@@ -796,9 +796,11 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         if (nextList == currentList) return false
         if (wb.mode == WhiteboardMode.PERSONAL) {
             pushCommand(
-                app.omkar.lockedin.nativeui.ink.NoteCommand.BulkStrokeCommand(
-                    oldStrokes = wb.personalStrokes,
-                    newStrokes = nextList
+                app.omkar.lockedin.nativeui.ink.NoteCommand.SnapShapeCommand(
+                    oldStroke = existing,
+                    newStroke = safeConverted,
+                    originalPoints = existing.points,
+                    originalRawPoints = existing.rawPoints
                 )
             )
             _whiteboardState.update {
@@ -865,6 +867,31 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         return true
     }
 
+    /** v3.6.2 G1: Object-type & area eraser configuration (default erases all types). */
+    private val _eraseMode = MutableStateFlow(app.omkar.lockedin.nativeui.ink.EraseMode.STROKE)
+    val eraseMode: StateFlow<app.omkar.lockedin.nativeui.ink.EraseMode> = _eraseMode.asStateFlow()
+
+    private val _eraseFilter = MutableStateFlow(app.omkar.lockedin.nativeui.ink.EraseObjectFilter.ALL)
+    val eraseFilter: StateFlow<Set<app.omkar.lockedin.nativeui.ink.EraseObjectFilter>> = _eraseFilter.asStateFlow()
+
+    fun setEraseMode(mode: app.omkar.lockedin.nativeui.ink.EraseMode) {
+        _eraseMode.value = mode
+        setEraserMode(
+            if (mode == app.omkar.lockedin.nativeui.ink.EraseMode.AREA) EraserMode.PARTIAL_PIXEL
+            else EraserMode.WHOLE_STROKE
+        )
+    }
+
+    fun setEraseFilter(filter: Set<app.omkar.lockedin.nativeui.ink.EraseObjectFilter>) {
+        _eraseFilter.value = filter
+    }
+
+    fun toggleEraseObjectFilter(target: app.omkar.lockedin.nativeui.ink.EraseObjectFilter) {
+        _eraseFilter.update { current ->
+            if (target in current) current - target else current + target
+        }
+    }
+
     fun beginEraseGesture() {
         val wb = _whiteboardState.value
         eraseGestureSnapshot = if (wb.mode == WhiteboardMode.PERSONAL) wb.personalStrokes else null
@@ -877,20 +904,33 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         // The model divides hitRadius by zoomScale (radius / zoomScale) so the
         // physical eraser footprint stays constant at 0.25x and 5x zoom.
         val current = wb.activeStrokes
+        val activeFilter = _eraseFilter.value
         val effectiveMode = when (inkEraserMode) {
             InkEraserMode.PIXEL -> EraserMode.PARTIAL_PIXEL
             InkEraserMode.STROKE -> EraserMode.WHOLE_STROKE
-            null -> wb.eraserMode
+            null -> if (_eraseMode.value == app.omkar.lockedin.nativeui.ink.EraseMode.AREA) {
+                EraserMode.PARTIAL_PIXEL
+            } else {
+                wb.eraserMode
+            }
         }
         val updated = when (effectiveMode) {
-            EraserMode.WHOLE_STROKE -> WhiteboardModel.eraseWholeStrokes(
-                current, pt, hitRadius = baseRadius, zoomScale = wb.zoomScale
+            EraserMode.WHOLE_STROKE -> app.omkar.lockedin.nativeui.ink.StrokeEraserEngine.eraseWholeStrokesFiltered(
+                strokes = current,
+                point = pt,
+                hitRadius = baseRadius,
+                zoomScale = wb.zoomScale,
+                filter = activeFilter
             )
-            EraserMode.PARTIAL_PIXEL -> erasePartialStrokesWithInkGeometry(
-                current, pt, hitRadius = baseRadius, zoomScale = wb.zoomScale
+            EraserMode.PARTIAL_PIXEL -> app.omkar.lockedin.nativeui.ink.StrokeEraserEngine.eraseAreaCircle(
+                strokes = current,
+                center = pt,
+                radius = baseRadius,
+                zoomScale = wb.zoomScale,
+                filter = activeFilter
             )
         }
-        if (updated == current) return
+        if (updated === current || updated == current) return
         if (!eraseGestureChanged && wb.mode == WhiteboardMode.PERSONAL) {
             eraseGestureChanged = true
         }
@@ -901,6 +941,64 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
                 state.copy(personalStrokes = updated, personalRedoStack = emptyList())
             }
         }
+    }
+
+    /**
+     * v3.6.2 G1: Area lasso erase recording EXACTLY ONE undo snapshot per complete gesture.
+     */
+    fun eraseAreaWithLasso(lassoPolygon: List<NormalizedPoint>): Boolean {
+        val wb = _whiteboardState.value
+        val before = wb.activeStrokes
+        val after = app.omkar.lockedin.nativeui.ink.StrokeEraserEngine.eraseAreaLasso(
+            strokes = before,
+            lassoPolygon = lassoPolygon,
+            filter = _eraseFilter.value
+        )
+        if (after === before || after == before) return false
+        if (wb.mode == WhiteboardMode.PERSONAL) {
+            pushCommand(app.omkar.lockedin.nativeui.ink.NoteCommand.BulkStrokeCommand(before, after))
+            _whiteboardState.update { it.copy(personalStrokes = after, personalRedoStack = emptyList()) }
+            if (_state.value.isNotebookOpen || _state.value.activeDeck != null) {
+                syncActiveDeckFromPersonalBoard()
+            }
+            persistPersonalWhiteboard()
+        } else {
+            _whiteboardState.update { it.copy(sharedStrokes = after) }
+        }
+        return true
+    }
+
+    /**
+     * v3.6.2 G3: Drag-to-Insert-Room shifting strokes and ExtraBlocks below [anchorYNorm]
+     * downward by [deltaYNorm], recording one undoable snapshot and preserving order.
+     */
+    fun insertRoomBelow(
+        anchorYNorm: Float,
+        deltaYNorm: Float
+    ): Boolean {
+        val wb = _whiteboardState.value
+        if (wb.mode != WhiteboardMode.PERSONAL) return false
+        val prevStrokes = wb.personalStrokes
+        val prevBlocks = _state.value.activeDeck?.activePage?.extraBlocks ?: emptyList()
+        val result = app.omkar.lockedin.nativeui.ink.InsertRoomEngine.shiftContentBelow(
+            strokes = prevStrokes,
+            blocks = prevBlocks,
+            anchorYNorm = anchorYNorm,
+            deltaYNorm = deltaYNorm
+        )
+        if (!result.changed) return false
+        val nextState = app.omkar.lockedin.nativeui.ink.NoteCommandState(result.strokes, result.blocks)
+        val cmd = if (result.shiftedBlockCount > 0) {
+            app.omkar.lockedin.nativeui.ink.NoteCommand.RestoreSnapshotCommand(
+                oldState = app.omkar.lockedin.nativeui.ink.NoteCommandState(prevStrokes, prevBlocks),
+                newState = nextState
+            )
+        } else {
+            app.omkar.lockedin.nativeui.ink.NoteCommand.BulkStrokeCommand(prevStrokes, result.strokes)
+        }
+        pushCommand(cmd)
+        applyCommandState(nextState, previousBlocks = prevBlocks)
+        return true
     }
 
     fun endEraseGesture() {
@@ -1747,9 +1845,11 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val nextList = wb.personalStrokes.map { if (it.id == strokeId) nextStroke else it }
         if (wb.mode == WhiteboardMode.PERSONAL) {
             pushCommand(
-                app.omkar.lockedin.nativeui.ink.NoteCommand.BulkStrokeCommand(
-                    oldStrokes = wb.personalStrokes,
-                    newStrokes = nextList
+                app.omkar.lockedin.nativeui.ink.NoteCommand.SnapShapeCommand(
+                    oldStroke = existing,
+                    newStroke = nextStroke,
+                    originalPoints = existing.points,
+                    originalRawPoints = existing.rawPoints
                 )
             )
             _whiteboardState.update {

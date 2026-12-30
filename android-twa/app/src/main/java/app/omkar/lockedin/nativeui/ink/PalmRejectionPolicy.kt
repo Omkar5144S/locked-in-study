@@ -7,6 +7,7 @@ package app.omkar.lockedin.nativeui.ink
  */
 object PalmRejectionPolicy {
     const val DEFAULT_WINDOW_NS: Long = 2_500_000_000L
+    const val DEFAULT_WINDOW_MS: Long = 2_500L
 
     fun shouldRejectFingerTouch(
         isStylus: Boolean,
@@ -20,5 +21,20 @@ object PalmRejectionPolicy {
         if (lastPenEventNs <= 0L || windowNs <= 0L) return false
         val elapsed = nowNs - lastPenEventNs
         return elapsed in 0L until windowNs
+    }
+
+    /** Millisecond convenience overload matching the exact 2500ms palm rejection cooldown. */
+    fun shouldRejectFingerTouchMs(
+        isStylus: Boolean,
+        isMouse: Boolean,
+        isPanToolActive: Boolean,
+        nowMs: Long,
+        lastPenEventMs: Long,
+        windowMs: Long = DEFAULT_WINDOW_MS
+    ): Boolean {
+        if (isStylus || isMouse || isPanToolActive) return false
+        if (lastPenEventMs <= 0L || windowMs <= 0L) return false
+        val elapsed = nowMs - lastPenEventMs
+        return elapsed in 0L until windowMs
     }
 }

@@ -2140,7 +2140,12 @@ internal fun ProNotebookStudio(
                         timeMs = 0L
                     ))
                     val initialPressureW = if (isStylus && ev.getPressure(pIdx) > 0.01f && latestPenStyle != PenStyle.BALLPOINT) {
-                        (latestThickness * (0.70f + 0.60f * ev.getPressure(pIdx).coerceIn(0f, 1.2f))).coerceIn(0.8f, 32f)
+                        val sens = if (resolvedTool == WhiteboardTool.HIGHLIGHTER) 0f else 1f
+                        app.omkar.lockedin.nativeui.ink.OutlineInk.inkFlowWidth(
+                            baseWidth = latestThickness,
+                            force = ev.getPressure(pIdx),
+                            sensitivity = sens
+                        ).coerceIn(0.8f, 32f)
                     } else latestThickness
                     liveWidthsBuffer.add(initialPressureW)
                     if (resolvedTool == WhiteboardTool.LASER) {

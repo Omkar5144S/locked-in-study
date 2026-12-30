@@ -1,3 +1,23 @@
+## [3.6.2] — 2026-12-30 (versionCode 397) — The Notebook Feel Mega-Patch: Samsung P0 Ink UX
+
+- feat: implemented Samsung P0 Ink UX improvements across eraser filtering/area erase with single-snapshot undo, dwell-to-straighten (350–420ms, π/4 snap within 0.13 rad) & closed-loop shape snapping with `originalPoints` undo preservation, Drag-to-Insert-Room + 2.5× Zoom Writing Pad overlay, and exact InkFlow pressure math + `[x, y, force]` resampling + 2500ms palm rejection. All 143 baseline screenshot goldens, Flow State UI isolation, and ProGuard/R8 hard pins remain strictly untouched.
+- **G1 Eraser Semantics (`EraserFilterAndArea.kt`, `NotebookViewModel.kt`)**:
+  - Added `EraseMode` (`STROKE`, `AREA`), `EraseObjectFilter` (`PEN`, `HIGHLIGHT`, `TAPE`, `SHAPE`), and `StrokeEraserEngine` (`eraseWholeStrokesFiltered`, `eraseAreaCircle`, `eraseAreaLasso`).
+  - Preserves non-targeted ink untouched and splits freehand strokes into surviving contiguous segments without dropping aligned `rawPoints`/`pointWidths`.
+  - Records exactly ONE undo snapshot (`NoteCommand.BulkStrokeCommand`) per complete erase gesture in `NotebookViewModel`.
+- **G2 Writing Assist (`DwellShapeConverter.kt`, `NoteCommand.kt`, `NotebookViewModel.kt`)**:
+  - Added `DWELL_STRAIGHTEN_MIN_MS` (350ms), `DWELL_STRAIGHTEN_MAX_MS` (420ms), `LINE_ANGLE_SNAP_RAD` (0.13 rad), `snapLineAngleRad(...)`, `straightenLineIfEligible(...)` (rejects deliberate curves), and `snapClosedLoopToShape(...)` (RDP + circularity scoring).
+  - Added `NoteCommand.SnapShapeCommand` preserving verbatim `originalPoints` and `originalRawPoints` on the undo stack for honest undo/SVG restoration.
+- **G3 Drag-to-Insert-Room & Zoom Writing Pad (`InsertRoomAndZoomPad.kt`, `ZoomWritingPadOverlay.kt`, `NotebookViewModel.kt`)**:
+  - Added `InsertRoomEngine.shiftContentBelow(...)` shifting strokes and `ExtraBlock`s below the drag anchor downward while preserving exact order and pushing a single undoable snapshot (`NotebookViewModel.insertRoomBelow`).
+  - Added `ZoomWritingPadMath` (2.5× scale coordinate mapping + window advance/retreat) and zero-hoisting GPU-isolated `ZoomWritingPadOverlay` (`Modifier.offset`, `Modifier.graphicsLayer`, `Modifier.drawWithCache`, zero blur).
+- **G4 Ink Engine Math & Palm Rejection (`OutlineInk.kt`, `InkRenderer.kt`, `PalmRejectionPolicy.kt`, `NotebookScreen.kt`)**:
+  - Added `OutlineInk.inkFlowWidth(...)` and `InkGeometry.computeInkFlowWidthPx(...)` enforcing `width = base * (1 + sensitivity * 2.43 * (force - 0.29))` clamped to `[base * 0.18, base * 2.6]`, and wired `NotebookScreen` initial stylus stroke width to it.
+  - Added `OutlineInk.resampleWithForce(...)` strictly carrying `[x, y, force]` triples with finite guards (zero NaNs, zero dropped force).
+  - Added `PalmRejectionPolicy.shouldRejectFingerTouchMs(...)` matching the exact 2500ms cooldown window (Pan/Zoom bypass preserved). Verified existing coalesced sample paths (`primary.historical` in `InkRenderer.kt` and `MotionEvent.historySize`/`getHistorical*` in `NotebookScreen.kt`).
+- **G5 Tests (`SamsungP0InkUxTest.kt`)**:
+  - Added pure-JVM unit tests covering area/filter eraser semantics, dwell-to-straighten angle thresholds and curve rejection, `SnapShapeCommand` raw point preservation, drag-to-insert-room vertical shifting & block order, 2.5× Zoom Writing Pad math, InkFlow pressure law & force resampling, and 2500ms palm rejection timing.
+
 ## [3.6.1] — 2026-12-30 (versionCode 396) — Advanced Tools, DNA UI & Core Optimizations
 
 - feat: added P3 Advanced Tools (Math Sandbox, Voice-Over-Ink, Mirror Mode, Concept Thread), P4 Exam Prep UI (Mistake DNA Profile, Exam-Eve Cram Mode, Ghost Examiner), live Notebook stroke wiring into Ink DNA & Lecture Replay, parallel `coroutineScope { async {} }` Room loading in `CoreDashboardsHubSection`, and HTTP `Range` resume + release-manifest wiring for Sensei Local AI downloads. All 143 baseline screenshot goldens, Flow State UI isolation, and ProGuard/R8 hard pins remain strictly untouched.
