@@ -126,7 +126,7 @@ fun MistakeDnaScreen(
             val barColor = when {
                 card.isSilenced -> EmeraldFocus
                 clamped >= 0.6f -> CrimsonAlert
-                clamped >= 0.35f -> AmberStreak
+                clamped >= MistakeDnaTripwire.DEFAULT_THRESHOLD -> AmberStreak
                 else -> palette.primary
             }
             val trackColor = palette.surface2

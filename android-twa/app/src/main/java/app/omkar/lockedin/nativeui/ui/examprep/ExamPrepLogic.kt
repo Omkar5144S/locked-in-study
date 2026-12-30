@@ -95,7 +95,7 @@ object MistakeDnaUiBuilder {
             modes = modeCards,
             recentEvents = filteredEvents,
             totalEvents = events.size,
-            activeRiskCount = modeCards.count { it.ewmaScore >= 0.35f && !it.isSilenced },
+            activeRiskCount = modeCards.count { it.ewmaScore >= MistakeDnaTripwire.DEFAULT_THRESHOLD && !it.isSilenced },
             silencedCount = modeCards.count { it.isSilenced && it.eventCount > 0 },
             selectedFilter = filterMode
         )
