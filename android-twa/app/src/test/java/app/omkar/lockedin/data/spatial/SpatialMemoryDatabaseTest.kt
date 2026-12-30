@@ -2,7 +2,6 @@ package app.omkar.lockedin.data.spatial
 
 import android.content.Context
 import androidx.room.useReaderConnection
-import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.omkar.lockedin.nativeui.spatial.SpatialMemorySearcher
 import app.omkar.lockedin.nativeui.spatial.SpatialPoint
@@ -67,8 +66,8 @@ class SpatialMemoryDatabaseTest {
             java.io.File("android-twa/app/src/main/java/app/omkar/lockedin/data/spatial/SpatialMemoryDatabase.kt")
         ).first { it.exists() }.readText()
         assertTrue(dbFileSrc.contains("driver: SQLiteDriver = BundledSQLiteDriver()"))
-        // Use AndroidSQLiteDriver under host Robolectric where Android ABI libsqliteJni.so cannot be dlopen'd.
-        val db = SpatialMemoryDatabase.build(context, name = dbName, driver = AndroidSQLiteDriver())
+        // Runs real BundledSQLiteDriver (via sqlite-bundled-jvm host natives on unit-test classpath).
+        val db = SpatialMemoryDatabase.build(context, name = dbName)
         try {
             val dao = db.spatialMemoryDao()
             // Force open via query so onCreate + onOpen run immediately.

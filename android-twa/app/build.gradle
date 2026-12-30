@@ -198,7 +198,19 @@ repositories {
     
 }
 
+configurations {
+    // Host-JVM natives for BundledSQLiteDriver in Robolectric unit tests (zero APK impact).
+    bundledSqliteHostNatives
+}
+
+afterEvaluate {
+    tasks.withType(org.gradle.api.tasks.testing.Test).configureEach { testTask ->
+        testTask.classpath = files(configurations.bundledSqliteHostNatives) + testTask.classpath
+    }
+}
+
 dependencies {
+    bundledSqliteHostNatives('androidx.sqlite:sqlite-bundled-jvm:2.7.1') { transitive = false }
     implementation project(':core:model')
     implementation project(':core:design')
     implementation project(':feature:copilot')
