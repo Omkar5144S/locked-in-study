@@ -127,6 +127,55 @@ object NotesPowerSync {
         NotesSyncState.CONFLICT -> "Conflicts"
     }
 
+    /** Exact status label surfacing failure reason when offline/failed. */
+    fun statusLabel(status: NotesSyncStatus): String = when (status.state) {
+        NotesSyncState.OFFLINE -> status.message.trim().ifBlank { "Offline" }
+        else -> statusLabel(status.state)
+    }
+
+    /**
+     * Pure error classifier surfacing exact failure reasons instead of silent "Offline".
+     * Returns "Auth expired", "PERMISSION_DENIED", "Network unavailable", or concise message.
+     */
+    fun classifySyncError(
+        throwable: Throwable? = null,
+        httpCode: Int = -1,
+        authExpired: Boolean = false
+    ): String {
+        if (authExpired || httpCode == 401) return "Auth expired"
+        if (httpCode == 403) return "PERMISSION_DENIED"
+        if (throwable is java.net.UnknownHostException ||
+            throwable is java.net.ConnectException ||
+            throwable is java.net.SocketTimeoutException ||
+            throwable is java.net.NoRouteToHostException ||
+            throwable is java.io.IOException
+        ) {
+            return "Network unavailable"
+        }
+        val msg = throwable?.message?.trim().orEmpty()
+        val lower = msg.lowercase()
+        return when {
+            "401" in lower || "auth expired" in lower || "session expired" in lower ||
+                "unauthenticated" in lower || "re-authorize" in lower ||
+                "authorization required" in lower -> "Auth expired"
+            "403" in lower || "permission_denied" in lower || "permission denied" in lower ||
+                "forbidden" in lower -> "PERMISSION_DENIED"
+            "unable to resolve host" in lower || "network unavailable" in lower ||
+                "timeout" in lower || "timed out" in lower || "connection refused" in lower ||
+                "no address associated" in lower || "network is unreachable" in lower -> "Network unavailable"
+            msg.isNotBlank() -> msg.take(64)
+            else -> "Sync unavailable"
+        }
+    }
+
+    /** Explains why [isSyncAvailable] returned false instead of generic "Offline / guest". */
+    fun diagnoseUnavailableReason(context: Context): String = when {
+        AccountMigrationManager.isGuestMode(context) -> "Guest mode"
+        AccountMigrationManager.getSignedInEmail(context).isBlank() -> "Auth expired"
+        AccountMigrationManager.getCachedDriveAccessToken(context).isBlank() -> "Auth expired"
+        else -> "Sync unavailable"
+    }
+
     // ---------- Drive transport (suspend, device-only) ----------
 
     private fun driveToken(context: Context): String =
@@ -134,7 +183,11 @@ object NotesPowerSync {
 
     private fun unauthorized(context: Context): Nothing {
         AccountMigrationManager.clearDriveAccessToken(context)
-        error("Re-authorize Cloud account (session expired, HTTP 401).")
+        error("Auth expired (HTTP 401)")
+    }
+
+    private fun forbidden(): Nothing {
+        error("PERMISSION_DENIED (HTTP 403)")
     }
 
     /** Newest matching file id in appDataFolder, or null when none exists. */
@@ -150,6 +203,7 @@ object NotesPowerSync {
         return try {
             val code = conn.responseCode
             if (code == 401) unauthorized(context)
+            if (code == 403) forbidden()
             if (code !in 200..299) error("Cloud notebook list failed (HTTP $code)")
             val json = JSONObject(conn.inputStream.bufferedReader(Charsets.UTF_8).readText())
             val files = json.optJSONArray("files")
@@ -168,7 +222,7 @@ object NotesPowerSync {
         withContext(Dispatchers.IO) {
             runCatching {
                 val token = driveToken(context)
-                if (token.isBlank()) error("Cloud backup authorization required before syncing notebooks.")
+                if (token.isBlank()) error("Auth expired")
                 val name = syncFileName(deck.id)
                 val gzBytes = NotesStorage.gzipCompress(NotesStorage.serializeDeck(deck).toString())
                 val existingId = findDriveFileId(token, name, context)
@@ -186,6 +240,7 @@ object NotesPowerSync {
                         conn.outputStream.use { it.write(gzBytes) }
                         val code = conn.responseCode
                         if (code == 401) unauthorized(context)
+                        if (code == 403) forbidden()
                         if (code !in 200..299) error("Cloud notebook upload failed (HTTP $code)")
                     } finally {
                         conn.disconnect()
@@ -214,6 +269,7 @@ object NotesPowerSync {
                         conn.outputStream.use { it.write(payload) }
                         val code = conn.responseCode
                         if (code == 401) unauthorized(context)
+                        if (code == 403) forbidden()
                         if (code !in 200..299) error("Cloud notebook upload failed (HTTP $code)")
                     } finally {
                         conn.disconnect()
@@ -232,7 +288,7 @@ object NotesPowerSync {
         withContext(Dispatchers.IO) {
             runCatching {
                 val token = driveToken(context)
-                if (token.isBlank()) error("Cloud backup authorization required before syncing notebooks.")
+                if (token.isBlank()) error("Auth expired")
                 val fileId = findDriveFileId(token, syncFileName(deckId), context)
                     ?: return@runCatching null
                 val conn = (URL("$DRIVE_FILES_URL/$fileId?alt=media").openConnection() as HttpURLConnection).apply {
@@ -244,6 +300,7 @@ object NotesPowerSync {
                 val gzBytes = try {
                     val code = conn.responseCode
                     if (code == 401) unauthorized(context)
+                    if (code == 403) forbidden()
                     if (code !in 200..299) error("Cloud notebook download failed (HTTP $code)")
                     conn.inputStream.readBytes()
                 } finally {

@@ -190,3 +190,31 @@ object SelectionGeometry {
         selectedIds: Set<String>
     ): List<SharedStroke> = strokes.filterNot { it.id in selectedIds }
 }
+
+/**
+ * v3.5.34 G2: Selection handle visual and touch-target invariants.
+ * Visual corner dots stay compact (10–12dp diameter = 5–6dp radius),
+ * while invisible hit targets stay generous (24dp diameter = 12dp radius).
+ */
+object SelectionHandleMetrics {
+    const val VISUAL_MIN_RADIUS_DP = 5f
+    const val VISUAL_BASE_RADIUS_DP = 5.5f
+    const val VISUAL_MAX_RADIUS_DP = 6f
+    const val TOUCH_TARGET_DIAMETER_DP = 24f
+
+    fun visualRadiusPx(densityPx: Float, zoomScale: Float): Float {
+        val safeDensity = densityPx.coerceAtLeast(0.5f)
+        val safeZoom = zoomScale.coerceIn(0.5f, 4f)
+        return ((VISUAL_BASE_RADIUS_DP * safeDensity) / safeZoom)
+            .coerceIn(VISUAL_MIN_RADIUS_DP * safeDensity, VISUAL_MAX_RADIUS_DP * safeDensity)
+    }
+
+    fun normalizedHitRadius(canvasMinDimPx: Float, densityPx: Float): Float {
+        val minDim = canvasMinDimPx.coerceAtLeast(1f)
+        val targetRadiusPx = (TOUCH_TARGET_DIAMETER_DP * 0.5f) * densityPx.coerceAtLeast(0.5f)
+        return (targetRadiusPx / minDim).coerceIn(0.035f, 0.12f)
+    }
+
+    fun shouldShowHandles(hasSelection: Boolean, isDragging: Boolean): Boolean =
+        hasSelection && !isDragging
+}

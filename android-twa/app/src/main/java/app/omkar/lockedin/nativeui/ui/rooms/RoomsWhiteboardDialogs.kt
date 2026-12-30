@@ -357,7 +357,7 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawNotebookGrid(
                 drawLine(accentColor, Offset(0f, summaryY), Offset(w, summaryY), strokeWidth = lineW * 1.4f)
                 var gy = headerY + step
                 while (gy < summaryY) {
-                    drawLine(gridInk.copy(alpha = ruleAlpha), Offset(cueX + 6.dp.toPx(), gy), Offset(w - 8.dp.toPx(), gy), strokeWidth = lineW)
+                    drawLine(gridInk.copy(alpha = ruleAlpha), Offset(cueX, gy), Offset(w, gy), strokeWidth = lineW)
                     gy += step
                 }
             } else {

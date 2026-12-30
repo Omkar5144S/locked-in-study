@@ -926,7 +926,9 @@ fun InkRenderer(
     panOffsetX: Float = 0f,
     panOffsetY: Float = 0f,
     pageTemplate: PageTemplate = PageTemplate.BLANK,
-    templateLineColor: Color = Color.Gray
+    templateLineColor: Color = Color.Gray,
+    zoomInProgress: Boolean = false,
+    infiniteMode: Boolean = false
 ) {
     if (!isEnabled) {
         Box(modifier = modifier)
@@ -973,8 +975,12 @@ fun InkRenderer(
     val lodBucket = InkViewportCulling.lodStepForZoom(zoomScale)
     val viewportKey = "$canvasSize:$pageTemplate:$lodBucket:${(panOffsetX / 32f).toInt()}:${(panOffsetY / 32f).toInt()}:${(zoomScale * 10f).toInt()}"
 
-    LaunchedEffect(strokes, canvasSize, density, viewportKey) {
+    LaunchedEffect(strokes, canvasSize, density, viewportKey, zoomInProgress) {
         if (canvasSize.width <= 0 || canvasSize.height <= 0) return@LaunchedEffect
+        // v3.5.34 G1: Skip full bitmap re-bake during active pinch-zoom/pan gestures.
+        // Invalidate only on stroke commit, undo/redo, zoom-end, page/template or size change.
+        val strokesUnchanged = strokes.size == lastBakedCount && strokes.lastOrNull()?.id == lastBakedStrokeId
+        if (zoomInProgress && bakedBitmap != null && strokesUnchanged) return@LaunchedEffect
 
         // Drop stale entries from bounds cache when strokes shrink (undo/clear).
         if (strokes.size < lastBakedCount) {
@@ -1176,7 +1182,15 @@ fun InkRenderer(
             scale(scaleX = zoomScale, scaleY = zoomScale, pivot = Offset(size.width * 0.5f, size.height * 0.5f))
         }) {
             if (pageTemplate != PageTemplate.BLANK) {
-                drawPageTemplate(pageTemplate, templateLineColor, density)
+                drawPageTemplate(
+                    template = pageTemplate,
+                    lineColor = templateLineColor,
+                    density = density,
+                    panOffsetX = panOffsetX,
+                    panOffsetY = panOffsetY,
+                    zoomScale = zoomScale,
+                    infiniteMode = infiniteMode
+                )
             }
             @Suppress("UNUSED_VARIABLE")
             val versionRead = bakedVersion

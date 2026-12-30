@@ -63,55 +63,66 @@ object PageTemplateGeometry {
         template: PageTemplate,
         widthPx: Float,
         heightPx: Float,
-        density: Float = 1f
+        density: Float = 1f,
+        vpLeft: Float = 0f,
+        vpTop: Float = 0f,
+        vpRight: Float = widthPx,
+        vpBottom: Float = heightPx,
+        infiniteMode: Boolean = false
     ): List<TemplateDrawCommand> {
         if (template == PageTemplate.BLANK || widthPx <= 0f || heightPx <= 0f) return emptyList()
         val d = density.coerceAtLeast(0.5f)
         val commands = ArrayList<TemplateDrawCommand>()
+        val left = if (infiniteMode) vpLeft else 0f
+        val top = if (infiniteMode) vpTop else 0f
+        val right = if (infiniteMode) vpRight else widthPx
+        val bottom = if (infiniteMode) vpBottom else heightPx
+        fun firstStep(bound: Float, step: Float): Float =
+            if (infiniteMode) kotlin.math.floor(bound / step) * step else step
 
         when (template) {
             PageTemplate.BLANK -> Unit
             PageTemplate.RULED -> {
                 val step = RULED_STEP_DP * d
-                var y = step
-                while (y < heightPx) {
-                    commands.add(TemplateDrawCommand.Line(0f, y, widthPx, y))
+                var y = firstStep(top, step)
+                while (y <= bottom) {
+                    commands.add(TemplateDrawCommand.Line(left, y, right, y))
                     y += step
                 }
             }
             PageTemplate.GRID_SMALL -> {
                 val step = GRID_SMALL_STEP_DP * d
-                var y = step
-                while (y < heightPx) {
-                    commands.add(TemplateDrawCommand.Line(0f, y, widthPx, y))
+                var y = firstStep(top, step)
+                while (y <= bottom) {
+                    commands.add(TemplateDrawCommand.Line(left, y, right, y))
                     y += step
                 }
-                var x = step
-                while (x < widthPx) {
-                    commands.add(TemplateDrawCommand.Line(x, 0f, x, heightPx))
+                var x = firstStep(left, step)
+                while (x <= right) {
+                    commands.add(TemplateDrawCommand.Line(x, top, x, bottom))
                     x += step
                 }
             }
             PageTemplate.GRID_LARGE -> {
                 val step = GRID_LARGE_STEP_DP * d
-                var y = step
-                while (y < heightPx) {
-                    commands.add(TemplateDrawCommand.Line(0f, y, widthPx, y))
+                var y = firstStep(top, step)
+                while (y <= bottom) {
+                    commands.add(TemplateDrawCommand.Line(left, y, right, y))
                     y += step
                 }
-                var x = step
-                while (x < widthPx) {
-                    commands.add(TemplateDrawCommand.Line(x, 0f, x, heightPx))
+                var x = firstStep(left, step)
+                while (x <= right) {
+                    commands.add(TemplateDrawCommand.Line(x, top, x, bottom))
                     x += step
                 }
             }
             PageTemplate.DOT_GRID -> {
                 val step = DOT_SPACING_DP * d
                 val radius = (DOT_DIAMETER_DP * 0.5f) * d
-                var y = step
-                while (y < heightPx) {
-                    var x = step
-                    while (x < widthPx) {
+                var y = firstStep(top, step)
+                while (y <= bottom) {
+                    var x = firstStep(left, step)
+                    while (x <= right) {
                         commands.add(TemplateDrawCommand.Dot(x, y, radius))
                         x += step
                     }
@@ -120,17 +131,26 @@ object PageTemplateGeometry {
             }
             PageTemplate.CORNELL -> {
                 val step = RULED_STEP_DP * d
-                val headerY = heightPx * CORNELL_HEADER_HEIGHT_FRACTION
-                val summaryY = heightPx * CORNELL_SUMMARY_HEIGHT_FRACTION
-                val cueX = widthPx * CORNELL_CUE_WIDTH_FRACTION
-                commands.add(TemplateDrawCommand.Line(0f, headerY, widthPx, headerY, isAccent = true))
-                var y = headerY + step
-                while (y < summaryY) {
-                    commands.add(TemplateDrawCommand.Line(cueX, y, widthPx, y))
-                    y += step
+                if (infiniteMode) {
+                    // Seamless edge-to-edge ruled + accent margin in infinite mode.
+                    var y = firstStep(top, step)
+                    while (y <= bottom) {
+                        commands.add(TemplateDrawCommand.Line(left, y, right, y))
+                        y += step
+                    }
+                } else {
+                    val headerY = heightPx * CORNELL_HEADER_HEIGHT_FRACTION
+                    val summaryY = heightPx * CORNELL_SUMMARY_HEIGHT_FRACTION
+                    val cueX = widthPx * CORNELL_CUE_WIDTH_FRACTION
+                    commands.add(TemplateDrawCommand.Line(0f, headerY, widthPx, headerY, isAccent = true))
+                    var y = headerY + step
+                    while (y < summaryY) {
+                        commands.add(TemplateDrawCommand.Line(cueX, y, widthPx, y))
+                        y += step
+                    }
+                    commands.add(TemplateDrawCommand.Line(cueX, headerY, cueX, summaryY, isAccent = true))
+                    commands.add(TemplateDrawCommand.Line(0f, summaryY, widthPx, summaryY, isAccent = true))
                 }
-                commands.add(TemplateDrawCommand.Line(cueX, headerY, cueX, summaryY, isAccent = true))
-                commands.add(TemplateDrawCommand.Line(0f, summaryY, widthPx, summaryY, isAccent = true))
             }
         }
         return commands
@@ -140,14 +160,34 @@ object PageTemplateGeometry {
 fun DrawScope.drawPageTemplate(
     template: PageTemplate,
     lineColor: Color,
-    density: Float
+    density: Float,
+    panOffsetX: Float = 0f,
+    panOffsetY: Float = 0f,
+    zoomScale: Float = 1f,
+    infiniteMode: Boolean = false
 ) {
     if (template == PageTemplate.BLANK) return
     val baseColor = lineColor.copy(alpha = 0.15f)
     val accentColor = lineColor.copy(alpha = 0.28f)
-    val commands = PageTemplateGeometry.computeCommands(template, size.width, size.height, density)
-    val thinWidth = (1f * density).coerceAtLeast(1f)
-    val accentWidth = (1.5f * density).coerceAtLeast(1.5f)
+    val z = zoomScale.coerceAtLeast(0.25f)
+    val vpLeft = if (infiniteMode) (0.5f - (0.5f + panOffsetX / size.width.coerceAtLeast(1f)) / z) * size.width else 0f
+    val vpTop = if (infiniteMode) (0.5f - (0.5f + panOffsetY / size.height.coerceAtLeast(1f)) / z) * size.height else 0f
+    val vpRight = if (infiniteMode) vpLeft + size.width / z else size.width
+    val vpBottom = if (infiniteMode) vpTop + size.height / z else size.height
+    val commands = PageTemplateGeometry.computeCommands(
+        template = template,
+        widthPx = size.width,
+        heightPx = size.height,
+        density = density,
+        vpLeft = vpLeft,
+        vpTop = vpTop,
+        vpRight = vpRight,
+        vpBottom = vpBottom,
+        infiniteMode = infiniteMode
+    )
+    val scaleInv = if (infiniteMode) 1f / z else 1f
+    val thinWidth = (1f * density * scaleInv).coerceAtLeast(0.5f)
+    val accentWidth = (1.5f * density * scaleInv).coerceAtLeast(0.75f)
     for (cmd in commands) {
         when (cmd) {
             is TemplateDrawCommand.Line -> drawLine(
@@ -158,7 +198,7 @@ fun DrawScope.drawPageTemplate(
             )
             is TemplateDrawCommand.Dot -> drawCircle(
                 color = baseColor,
-                radius = cmd.radiusPx,
+                radius = cmd.radiusPx * scaleInv,
                 center = Offset(cmd.cx, cmd.cy)
             )
         }

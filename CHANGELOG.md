@@ -1,3 +1,26 @@
+## [3.5.34] — 2026-12-30 (versionCode 381) — Critical Notebook Fix (Ink Lag, Handles, Pages, Sync Offline)
+
+- fix: resolved 4 critical notebook defects — (1) real-time ink lag, (2) oversized selection handles + broken deselection + plot label clipping, (3) infinite/A4 page system rendering, (4) sync stuck on generic `"Offline"`.
+- **G1 Two-Layer Ink Rendering (`InkRenderer.kt`, `NotebookScreen.kt`)**:
+  - Added `zoomInProgress` gate to `InkRenderer` so `bakedBitmap` is NOT re-allocated or re-baked during active pinch-zoom/pan gestures (invalidates only on stroke commit, undo/redo, zoom-end, page/template/size change).
+  - Split active wet-ink overlay into an isolated Layer 2a `Canvas` reading only `liveStrokeTick` so pointer moves never redraw selection boxes, lasso overlays, ruler, or viewfinder.
+  - Added fast quadratic-Bezier stroke path in `drawFrontBufferStroke()` for long strokes (>160 pts) to eliminate O(N) outline rebuilds per `ACTION_MOVE`.
+- **G2 Selection Handles & Plot Label (`NotebookScreen.kt`, `SelectionGeometry.kt`, `FunctionPlot.kt`)**:
+  - Added `SelectionHandleMetrics` shrinking corner handles from 12–24dp radius (24–48dp diameter) to 5–6dp radius (10–12dp diameter) with generous 24dp invisible hit targets.
+  - Hid all corner/center handles during active drag/resize (`isSelectionDragging`).
+  - Fixed empty-canvas deselection to clear `selectedStrokeId`, `selectedExtraBlockId`, and `lassoSelectedIds` reliably.
+  - Constrained & padded `"y = $expression"` label strictly inside plot bounds in `drawFunctionPlotToCanvas` so `"y = sin(x)"` never clips.
+- **G3 Page System (`PageTemplate.kt`, `RoomsWhiteboardDialogs.kt`, `NotebookScreen.kt`)**:
+  - Added viewport-tiled infinite mode support to `PageTemplateGeometry.computeCommands` and `drawPageTemplate` so infinite boards render seamless edge-to-edge patterns without a cropped rectangle.
+  - Fixed `CORNELL` horizontal rules in `drawNotebookGrid` to fill margin-to-margin without side gaps.
+  - Added `+ Add Page` button below the bottom edge of the last A4 page when scrolling in non-infinite mode.
+- **G4 Sync Offline Error Surfacing & Retry (`NotesPowerSync.kt`, `NotebookViewModel.kt`, `NotebookEditorChrome.kt`, `NotebookScreen.kt`)**:
+  - Fixed double-`Result` bug in `scheduleCloudSync` and `mergeNotebookFromCloud` that swallowed real error messages.
+  - Added `NotesPowerSync.classifySyncError` surfacing exact reasons (`"Auth expired"`, `"PERMISSION_DENIED"`, `"Network unavailable"`), `diagnoseUnavailableReason`, and `statusLabel(NotesSyncStatus)`.
+  - Added `NotebookViewModel.retrySyncNow()` and wired the top-bar sync status row + overflow sync action to trigger push/pull retry.
+- **G5 Tests (`Patch5jNotebookFixTest.kt`)**:
+  - Added unit tests for sync error classification, status label surfacing, infinite vs A4 page template tiling, and `SelectionHandleMetrics`.
+
 ## [3.5.33] — 2026-12-30 (versionCode 380) — H-05 Step 4 Promote Economy Primary + Lazy Import + Pause Shadow
 
 - sync: H-05 Step 4 — promote `users/{uid}/economy/state` as authoritative economy source, add one-time lazy importer from `users/{uid}/progress/state` guarded by `resolveRecordDirtyAware` + `updatedAtServer`, and pause `ProgressSyncCoordinator` economy uploads/restores when `FirestoreSyncManager` is active. Pure Kotlin logic only; no Composable edits.

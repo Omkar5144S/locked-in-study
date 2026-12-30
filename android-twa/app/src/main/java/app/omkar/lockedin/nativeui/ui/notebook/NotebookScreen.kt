@@ -987,6 +987,8 @@ internal fun ProNotebookStudio(
     var selectedStrokeId by remember { mutableStateOf<String?>(null) }
     var activeSingleDragId by remember { mutableStateOf<String?>(null) }
     var activeHandlePreview by remember { mutableStateOf<SharedStroke?>(null) }
+    var isSelectionDragging by remember { mutableStateOf(false) }
+    var isZoomingOrPanning by remember { mutableStateOf(false) }
     var lastTapTimeMs by remember { mutableLongStateOf(0L) }
     var lastTapScreenPos by remember { mutableStateOf(Offset.Zero) }
     val context = LocalContext.current
@@ -1154,43 +1156,60 @@ internal fun ProNotebookStudio(
             val argb = Color(wbState.selectedColorArgb).toArgb()
             frontPaint.color = if (isHi) (argb and 0x00FFFFFF) or (107 shl 24) else argb
             frontPaint.pathEffect = null
-            // v3.5.0 G3: Render live front-buffer freehand ink via filled outline polygons
-            // so wet strokes visually match the baked OutlineInk renderer.
-            val rawSamples = ArrayList<app.omkar.lockedin.nativeui.ink.OutlineInk.Sample>(pts.size)
-            val rawBuf = liveRawInkPointsBuffer
-            for (i in pts.indices) {
-                val force = if (isHi) 0.5f else rawBuf.getOrNull(i)?.pressure ?: 0.5f
-                rawSamples.add(app.omkar.lockedin.nativeui.ink.OutlineInk.Sample(mx(pts[i].x), my(pts[i].y), force))
-            }
-            val minDistPx = app.omkar.lockedin.nativeui.ink.OutlineInk.mmToPx(
-                app.omkar.lockedin.nativeui.ink.OutlineInk.DEDUPE_MIN_DIST_MM,
-                density.density
-            )
-            val prepared = app.omkar.lockedin.nativeui.ink.OutlineInk.smoothSamples(
-                app.omkar.lockedin.nativeui.ink.OutlineInk.dedupeSamples(rawSamples, minDistPx),
-                app.omkar.lockedin.nativeui.ink.OutlineInk.DEFAULT_SMOOTHING
-            )
-            val sensitivity = when {
-                isHi -> 0f
-                wbState.penStyle == PenStyle.BALLPOINT -> 0f
-                wbState.penStyle == PenStyle.PENCIL -> 0.3f
-                wbState.penStyle == PenStyle.BRUSH -> 0.2f
-                else -> 1f
-            }
-            val radii = prepared.map { s ->
-                app.omkar.lockedin.nativeui.ink.OutlineInk.strokeRadius(baseWidth, s.force, sensitivity)
-            }
-            val polygon = app.omkar.lockedin.nativeui.ink.OutlineInk.buildOutlinePolygon(prepared, radii)
-            if (polygon.isNotEmpty()) {
+            // v3.5.34 G1: Fast wet-stroke path for long strokes (>160 pts) avoids O(N) outline rebuild per move.
+            if (pts.size > 160 && !isHi) {
                 frontPath.rewind()
-                frontPath.moveTo(polygon[0].x, polygon[0].y)
-                for (i in 1 until polygon.size) {
-                    frontPath.lineTo(polygon[i].x, polygon[i].y)
+                frontPath.moveTo(mx(pts[0].x), my(pts[0].y))
+                for (i in 1 until pts.lastIndex) {
+                    val cx = mx(pts[i].x)
+                    val cy = my(pts[i].y)
+                    val midX = (cx + mx(pts[i + 1].x)) * 0.5f
+                    val midY = (cy + my(pts[i + 1].y)) * 0.5f
+                    frontPath.quadTo(cx, cy, midX, midY)
                 }
-                frontPath.close()
-                frontPaint.style = android.graphics.Paint.Style.FILL
-                canvas.drawPath(frontPath, frontPaint)
+                frontPath.lineTo(mx(pts.last().x), my(pts.last().y))
                 frontPaint.style = android.graphics.Paint.Style.STROKE
+                frontPaint.strokeWidth = baseWidth.coerceAtLeast(1f)
+                canvas.drawPath(frontPath, frontPaint)
+            } else {
+                // v3.5.0 G3: Render live front-buffer freehand ink via filled outline polygons
+                // so wet strokes visually match the baked OutlineInk renderer.
+                val rawSamples = ArrayList<app.omkar.lockedin.nativeui.ink.OutlineInk.Sample>(pts.size)
+                val rawBuf = liveRawInkPointsBuffer
+                for (i in pts.indices) {
+                    val force = if (isHi) 0.5f else rawBuf.getOrNull(i)?.pressure ?: 0.5f
+                    rawSamples.add(app.omkar.lockedin.nativeui.ink.OutlineInk.Sample(mx(pts[i].x), my(pts[i].y), force))
+                }
+                val minDistPx = app.omkar.lockedin.nativeui.ink.OutlineInk.mmToPx(
+                    app.omkar.lockedin.nativeui.ink.OutlineInk.DEDUPE_MIN_DIST_MM,
+                    density.density
+                )
+                val prepared = app.omkar.lockedin.nativeui.ink.OutlineInk.smoothSamples(
+                    app.omkar.lockedin.nativeui.ink.OutlineInk.dedupeSamples(rawSamples, minDistPx),
+                    app.omkar.lockedin.nativeui.ink.OutlineInk.DEFAULT_SMOOTHING
+                )
+                val sensitivity = when {
+                    isHi -> 0f
+                    wbState.penStyle == PenStyle.BALLPOINT -> 0f
+                    wbState.penStyle == PenStyle.PENCIL -> 0.3f
+                    wbState.penStyle == PenStyle.BRUSH -> 0.2f
+                    else -> 1f
+                }
+                val radii = prepared.map { s ->
+                    app.omkar.lockedin.nativeui.ink.OutlineInk.strokeRadius(baseWidth, s.force, sensitivity)
+                }
+                val polygon = app.omkar.lockedin.nativeui.ink.OutlineInk.buildOutlinePolygon(prepared, radii)
+                if (polygon.isNotEmpty()) {
+                    frontPath.rewind()
+                    frontPath.moveTo(polygon[0].x, polygon[0].y)
+                    for (i in 1 until polygon.size) {
+                        frontPath.lineTo(polygon[i].x, polygon[i].y)
+                    }
+                    frontPath.close()
+                    frontPaint.style = android.graphics.Paint.Style.FILL
+                    canvas.drawPath(frontPath, frontPaint)
+                    frontPaint.style = android.graphics.Paint.Style.STROKE
+                }
             }
         } finally {
             runCatching { holder.unlockCanvasAndPost(canvas) }
@@ -2002,6 +2021,8 @@ internal fun ProNotebookStudio(
                     activeSingleDragId = null
                     activeHandlePreview = null
                 }
+                isSelectionDragging = false
+                isZoomingOrPanning = false
                 pointerState.activePointerId = -1
                 pointerState.activePointerIsStylus = false
                 pointerState.isErasingGesture = false
@@ -2496,6 +2517,8 @@ internal fun ProNotebookStudio(
                     activeSingleDragId = null
                     activeHandlePreview = null
                 }
+                isSelectionDragging = false
+                isZoomingOrPanning = true
                 if (pointerState.mode != StudioGestureMode.MULTI_TRANSFORM) {
                     pointerState.multiStartMs = ev.eventTime
                     pointerState.multiMovedPx = 0f
@@ -2629,13 +2652,29 @@ internal fun ProNotebookStudio(
                         .clip(sheetShape)
                         .border(1.5.dp, pageBorderColor, sheetShape)
                 }
+                val stageMinH = maxHeight
                 Box(
-                    modifier = if (isLandscapeImmersive) {
+                    modifier = if (!isInfiniteBoard) {
                         Modifier
                             .fillMaxSize()
                             .verticalScroll(immersiveScrollState)
                     } else {
                         Modifier.fillMaxSize()
+                    }
+                ) {
+                Column(
+                    modifier = if (!isInfiniteBoard) {
+                        Modifier.fillMaxWidth()
+                    } else {
+                        Modifier.fillMaxSize()
+                    },
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                Box(
+                    modifier = when {
+                        isInfiniteBoard -> Modifier.fillMaxSize()
+                        !isLandscapeImmersive -> Modifier.fillMaxWidth().heightIn(min = stageMinH)
+                        else -> Modifier.fillMaxWidth()
                     }
                 ) {
                 Box(
@@ -2776,6 +2815,7 @@ internal fun ProNotebookStudio(
                                     pointerState.mode = StudioGestureMode.HANDS_PAN
                                     pointerState.activePointerId = downId
                                     pointerState.prevPanPos = Offset(sx, sy)
+                                    isZoomingOrPanning = true
                                     return@pointerInteropFilter true
                                 }
 
@@ -2842,6 +2882,10 @@ internal fun ProNotebookStudio(
                                 }
 
                                 // 2. Lasso group handles OR tap-away deselection
+                                val selHitRadius = app.omkar.lockedin.nativeui.ink.SelectionHandleMetrics.normalizedHitRadius(
+                                    canvasMinDimPx = minOf(cw, ch),
+                                    densityPx = density.density
+                                )
                                 if (latestLassoIds.isNotEmpty()) {
                                     val curGroupBounds = WhiteboardModel.NormalizedBounds(
                                         lassoLiveLeft,
@@ -2849,7 +2893,9 @@ internal fun ProNotebookStudio(
                                         lassoLiveRight,
                                         lassoLiveBottom
                                     )
-                                    val groupHandle = WhiteboardModel.hitTestSelectionHandle(startPt, curGroupBounds, zoomScale = latestZoom)
+                                    val groupHandle = WhiteboardModel.hitTestSelectionHandle(
+                                        startPt, curGroupBounds, hitRadius = selHitRadius, zoomScale = latestZoom
+                                    )
                                         ?: if (startPt.x in curGroupBounds.left..curGroupBounds.right && startPt.y in curGroupBounds.top..curGroupBounds.bottom) {
                                             WhiteboardModel.SelectionHandle.CENTER
                                         } else null
@@ -2860,11 +2906,13 @@ internal fun ProNotebookStudio(
                                         pointerState.lassoHandle = groupHandle
                                         pointerState.lassoPrevNorm = startPt
                                         pointerState.lassoWorkingBounds = curGroupBounds
+                                        isSelectionDragging = true
                                         return@pointerInteropFilter true
                                     } else {
                                         // Tap-away outside Lasso box: commit pending transform/color back to cached layer once
                                         commitLassoOverlayToModel(true)
                                         lassoSelectedIds = emptySet()
+                                        selectedExtraBlockId = null
                                         showLassoMistakePicker = false
                                         if (latestTool == WhiteboardTool.LASSO) {
                                             pointerState.downPos = Offset(sx, sy)
@@ -2874,17 +2922,13 @@ internal fun ProNotebookStudio(
                                     }
                                 }
 
-                                // 3. Single-item selection handles
+                                // 3. Single-item selection handles + reliable empty-canvas deselection
                                 val currentSelected = latestStrokes.firstOrNull { it.id == latestSelectedId }
                                 val selectedBounds = currentSelected?.let { WhiteboardModel.strokeBounds(it) }
-                                if (currentSelected != null && selectedBounds != null &&
-                                    (startPt.x !in selectedBounds.left..selectedBounds.right ||
-                                        startPt.y !in selectedBounds.top..selectedBounds.bottom)
-                                ) {
-                                    selectedStrokeId = null
-                                }
                                 val hitHandle = if (currentSelected != null && selectedBounds != null) {
-                                    WhiteboardModel.hitTestSelectionHandle(startPt, selectedBounds, zoomScale = latestZoom)
+                                    WhiteboardModel.hitTestSelectionHandle(
+                                        startPt, selectedBounds, hitRadius = selHitRadius, zoomScale = latestZoom
+                                    )
                                 } else null
                                 if (hitHandle != null && currentSelected != null) {
                                     pointerState.mode = StudioGestureMode.SINGLE_ITEM_DRAG
@@ -2895,7 +2939,17 @@ internal fun ProNotebookStudio(
                                     pointerState.singleWorking = currentSelected
                                     activeSingleDragId = currentSelected.id
                                     activeHandlePreview = currentSelected
+                                    isSelectionDragging = true
                                     return@pointerInteropFilter true
+                                }
+                                if (currentSelected != null && selectedBounds != null &&
+                                    (startPt.x !in selectedBounds.left..selectedBounds.right ||
+                                        startPt.y !in selectedBounds.top..selectedBounds.bottom)
+                                ) {
+                                    selectedStrokeId = null
+                                }
+                                if (selectedExtraBlockId != null) {
+                                    selectedExtraBlockId = null
                                 }
 
                                 // 4. Start Ink / Eraser / Lasso / Laser stroke
@@ -3206,11 +3260,15 @@ internal fun ProNotebookStudio(
                                                 isCanvasDrawing = false
                                                 finishInkDrawingGesture(event)
                                             }
-                                            StudioGestureMode.LASSO_GROUP_DRAG -> commitLassoOverlayToModel(true)
+                                            StudioGestureMode.LASSO_GROUP_DRAG -> {
+                                                commitLassoOverlayToModel(true)
+                                                isSelectionDragging = false
+                                            }
                                             StudioGestureMode.SINGLE_ITEM_DRAG -> {
                                                 pointerState.singleWorking?.let(onUpdateStroke)
                                                 activeSingleDragId = null
                                                 activeHandlePreview = null
+                                                isSelectionDragging = false
                                             }
                                             else -> Unit
                                         }
@@ -3349,6 +3407,8 @@ internal fun ProNotebookStudio(
                                 pointerState.isErasingGesture = false
                                 pointerState.activeRulerEdgeSign = null
                                 pointerState.mode = StudioGestureMode.NONE
+                                isSelectionDragging = false
+                                isZoomingOrPanning = false
                                 return@pointerInteropFilter true
                             }
 
@@ -3413,6 +3473,8 @@ internal fun ProNotebookStudio(
                     panOffsetY = wbState.panOffsetY,
                     pageTemplate = localPageTemplate,
                     templateLineColor = if (isLightPaper) LockedInColors.Slate8002 else Color.White,
+                    zoomInProgress = isZoomingOrPanning,
+                    infiniteMode = isInfiniteBoard,
                     modifier = Modifier.fillMaxSize()
                 )
 
@@ -3498,12 +3560,114 @@ internal fun ProNotebookStudio(
                     }
                 }
 
-                // Layer 2: Zero-alloc active ink overlay, live Lasso transform matrix, handles, viewfinder, lasers, ruler
+                // Layer 2a: Isolated wet active-ink overlay (reads ONLY liveStrokeTick so
+                // pointer moves NEVER redraw handles, lasso overlays, ruler, or viewfinder).
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val w = size.width
                     val h = size.height
                     @Suppress("UNUSED_VARIABLE")
                     val activeDrawTick = liveStrokeTick
+                    if (livePointsBuffer.isEmpty() || frontBufferInUse) return@Canvas
+                    withTransform({
+                        translate(left = wbState.panOffsetX, top = wbState.panOffsetY)
+                        scale(scaleX = wbState.zoomScale, scaleY = wbState.zoomScale, pivot = Offset(w * 0.5f, h * 0.5f))
+                    }) {
+                        val isLasso = wbState.tool == WhiteboardTool.LASSO || pointerState.barrelLasso
+                        val isRectMarquee = isLasso && selectionMode == app.omkar.lockedin.nativeui.ink.SelectionMode.RECTANGLE
+                        val isHi = !isLasso && wbState.tool == WhiteboardTool.HIGHLIGHTER
+                        val isEr = !isLasso && wbState.tool == WhiteboardTool.ERASER
+                        val previewColor = when {
+                            isLasso -> palette.primaryBright
+                            isEr -> paperBgColor
+                            else -> Color(wbState.selectedColorArgb)
+                        }.copy(alpha = if (isHi) 0.42f else 1f)
+                        val previewWidth = when {
+                            isEr -> (wbState.strokeThickness * 3.0f).coerceIn(10f, 56f)
+                            isHi -> (wbState.strokeThickness * 2.2f).coerceIn(6f, 48f)
+                            else -> wbState.strokeThickness
+                        }
+                        val activeShape = when (wbState.tool) {
+                            WhiteboardTool.LINE -> "line"
+                            WhiteboardTool.DASHED_LINE -> "dashed_line"
+                            WhiteboardTool.ARROW -> "arrow"
+                            WhiteboardTool.RECTANGLE -> "rectangle"
+                            WhiteboardTool.CIRCLE -> "circle"
+                            WhiteboardTool.TRIANGLE -> "triangle"
+                            WhiteboardTool.ELLIPSE -> "ellipse"
+                            WhiteboardTool.CLOZE -> "cloze"
+                            WhiteboardTool.TAPE -> "tape"
+                            else -> "freehand"
+                        }
+                        if (isRectMarquee && livePointsBuffer.size >= 2) {
+                            val p0 = livePointsBuffer.first()
+                            val p1 = livePointsBuffer.last()
+                            val left = minOf(p0.x, p1.x) * w
+                            val top = minOf(p0.y, p1.y) * h
+                            val rectW = (maxOf(p0.x, p1.x) - minOf(p0.x, p1.x)) * w
+                            val rectH = (maxOf(p0.y, p1.y) - minOf(p0.y, p1.y)) * h
+                            val borderW = (1.5.dp.toPx() / wbState.zoomScale.coerceIn(0.5f, 4f)).coerceAtLeast(1f)
+                            drawRect(
+                                color = palette.primary.copy(alpha = 0.15f),
+                                topLeft = Offset(left, top),
+                                size = Size(rectW, rectH)
+                            )
+                            drawRect(
+                                color = palette.primary,
+                                topLeft = Offset(left, top),
+                                size = Size(rectW, rectH),
+                                style = Stroke(width = borderW)
+                            )
+                        } else {
+                            drawLiveStrokeZeroAlloc(
+                                pts = livePointsBuffer,
+                                widths = if (!isLasso && wbState.tool == WhiteboardTool.PEN) liveWidthsBuffer else emptyList(),
+                                color = previewColor,
+                                width = previewWidth,
+                                shape = activeShape,
+                                isDashed = wbState.tool == WhiteboardTool.DASHED_LINE,
+                                penStyleId = wbState.penStyle.id,
+                                isLasso = isLasso,
+                                canvasW = w,
+                                canvasH = h,
+                                nativePath = liveNativePath,
+                                nativePaint = liveNativePaint,
+                                haloPaint = liveHaloPaint,
+                                lassoDashEffect = liveLassoDashEffect,
+                                strokeDashEffect = liveStrokeDashEffect
+                            )
+                        }
+                        if (activeShape == "freehand" && !isLasso) {
+                            val predicted = WhiteboardModel.predictStrokePoints(
+                                livePointsBuffer,
+                                unrestricted = latestIsInfiniteBoard
+                            )
+                            if (predicted.isNotEmpty()) {
+                                drawLiveStrokeZeroAlloc(
+                                    pts = predicted,
+                                    widths = emptyList(),
+                                    color = previewColor,
+                                    width = previewWidth,
+                                    shape = "freehand",
+                                    isDashed = false,
+                                    penStyleId = wbState.penStyle.id,
+                                    isLasso = false,
+                                    canvasW = w,
+                                    canvasH = h,
+                                    nativePath = liveNativePath,
+                                    nativePaint = liveNativePaint,
+                                    haloPaint = liveHaloPaint,
+                                    lassoDashEffect = liveLassoDashEffect,
+                                    strokeDashEffect = liveStrokeDashEffect
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Layer 2b: Live Lasso transform matrix, handles, viewfinder, lasers, ruler
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val w = size.width
+                    val h = size.height
                     @Suppress("UNUSED_VARIABLE")
                     val activeLassoTick = lassoOverlayTick
 
@@ -3596,103 +3760,8 @@ internal fun ProNotebookStudio(
                             )
                         }
 
-                        // Live Active Stroke / Lasso (Zero-Allocation Native Path + Paint)
-                        if (livePointsBuffer.isNotEmpty() && !frontBufferInUse) {
-                            // R2 Step 1b: PEN/HIGHLIGHTER live ink is drawn by the front-buffer SurfaceView.
-                            val isLasso = wbState.tool == WhiteboardTool.LASSO || pointerState.barrelLasso
-                            val isRectMarquee = isLasso && selectionMode == app.omkar.lockedin.nativeui.ink.SelectionMode.RECTANGLE
-                            val isHi = !isLasso && wbState.tool == WhiteboardTool.HIGHLIGHTER
-                            val isEr = !isLasso && wbState.tool == WhiteboardTool.ERASER
-                            val previewColor = when {
-                                isLasso -> palette.primaryBright
-                                isEr -> paperBgColor
-                                else -> Color(wbState.selectedColorArgb)
-                            }.copy(alpha = if (isHi) 0.42f else 1f)
-                            val previewWidth = when {
-                                isEr -> (wbState.strokeThickness * 3.0f).coerceIn(10f, 56f)
-                                isHi -> (wbState.strokeThickness * 2.2f).coerceIn(6f, 48f)
-                                else -> wbState.strokeThickness
-                            }
-                            val activeShape = when (wbState.tool) {
-                                WhiteboardTool.LINE -> "line"
-                                WhiteboardTool.DASHED_LINE -> "dashed_line"
-                                WhiteboardTool.ARROW -> "arrow"
-                                WhiteboardTool.RECTANGLE -> "rectangle"
-                                WhiteboardTool.CIRCLE -> "circle"
-                                WhiteboardTool.TRIANGLE -> "triangle"
-                                WhiteboardTool.ELLIPSE -> "ellipse"
-                                WhiteboardTool.CLOZE -> "cloze"
-                                WhiteboardTool.TAPE -> "tape"
-                                else -> "freehand"
-                            }
-                            if (isRectMarquee && livePointsBuffer.size >= 2) {
-                                // v3.4.1.5 G1: Instant marquee rectangle preview (no fade; respects LocalReducedMotion).
-                                val p0 = livePointsBuffer.first()
-                                val p1 = livePointsBuffer.last()
-                                val left = minOf(p0.x, p1.x) * w
-                                val top = minOf(p0.y, p1.y) * h
-                                val rectW = (maxOf(p0.x, p1.x) - minOf(p0.x, p1.x)) * w
-                                val rectH = (maxOf(p0.y, p1.y) - minOf(p0.y, p1.y)) * h
-                                val borderW = (1.5.dp.toPx() / wbState.zoomScale.coerceIn(0.5f, 4f)).coerceAtLeast(1f)
-                                drawRect(
-                                    color = palette.primary.copy(alpha = 0.15f),
-                                    topLeft = Offset(left, top),
-                                    size = Size(rectW, rectH)
-                                )
-                                drawRect(
-                                    color = palette.primary,
-                                    topLeft = Offset(left, top),
-                                    size = Size(rectW, rectH),
-                                    style = Stroke(width = borderW)
-                                )
-                            } else {
-                                drawLiveStrokeZeroAlloc(
-                                    pts = livePointsBuffer,
-                                    widths = if (!isLasso && wbState.tool == WhiteboardTool.PEN) liveWidthsBuffer else emptyList(),
-                                    color = previewColor,
-                                    width = previewWidth,
-                                    shape = activeShape,
-                                    isDashed = wbState.tool == WhiteboardTool.DASHED_LINE,
-                                    penStyleId = wbState.penStyle.id,
-                                    isLasso = isLasso,
-                                    canvasW = w,
-                                    canvasH = h,
-                                    nativePath = liveNativePath,
-                                    nativePaint = liveNativePaint,
-                                    haloPaint = liveHaloPaint,
-                                    lassoDashEffect = liveLassoDashEffect,
-                                    strokeDashEffect = liveStrokeDashEffect
-                                )
-                            }
-                            // R2 Step 1a: predicted segment in a separate draw call (render-only).
-                            if (activeShape == "freehand" && !isLasso) {
-                                val predicted = WhiteboardModel.predictStrokePoints(
-                                    livePointsBuffer,
-                                    unrestricted = latestIsInfiniteBoard
-                                )
-                                if (predicted.isNotEmpty()) {
-                                    drawLiveStrokeZeroAlloc(
-                                        pts = predicted,
-                                        widths = emptyList(),
-                                        color = previewColor,
-                                        width = previewWidth,
-                                        shape = "freehand",
-                                        isDashed = false,
-                                        penStyleId = wbState.penStyle.id,
-                                        isLasso = false,
-                                        canvasW = w,
-                                        canvasH = h,
-                                        nativePath = liveNativePath,
-                                        nativePaint = liveNativePaint,
-                                        haloPaint = liveHaloPaint,
-                                        lassoDashEffect = liveLassoDashEffect,
-                                        strokeDashEffect = liveStrokeDashEffect
-                                    )
-                                }
-                            }
-                        }
-
                         // Unified Lasso Group Bounding Box OR Single-Item Bounding Box
+                        // (Handles shrunk to 10–12dp visual dots & hidden during active drag/resize)
                         val groupBounds = if (lassoSelectedStrokes.isNotEmpty() && lassoAnchorBounds != null) {
                             WhiteboardModel.NormalizedBounds(
                                 lassoLiveLeft,
@@ -3715,21 +3784,30 @@ internal fun ProNotebookStudio(
                                 size = Size(bw, bh),
                                 style = Stroke(width = 2f / wbState.zoomScale.coerceIn(0.5f, 4f), pathEffect = selectionDash)
                             )
-                            val handleRadius = (12.dp.toPx() / wbState.zoomScale.coerceIn(0.5f, 4f)).coerceIn(12.dp.toPx(), 24.dp.toPx())
-                            val handleInk = if (paperBgColor.luminance() > 0.5f) LockedInColors.Blue950 else Color.White
-                            val corners = listOf(
-                                Offset(bx, by),
-                                Offset(bx + bw, by),
-                                Offset(bx, by + bh),
-                                Offset(bx + bw, by + bh)
-                            )
-                            corners.forEach { pt ->
-                                drawCircle(handleInk, radius = handleRadius, center = pt)
-                                drawCircle(palette.primaryBright, radius = handleRadius, center = pt, style = Stroke(2.2f))
+                            if (app.omkar.lockedin.nativeui.ink.SelectionHandleMetrics.shouldShowHandles(
+                                    hasSelection = true,
+                                    isDragging = isSelectionDragging
+                                )
+                            ) {
+                                val handleRadius = app.omkar.lockedin.nativeui.ink.SelectionHandleMetrics.visualRadiusPx(
+                                    densityPx = density.density,
+                                    zoomScale = wbState.zoomScale
+                                )
+                                val handleInk = if (paperBgColor.luminance() > 0.5f) LockedInColors.Blue950 else Color.White
+                                val corners = listOf(
+                                    Offset(bx, by),
+                                    Offset(bx + bw, by),
+                                    Offset(bx, by + bh),
+                                    Offset(bx + bw, by + bh)
+                                )
+                                corners.forEach { pt ->
+                                    drawCircle(handleInk, radius = handleRadius, center = pt)
+                                    drawCircle(palette.primaryBright, radius = handleRadius, center = pt, style = Stroke(1.8f))
+                                }
+                                val centerPt = Offset(bx + bw * 0.5f, by + bh * 0.5f)
+                                drawCircle(palette.secondary.copy(alpha = 0.25f), radius = handleRadius * 1.3f, center = centerPt)
+                                drawCircle(palette.secondary, radius = handleRadius * 0.8f, center = centerPt)
                             }
-                            val centerPt = Offset(bx + bw * 0.5f, by + bh * 0.5f)
-                            drawCircle(palette.secondary.copy(alpha = 0.25f), radius = handleRadius * 1.4f, center = centerPt)
-                            drawCircle(palette.secondary, radius = handleRadius * 0.85f, center = centerPt)
                         }
 
                         // v3.5.4 G2.3d: Temporary highlight halos for source strokes linked to a TextBlock Ink badge
@@ -3956,6 +4034,31 @@ internal fun ProNotebookStudio(
                     )
                 }
             } // end inner page sheet Box
+            } // end sheet stage wrapper Box
+                if (!isInfiniteBoard && pageNum >= pageCount) {
+                    OutlinedButton(
+                        onClick = onAddPage,
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, palette.primaryBright.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .padding(top = 12.dp, bottom = 72.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = "Add Page",
+                            tint = palette.primaryBright,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "Add Page",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = palette.primaryBright,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            } // end Column page stack
             } // end verticalScroll wrapper
             } // end BoxWithConstraints stage wrapper
 
@@ -6921,7 +7024,7 @@ internal fun ProNotebookStudio(
                             zoomScale = wbState.zoomScale,
                             canUndo = wbState.canUndo || lassoPreviewColorArgb != null,
                             canRedo = wbState.canRedo,
-                            syncStatusLabel = NotesPowerSync.statusLabel(uiState.syncStatus.state),
+                            syncStatusLabel = NotesPowerSync.statusLabel(uiState.syncStatus),
                             palmGuardEnabled = palmGuardEnabled,
                             gridModeLabel = wbState.gridMode.label,
                             showTabStrip = showTabStrip,
@@ -6951,7 +7054,7 @@ internal fun ProNotebookStudio(
                             },
                             onAudio = { showAudioPanel = true },
                             onScan = { showDocScan = true },
-                            onMergeCloud = { attachedVm?.mergeNotebookFromCloud() },
+                            onMergeCloud = { attachedVm?.retrySyncNow() },
                             onTogglePalmGuard = onTogglePalmGuard,
                             onToggleRoughSheet = { showRoughSheetDrawer = !showRoughSheetDrawer },
                             onEnterFullscreen = { onToggleImmersiveFullscreen(true) },
@@ -7217,7 +7320,7 @@ internal fun ProNotebookStudio(
                 zoomScale = wbState.zoomScale,
                 canUndo = wbState.canUndo || lassoPreviewColorArgb != null,
                 canRedo = wbState.canRedo,
-                syncStatusLabel = NotesPowerSync.statusLabel(uiState.syncStatus.state),
+                syncStatusLabel = NotesPowerSync.statusLabel(uiState.syncStatus),
                 palmGuardEnabled = palmGuardEnabled,
                 gridModeLabel = wbState.gridMode.label,
                 showTabStrip = showTabStrip,
@@ -7247,7 +7350,7 @@ internal fun ProNotebookStudio(
                 },
                 onAudio = { showAudioPanel = true },
                 onScan = { showDocScan = true },
-                onMergeCloud = { attachedVm?.mergeNotebookFromCloud() },
+                onMergeCloud = { attachedVm?.retrySyncNow() },
                 onTogglePalmGuard = onTogglePalmGuard,
                 onToggleRoughSheet = { showRoughSheetDrawer = !showRoughSheetDrawer },
                 onEnterFullscreen = { onToggleImmersiveFullscreen(true) },

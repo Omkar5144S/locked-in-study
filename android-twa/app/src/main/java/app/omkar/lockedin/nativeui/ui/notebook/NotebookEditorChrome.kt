@@ -778,14 +778,17 @@ internal fun CompactEditorTopBar(
                         Column {
                             Text(title.ifBlank { "Notebook" }, fontWeight = FontWeight.Bold)
                             Text(
-                                if (isInfiniteBoard) "∞ Infinite Board • ${(zoomScale * 100).roundToInt()}%"
+                                if (isInfiniteBoard) "∞ Infinite Board • ${(zoomScale * 100).roundToInt()}% • $syncStatusLabel"
                                 else "Page $pageNum of $pageCount • $syncStatusLabel",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.textSecondary
                             )
                         }
                     },
-                    onClick = { titleMenuExpanded = false }
+                    onClick = {
+                        titleMenuExpanded = false
+                        onMergeCloud()
+                    }
                 )
                 HorizontalDivider()
                 DropdownMenuItem(

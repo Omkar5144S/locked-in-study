@@ -2090,15 +2090,22 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             delay(1600L)
             val ctx = getApplication<Application>()
             if (!NotesPowerSync.isSyncAvailable(ctx)) {
-                _state.update { it.copy(syncStatus = NotesSyncStatus(NotesSyncState.OFFLINE, message = "Offline / guest")) }
+                val reason = NotesPowerSync.diagnoseUnavailableReason(ctx)
+                _state.update { it.copy(syncStatus = NotesSyncStatus(NotesSyncState.OFFLINE, message = reason)) }
                 return@launch
             }
             _state.update { it.copy(syncStatus = NotesSyncStatus(NotesSyncState.SYNCING, message = "Syncing…")) }
-            val result = runCatching { NotesPowerSync.uploadDeck(ctx, _state.value.activeDeck ?: deck) }
-            val status = result.getOrNull()?.getOrNull()
-                ?: NotesSyncStatus(NotesSyncState.OFFLINE, message = result.exceptionOrNull()?.message ?: "Sync unavailable")
+            val result = NotesPowerSync.uploadDeck(ctx, _state.value.activeDeck ?: deck)
+            val status = result.getOrElse { err ->
+                NotesSyncStatus(NotesSyncState.OFFLINE, message = NotesPowerSync.classifySyncError(err))
+            }
             _state.update { it.copy(syncStatus = status) }
         }
+    }
+
+    /** v3.5.34 G4: Manual retry entry point wired from sync status tap. */
+    fun retrySyncNow() {
+        mergeNotebookFromCloud()
     }
 
     /** R3 Step 7: manual "merge from cloud" entry point (last-write-wins per page). */
@@ -2106,27 +2113,38 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val deck = _state.value.activeDeck ?: return
         viewModelScope.launch(Dispatchers.IO) {
             val ctx = getApplication<Application>()
-            if (!NotesPowerSync.isSyncAvailable(ctx)) return@launch
-            _state.update { it.copy(syncStatus = NotesSyncStatus(NotesSyncState.SYNCING, message = "Merging…")) }
-            val result = runCatching { NotesPowerSync.mergeFromCloud(ctx, deck) }
-            val merged = result.getOrNull()?.getOrNull()
-            if (merged != null) {
-                _state.update {
-                    it.copy(
-                        activeDeck = merged.pages.let { pages -> (it.activeDeck ?: deck).copy(pages = pages) },
-                        syncStatus = NotesSyncStatus(
-                            if (merged.conflicts > 0) NotesSyncState.CONFLICT else NotesSyncState.SYNCED,
-                            System.currentTimeMillis(),
-                            NotesPowerSync.conflictSummary(merged)
-                        )
-                    )
-                }
-                _state.value.activeDeck?.let { NotesStorage.saveDeck(ctx, it) }
-            } else {
-                _state.update {
-                    it.copy(syncStatus = NotesSyncStatus(NotesSyncState.OFFLINE, message = result.exceptionOrNull()?.message ?: "Merge failed"))
-                }
+            if (!NotesPowerSync.isSyncAvailable(ctx)) {
+                val reason = NotesPowerSync.diagnoseUnavailableReason(ctx)
+                _state.update { it.copy(syncStatus = NotesSyncStatus(NotesSyncState.OFFLINE, message = reason)) }
+                return@launch
             }
+            _state.update { it.copy(syncStatus = NotesSyncStatus(NotesSyncState.SYNCING, message = "Merging…")) }
+            val result = NotesPowerSync.mergeFromCloud(ctx, deck)
+            result.fold(
+                onSuccess = { merged ->
+                    _state.update {
+                        it.copy(
+                            activeDeck = merged.pages.let { pages -> (it.activeDeck ?: deck).copy(pages = pages) },
+                            syncStatus = NotesSyncStatus(
+                                if (merged.conflicts > 0) NotesSyncState.CONFLICT else NotesSyncState.SYNCED,
+                                System.currentTimeMillis(),
+                                NotesPowerSync.conflictSummary(merged)
+                            )
+                        )
+                    }
+                    _state.value.activeDeck?.let { NotesStorage.saveDeck(ctx, it) }
+                },
+                onFailure = { err ->
+                    _state.update {
+                        it.copy(
+                            syncStatus = NotesSyncStatus(
+                                NotesSyncState.OFFLINE,
+                                message = NotesPowerSync.classifySyncError(err)
+                            )
+                        )
+                    }
+                }
+            )
         }
     }
 

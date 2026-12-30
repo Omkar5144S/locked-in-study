@@ -348,20 +348,31 @@ fun drawFunctionPlotToCanvas(
             )
         }
 
-        // Label
+        // Label — strictly measured & padded inside bounds so "y = sin(x)" never clips
+        val padOuter = 6f
+        val padH = 6f
+        val padV = 3f
+        val maxTextW = (bounds.width - (padOuter + padH) * 2f).toInt().coerceAtLeast(16)
         val label = textMeasurer.measure(
             text = "y = $expression",
-            style = LockedInTypography.labelSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
+            style = LockedInTypography.labelSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold),
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            constraints = androidx.compose.ui.unit.Constraints(maxWidth = maxTextW)
         )
+        val pillW = (label.size.width + padH * 2f).coerceAtMost((bounds.width - padOuter * 2f).coerceAtLeast(0f))
+        val pillH = (label.size.height + padV * 2f).coerceAtMost((bounds.height - padOuter * 2f).coerceAtLeast(0f))
+        val pillLeft = bounds.left + padOuter
+        val pillTop = bounds.top + padOuter
         drawRect(
             color = LockedInColors.TranslucentBlue900,
-            topLeft = Offset(bounds.left + 6f, bounds.top + 6f),
-            size = Size(label.size.width + 12f, label.size.height + 6f)
+            topLeft = Offset(pillLeft, pillTop),
+            size = Size(pillW, pillH)
         )
         drawText(
             textLayoutResult = label,
             color = curveColor,
-            topLeft = Offset(bounds.left + 12f, bounds.top + 9f)
+            topLeft = Offset(pillLeft + padH, pillTop + padV)
         )
     }
 }
