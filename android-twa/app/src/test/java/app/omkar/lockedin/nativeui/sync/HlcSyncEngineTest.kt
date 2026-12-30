@@ -219,7 +219,7 @@ class HlcSyncEngineTest {
         helper.writableDatabase.close()
 
         val db = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_20_21)
+            .addMigrations(AppDatabase.MIGRATION_20_21, AppDatabase.MIGRATION_21_22)
             .allowMainThreadQueries()
             .build()
         try {
