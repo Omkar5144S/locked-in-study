@@ -2733,6 +2733,14 @@ class NativeMainActivity : ComponentActivity() {
             usageViewModel.refresh()
             calendarViewModel.refresh()
         }
+        // v3.5.44 G3: Throttled background Tombstone GC for confirmed HLC-synced deletions only.
+        val gcContext = applicationContext
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            runCatching {
+                val db = (gcContext as app.omkar.lockedin.Application).container.database
+                app.omkar.lockedin.nativeui.sync.TombstoneGarbageCollector.runIfDue(gcContext, db)
+            }
+        }
     }
 
     override fun onPause() {

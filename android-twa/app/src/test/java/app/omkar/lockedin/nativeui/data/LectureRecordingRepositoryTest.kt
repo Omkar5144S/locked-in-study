@@ -13,6 +13,14 @@ class LectureRecordingRepositoryTest {
         override suspend fun listAll(): List<LectureRecordingEntity> = rows.values.sortedByDescending { it.createdAt }
         override suspend fun deleteById(id: String) { rows.remove(id) }
         override suspend fun upsertAll(recordings: List<LectureRecordingEntity>) { recordings.forEach { rows[it.id] = it } }
+        override suspend fun softDeleteById(id: String, deletedAtHlc: String) {
+            rows[id]?.let { rows[id] = it.copy(deletedAtHlc = deletedAtHlc) }
+        }
+        override suspend fun purgeTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int {
+            val keys = rows.values.filter { it.deletedAtHlc != null && it.deletedAtHlc!! < cutoffHlc && it.deletedAtHlc!! <= confirmedSyncHlc }.map { it.id }
+            keys.forEach { rows.remove(it) }
+            return keys.size
+        }
         override suspend fun clear() { rows.clear() }
     }
 

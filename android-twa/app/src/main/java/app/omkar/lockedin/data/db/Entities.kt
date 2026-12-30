@@ -20,7 +20,8 @@ data class SessionEntity(
     val mode: String,
     val timestampMs: Long,
     val questionsSolved: Int,
-    val mistakeNotes: List<String>
+    val mistakeNotes: List<String>,
+    val deletedAtHlc: String? = null
 )
 
 @Entity(tableName = "mistakes")
@@ -34,7 +35,8 @@ data class MistakeEntity(
     val errorClass: String,
     val photoPath: String?,
     val audioPath: String?,
-    val pyqId: String? = null
+    val pyqId: String? = null,
+    val deletedAtHlc: String? = null
 )
 
 @Entity(
@@ -54,7 +56,8 @@ data class PyqAttemptEntity(
     val timeMs: Long,
     val timestampMs: Long,
     val errorClass: String?,
-    val sourceScreen: String
+    val sourceScreen: String,
+    val deletedAtHlc: String? = null
 )
 
 @Entity(tableName = "chapter_stats", primaryKeys = ["subject", "chapter"])
@@ -118,7 +121,8 @@ data class CardEntity(
     val stability: Float = 0f,
     val difficulty: Float = 0f,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val deletedAtHlc: String? = null
 )
 
 @Entity(tableName = "mock_tests")
@@ -129,7 +133,8 @@ data class MockTestEntity(
     val durationMin: Int,
     val questionIds: List<String>,
     val startedAt: Long,
-    val submittedAt: Long? = null
+    val submittedAt: Long? = null,
+    val deletedAtHlc: String? = null
 )
 
 @Entity(tableName = "mock_results")
@@ -140,7 +145,8 @@ data class MockResultEntity(
     val maxScore: Int,
     val perChapterJson: String,
     val wrongQuestionIds: List<String>,
-    val timePerQuestionJson: String
+    val timePerQuestionJson: String,
+    val deletedAtHlc: String? = null
 )
 
 
@@ -160,7 +166,8 @@ data class FormulaBankEntryEntity(
     val chapter: String,
     val formulaText: String,
     val sourceId: String,
-    val createdAt: Long
+    val createdAt: Long,
+    val deletedAtHlc: String? = null
 )
 
 /** Milestone E1: reusable focus session templates. */
@@ -172,14 +179,16 @@ data class SessionTemplateEntity(
     val workMin: Int,
     val breakMin: Int,
     val cycles: Int,
-    val createdAt: Long
+    val createdAt: Long,
+    val deletedAtHlc: String? = null
 )
 
 /** Milestone E15: PYQ bookmark IDs migrated from `bookmarks_json`. */
 @Entity(tableName = "bookmarks")
 data class BookmarkEntity(
     @PrimaryKey val questionId: String,
-    val createdAtMs: Long = 0L
+    val createdAtMs: Long = 0L,
+    val deletedAtHlc: String? = null
 )
 
 /** Milestone E15: lecture checkpoints migrated from `lecture_checkpoints_json`. */
@@ -189,7 +198,8 @@ data class LectureCheckpointEntity(
     val dateKey: String,
     val subject: String,
     val note: String,
-    val timestampMs: Long
+    val timestampMs: Long,
+    val deletedAtHlc: String? = null
 )
 
 /** Milestone F1: Peer Study Pods 2.0 (small async check-in groups of 3-5). */
@@ -200,7 +210,8 @@ data class PeerPodEntity(
     val code: String,
     val createdByUserId: String,
     val createdAt: Long,
-    val active: Boolean = true
+    val active: Boolean = true,
+    val deletedAtHlc: String? = null
 )
 
 @Entity(tableName = "pod_memberships", primaryKeys = ["podId", "userId"])
@@ -221,7 +232,8 @@ data class PodCheckInEntity(
     val dateKey: String,
     val minutes: Int,
     val questionsCount: Int,
-    val timestampMs: Long
+    val timestampMs: Long,
+    val deletedAtHlc: String? = null
 )
 
 /** Milestone F9: Persistent AI Doubt Threads with follow-up context. */
@@ -232,7 +244,8 @@ data class DoubtThreadEntity(
     val chapter: String,
     val title: String,
     val createdAt: Long,
-    val lastMessageAt: Long
+    val lastMessageAt: Long,
+    val deletedAtHlc: String? = null
 )
 
 @Entity(tableName = "doubt_messages")
@@ -241,7 +254,8 @@ data class DoubtMessageEntity(
     val threadId: String,
     val role: String,
     val content: String,
-    val timestampMs: Long
+    val timestampMs: Long,
+    val deletedAtHlc: String? = null
 )
 
 /** Milestone G1: Rough-Work History archived notebook pages. */
@@ -252,7 +266,8 @@ data class NotebookPageEntity(
     val chapter: String?,
     val pageText: String,
     val savedAtMs: Long,
-    val sourceNoteId: String?
+    val sourceNoteId: String?,
+    val deletedAtHlc: String? = null
 )
 
 /** Milestone G3: Definition Bank glossary entries. */
@@ -265,7 +280,8 @@ data class DefinitionEntity(
     val chapter: String?,
     val sourceType: String,
     val sourceId: String?,
-    val createdAt: Long
+    val createdAt: Long,
+    val deletedAtHlc: String? = null
 )
 
 /** Milestone G11: Basic Lecture Recorder metadata + optional transcript. */
@@ -277,7 +293,8 @@ data class LectureRecordingEntity(
     val audioPath: String,
     val durationMs: Long,
     val transcript: String?,
-    val createdAt: Long
+    val createdAt: Long,
+    val deletedAtHlc: String? = null
 )
 
 /** v3.3.0.2 Group 1: Mutual friends cache. */
@@ -359,7 +376,8 @@ data class BodyCheckInEntity(
     val waterGlasses: Int,
     val exerciseMin: Int,
     val xpAwarded: Int,
-    val checkedInAt: Long
+    val checkedInAt: Long,
+    val deletedAtHlc: String? = null
 )
 
 /** v3.5.43 G2: Canonical Living Syllabus node types stored in `syllabus_nodes.node_type`. */
@@ -484,4 +502,30 @@ data class DnaProfileLocalEntity(
     val cleanSolveStreak: Int = 0,
     val lastTriggeredMs: Long = 0L,
     val lastUpdatedMs: Long = 0L
+)
+
+/**
+ * v3.5.44 G1/G2/G3: Immutable append-only economy ledger entry.
+ * Balances are derived strictly by summing entries (`SUM(deltaCoins)` etc.), never mutating rows.
+ */
+@Entity(
+    tableName = "economy_ledger",
+    indices = [
+        Index(value = ["hlc"]),
+        Index(value = ["syncedAtHlc"]),
+        Index(value = ["deletedAtHlc"])
+    ]
+)
+data class EconomyLedgerEntryEntity(
+    @PrimaryKey val id: String,
+    val deltaCoins: Int,
+    val deltaTotalXp: Int,
+    val deltaPetXp: Int,
+    val deltaStreakFreezes: Int = 0,
+    val reason: String,
+    val hlc: String,
+    val nodeId: String,
+    val createdAtMs: Long,
+    val syncedAtHlc: String? = null,
+    val deletedAtHlc: String? = null
 )

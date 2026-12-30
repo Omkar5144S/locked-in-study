@@ -24,6 +24,15 @@ class PyqAttemptRepositoryCacheTest {
             rows.sortedByDescending { it.timestampMs }.take(limit)
         override suspend fun getAll(): List<PyqAttemptEntity> = rows.toList()
         override suspend fun count(): Int = rows.size
+        override suspend fun softDeleteById(id: String, deletedAtHlc: String) {
+            val idx = rows.indexOfFirst { it.id == id }
+            if (idx >= 0) rows[idx] = rows[idx].copy(deletedAtHlc = deletedAtHlc)
+        }
+        override suspend fun purgeTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int {
+            val before = rows.size
+            rows.removeAll { it.deletedAtHlc != null && it.deletedAtHlc!! < cutoffHlc && it.deletedAtHlc!! <= confirmedSyncHlc }
+            return before - rows.size
+        }
         override suspend fun clear() { rows.clear() }
     }
 

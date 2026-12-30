@@ -48,6 +48,27 @@ class DoubtThreadRepositoryTest {
         override suspend fun clearMessages() {
             messages.clear()
         }
+
+        override suspend fun softDeleteThreadById(id: String, deletedAtHlc: String) {
+            threads[id]?.let { threads[id] = it.copy(deletedAtHlc = deletedAtHlc) }
+        }
+
+        override suspend fun purgeThreadTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int {
+            val keys = threads.values.filter { it.deletedAtHlc != null && it.deletedAtHlc!! < cutoffHlc && it.deletedAtHlc!! <= confirmedSyncHlc }.map { it.id }
+            keys.forEach { threads.remove(it) }
+            return keys.size
+        }
+
+        override suspend fun softDeleteMessageById(id: String, deletedAtHlc: String) {
+            val idx = messages.indexOfFirst { it.id == id }
+            if (idx >= 0) messages[idx] = messages[idx].copy(deletedAtHlc = deletedAtHlc)
+        }
+
+        override suspend fun purgeMessageTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int {
+            val before = messages.size
+            messages.removeAll { it.deletedAtHlc != null && it.deletedAtHlc!! < cutoffHlc && it.deletedAtHlc!! <= confirmedSyncHlc }
+            return before - messages.size
+        }
     }
 
     @Test

@@ -46,9 +46,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SyllabusNodeEntity::class,
         SyllabusClosureEntity::class,
         MistakeEventEntity::class,
-        DnaProfileLocalEntity::class
+        DnaProfileLocalEntity::class,
+        EconomyLedgerEntryEntity::class
     ],
-    version = 20,
+    version = 21,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -82,6 +83,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun strokeGroupDao(): StrokeGroupDao
     abstract fun syllabusNodeDao(): SyllabusNodeDao
     abstract fun mistakeDnaDao(): MistakeDnaDao
+    abstract fun economyLedgerDao(): EconomyLedgerDao
 
     companion object {
         const val DB_NAME = "lockedin.db"
@@ -564,6 +566,62 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v20 -> v21: v3.5.44 HLC Sync Engine (`deletedAtHlc` tombstones + immutable `economy_ledger`). */
+        val MIGRATION_20_21: Migration = object : Migration(20, 21) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val tombstonedTables = listOf(
+                    "sessions",
+                    "mistakes",
+                    "pyq_attempts",
+                    "cards",
+                    "mock_tests",
+                    "mock_results",
+                    "formula_bank",
+                    "session_templates",
+                    "bookmarks",
+                    "lecture_checkpoints",
+                    "peer_pods",
+                    "pod_checkins",
+                    "doubt_threads",
+                    "doubt_messages",
+                    "notebook_pages",
+                    "definition_bank",
+                    "lecture_recordings",
+                    "body_checkins"
+                )
+                for (table in tombstonedTables) {
+                    db.execSQL("ALTER TABLE `$table` ADD COLUMN `deletedAtHlc` TEXT")
+                }
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `economy_ledger` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`deltaCoins` INTEGER NOT NULL, " +
+                        "`deltaTotalXp` INTEGER NOT NULL, " +
+                        "`deltaPetXp` INTEGER NOT NULL, " +
+                        "`deltaStreakFreezes` INTEGER NOT NULL, " +
+                        "`reason` TEXT NOT NULL, " +
+                        "`hlc` TEXT NOT NULL, " +
+                        "`nodeId` TEXT NOT NULL, " +
+                        "`createdAtMs` INTEGER NOT NULL, " +
+                        "`syncedAtHlc` TEXT, " +
+                        "`deletedAtHlc` TEXT, " +
+                        "PRIMARY KEY(`id`))"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_economy_ledger_hlc` " +
+                        "ON `economy_ledger` (`hlc`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_economy_ledger_syncedAtHlc` " +
+                        "ON `economy_ledger` (`syncedAtHlc`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_economy_ledger_deletedAtHlc` " +
+                        "ON `economy_ledger` (`deletedAtHlc`)"
+                )
+            }
+        }
+
         fun build(context: Context, name: String = DB_NAME): AppDatabase {
             // Milestone D10: Room deletes corrupt files itself, so detect a bad
             // header first and record the recovery notice before reopening.
@@ -605,7 +663,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_16_17,
                     MIGRATION_17_18,
                     MIGRATION_18_19,
-                    MIGRATION_19_20
+                    MIGRATION_19_20,
+                    MIGRATION_20_21
                 )
                 .build()
             // Room opens lazily; force it so corruption is caught by the wrapper, not a later query.

@@ -28,6 +28,12 @@ interface SessionEntityDao {
     @Query("SELECT COUNT(*) FROM sessions")
     suspend fun count(): Int
 
+    @Query("UPDATE sessions SET deletedAtHlc = :deletedAtHlc WHERE id = :id")
+    suspend fun softDeleteById(id: String, deletedAtHlc: String)
+
+    @Query("DELETE FROM sessions WHERE deletedAtHlc IS NOT NULL AND deletedAtHlc < :cutoffHlc AND deletedAtHlc <= :confirmedSyncHlc")
+    suspend fun purgeTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int
+
     @Query("DELETE FROM sessions")
     suspend fun clear()
 }
@@ -53,6 +59,12 @@ interface MistakeEntityDao {
     @Query("SELECT COUNT(*) FROM mistakes")
     suspend fun count(): Int
 
+    @Query("UPDATE mistakes SET deletedAtHlc = :deletedAtHlc WHERE id = :id")
+    suspend fun softDeleteById(id: String, deletedAtHlc: String)
+
+    @Query("DELETE FROM mistakes WHERE deletedAtHlc IS NOT NULL AND deletedAtHlc < :cutoffHlc AND deletedAtHlc <= :confirmedSyncHlc")
+    suspend fun purgeTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int
+
     @Query("DELETE FROM mistakes")
     suspend fun clear()
 }
@@ -77,6 +89,12 @@ interface PyqAttemptEntityDao {
 
     @Query("SELECT COUNT(*) FROM pyq_attempts")
     suspend fun count(): Int
+
+    @Query("UPDATE pyq_attempts SET deletedAtHlc = :deletedAtHlc WHERE id = :id")
+    suspend fun softDeleteById(id: String, deletedAtHlc: String)
+
+    @Query("DELETE FROM pyq_attempts WHERE deletedAtHlc IS NOT NULL AND deletedAtHlc < :cutoffHlc AND deletedAtHlc <= :confirmedSyncHlc")
+    suspend fun purgeTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int
 
     @Query("DELETE FROM pyq_attempts")
     suspend fun clear()
@@ -175,6 +193,12 @@ interface CardEntityDao {
     @Query("SELECT COUNT(*) FROM cards")
     suspend fun count(): Int
 
+    @Query("UPDATE cards SET deletedAtHlc = :deletedAtHlc WHERE id = :id")
+    suspend fun softDeleteById(id: String, deletedAtHlc: String)
+
+    @Query("DELETE FROM cards WHERE deletedAtHlc IS NOT NULL AND deletedAtHlc < :cutoffHlc AND deletedAtHlc <= :confirmedSyncHlc")
+    suspend fun purgeTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int
+
     @Query("DELETE FROM cards")
     suspend fun clear()
 }
@@ -200,6 +224,12 @@ interface MockTestDao {
     @Query("SELECT COUNT(*) FROM mock_tests")
     suspend fun count(): Int
 
+    @Query("UPDATE mock_tests SET deletedAtHlc = :deletedAtHlc WHERE id = :id")
+    suspend fun softDeleteById(id: String, deletedAtHlc: String)
+
+    @Query("DELETE FROM mock_tests WHERE deletedAtHlc IS NOT NULL AND deletedAtHlc < :cutoffHlc AND deletedAtHlc <= :confirmedSyncHlc")
+    suspend fun purgeTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int
+
     @Query("DELETE FROM mock_tests")
     suspend fun clear()
 }
@@ -224,6 +254,12 @@ interface MockResultDao {
 
     @Query("SELECT COUNT(*) FROM mock_results")
     suspend fun count(): Int
+
+    @Query("UPDATE mock_results SET deletedAtHlc = :deletedAtHlc WHERE id = :id")
+    suspend fun softDeleteById(id: String, deletedAtHlc: String)
+
+    @Query("DELETE FROM mock_results WHERE deletedAtHlc IS NOT NULL AND deletedAtHlc < :cutoffHlc AND deletedAtHlc <= :confirmedSyncHlc")
+    suspend fun purgeTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int
 
     @Query("DELETE FROM mock_results")
     suspend fun clear()
@@ -308,6 +344,12 @@ interface FormulaBankDao {
     @Query("SELECT COUNT(*) FROM formula_bank")
     suspend fun count(): Int
 
+    @Query("UPDATE formula_bank SET deletedAtHlc = :deletedAtHlc WHERE id = :id")
+    suspend fun softDeleteById(id: String, deletedAtHlc: String)
+
+    @Query("DELETE FROM formula_bank WHERE deletedAtHlc IS NOT NULL AND deletedAtHlc < :cutoffHlc AND deletedAtHlc <= :confirmedSyncHlc")
+    suspend fun purgeTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int
+
     @Query("DELETE FROM formula_bank")
     suspend fun clear()
 }
@@ -337,6 +379,12 @@ interface SessionTemplateDao {
     @Query("SELECT COUNT(*) FROM session_templates")
     suspend fun count(): Int
 
+    @Query("UPDATE session_templates SET deletedAtHlc = :deletedAtHlc WHERE id = :id")
+    suspend fun softDeleteById(id: String, deletedAtHlc: String)
+
+    @Query("DELETE FROM session_templates WHERE deletedAtHlc IS NOT NULL AND deletedAtHlc < :cutoffHlc AND deletedAtHlc <= :confirmedSyncHlc")
+    suspend fun purgeTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int
+
     @Query("DELETE FROM session_templates")
     suspend fun clear()
 }
@@ -357,6 +405,12 @@ interface BookmarkDao {
     @Query("SELECT COUNT(*) FROM bookmarks")
     suspend fun count(): Int
 
+    @Query("UPDATE bookmarks SET deletedAtHlc = :deletedAtHlc WHERE questionId = :questionId")
+    suspend fun softDeleteById(questionId: String, deletedAtHlc: String)
+
+    @Query("DELETE FROM bookmarks WHERE deletedAtHlc IS NOT NULL AND deletedAtHlc < :cutoffHlc AND deletedAtHlc <= :confirmedSyncHlc")
+    suspend fun purgeTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int
+
     @Query("DELETE FROM bookmarks")
     suspend fun clear()
 }
@@ -376,6 +430,12 @@ interface LectureCheckpointDao {
 
     @Query("SELECT COUNT(*) FROM lecture_checkpoints")
     suspend fun count(): Int
+
+    @Query("UPDATE lecture_checkpoints SET deletedAtHlc = :deletedAtHlc WHERE id = :id")
+    suspend fun softDeleteById(id: String, deletedAtHlc: String)
+
+    @Query("DELETE FROM lecture_checkpoints WHERE deletedAtHlc IS NOT NULL AND deletedAtHlc < :cutoffHlc AND deletedAtHlc <= :confirmedSyncHlc")
+    suspend fun purgeTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int
 
     @Query("DELETE FROM lecture_checkpoints")
     suspend fun clear()
@@ -443,6 +503,18 @@ interface PeerPodDao {
 
     @Query("DELETE FROM pod_checkins")
     suspend fun clearCheckIns()
+
+    @Query("UPDATE peer_pods SET deletedAtHlc = :deletedAtHlc WHERE id = :id")
+    suspend fun softDeletePodById(id: String, deletedAtHlc: String)
+
+    @Query("DELETE FROM peer_pods WHERE deletedAtHlc IS NOT NULL AND deletedAtHlc < :cutoffHlc AND deletedAtHlc <= :confirmedSyncHlc")
+    suspend fun purgePodTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int
+
+    @Query("UPDATE pod_checkins SET deletedAtHlc = :deletedAtHlc WHERE id = :id")
+    suspend fun softDeleteCheckInById(id: String, deletedAtHlc: String)
+
+    @Query("DELETE FROM pod_checkins WHERE deletedAtHlc IS NOT NULL AND deletedAtHlc < :cutoffHlc AND deletedAtHlc <= :confirmedSyncHlc")
+    suspend fun purgeCheckInTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int
 }
 
 /** Milestone F9: Doubt Threads DAOs. */
@@ -477,6 +549,18 @@ interface DoubtThreadDao {
 
     @Query("DELETE FROM doubt_messages")
     suspend fun clearMessages()
+
+    @Query("UPDATE doubt_threads SET deletedAtHlc = :deletedAtHlc WHERE id = :id")
+    suspend fun softDeleteThreadById(id: String, deletedAtHlc: String)
+
+    @Query("DELETE FROM doubt_threads WHERE deletedAtHlc IS NOT NULL AND deletedAtHlc < :cutoffHlc AND deletedAtHlc <= :confirmedSyncHlc")
+    suspend fun purgeThreadTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int
+
+    @Query("UPDATE doubt_messages SET deletedAtHlc = :deletedAtHlc WHERE id = :id")
+    suspend fun softDeleteMessageById(id: String, deletedAtHlc: String)
+
+    @Query("DELETE FROM doubt_messages WHERE deletedAtHlc IS NOT NULL AND deletedAtHlc < :cutoffHlc AND deletedAtHlc <= :confirmedSyncHlc")
+    suspend fun purgeMessageTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int
 }
 
 /** Milestone G1: Rough-Work History DAO. */
@@ -499,6 +583,12 @@ interface NotebookPageDao {
 
     @Query("DELETE FROM notebook_pages")
     suspend fun clear()
+
+    @Query("UPDATE notebook_pages SET deletedAtHlc = :deletedAtHlc WHERE id = :id")
+    suspend fun softDeleteById(id: String, deletedAtHlc: String)
+
+    @Query("DELETE FROM notebook_pages WHERE deletedAtHlc IS NOT NULL AND deletedAtHlc < :cutoffHlc AND deletedAtHlc <= :confirmedSyncHlc")
+    suspend fun purgeTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int
 }
 
 /** Milestone G3: Definition Bank DAO. */
@@ -524,6 +614,12 @@ interface DefinitionBankDao {
 
     @Query("DELETE FROM definition_bank")
     suspend fun clear()
+
+    @Query("UPDATE definition_bank SET deletedAtHlc = :deletedAtHlc WHERE id = :id")
+    suspend fun softDeleteById(id: String, deletedAtHlc: String)
+
+    @Query("DELETE FROM definition_bank WHERE deletedAtHlc IS NOT NULL AND deletedAtHlc < :cutoffHlc AND deletedAtHlc <= :confirmedSyncHlc")
+    suspend fun purgeTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int
 }
 
 /** Milestone G11: Basic Lecture Recorder DAO. */
@@ -543,6 +639,12 @@ interface LectureRecordingDao {
 
     @Query("DELETE FROM lecture_recordings")
     suspend fun clear()
+
+    @Query("UPDATE lecture_recordings SET deletedAtHlc = :deletedAtHlc WHERE id = :id")
+    suspend fun softDeleteById(id: String, deletedAtHlc: String)
+
+    @Query("DELETE FROM lecture_recordings WHERE deletedAtHlc IS NOT NULL AND deletedAtHlc < :cutoffHlc AND deletedAtHlc <= :confirmedSyncHlc")
+    suspend fun purgeTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int
 }
 
 /** v3.3.0.2 Group 1: Friends DAO. */
@@ -689,6 +791,49 @@ interface BodyCheckInDao {
 
     @Query("DELETE FROM body_checkins WHERE date = :date")
     suspend fun deleteByDate(date: String)
+
+    @Query("UPDATE body_checkins SET deletedAtHlc = :deletedAtHlc WHERE date = :date")
+    suspend fun softDeleteByDate(date: String, deletedAtHlc: String)
+
+    @Query("DELETE FROM body_checkins WHERE deletedAtHlc IS NOT NULL AND deletedAtHlc < :cutoffHlc AND deletedAtHlc <= :confirmedSyncHlc")
+    suspend fun purgeTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int
+}
+
+/**
+ * v3.5.44 G1/G3: Strictly append-only immutable economy ledger DAO.
+ * Intentionally exposes NO `@Update`, NO mutable balance columns, and NO hard-delete mutation API.
+ */
+@Dao
+interface EconomyLedgerDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun append(entry: EconomyLedgerEntryEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun appendAll(entries: List<EconomyLedgerEntryEntity>): List<Long>
+
+    @Query("SELECT * FROM economy_ledger WHERE deletedAtHlc IS NULL ORDER BY hlc ASC, id ASC")
+    suspend fun getAllActive(): List<EconomyLedgerEntryEntity>
+
+    @Query("SELECT * FROM economy_ledger ORDER BY hlc ASC, id ASC")
+    suspend fun getAll(): List<EconomyLedgerEntryEntity>
+
+    @Query("SELECT * FROM economy_ledger WHERE syncedAtHlc IS NULL ORDER BY hlc ASC, id ASC")
+    suspend fun getPendingSync(): List<EconomyLedgerEntryEntity>
+
+    @Query("SELECT COALESCE(SUM(deltaCoins), 0) FROM economy_ledger WHERE deletedAtHlc IS NULL")
+    suspend fun sumCoins(): Int
+
+    @Query("SELECT COALESCE(SUM(deltaTotalXp), 0) FROM economy_ledger WHERE deletedAtHlc IS NULL")
+    suspend fun sumTotalXp(): Int
+
+    @Query("SELECT COALESCE(SUM(deltaPetXp), 0) FROM economy_ledger WHERE deletedAtHlc IS NULL")
+    suspend fun sumPetXp(): Int
+
+    @Query("SELECT COALESCE(SUM(deltaStreakFreezes), 0) FROM economy_ledger WHERE deletedAtHlc IS NULL")
+    suspend fun sumStreakFreezes(): Int
+
+    @Query("SELECT COUNT(*) FROM economy_ledger WHERE deletedAtHlc IS NULL")
+    suspend fun countActive(): Int
 }
 
 /** v3.5.38 G3: Living Syllabus Tier 0/1 StrokeGroup + Syllabus XRef DAO. */

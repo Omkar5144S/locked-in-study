@@ -9,7 +9,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.ListenerRegistration
-import com.google.firebase.firestore.PersistentCacheSettings
+import com.google.firebase.firestore.memoryCacheSettings
 import com.google.firebase.firestore.SetOptions
 import java.util.Date
 import kotlinx.coroutines.CoroutineScope
@@ -761,6 +761,12 @@ object FirestoreSyncManager {
     internal const val FIREBASE_AUTH_REQUIRED_MESSAGE =
         "Firebase Auth not signed in — sign in again"
 
+    /**
+     * v3.5.44 G2: Explicitly disables Firestore persistent disk cache via `memoryCacheSettings {}`
+     * so Room remains the sole offline source of truth. Safe to call repeatedly before first query.
+     */
+    fun ensureMemoryCacheConfigured(): Boolean = firestoreOrNull() != null
+
     private fun firestoreOrNull(): FirebaseFirestore? = runCatching {
         val db = FirebaseFirestore.getInstance()
         if (!persistenceConfigured) {
@@ -768,7 +774,7 @@ object FirestoreSyncManager {
                 if (!persistenceConfigured) {
                     runCatching {
                         db.firestoreSettings = FirebaseFirestoreSettings.Builder()
-                            .setLocalCacheSettings(PersistentCacheSettings.newBuilder().build())
+                            .setLocalCacheSettings(memoryCacheSettings {})
                             .build()
                     }
                     persistenceConfigured = true

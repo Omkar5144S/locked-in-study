@@ -66,6 +66,22 @@ class PodRepositoryTest {
             checkIns.forEach { this.checkIns[it.id] = it }
         }
         override suspend fun clearCheckIns() { checkIns.clear() }
+        override suspend fun softDeletePodById(id: String, deletedAtHlc: String) {
+            pods[id]?.let { pods[id] = it.copy(deletedAtHlc = deletedAtHlc) }
+        }
+        override suspend fun purgePodTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int {
+            val keys = pods.values.filter { it.deletedAtHlc != null && it.deletedAtHlc!! < cutoffHlc && it.deletedAtHlc!! <= confirmedSyncHlc }.map { it.id }
+            keys.forEach { pods.remove(it) }
+            return keys.size
+        }
+        override suspend fun softDeleteCheckInById(id: String, deletedAtHlc: String) {
+            checkIns[id]?.let { checkIns[id] = it.copy(deletedAtHlc = deletedAtHlc) }
+        }
+        override suspend fun purgeCheckInTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int {
+            val keys = checkIns.values.filter { it.deletedAtHlc != null && it.deletedAtHlc!! < cutoffHlc && it.deletedAtHlc!! <= confirmedSyncHlc }.map { it.id }
+            keys.forEach { checkIns.remove(it) }
+            return keys.size
+        }
     }
 
     @Test

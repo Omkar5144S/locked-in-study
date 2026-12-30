@@ -4,9 +4,19 @@ import android.content.Context
 import androidx.core.content.edit
 import android.content.SharedPreferences
 import app.omkar.lockedin.BuildConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import app.omkar.lockedin.Application
+import app.omkar.lockedin.data.db.EconomyLedgerEntryEntity
+import app.omkar.lockedin.nativeui.sync.EconomyLedgerEntry
+import app.omkar.lockedin.nativeui.sync.EconomyLedgerLogic
+import app.omkar.lockedin.nativeui.sync.HlcNodeIdProvider
+import app.omkar.lockedin.nativeui.sync.HybridLogicalClock
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -208,8 +218,37 @@ class EconomyLedger(
     private val _state = MutableStateFlow(initialState)
     val state: StateFlow<EconomyState> = _state.asStateFlow()
 
+    @Volatile
+    private var hlcClock: HybridLogicalClock = HybridLogicalClock("economy0")
+
+    @Volatile
+    private var onLedgerEntry: ((EconomyLedgerEntry) -> Unit)? = null
+
+    fun attachLedgerSink(
+        clock: HybridLogicalClock = hlcClock,
+        sink: ((EconomyLedgerEntry) -> Unit)?
+    ) {
+        synchronized(lock) {
+            hlcClock = clock
+            onLedgerEntry = sink
+        }
+    }
+
     val value: EconomyState
         get() = _state.value
+
+    private fun emitDeltaIfChanged(previous: EconomyState, next: EconomyState, reason: String) {
+        val callback = onLedgerEntry ?: return
+        val entry = EconomyLedgerLogic.createDeltaEntry(
+            deltaCoins = next.coins - previous.coins,
+            deltaTotalXp = next.totalXp - previous.totalXp,
+            deltaPetXp = next.petXp - previous.petXp,
+            deltaStreakFreezes = next.streakFreezes - previous.streakFreezes,
+            reason = reason,
+            clock = hlcClock
+        ) ?: return
+        callback(entry)
+    }
 
     /** Replace the ledger contents during cold start/import without re-persisting stale data. */
     fun replace(initialState: EconomyState) {
@@ -255,24 +294,28 @@ class EconomyLedger(
 
     fun update(transform: (EconomyState) -> EconomyState): EconomyState =
         synchronized(lock) {
-            val rawNext = transform(_state.value)
-            val next = stampedIfProgressRelevant(_state.value, rawNext)
-            if (next != _state.value) {
+            val previous = _state.value
+            val rawNext = transform(previous)
+            val next = stampedIfProgressRelevant(previous, rawNext)
+            if (next != previous) {
                 _state.value = next
                 onPersist(next)
+                emitDeltaIfChanged(previous, next, "ECONOMY_UPDATE")
             }
             next
         }
 
     fun <R> updateWithResult(transform: (EconomyState) -> Pair<EconomyState, R>): R =
         synchronized(lock) {
-            val (rawNext, result) = transform(_state.value)
+            val previous = _state.value
+            val (rawNext, result) = transform(previous)
             // Local progress-relevant mutations stamp updatedAtMs so progress sync can do
             // last-write-wins by time; mood-only changes persist/emit without stamping.
-            val next = stampedIfProgressRelevant(_state.value, rawNext)
-            if (next != _state.value) {
+            val next = stampedIfProgressRelevant(previous, rawNext)
+            if (next != previous) {
                 _state.value = next
                 onPersist(next)
+                emitDeltaIfChanged(previous, next, "ECONOMY_UPDATE")
             }
             // Callers that captured `rawNext` in their result keep their field values; the
             // stamped copy only differs in updatedAtMs, which results do not depend on.
@@ -488,7 +531,36 @@ object EconomyAndPetStore {
     @Volatile
     private var appContext: Context? = null
 
-    private val ledger = EconomyLedger(EconomyState(), ::persistSnapshot)
+    private val ledgerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val ledger = EconomyLedger(
+        initialState = EconomyState(),
+        onPersist = ::persistSnapshot
+    ).also {
+        it.attachLedgerSink(sink = ::appendLedgerEntryAsync)
+    }
+
+    private fun appendLedgerEntryAsync(entry: EconomyLedgerEntry) {
+        val ctx = appContext ?: return
+        val resolvedNodeId = runCatching { HlcNodeIdProvider.getOrCreate(ctx) }.getOrDefault(entry.nodeId)
+        val entity = EconomyLedgerEntryEntity(
+            id = entry.id,
+            deltaCoins = entry.deltaCoins,
+            deltaTotalXp = entry.deltaTotalXp,
+            deltaPetXp = entry.deltaPetXp,
+            deltaStreakFreezes = entry.deltaStreakFreezes,
+            reason = entry.reason,
+            hlc = entry.hlc,
+            nodeId = resolvedNodeId,
+            createdAtMs = entry.createdAtMs
+        )
+        ledgerScope.launch {
+            runCatching {
+                val db = (ctx as? Application)?.container?.database ?: return@runCatching
+                db.economyLedgerDao().append(entity)
+            }
+        }
+    }
 
     /** Single reactive source of truth for every coin/XP/theme/pet surface. */
     val state: StateFlow<EconomyState> = ledger.state

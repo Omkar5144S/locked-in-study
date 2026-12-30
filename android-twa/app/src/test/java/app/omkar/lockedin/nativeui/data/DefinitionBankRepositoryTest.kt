@@ -23,6 +23,14 @@ class DefinitionBankRepositoryTest {
         override suspend fun findByTermAndSubject(term: String, subject: String): DefinitionEntity? =
             rows.values.firstOrNull { it.term.equals(term, true) && it.subject.equals(subject, true) }
         override suspend fun upsertAll(entries: List<DefinitionEntity>) { entries.forEach { rows[it.id] = it } }
+        override suspend fun softDeleteById(id: String, deletedAtHlc: String) {
+            rows[id]?.let { rows[id] = it.copy(deletedAtHlc = deletedAtHlc) }
+        }
+        override suspend fun purgeTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int {
+            val keys = rows.values.filter { it.deletedAtHlc != null && it.deletedAtHlc!! < cutoffHlc && it.deletedAtHlc!! <= confirmedSyncHlc }.map { it.id }
+            keys.forEach { rows.remove(it) }
+            return keys.size
+        }
         override suspend fun clear() { rows.clear() }
     }
 

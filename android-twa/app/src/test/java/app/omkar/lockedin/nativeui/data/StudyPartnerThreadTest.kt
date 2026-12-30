@@ -22,6 +22,23 @@ class StudyPartnerThreadTest {
         override suspend fun listAllMessages(): List<DoubtMessageEntity> = msgs.sortedBy { it.timestampMs }
         override suspend fun clearThreads() { threads.clear() }
         override suspend fun clearMessages() { msgs.clear() }
+        override suspend fun softDeleteThreadById(id: String, deletedAtHlc: String) {
+            threads[id]?.let { threads[id] = it.copy(deletedAtHlc = deletedAtHlc) }
+        }
+        override suspend fun purgeThreadTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int {
+            val keys = threads.values.filter { it.deletedAtHlc != null && it.deletedAtHlc!! < cutoffHlc && it.deletedAtHlc!! <= confirmedSyncHlc }.map { it.id }
+            keys.forEach { threads.remove(it) }
+            return keys.size
+        }
+        override suspend fun softDeleteMessageById(id: String, deletedAtHlc: String) {
+            val idx = msgs.indexOfFirst { it.id == id }
+            if (idx >= 0) msgs[idx] = msgs[idx].copy(deletedAtHlc = deletedAtHlc)
+        }
+        override suspend fun purgeMessageTombstonesBefore(cutoffHlc: String, confirmedSyncHlc: String): Int {
+            val before = msgs.size
+            msgs.removeAll { it.deletedAtHlc != null && it.deletedAtHlc!! < cutoffHlc && it.deletedAtHlc!! <= confirmedSyncHlc }
+            return before - msgs.size
+        }
     }
 
     @Test

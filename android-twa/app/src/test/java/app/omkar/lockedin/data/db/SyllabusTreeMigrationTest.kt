@@ -191,7 +191,7 @@ class SyllabusTreeMigrationTest {
         helper.writableDatabase.close()
 
         val upgraded = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_19_20)
+            .addMigrations(AppDatabase.MIGRATION_19_20, AppDatabase.MIGRATION_20_21)
             .allowMainThreadQueries()
             .build()
         try {

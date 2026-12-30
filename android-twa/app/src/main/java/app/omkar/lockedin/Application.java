@@ -27,6 +27,8 @@ public class Application extends android.app.Application {
       super.onCreate();
       // Install App Check provider immediately at app startup before Firebase Auth/Firestore/Functions calls.
       AppCheckInitializer.install(this, BuildConfig.DEBUG);
+      // v3.5.44 G2: Explicitly disable Firestore persistent disk cache so Room is sole offline source of truth.
+      app.omkar.lockedin.nativeui.data.FirestoreSyncManager.INSTANCE.ensureMemoryCacheConfigured();
       // CrashLogger, Crashlytics, StorageMigrator, and ColdStartCache are now initialized
       // via androidx.startup Initializers with explicit ordering (Milestone L5).
       app.omkar.lockedin.nativeui.data.OfflineStateManager.INSTANCE.start(this);

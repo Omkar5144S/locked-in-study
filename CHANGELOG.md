@@ -1,3 +1,21 @@
+## [3.5.44] — 2026-12-30 (versionCode 391) — HLC Sync Engine
+
+- feat: added client-side Hybrid Logical Clock (HLC) sync foundation, field-level Last-Write-Wins (LWW) conflict resolution, explicit Firestore memory-only cache configuration, Room v21 `deletedAtHlc` soft-delete tombstones, safe multi-replica Tombstone Garbage Collection, and an immutable append-only `economy_ledger` Room table. Zero Composable UI edits; zero Cloud Functions.
+- **G1 HLC Core & Append-Only Ledger (`HlcSyncEngine.kt`, `EconomyAndPetStore.kt`)**:
+  - Added fixed-width `HlcTimestamp` (`<timestamp_ms_15d>-<counter_4h>-<nodeId>`), thread-safe monotonic `HybridLogicalClock` (`now`, `receive`, overflow rollover, backward-clock resilience), and `HlcNodeIdProvider`.
+  - Added pure client-side `FieldLevelLwwResolver` merging fields and JSON payloads deterministically using HLC ordering (disjoint edits preserved, delete-wins tie-break on equal tombstone HLC, re-creation supported with newer HLC).
+  - Added `EconomyLedgerEntry`, `EconomyBalance`, and `EconomyLedgerLogic.deriveBalance(...)` computing balances from distinct append-only entries. Wired `EconomyLedger` to emit immutable delta entries asynchronously into Room `economy_ledger`.
+- **G2 Firestore Memory Cache & Room v21 Tombstones (`FirestoreSyncManager.kt`, `Application.java`, `Entities.kt`, `Daos.kt`, `AppDatabase.kt`)**:
+  - Replaced `PersistentCacheSettings` with `memoryCacheSettings {}` in `FirestoreSyncManager` and called `ensureMemoryCacheConfigured()` from `Application.onCreate()` so Room remains the sole offline source of truth across all Firestore call sites.
+  - Added nullable `deletedAtHlc: String? = null` soft-delete tombstone column plus `softDeleteById` and HLC-gated `purgeTombstonesBefore` DAO queries across 18 user-owned Room entities.
+  - Added strictly append-only `EconomyLedgerEntryEntity` (`economy_ledger` with indices on `hlc`, `syncedAtHlc`, `deletedAtHlc`) and `EconomyLedgerDao` (insert-ignore and sum/select queries only; no `@Update`).
+  - Added `MIGRATION_20_21` and updated `BodyMigrationTest`, `StrokeGroupMigrationTest`, `MistakeDnaMigrationTest`, and `SyllabusTreeMigrationTest`.
+- **G3 Tombstone GC (`TombstoneGarbageCollector.kt`, `NativeMainActivity.kt`)**:
+  - Added `HlcSyncWatermarkStore` and `TombstoneGarbageCollector` enforcing 7-day retention AND `deletedAtHlc <= min(confirmedReplicaHlcs)` before any hard delete. Refuses to purge when watermarks are missing, empty, or invalid.
+  - Wired throttled background GC execution (`runIfDue`) inside `NativeMainActivity.onResume()`.
+- **Tests (`HlcSyncEngineTest.kt`)**:
+  - Added pure-JVM and Robolectric tests covering HLC monotonicity/rollover/causality, field-level LWW edge cases, Firestore memory-cache configuration, `MIGRATION_20_21` data preservation, tombstone GC safety invariants, and append-only economy ledger integrity.
+
 ## [3.5.43] — 2026-12-30 (versionCode 390) — Living Syllabus Tier 2 & 3 (ML Kit OCR + Aho-Corasick) + v3.5.42 Cleanup
 
 - feat: added Living Syllabus Tier 2 (batched Google ML Kit Digital Ink OCR with graceful missing Play services fallback) and Tier 3 (pure-Kotlin Aho-Corasick `O(N+M)` concept matching against bundled NTA JEE Main + NMC NEET UG syllabus trees), Room schema v20 (`syllabus_nodes`, `syllabus_closure`, `stroke_group_syllabus_xref` attribution columns, `stroke_groups.recognized_text`), and v3.5.42 viewport zoom-clamp cleanup. Zero Composable UI edits.
