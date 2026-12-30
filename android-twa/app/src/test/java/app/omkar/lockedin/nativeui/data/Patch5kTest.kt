@@ -97,9 +97,16 @@ class Patch5kTest {
             NotesPowerSync.classifySyncError(RuntimeException("outer", SecurityException("PERMISSION_DENIED")))
         )
 
-        // Cycle-safe: self-referencing cause must terminate and return wrapper message
-        val cyclic = RuntimeException("custom failure")
-        cyclic.initCause(cyclic)
-        assertEquals("custom failure", NotesPowerSync.classifySyncError(cyclic))
+        // Cycle-safe: cyclic cause chain must terminate and return wrapper message
+        lateinit var cyclicA: RuntimeException
+        val cyclicB = object : RuntimeException("inner") {
+            override val cause: Throwable
+                get() = cyclicA
+        }
+        cyclicA = object : RuntimeException("custom failure") {
+            override val cause: Throwable
+                get() = cyclicB
+        }
+        assertEquals("custom failure", NotesPowerSync.classifySyncError(cyclicA))
     }
 }
