@@ -43,10 +43,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         BodyCheckInEntity::class,
         StrokeGroupEntity::class,
         StrokeGroupSyllabusXrefEntity::class,
+        SyllabusNodeEntity::class,
+        SyllabusClosureEntity::class,
         MistakeEventEntity::class,
         DnaProfileLocalEntity::class
     ],
-    version = 19,
+    version = 20,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -78,6 +80,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun guildDao(): GuildDao
     abstract fun bodyCheckInDao(): BodyCheckInDao
     abstract fun strokeGroupDao(): StrokeGroupDao
+    abstract fun syllabusNodeDao(): SyllabusNodeDao
     abstract fun mistakeDnaDao(): MistakeDnaDao
 
     companion object {
@@ -511,6 +514,56 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v19 -> v20: v3.5.43 Living Syllabus Tier 2/3 schema (`syllabus_nodes`, `syllabus_closure`, xref + OCR columns). */
+        val MIGRATION_19_20: Migration = object : Migration(19, 20) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `syllabus_nodes` (" +
+                        "`node_id` TEXT NOT NULL, " +
+                        "`parent_id` TEXT, " +
+                        "`exam_code` TEXT NOT NULL, " +
+                        "`syllabus_version` TEXT NOT NULL, " +
+                        "`node_type` TEXT NOT NULL, " +
+                        "`title` TEXT NOT NULL, " +
+                        "`exam_weightage_pct` REAL NOT NULL, " +
+                        "`is_active_in_exam` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`node_id`))"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_syllabus_nodes_parent_id` " +
+                        "ON `syllabus_nodes` (`parent_id`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_syllabus_nodes_exam_code_syllabus_version_node_type` " +
+                        "ON `syllabus_nodes` (`exam_code`, `syllabus_version`, `node_type`)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `syllabus_closure` (" +
+                        "`ancestor_id` TEXT NOT NULL, " +
+                        "`descendant_id` TEXT NOT NULL, " +
+                        "`depth` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`ancestor_id`, `descendant_id`))"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_syllabus_closure_descendant_id` " +
+                        "ON `syllabus_closure` (`descendant_id`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_syllabus_closure_ancestor_id_depth` " +
+                        "ON `syllabus_closure` (`ancestor_id`, `depth`)"
+                )
+                db.execSQL("ALTER TABLE `stroke_groups` ADD COLUMN `recognized_text` TEXT")
+                db.execSQL(
+                    "ALTER TABLE `stroke_group_syllabus_xref` " +
+                        "ADD COLUMN `signal_source` TEXT NOT NULL DEFAULT 'QDOLLAR_SHAPE'"
+                )
+                db.execSQL(
+                    "ALTER TABLE `stroke_group_syllabus_xref` " +
+                        "ADD COLUMN `is_user_confirmed` INTEGER NOT NULL DEFAULT 0"
+                )
+            }
+        }
+
         fun build(context: Context, name: String = DB_NAME): AppDatabase {
             // Milestone D10: Room deletes corrupt files itself, so detect a bad
             // header first and record the recovery notice before reopening.
@@ -551,7 +604,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_15_16,
                     MIGRATION_16_17,
                     MIGRATION_17_18,
-                    MIGRATION_18_19
+                    MIGRATION_18_19,
+                    MIGRATION_19_20
                 )
                 .build()
             // Room opens lazily; force it so corruption is caught by the wrapper, not a later query.

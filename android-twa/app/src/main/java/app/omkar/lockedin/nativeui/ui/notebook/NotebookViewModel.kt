@@ -119,7 +119,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
     private var snapshotJob: Job? = null
     /** R3 Step 7: debounced Drive sync, cancelled when a newer save supersedes it. */
     private var syncJob: Job? = null
-    /** v3.5.38 G1/G2: Silent background Living Syllabus Tier 0 & 1 indexer (zero UI/ink blocking). */
+    /** v3.5.38 G1/G2 + v3.5.43 G3/G4: Silent background Living Syllabus Tier 0–3 indexer (zero UI/ink blocking). */
     internal val livingSyllabusIndexer = app.omkar.lockedin.nativeui.syllabus.LivingSyllabusIndexer(
         scope = viewModelScope,
         strokeGroupDaoProvider = {
@@ -127,6 +127,18 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
                 ?.getContainer()
                 ?.database
                 ?.strokeGroupDao()
+        },
+        syllabusNodeDaoProvider = {
+            (getApplication<Application>() as? app.omkar.lockedin.Application)
+                ?.getContainer()
+                ?.database
+                ?.syllabusNodeDao()
+        },
+        ocrEngine = app.omkar.lockedin.nativeui.syllabus.MlKitHandwritingOcrEngine(
+            context = getApplication()
+        ),
+        conceptMatcherProvider = {
+            app.omkar.lockedin.nativeui.syllabus.SyllabusTreeLoader.getOrLoadMatcher(getApplication())
         }
     )
 
@@ -263,12 +275,31 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         _state.update { it.copy(activeDeck = updatedDeck, savePulseCount = it.savePulseCount + 1) }
     }
 
-    /** v3.5.6 G3 + v3.5.42 G1: persist per-notebook page size / orientation format across activeDeck and decks list. */
+    /** v3.5.6 G3 + v3.5.42 G1 + v3.5.43 G1: persist per-notebook format and clamp viewport to target bounds. */
     fun setCanvasFormat(format: NotebookCanvasFormat) {
         val deck = _state.value.activeDeck ?: return
         if (deck.canvasFormat == format) return
         val updatedDeck = deck.copy(canvasFormat = format, updatedAtMs = System.currentTimeMillis())
         NotesStorage.saveDeck(getApplication(), updatedDeck)
+        val isInfinite = updatedDeck.isInfiniteCanvas
+        _whiteboardState.update { wb ->
+            val clamped = clampViewportForFormat(
+                zoomScale = wb.zoomScale,
+                panOffsetX = wb.panOffsetX,
+                panOffsetY = wb.panOffsetY,
+                fromFormat = deck.canvasFormat,
+                toFormat = format
+            )
+            wb.copy(
+                zoomScale = clamped.zoomScale,
+                panOffsetX = clamped.panOffsetX,
+                panOffsetY = clamped.panOffsetY,
+                zoomViewfinder = WhiteboardModel.clampZoomViewfinder(
+                    wb.zoomViewfinder,
+                    unrestricted = isInfinite
+                )
+            )
+        }
         _state.update {
             it.copy(
                 activeDeck = updatedDeck,
@@ -1421,6 +1452,13 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
     fun navigateBackInShelf() {
         val current = _state.value.notesShelfLevel
         if (current == NotesShelfLevel.CANVAS) {
+            _state.value.activeDeck?.let { activeDeck ->
+                livingSyllabusIndexer.onNotebookClose(
+                    pageId = activeDeck.activePage.pageId,
+                    notebookId = activeDeck.id,
+                    pageStrokes = _whiteboardState.value.personalStrokes
+                )
+            }
             syncActiveDeckFromPersonalBoard()
             val ctx = getApplication<Application>()
             val folder = _state.value.selectedFolder
@@ -2540,4 +2578,37 @@ internal fun erasePartialStrokesWithInkGeometry(
             }
         }
     }
+}
+
+/** v3.5.43 G1: Clamped viewport state produced when switching notebook canvas formats. */
+internal data class ViewportClampResult(
+    val zoomScale: Float,
+    val panOffsetX: Float,
+    val panOffsetY: Float
+)
+
+/**
+ * v3.5.43 G1: Clamps `zoomScale` and resets `panOffset` when switching between
+ * `INFINITE_BOARD` (`0.25f..5.0f`) and bounded paper formats (`0.5f..4.0f`).
+ */
+internal fun clampViewportForFormat(
+    zoomScale: Float,
+    panOffsetX: Float,
+    panOffsetY: Float,
+    fromFormat: NotebookCanvasFormat,
+    toFormat: NotebookCanvasFormat
+): ViewportClampResult {
+    val fromInfinite = fromFormat == NotebookCanvasFormat.INFINITE_BOARD
+    val toInfinite = toFormat == NotebookCanvasFormat.INFINITE_BOARD
+    val minZ = if (toInfinite) 0.25f else 0.5f
+    val maxZ = if (toInfinite) 5.0f else 4.0f
+    val safeZoom = if (zoomScale.isFinite()) zoomScale else 1f
+    val clampedZoom = safeZoom.coerceIn(minZ, maxZ)
+    val invalidPan = !panOffsetX.isFinite() || !panOffsetY.isFinite()
+    val shouldResetPan = invalidPan || clampedZoom != safeZoom || (fromInfinite && !toInfinite)
+    return ViewportClampResult(
+        zoomScale = clampedZoom,
+        panOffsetX = if (shouldResetPan) 0f else panOffsetX,
+        panOffsetY = if (shouldResetPan) 0f else panOffsetY
+    )
 }

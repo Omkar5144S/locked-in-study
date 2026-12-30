@@ -99,4 +99,91 @@ class PageSystemSwitchTest {
             assertEquals(fmt == NotebookCanvasFormat.INFINITE_BOARD, a4Deck.copy(canvasFormat = fmt).isInfiniteCanvas)
         }
     }
+
+    @Test
+    fun clampViewportForFormatClampsZoomAndResetsPanAcrossInfiniteAndA4() {
+        // INFINITE_BOARD (0.25x, panned) -> A4_PORTRAIT clamps to 0.5x and resets pan to origin.
+        val zoomedOut = clampViewportForFormat(
+            zoomScale = 0.25f,
+            panOffsetX = 420f,
+            panOffsetY = -280f,
+            fromFormat = NotebookCanvasFormat.INFINITE_BOARD,
+            toFormat = NotebookCanvasFormat.A4_PORTRAIT
+        )
+        assertEquals(0.5f, zoomedOut.zoomScale, 0.0001f)
+        assertEquals(0f, zoomedOut.panOffsetX, 0.0001f)
+        assertEquals(0f, zoomedOut.panOffsetY, 0.0001f)
+
+        // INFINITE_BOARD (5.0x) -> A4_LANDSCAPE clamps to 4.0x and resets pan.
+        val zoomedIn = clampViewportForFormat(
+            zoomScale = 5.0f,
+            panOffsetX = -150f,
+            panOffsetY = 90f,
+            fromFormat = NotebookCanvasFormat.INFINITE_BOARD,
+            toFormat = NotebookCanvasFormat.A4_LANDSCAPE
+        )
+        assertEquals(4.0f, zoomedIn.zoomScale, 0.0001f)
+        assertEquals(0f, zoomedIn.panOffsetX, 0.0001f)
+        assertEquals(0f, zoomedIn.panOffsetY, 0.0001f)
+
+        // INFINITE_BOARD (1.5x, panned) -> A4_PORTRAIT keeps zoom in bounds but resets pan.
+        val inRangePan = clampViewportForFormat(
+            zoomScale = 1.5f,
+            panOffsetX = 300f,
+            panOffsetY = 200f,
+            fromFormat = NotebookCanvasFormat.INFINITE_BOARD,
+            toFormat = NotebookCanvasFormat.A4_PORTRAIT
+        )
+        assertEquals(1.5f, inRangePan.zoomScale, 0.0001f)
+        assertEquals(0f, inRangePan.panOffsetX, 0.0001f)
+        assertEquals(0f, inRangePan.panOffsetY, 0.0001f)
+
+        // A4_PORTRAIT (2.0x, panned) -> INFINITE_BOARD preserves valid zoom and pan.
+        val toInfinite = clampViewportForFormat(
+            zoomScale = 2.0f,
+            panOffsetX = 40f,
+            panOffsetY = -20f,
+            fromFormat = NotebookCanvasFormat.A4_PORTRAIT,
+            toFormat = NotebookCanvasFormat.INFINITE_BOARD
+        )
+        assertEquals(2.0f, toInfinite.zoomScale, 0.0001f)
+        assertEquals(40f, toInfinite.panOffsetX, 0.0001f)
+        assertEquals(-20f, toInfinite.panOffsetY, 0.0001f)
+
+        // Non-finite values sanitize safely.
+        val nonFinite = clampViewportForFormat(
+            zoomScale = Float.NaN,
+            panOffsetX = Float.POSITIVE_INFINITY,
+            panOffsetY = Float.NEGATIVE_INFINITY,
+            fromFormat = NotebookCanvasFormat.A4_PORTRAIT,
+            toFormat = NotebookCanvasFormat.INFINITE_BOARD
+        )
+        assertEquals(1.0f, nonFinite.zoomScale, 0.0001f)
+        assertEquals(0f, nonFinite.panOffsetX, 0.0001f)
+        assertEquals(0f, nonFinite.panOffsetY, 0.0001f)
+    }
+
+    @Test
+    fun mainActivityWiresAllProNotebookStudioCallbacksExceptOnDismiss() {
+        val notebookScreen = resolveRepoFile("src/main/java/app/omkar/lockedin/nativeui/ui/notebook/NotebookScreen.kt").readText()
+        val sigBlock = notebookScreen
+            .substringAfter("internal fun ProNotebookStudio(")
+            .substringBefore("modifier: Modifier = Modifier")
+        val callbackParams = Regex("""\b(on[A-Z]\w*)\s*:""")
+            .findAll(sigBlock)
+            .map { it.groupValues[1] }
+            .filter { it != "onDismiss" } // Unused when showCloseButton = false in main Notes tab
+            .toSet()
+
+        val mainActivity = resolveRepoFile("src/main/java/app/omkar/lockedin/nativeui/NativeMainActivity.kt").readText()
+        val callBlock = mainActivity
+            .substringAfter("ProNotebookStudio(")
+            .substringBefore("LockedInDestination.Study ->")
+
+        val missing = callbackParams.filter { param -> !callBlock.contains("$param =") }
+        assertTrue(
+            "ProNotebookStudio callbacks missing in NativeMainActivity.kt: $missing",
+            missing.isEmpty()
+        )
+    }
 }

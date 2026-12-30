@@ -40,7 +40,10 @@ class LocalAiInfraTest {
         }
         override suspend fun getGroupsForPage(pageId: String): List<StrokeGroupEntity> = emptyList()
         override suspend fun getGroupsForPageByState(pageId: String, indexState: Int): List<StrokeGroupEntity> = emptyList()
+        override suspend fun getDirtyGroups(limit: Int): List<StrokeGroupEntity> = emptyList()
         override suspend fun updateShapeTag(groupId: String, shapeTag: String?, indexState: Int, updatedAtMs: Long) {}
+        override suspend fun updateRecognizedTextAndState(groupId: String, recognizedText: String?, indexState: Int, updatedAtMs: Long) {}
+        override suspend fun updateIndexState(groupId: String, indexState: Int, updatedAtMs: Long) {}
         override suspend fun deleteGroupsForPage(pageId: String) {}
         override suspend fun upsertXref(xref: StrokeGroupSyllabusXrefEntity) {}
         override suspend fun upsertXrefs(xrefs: List<StrokeGroupSyllabusXrefEntity>) {}

@@ -706,8 +706,17 @@ interface StrokeGroupDao {
     @Query("SELECT * FROM stroke_groups WHERE page_id = :pageId AND index_state = :indexState")
     suspend fun getGroupsForPageByState(pageId: String, indexState: Int): List<StrokeGroupEntity>
 
+    @Query("SELECT * FROM stroke_groups WHERE index_state = 0 ORDER BY updated_at_ms ASC LIMIT :limit")
+    suspend fun getDirtyGroups(limit: Int = 64): List<StrokeGroupEntity>
+
     @Query("UPDATE stroke_groups SET detected_shape_tag = :shapeTag, index_state = :indexState, updated_at_ms = :updatedAtMs WHERE id = :groupId")
     suspend fun updateShapeTag(groupId: String, shapeTag: String?, indexState: Int, updatedAtMs: Long)
+
+    @Query("UPDATE stroke_groups SET recognized_text = :recognizedText, index_state = :indexState, updated_at_ms = :updatedAtMs WHERE id = :groupId")
+    suspend fun updateRecognizedTextAndState(groupId: String, recognizedText: String?, indexState: Int, updatedAtMs: Long)
+
+    @Query("UPDATE stroke_groups SET index_state = :indexState, updated_at_ms = :updatedAtMs WHERE id = :groupId")
+    suspend fun updateIndexState(groupId: String, indexState: Int, updatedAtMs: Long)
 
     @Query("DELETE FROM stroke_groups WHERE page_id = :pageId")
     suspend fun deleteGroupsForPage(pageId: String)
@@ -772,6 +781,84 @@ interface StrokeGroupDao {
             upsertXrefs(validPreserved)
         }
     }
+}
+
+/** v3.5.43 G2: Single-join subtree roll-up projection for a syllabus node. */
+data class SyllabusNodeRollup(
+    @androidx.room.ColumnInfo(name = "node_id") val nodeId: String,
+    @androidx.room.ColumnInfo(name = "mapped_group_count") val mappedGroupCount: Int,
+    @androidx.room.ColumnInfo(name = "max_confidence") val maxConfidence: Float,
+    @androidx.room.ColumnInfo(name = "avg_confidence") val avgConfidence: Float
+)
+
+/** v3.5.43 G2: Living Syllabus Adjacency List + Closure Table DAO. */
+@Dao
+interface SyllabusNodeDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertNodes(nodes: List<SyllabusNodeEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertClosures(closures: List<SyllabusClosureEntity>)
+
+    @Transaction
+    suspend fun upsertTree(nodes: List<SyllabusNodeEntity>, closures: List<SyllabusClosureEntity>) {
+        if (nodes.isNotEmpty()) upsertNodes(nodes)
+        if (closures.isNotEmpty()) upsertClosures(closures)
+    }
+
+    @Query("SELECT * FROM syllabus_nodes WHERE node_id = :nodeId LIMIT 1")
+    suspend fun getNodeById(nodeId: String): SyllabusNodeEntity?
+
+    @Query("SELECT * FROM syllabus_nodes WHERE exam_code = :examCode AND syllabus_version = :syllabusVersion")
+    suspend fun getNodesForExam(examCode: String, syllabusVersion: String): List<SyllabusNodeEntity>
+
+    @Query("SELECT * FROM syllabus_nodes WHERE parent_id = :parentId")
+    suspend fun getChildren(parentId: String): List<SyllabusNodeEntity>
+
+    @Query(
+        "SELECT n.* FROM syllabus_nodes n " +
+            "INNER JOIN syllabus_closure c ON c.descendant_id = n.node_id " +
+            "WHERE c.ancestor_id = :ancestorId " +
+            "ORDER BY c.depth ASC, n.node_id ASC"
+    )
+    suspend fun getDescendants(ancestorId: String): List<SyllabusNodeEntity>
+
+    @Query(
+        "SELECT n.* FROM syllabus_nodes n " +
+            "INNER JOIN syllabus_closure c ON c.ancestor_id = n.node_id " +
+            "WHERE c.descendant_id = :descendantId " +
+            "ORDER BY c.depth DESC"
+    )
+    suspend fun getAncestors(descendantId: String): List<SyllabusNodeEntity>
+
+    @Query("SELECT COUNT(*) FROM syllabus_nodes")
+    suspend fun countNodes(): Int
+
+    @Query("SELECT COUNT(*) FROM syllabus_closure")
+    suspend fun countClosures(): Int
+
+    @Query(
+        "SELECT :ancestorId AS node_id, " +
+            "COUNT(DISTINCT x.stroke_group_id) AS mapped_group_count, " +
+            "COALESCE(MAX(x.confidence), 0.0) AS max_confidence, " +
+            "COALESCE(AVG(x.confidence), 0.0) AS avg_confidence " +
+            "FROM syllabus_closure c " +
+            "INNER JOIN stroke_group_syllabus_xref x ON x.node_id = c.descendant_id " +
+            "WHERE c.ancestor_id = :ancestorId"
+    )
+    suspend fun getNodeRollup(ancestorId: String): SyllabusNodeRollup
+
+    @Query(
+        "SELECT c.ancestor_id AS node_id, " +
+            "COUNT(DISTINCT x.stroke_group_id) AS mapped_group_count, " +
+            "COALESCE(MAX(x.confidence), 0.0) AS max_confidence, " +
+            "COALESCE(AVG(x.confidence), 0.0) AS avg_confidence " +
+            "FROM syllabus_closure c " +
+            "INNER JOIN stroke_group_syllabus_xref x ON x.node_id = c.descendant_id " +
+            "WHERE c.ancestor_id IN (:ancestorIds) " +
+            "GROUP BY c.ancestor_id"
+    )
+    suspend fun getRollupsForAncestors(ancestorIds: List<String>): List<SyllabusNodeRollup>
 }
 
 /** v3.5.39 G3: Mistake DNA cognitive failure events and local EWMA profile DAO. */

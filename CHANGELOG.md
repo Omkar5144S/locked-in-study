@@ -1,3 +1,24 @@
+## [3.5.43] — 2026-12-30 (versionCode 390) — Living Syllabus Tier 2 & 3 (ML Kit OCR + Aho-Corasick) + v3.5.42 Cleanup
+
+- feat: added Living Syllabus Tier 2 (batched Google ML Kit Digital Ink OCR with graceful missing Play services fallback) and Tier 3 (pure-Kotlin Aho-Corasick `O(N+M)` concept matching against bundled NTA JEE Main + NMC NEET UG syllabus trees), Room schema v20 (`syllabus_nodes`, `syllabus_closure`, `stroke_group_syllabus_xref` attribution columns, `stroke_groups.recognized_text`), and v3.5.42 viewport zoom-clamp cleanup. Zero Composable UI edits.
+- **G1 v3.5.42 Cleanup (`NotebookViewModel.kt`, `PageSystemSwitchTest.kt`)**:
+  - Added `clampViewportForFormat(...)` in `NotebookViewModel.kt` and invoked it in `setCanvasFormat` so switching between `INFINITE_BOARD` (`0.25f..5.0f`) and bounded formats (`0.5f..4.0f`) clamps `zoomScale`, resets `panOffsetX/Y` when leaving infinite mode or clamping zoom, and clamps `zoomViewfinder`.
+  - Audited all `ProNotebookStudio` callback parameters against `NativeMainActivity.kt` (zero missing Notes tab callbacks; `onDismiss` unused with `showCloseButton = false`) and added a source guard test in `PageSystemSwitchTest.kt`.
+- **G2 Living Syllabus Room Schema v20 (`Entities.kt`, `Daos.kt`, `AppDatabase.kt`, `20.json`)**:
+  - Added `SyllabusNodeEntity` (`syllabus_nodes` with indices on `parent_id` and `(exam_code, syllabus_version, node_type)`), `SyllabusClosureEntity` (`syllabus_closure` with indices on `descendant_id` and `(ancestor_id, depth)`), and `SyllabusNodeDao` with single-join subtree roll-up queries.
+  - Added `recognized_text` to `StrokeGroupEntity` and `signal_source` (`AHO_EXACT`/`QDOLLAR_SHAPE`/`MLKIT_SHAPE`/`USER_PIN`) + `is_user_confirmed` to `StrokeGroupSyllabusXrefEntity` (preserving existing `stroke_group_id` PK and exposing `groupId` alias).
+  - Added `MIGRATION_19_20` preserving all v19 rows and updated `BodyMigrationTest`, `StrokeGroupMigrationTest`, `MistakeDnaMigrationTest`, and `LivingSyllabusTier01Test`.
+- **G3 Tier 2 Batched Handwriting OCR (`HandwritingOcrEngine.kt`, `LivingSyllabusIndexer.kt`, `NotebookViewModel.kt`)**:
+  - Added `HandwritingOcrEngine` and `MlKitHandwritingOcrEngine` processing one `TEXT_LINE` stroke group at a time without silent background model downloads.
+  - Wired triggers on page flip, notebook close (`navigateBackInShelf`), and idle/dirty-queue flush (`flushDirtyQueue` for `index_state == 0`).
+  - Gracefully logs a warning and skips Tier 2 without crashing when Google Play services or ML Kit models are unavailable, relying on Tier 1 `$Q` shape heuristics.
+- **G4 Tier 3 Aho-Corasick Concept Matching (`AhoCorasickAutomaton.kt`, `data/syllabus-tree.json`)**:
+  - Added bundled `data/syllabus-tree.json` derived from official NTA JEE Main (346 nodes) and NMC NEET UG (139 nodes) syllabus JSON assets with weightages, keywords, and `$Q` shape tags.
+  - Implemented pure-Kotlin `AhoCorasickAutomaton`, `SyllabusTreeLoader` (lazy cached load + transitive Closure Table builder), and `AhoCorasickConceptMatcher` with word-boundary guards and linear-time `O(N+M)` scanning.
+  - Populates `stroke_group_syllabus_xref` and transitions `StrokeGroupEntity.indexState` to `1` (`INDEXED`) or `2` (`SKIPPED`).
+- **Tests (`SyllabusTreeMigrationTest.kt`, `LivingSyllabusTier23Test.kt`, `PageSystemSwitchTest.kt`)**:
+  - Verifies v20 schema indices, `MIGRATION_19_20` preservation, closure population, single-join roll-up speed, line-by-line OCR triggers, missing Play services fallback, Aho-Corasick multi-pattern/boundary matching, xref population, zoom clamping, and `ProNotebookStudio` wiring.
+
 ## [3.5.42] — 2026-12-30 (versionCode 389) — Notebook Page System Hotfix (Tap-to-Switch) + v3.5.41 Cleanup
 
 - fix: restored tap-to-switch page size/mode changing (`A4 ↔ Infinite Canvas Board` and all 9 `NotebookCanvasFormat` presets) in the Notes tab and cleaned up v3.5.41 Kotlin warnings and `SpatialMemoryDatabase.onOpen` DDL overhead.

@@ -65,7 +65,8 @@ data class StrokeGroup(
     val strokeIds: List<String>,
     val indexState: Int = StrokeGroupIndexState.DIRTY,
     val detectedShapeTag: String? = null,
-    val updatedAtMs: Long = 0L
+    val updatedAtMs: Long = 0L,
+    val recognizedText: String? = null
 ) {
     fun toEntity(): StrokeGroupEntity = StrokeGroupEntity(
         id = id,
@@ -79,7 +80,8 @@ data class StrokeGroup(
         strokeIdsCsv = strokeIds.joinToString(","),
         indexState = indexState,
         detectedShapeTag = detectedShapeTag,
-        updatedAtMs = updatedAtMs
+        updatedAtMs = updatedAtMs,
+        recognizedText = recognizedText
     )
 }
 

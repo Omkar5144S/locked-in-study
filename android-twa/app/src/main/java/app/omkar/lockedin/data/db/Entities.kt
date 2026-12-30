@@ -362,7 +362,58 @@ data class BodyCheckInEntity(
     val checkedInAt: Long
 )
 
-/** v3.5.38 G3: Living Syllabus Tier 0/1 spatial stroke cluster row. */
+/** v3.5.43 G2: Canonical Living Syllabus node types stored in `syllabus_nodes.node_type`. */
+object SyllabusNodeType {
+    const val EXAM = "EXAM"
+    const val SUBJECT = "SUBJECT"
+    const val UNIT = "UNIT"
+    const val CHAPTER = "CHAPTER"
+    const val SUBTOPIC = "SUBTOPIC"
+}
+
+/** v3.5.43 G2: Signal attribution values stored in `stroke_group_syllabus_xref.signal_source`. */
+object XrefSignalSource {
+    const val AHO_EXACT = "AHO_EXACT"
+    const val QDOLLAR_SHAPE = "QDOLLAR_SHAPE"
+    const val MLKIT_SHAPE = "MLKIT_SHAPE"
+    const val USER_PIN = "USER_PIN"
+}
+
+/** v3.5.43 G2: Living Syllabus Adjacency List row for NTA JEE Main & NMC NEET UG trees. */
+@Entity(
+    tableName = "syllabus_nodes",
+    indices = [
+        Index(value = ["parent_id"]),
+        Index(value = ["exam_code", "syllabus_version", "node_type"])
+    ]
+)
+data class SyllabusNodeEntity(
+    @PrimaryKey @ColumnInfo(name = "node_id") val nodeId: String,
+    @ColumnInfo(name = "parent_id") val parentId: String? = null,
+    @ColumnInfo(name = "exam_code") val examCode: String,
+    @ColumnInfo(name = "syllabus_version") val syllabusVersion: String,
+    @ColumnInfo(name = "node_type") val nodeType: String,
+    val title: String,
+    @ColumnInfo(name = "exam_weightage_pct") val examWeightagePct: Float = 0f,
+    @ColumnInfo(name = "is_active_in_exam") val isActiveInExam: Boolean = true
+)
+
+/** v3.5.43 G2: Living Syllabus Closure Table row enabling single-join ancestor/descendant roll-ups. */
+@Entity(
+    tableName = "syllabus_closure",
+    primaryKeys = ["ancestor_id", "descendant_id"],
+    indices = [
+        Index(value = ["descendant_id"]),
+        Index(value = ["ancestor_id", "depth"])
+    ]
+)
+data class SyllabusClosureEntity(
+    @ColumnInfo(name = "ancestor_id") val ancestorId: String,
+    @ColumnInfo(name = "descendant_id") val descendantId: String,
+    val depth: Int
+)
+
+/** v3.5.38 G3 + v3.5.43 G3: Living Syllabus Tier 0/1/2 spatial stroke cluster row. */
 @Entity(
     tableName = "stroke_groups",
     indices = [Index(value = ["page_id", "index_state"])]
@@ -379,10 +430,11 @@ data class StrokeGroupEntity(
     @ColumnInfo(name = "stroke_ids_csv") val strokeIdsCsv: String,
     @ColumnInfo(name = "index_state") val indexState: Int = 0,
     @ColumnInfo(name = "detected_shape_tag") val detectedShapeTag: String? = null,
-    @ColumnInfo(name = "updated_at_ms") val updatedAtMs: Long = 0L
+    @ColumnInfo(name = "updated_at_ms") val updatedAtMs: Long = 0L,
+    @ColumnInfo(name = "recognized_text") val recognizedText: String? = null
 )
 
-/** v3.5.38 G3: Many-to-many junction between `stroke_groups` and syllabus tree nodes. */
+/** v3.5.38 G3 + v3.5.43 G2: Many-to-many junction between `stroke_groups` and syllabus tree nodes. */
 @Entity(
     tableName = "stroke_group_syllabus_xref",
     primaryKeys = ["stroke_group_id", "node_id"],
@@ -396,8 +448,12 @@ data class StrokeGroupSyllabusXrefEntity(
     @ColumnInfo(name = "node_id") val nodeId: String,
     val confidence: Float,
     @ColumnInfo(name = "source_tier") val sourceTier: Int = 0,
-    @ColumnInfo(name = "updated_at_ms") val updatedAtMs: Long = 0L
-)
+    @ColumnInfo(name = "updated_at_ms") val updatedAtMs: Long = 0L,
+    @ColumnInfo(name = "signal_source", defaultValue = "'QDOLLAR_SHAPE'") val signalSource: String = XrefSignalSource.QDOLLAR_SHAPE,
+    @ColumnInfo(name = "is_user_confirmed", defaultValue = "0") val isUserConfirmed: Boolean = false
+) {
+    val groupId: String get() = strokeGroupId
+}
 
 /** v3.5.39 G3: Mistake DNA immutable cognitive failure event row with UUIDv7 key. */
 @Entity(
