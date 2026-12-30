@@ -976,6 +976,9 @@ internal fun ProNotebookStudio(
     val pendingHandoffStrokes = remember { mutableStateListOf<app.omkar.lockedin.nativeui.ink.PendingHandoffEntry>() }
     val lastBakedStrokeIdsRef = remember { java.util.concurrent.atomic.AtomicReference<Set<String>>(emptySet()) }
     val lastBakedCountRef = remember { java.util.concurrent.atomic.AtomicInteger(0) }
+    // v3.5.37 G2/G3: Strictly local state controller for always-mounted pointer-anchored radial menu.
+    // Never read its fields in ProNotebookStudio composition body.
+    val radialMenuState = rememberPointerRadialMenuState()
     var isCanvasDrawing by remember { mutableStateOf(false) }
     LaunchedEffect(isCanvasDrawing) {
         onCanvasDrawingChanged(isCanvasDrawing)
@@ -1925,6 +1928,30 @@ internal fun ProNotebookStudio(
             val latestCanvasSize by rememberUpdatedState(canvasSize)
             val latestColorArgb by rememberUpdatedState(wbState.selectedColorArgb)
             val latestPaperColor by rememberUpdatedState(paperBgColor)
+            val latestIsLightPaperForMenu by rememberUpdatedState(isLightPaper)
+            val radialLongPressJobRef = remember { java.util.concurrent.atomic.AtomicReference<kotlinx.coroutines.Job?>(null) }
+            val hoverRadialJobRef = remember { java.util.concurrent.atomic.AtomicReference<kotlinx.coroutines.Job?>(null) }
+            val hoverCoordsRef = remember { FloatArray(2) }
+
+            fun cancelRadialTimers() {
+                radialLongPressJobRef.getAndSet(null)?.cancel()
+                hoverRadialJobRef.getAndSet(null)?.cancel()
+            }
+
+            fun dispatchRadialMenuSlot(slot: RadialMenuSlot?) {
+                if (slot == null) return
+                when (slot.action) {
+                    RadialMenuAction.TOOL_PEN -> onSelectTool(WhiteboardTool.PEN)
+                    RadialMenuAction.TOOL_HIGHLIGHTER -> onSelectTool(WhiteboardTool.HIGHLIGHTER)
+                    RadialMenuAction.TOOL_ERASER -> onSelectTool(WhiteboardTool.ERASER)
+                    RadialMenuAction.TOOL_LASSO -> onSelectTool(WhiteboardTool.LASSO)
+                    RadialMenuAction.UNDO -> handleStudioUndo()
+                    RadialMenuAction.CYCLE_COLOR -> onSelectColor(
+                        RadialMenuGeometry.nextQuickColorArgb(latestColorArgb, latestIsLightPaperForMenu)
+                    )
+                }
+                Haptics.select(hostView)
+            }
 
             fun mapScreenPoint(sx: Float, sy: Float): NormalizedPoint {
                 val cw = latestCanvasSize.width.toFloat().coerceAtLeast(1f)
@@ -2448,7 +2475,7 @@ internal fun ProNotebookStudio(
                                                 }
                                             }
                                         }
-                                        if (committed != null && attachedVm != null && latestPrefs.autoConvertShapes) {
+                                        if (committed != null && latestPrefs.autoConvertShapes) {
                                             val capturedId = committed.id
                                             val capturedStroke = committed
                                             val capturedPts = samplePts
@@ -2464,7 +2491,7 @@ internal fun ProNotebookStudio(
                                                 val converted = DwellShapeConverter.toSharedStroke(capturedStroke, shape, cw, ch)
                                                 val label = context.getString(R.string.ink_converted_to_shape, shape.shapeKey)
                                                 withContext(Dispatchers.Main) {
-                                                    if (attachedVm.convertStrokeAtomically(capturedId, converted, label)) {
+                                                    if (attachedVm?.convertStrokeAtomically(capturedId, converted, label) == true) {
                                                         haptics.snap()
                                                         val nowMs = android.os.SystemClock.uptimeMillis()
                                                         if (ShapeSnapOverlayMath.shouldTriggerDwell(lastShapeSnapTriggerMs, nowMs)) {
@@ -2771,11 +2798,34 @@ internal fun ProNotebookStudio(
                                     pointerState.stylusHoverActive = true
                                     pointerState.lastStylusActivityMs = ev.eventTime
                                     pointerState.lastPenEventNs = System.nanoTime()
+                                    val hoverBtnHeld = (ev.buttonState and (MotionEvent.BUTTON_STYLUS_SECONDARY or MotionEvent.BUTTON_STYLUS_PRIMARY)) != 0
+                                    if (hoverBtnHeld) {
+                                        hoverCoordsRef[0] = ev.x
+                                        hoverCoordsRef[1] = ev.y
+                                        if (radialMenuState.isOpen) {
+                                            radialMenuState.updateDrag(ev.x, ev.y)
+                                        } else if (hoverRadialJobRef.get() == null) {
+                                            hoverRadialJobRef.set(ioScope.launch {
+                                                delay(320L)
+                                                radialMenuState.openAt(hoverCoordsRef[0], hoverCoordsRef[1])
+                                                Haptics.select(hostView)
+                                            })
+                                        }
+                                    } else {
+                                        hoverRadialJobRef.getAndSet(null)?.cancel()
+                                        if (radialMenuState.isOpen && pointerState.mode != StudioGestureMode.RADIAL_MENU) {
+                                            dispatchRadialMenuSlot(radialMenuState.commitAndClose())
+                                        }
+                                    }
                                 }
                             }
                             MotionEvent.ACTION_HOVER_EXIT -> {
                                 pointerState.stylusHoverActive = false
                                 pointerState.lastStylusActivityMs = ev.eventTime
+                                hoverRadialJobRef.getAndSet(null)?.cancel()
+                                if (radialMenuState.isOpen && pointerState.mode != StudioGestureMode.RADIAL_MENU) {
+                                    radialMenuState.dismiss()
+                                }
                             }
                             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_MOVE -> {
                                 if ((0 until ev.pointerCount).any { isStylusToolType(ev.getToolType(it)) }) {
@@ -2816,12 +2866,24 @@ internal fun ProNotebookStudio(
 
                         when (action) {
                             MotionEvent.ACTION_CANCEL -> {
+                                cancelRadialTimers()
+                                if (pointerState.mode == StudioGestureMode.RADIAL_MENU || radialMenuState.isOpen) {
+                                    radialMenuState.dismiss()
+                                }
                                 pointerState.palmRejectedIds.clear()
                                 abortActiveCanvasGesture()
                                 return@pointerInteropFilter true
                             }
                             MotionEvent.ACTION_DOWN -> {
+                                cancelRadialTimers()
                                 pointerState.palmRejectedIds.clear()
+                                if (radialMenuState.isOpen) {
+                                    pointerState.mode = StudioGestureMode.RADIAL_MENU
+                                    pointerState.activePointerId = event.getPointerId(0)
+                                    radialMenuState.updateDrag(event.getX(0), event.getY(0))
+                                    disallowIntercept.invoke(true)
+                                    return@pointerInteropFilter true
+                                }
                                 pointerState.mode = StudioGestureMode.NONE
                                 pointerState.activePointerId = -1
                                 pointerState.activePointerIsStylus = false
@@ -3017,10 +3079,30 @@ internal fun ProNotebookStudio(
                                     latestTool in setOf(WhiteboardTool.PEN, WhiteboardTool.HIGHLIGHTER)
                                 ) edgeHitSign else null
                                 startInkDrawingFromPointer(event, downIdx)
+                                if (pointerState.mode == StudioGestureMode.INK_DRAW && !pointerState.isErasingGesture) {
+                                    val anchorX = sx
+                                    val anchorY = sy
+                                    val anchorPtrId = downId
+                                    radialLongPressJobRef.set(ioScope.launch {
+                                        delay(450L)
+                                        if (pointerState.mode == StudioGestureMode.INK_DRAW &&
+                                            pointerState.activePointerId == anchorPtrId &&
+                                            pointerState.movedDistancePx < 18f
+                                        ) {
+                                            abortActiveCanvasGesture()
+                                            drawFrontBufferStroke()
+                                            pointerState.mode = StudioGestureMode.RADIAL_MENU
+                                            pointerState.activePointerId = anchorPtrId
+                                            radialMenuState.openAt(anchorX, anchorY)
+                                            Haptics.select(hostView)
+                                        }
+                                    })
+                                }
                                 return@pointerInteropFilter true
                             }
 
                             MotionEvent.ACTION_POINTER_DOWN -> {
+                                cancelRadialTimers()
                                 val newIdx = event.actionIndex
                                 val newId = event.getPointerId(newIdx)
                                 val newIsStylus = isStylusToolType(event.getToolType(newIdx))
@@ -3060,6 +3142,13 @@ internal fun ProNotebookStudio(
                                 }
 
                                 when (pointerState.mode) {
+                                    StudioGestureMode.RADIAL_MENU -> {
+                                        val pIdx = event.findPointerIndex(pointerState.activePointerId)
+                                        if (pIdx >= 0) {
+                                            radialMenuState.updateDrag(event.getX(pIdx), event.getY(pIdx))
+                                        }
+                                    }
+
                                     StudioGestureMode.MULTI_TRANSFORM -> {
                                         var idxA = -1
                                         var idxB = -1
@@ -3294,6 +3383,9 @@ internal fun ProNotebookStudio(
                                                 eventTimeMs = event.eventTime,
                                                 isFinalSample = true
                                             )
+                                            if (pointerState.movedDistancePx >= 18f) {
+                                                radialLongPressJobRef.getAndSet(null)?.cancel()
+                                            }
                                             if (!isFrontBufferInUse() || latencyDebugEnabled) {
                                                 liveStrokeTick++
                                             }
@@ -3315,9 +3407,15 @@ internal fun ProNotebookStudio(
 
                                 if (upId == pointerState.activePointerId) {
                                     if (isFlagCanceled) {
+                                        cancelRadialTimers()
+                                        if (pointerState.mode == StudioGestureMode.RADIAL_MENU) radialMenuState.dismiss()
                                         abortActiveCanvasGesture()
                                     } else {
+                                        cancelRadialTimers()
                                         when (pointerState.mode) {
+                                            StudioGestureMode.RADIAL_MENU -> {
+                                                dispatchRadialMenuSlot(radialMenuState.commitAndClose())
+                                            }
                                             StudioGestureMode.INK_DRAW -> {
                                                 isCanvasDrawing = false
                                                 finishInkDrawingGesture(event)
@@ -3365,14 +3463,19 @@ internal fun ProNotebookStudio(
                             }
 
                             MotionEvent.ACTION_UP -> {
+                                cancelRadialTimers()
                                 pointerState.palmRejectedIds.clear()
                                 disallowIntercept.invoke(false)
                                 isCanvasDrawing = false
                                 if (isFlagCanceled) {
+                                    if (pointerState.mode == StudioGestureMode.RADIAL_MENU) radialMenuState.dismiss()
                                     abortActiveCanvasGesture()
                                     return@pointerInteropFilter true
                                 }
                                 when (pointerState.mode) {
+                                    StudioGestureMode.RADIAL_MENU -> {
+                                        dispatchRadialMenuSlot(radialMenuState.commitAndClose())
+                                    }
                                     StudioGestureMode.MULTI_TRANSFORM -> {
                                         val spanDrift = kotlin.math.abs(pointerState.multiPrevSpan - pointerState.multiStartSpan)
                                         if (!pointerState.suppressMultiTapUndoRedo &&
@@ -3516,16 +3619,13 @@ internal fun ProNotebookStudio(
                     )
                 }
 
-                // Layer 1b: v3.4.1.1 G1 / v3.5.36 G2 — InkRenderer with drawWithCache + synchronous wet-to-dry handoff.
-                SideEffect {
-                    val bakedIds = lastBakedStrokeIdsRef.get()
-                    val bakedCount = lastBakedCountRef.get()
-                    if (pendingHandoffStrokes.isNotEmpty()) {
-                        pendingHandoffStrokes.removeAll { entry ->
-                            !app.omkar.lockedin.nativeui.ink.PendingStrokeHandoff.shouldKeep(entry, bakedIds, bakedCount)
-                        }
-                    }
-                }
+                // Layer 1b: v3.4.1.1 G1 / v3.5.36 G2 / v3.5.37 G1 — InkRenderer with drawWithCache
+                // + synchronous wet-to-dry handoff cleanup isolated in dedicated child composable.
+                PendingHandoffCleanupEffect(
+                    pendingHandoffStrokes = pendingHandoffStrokes,
+                    lastBakedStrokeIdsRef = lastBakedStrokeIdsRef,
+                    lastBakedCountRef = lastBakedCountRef
+                )
                 InkRenderer(
                     strokes = inkRendererStrokes,
                     penStyle = inkEnginePenStyle,
@@ -4505,6 +4605,15 @@ internal fun ProNotebookStudio(
                     modifier = Modifier.align(Alignment.TopStart)
                 )
             }
+
+            // v3.5.37 G2/G3: Always-mounted pointer-anchored radial menu overlay.
+            // Open/drag/close operate purely in placement & draw phases (0 parent/ink recompositions).
+            PointerRadialMenuOverlay(
+                state = radialMenuState,
+                accentColor = palette.primary,
+                surfaceColor = palette.surface1,
+                onSurfaceColor = palette.textPrimary
+            )
 
             equationSuggestion?.let { suggestion ->
                 var chipSize by remember { mutableStateOf(IntSize(108, 48)) }
@@ -9275,7 +9384,29 @@ internal enum class StudioGestureMode {
     LASSO_GROUP_DRAG,
     SINGLE_ITEM_DRAG,
     INK_DRAW,
+    RADIAL_MENU,
     MULTI_TRANSFORM
+}
+
+/**
+ * v3.5.37 G1: Dedicated leaf composable isolating pending wet-to-dry handoff cleanup
+ * so ProNotebookStudio never touches pendingHandoffStrokes snapshot state in a SideEffect.
+ */
+@Composable
+private fun PendingHandoffCleanupEffect(
+    pendingHandoffStrokes: androidx.compose.runtime.snapshots.SnapshotStateList<app.omkar.lockedin.nativeui.ink.PendingHandoffEntry>,
+    lastBakedStrokeIdsRef: java.util.concurrent.atomic.AtomicReference<Set<String>>,
+    lastBakedCountRef: java.util.concurrent.atomic.AtomicInteger
+) {
+    SideEffect {
+        val bakedIds = lastBakedStrokeIdsRef.get()
+        val bakedCount = lastBakedCountRef.get()
+        if (pendingHandoffStrokes.isNotEmpty()) {
+            pendingHandoffStrokes.removeAll { entry ->
+                !app.omkar.lockedin.nativeui.ink.PendingStrokeHandoff.shouldKeep(entry, bakedIds, bakedCount)
+            }
+        }
+    }
 }
 
 /**

@@ -1,3 +1,18 @@
+## [3.5.37] — 2026-12-30 (versionCode 384) — Flow State UI (Pointer-Anchored Radial Menu) + v3.5.36 Cleanup
+
+- feat: added always-mounted, zero-recomposition pointer-anchored radial wedge menu (`PointerRadialMenuOverlay`) spawning on sustained stylus hover-button press or touch long-press with single drag-and-release selection. Cleaned up both v3.5.36 follow-up items in `NotebookScreen.kt`. Zero ink rendering changes.
+- **G1 v3.5.36 Cleanup (`NotebookScreen.kt`)**:
+  - Removed always-true `attachedVm != null` condition warning at L2451; replaced with safe `attachedVm?.convertStrokeAtomically(...) == true`.
+  - Moved `pendingHandoffStrokes` `SideEffect` cleanup out of `ProNotebookStudio` into dedicated child composable `PendingHandoffCleanupEffect`.
+- **G2 Pointer-Anchored Radial Menu (`PointerRadialMenu.kt`, `NotebookScreen.kt`)**:
+  - Implemented 6-slot radial wedge menu (`Pen`, `Hi-lite`, `Erase`, `Lasso`, `Undo`, `Color`) anchored at exact contact `(x, y)` via `Modifier.offset { IntOffset(...) }` (placement phase).
+  - Driven reveal scale/opacity strictly via `Modifier.graphicsLayer { ... }` (draw phase).
+  - Pre-computed wedge arcs and label centers inside `Modifier.drawWithCache { ... }` reusing a single `Path` with `wedgePath.rewind()`.
+  - Triggered by sustained stylus hover-button press (`BUTTON_STYLUS_SECONDARY` / `BUTTON_STYLUS_PRIMARY`, 320ms) or stationary touch long-press (450ms); single drag-and-release selects tool/action.
+- **G3 Zero-Recomposition Verification (`PointerRadialMenuTest.kt`, `RadialMenuRecompositionTest.kt`)**:
+  - Kept radial menu state (`originX`, `originY`, `activeSlotIndex`, `revealProgress`) strictly local in `PointerRadialMenuState`.
+  - Added pure-JVM geometry/invariant tests and Robolectric Compose recomposition-count test confirming 0 recompositions for parent screen, Layer 0, Layer 1, Layer 2, and menu overlay during open/drag/close.
+
 ## [3.5.36] — 2026-12-30 (versionCode 383) — Critical Ink Lag Hotfix & Recomposition Audit
 
 - fix: permanently eliminated full-`ProNotebookStudio` recomposition on every `ACTION_MOVE`, unified zero-alloc wet-ink front buffer rendering (removed `>160 pts` hitch), upgraded static layers to `Modifier.drawWithCache`, added synchronous wet-to-dry stroke handoff (`PendingStrokeHandoff`), and replaced `Path.reset()` with `Path.rewind()` in canvas helpers.
