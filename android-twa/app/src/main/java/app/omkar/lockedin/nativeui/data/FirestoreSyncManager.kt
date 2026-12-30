@@ -594,6 +594,7 @@ object FirestoreSyncManager {
     const val KEY_LAST_SYNC_MS = "last_sync_at_ms"
     const val KEY_LOCAL_MODIFIED_MS = "local_modified_at_ms"
     const val KEY_MIGRATION_V1_DONE = "firestore_sync_v1_done"
+    const val KEY_ECONOMY_MIGRATION_DONE = "economy_migration_from_progress_v1_done"
     const val KEY_RECORD_LAST_SYNCED_SERVER_MS = "record_last_synced_server_ms_json"
     internal const val MAX_SYNC_STATE_ENTRIES = 5_000
 
@@ -691,6 +692,13 @@ object FirestoreSyncManager {
 
     fun isMigrationDone(context: Context): Boolean =
         prefs(context).getBoolean(KEY_MIGRATION_V1_DONE, false)
+
+    fun isEconomyMigrationDone(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ECONOMY_MIGRATION_DONE, false)
+
+    internal fun setEconomyMigrationDone(context: Context, done: Boolean) {
+        prefs(context).edit { putBoolean(KEY_ECONOMY_MIGRATION_DONE, done) }
+    }
 
     fun canSync(context: Context): Boolean =
         resolveSyncUid(FirebaseAuth.getInstance().currentUser?.uid, AccountMigrationManager.isGuestMode(context)) != null
@@ -905,7 +913,78 @@ object FirestoreSyncManager {
                 val localModifiedMs = prefs(ctx).getLong(KEY_LOCAL_MODIFIED_MS, now).takeIf { it > 0L } ?: now
                 val localPayload = buildLocalPayload(ctx, localModifiedMs)
                 val download = downloadAllCollections(ctx, db, uid, forceFull = !isMigrationDone(ctx))
-                val cloudPayload = download.payload
+                // H-05 Step 4 (v3.5.33): One-time lazy import from legacy `users/{uid}/progress/state`
+                // into authoritative `users/{uid}/economy/state` when `economy/state` is absent.
+                val rawCloudPayload = download.payload
+                val cloudEcoRec = rawCloudPayload.data[FirestoreDocCodec.COLLECTION_ECONOMY]
+                    ?.firstOrNull { it.id == FirestoreDocCodec.DOC_ECONOMY_SINGLETON }
+                val cloudPayload = if (
+                    EconomySyncLogic.shouldRunLazyEconomyImport(cloudEcoRec, isEconomyMigrationDone(ctx))
+                ) {
+                    val progressSnap = runCatching {
+                        awaitTask {
+                            db.collection("users").document(uid)
+                                .collection(EconomySyncLogic.COLLECTION_PROGRESS)
+                                .document(EconomySyncLogic.DOC_PROGRESS_SINGLETON)
+                                .get()
+                        }
+                    }.getOrNull()
+                    val cloudProgressRec = progressSnap?.takeIf { it.exists() }?.data?.let {
+                        EconomySyncLogic.mapProgressDocToRecord(EconomySyncLogic.DOC_PROGRESS_SINGLETON, it)
+                    }
+                    val localEcoRec = localPayload.data[FirestoreDocCodec.COLLECTION_ECONOMY]
+                        ?.firstOrNull { it.id == FirestoreDocCodec.DOC_ECONOMY_SINGLETON }
+                    val ecoKey = recordSyncKey(FirestoreDocCodec.COLLECTION_ECONOMY, FirestoreDocCodec.DOC_ECONOMY_SINGLETON)
+                    val ecoServerMs = download.serverTimestamps[FirestoreDocCodec.COLLECTION_ECONOMY]
+                        ?.get(FirestoreDocCodec.DOC_ECONOMY_SINGLETON) ?: 0L
+                    val localEcoSyncedMs = loadLastSyncedServerMsMap(ctx)[ecoKey] ?: 0L
+                    val decision = EconomySyncLogic.resolveLazyEconomyImport(
+                        localEconomy = localEcoRec,
+                        cloudEconomy = cloudEcoRec,
+                        cloudProgress = cloudProgressRec,
+                        cloudEconomyServerMs = ecoServerMs,
+                        localLastSyncedServerMs = localEcoSyncedMs,
+                        migrationAlreadyDone = isEconomyMigrationDone(ctx)
+                    )
+                    if (decision.recordToWrite != null) {
+                        val recToWrite = decision.recordToWrite
+                        val wrote = runCatching {
+                            awaitTask {
+                                db.collection("users").document(uid)
+                                    .collection(FirestoreDocCodec.COLLECTION_ECONOMY)
+                                    .document(FirestoreDocCodec.DOC_ECONOMY_SINGLETON)
+                                    .set(
+                                        FirestoreDocCodec.recordToMap(recToWrite) +
+                                            (FirestoreDocCodec.FIELD_UPDATED_AT_SERVER to FieldValue.serverTimestamp()),
+                                        SetOptions.merge()
+                                    )
+                            }
+                            true
+                        }.getOrDefault(false)
+                        if (wrote && decision.markMigrationDone) {
+                            setEconomyMigrationDone(ctx, true)
+                        }
+                        if (wrote && decision.shouldImport) {
+                            rawCloudPayload.copy(
+                                data = rawCloudPayload.data.toMutableMap().apply {
+                                    put(FirestoreDocCodec.COLLECTION_ECONOMY, listOf(recToWrite))
+                                }
+                            )
+                        } else {
+                            rawCloudPayload
+                        }
+                    } else {
+                        if (decision.markMigrationDone && progressSnap != null) {
+                            setEconomyMigrationDone(ctx, true)
+                        }
+                        rawCloudPayload
+                    }
+                } else {
+                    if (cloudEcoRec != null && !isEconomyMigrationDone(ctx)) {
+                        setEconomyMigrationDone(ctx, true)
+                    }
+                    rawCloudPayload
+                }
                 val colCursors = download.colCursors
                 val colServerCursors = download.colServerCursors
                 val colSchemaVersions = download.colSchemaVersions
@@ -1479,18 +1558,28 @@ object FirestoreSyncManager {
 }
 
 /**
- * H-05 Step 3 (v3.5.32): Pure economy dual-write & read-preference helpers.
+ * H-05 Step 3+4 (v3.5.32–v3.5.33): Authoritative economy sync & one-time lazy importer.
+ * Primary source: `users/{uid}/economy/state`.
  * Read preference: `users/{uid}/economy/state` > `users/{uid}/progress/state` >
  * `users/{uid}/sync/state` (only if strictly newer than local).
  * `isAdminUnlimited` is deliberately excluded from all serialized payloads.
  */
 object EconomySyncLogic {
+    const val COLLECTION_PROGRESS = "progress"
+    const val DOC_PROGRESS_SINGLETON = "state"
+
     enum class EconomySource {
         ECONOMY_STATE,
         PROGRESS_STATE,
         SYNC_STATE,
         NONE
     }
+
+    data class LazyImportDecision(
+        val shouldImport: Boolean,
+        val recordToWrite: SyncEntityRecord? = null,
+        val markMigrationDone: Boolean = false
+    )
 
     fun resolveEconomyReadSource(
         hasEconomyState: Boolean,
@@ -1503,6 +1592,104 @@ object EconomySyncLogic {
         hasProgressState -> EconomySource.PROGRESS_STATE
         hasSyncState && syncStateUpdatedAtMs > localUpdatedAtMs -> EconomySource.SYNC_STATE
         else -> EconomySource.NONE
+    }
+
+    fun shouldRunLazyEconomyImport(
+        cloudEconomyRecord: SyncEntityRecord?,
+        migrationAlreadyDone: Boolean
+    ): Boolean = !migrationAlreadyDone && cloudEconomyRecord == null
+
+    /**
+     * Resolves a one-time lazy migration from legacy `users/{uid}/progress/state` into
+     * authoritative `users/{uid}/economy/state` using `resolveRecordDirtyAware`.
+     * Never overwrites existing cloud `economy/state` or newer/dirty local economy state.
+     */
+    fun resolveLazyEconomyImport(
+        localEconomy: SyncEntityRecord?,
+        cloudEconomy: SyncEntityRecord?,
+        cloudProgress: SyncEntityRecord?,
+        cloudEconomyServerMs: Long = 0L,
+        localLastSyncedServerMs: Long = 0L,
+        migrationAlreadyDone: Boolean
+    ): LazyImportDecision {
+        if (migrationAlreadyDone) {
+            return LazyImportDecision(shouldImport = false, markMigrationDone = true)
+        }
+        if (cloudEconomy != null) {
+            return LazyImportDecision(shouldImport = false, markMigrationDone = true)
+        }
+        if (cloudProgress == null) {
+            return LazyImportDecision(shouldImport = false, markMigrationDone = true)
+        }
+        val parsed = parseEconomyRecord(cloudProgress)
+            ?: return LazyImportDecision(shouldImport = false, markMigrationDone = true)
+        val importedRecord = buildEconomyRecordFromProgressData(
+            data = parsed,
+            updatedAtMs = maxOf(cloudProgress.updatedAtMs, parsed.updatedAtMs)
+        )
+        val (action, chosen) = FirestoreConflictEngine.resolveRecordDirtyAware(
+            collection = FirestoreDocCodec.COLLECTION_ECONOMY,
+            local = localEconomy,
+            cloud = importedRecord,
+            localLastSyncedServerMs = localLastSyncedServerMs,
+            cloudServerMs = cloudEconomyServerMs
+        )
+        return when (action) {
+            FirestoreSyncAction.PULL_CLOUD -> LazyImportDecision(
+                shouldImport = chosen != null,
+                recordToWrite = chosen,
+                markMigrationDone = true
+            )
+            FirestoreSyncAction.PUSH_LOCAL -> LazyImportDecision(
+                shouldImport = false,
+                recordToWrite = chosen,
+                markMigrationDone = true
+            )
+            FirestoreSyncAction.KEEP_LOCAL -> LazyImportDecision(
+                shouldImport = false,
+                recordToWrite = null,
+                markMigrationDone = true
+            )
+        }
+    }
+
+    /** Maps a raw Firestore `users/{uid}/progress/state` document map to a [SyncEntityRecord]. */
+    fun mapProgressDocToRecord(docId: String, docData: Map<String, Any?>): SyncEntityRecord? {
+        if (docData.isEmpty()) return null
+        val updatedAtMs = ((docData["updatedAtMs"] ?: docData["updatedAt"]) as? Number)
+            ?.toLong()?.coerceAtLeast(0L) ?: 0L
+        fun toStringArray(raw: Any?): JSONArray {
+            val arr = JSONArray()
+            if (raw is Iterable<*>) {
+                for (item in raw) {
+                    val s = item?.toString()?.trim().orEmpty()
+                    if (s.isNotBlank()) arr.put(s)
+                }
+            }
+            return arr
+        }
+        val coins = (docData["coins"] as? Number)?.toInt()?.coerceAtLeast(0) ?: 0
+        val petXp = (docData["petXp"] as? Number)?.toInt()?.coerceAtLeast(0) ?: 0
+        val payload = JSONObject().apply {
+            put("coins", coins)
+            put("petLevel", (1 + petXp / 100).coerceAtLeast(1))
+            put("petXp", petXp)
+            put("activeTheme", docData["activeTheme"]?.toString() ?: AppThemeId.MIDNIGHT_OBSIDIAN.id)
+            put("activePet", docData["activePet"]?.toString() ?: StudyPetId.EMBER_FOX.id)
+            put("unlockedThemes", toStringArray(docData["unlockedThemes"]))
+            put("unlockedPets", toStringArray(docData["unlockedPets"]))
+            put("unlockedAccessories", toStringArray(docData["unlockedAccessories"]))
+            put("equippedAccessories", toStringArray(docData["equippedAccessories"]))
+            put("streakDays", (docData["streakDays"] as? Number)?.toInt()?.coerceAtLeast(0) ?: 0)
+            put("totalFocusMinutes", (docData["totalFocusMinutes"] as? Number)?.toInt()?.coerceAtLeast(0) ?: 0)
+            put("lastStudyDate", docData["lastStudyDate"]?.toString().orEmpty())
+            put("updatedAtMs", updatedAtMs)
+        }
+        return SyncEntityRecord(
+            id = docId.ifBlank { DOC_PROGRESS_SINGLETON },
+            updatedAtMs = updatedAtMs,
+            payloadJson = payload.toString()
+        )
     }
 
     fun buildEconomyRecord(
@@ -1519,6 +1706,14 @@ object EconomySyncLogic {
             lastStudyDate = lastStudyDate,
             updatedAtMs = safeUpdatedAt
         )
+        return buildEconomyRecordFromProgressData(data, safeUpdatedAt)
+    }
+
+    fun buildEconomyRecordFromProgressData(
+        data: ProgressData,
+        updatedAtMs: Long = data.updatedAtMs
+    ): SyncEntityRecord {
+        val safeUpdatedAt = updatedAtMs.coerceAtLeast(0L)
         val payload = JSONObject().apply {
             put("coins", data.coins)
             put("petLevel", (1 + data.petXp / 100).coerceAtLeast(1))

@@ -1,3 +1,16 @@
+## [3.5.33] — 2026-12-30 (versionCode 380) — H-05 Step 4 Promote Economy Primary + Lazy Import + Pause Shadow
+
+- sync: H-05 Step 4 — promote `users/{uid}/economy/state` as authoritative economy source, add one-time lazy importer from `users/{uid}/progress/state` guarded by `resolveRecordDirtyAware` + `updatedAtServer`, and pause `ProgressSyncCoordinator` economy uploads/restores when `FirestoreSyncManager` is active. Pure Kotlin logic only; no Composable edits.
+- **G1 Promote Primary (`FirestoreSyncManager.kt`)**:
+  - Added `KEY_ECONOMY_MIGRATION_DONE`, `isEconomyMigrationDone`, and `setEconomyMigrationDone`; `users/{uid}/economy/state` is now the primary read/write source for coins, xp, and streak metadata (still excluding `isAdminUnlimited`).
+- **G2 Lazy Importer (`FirestoreSyncManager.kt`)**:
+  - Added `EconomySyncLogic.shouldRunLazyEconomyImport`, `resolveLazyEconomyImport`, `mapProgressDocToRecord`, and `buildEconomyRecordFromProgressData`.
+  - Wired one-time lazy migration in `syncNow`: when `economy/state` is missing and migration is incomplete, fetches `progress/state`, resolves via `FirestoreConflictEngine.resolveRecordDirtyAware` against local economy state, writes to `economy/state` with `FieldValue.serverTimestamp()` (`updatedAtServer`), and marks migration complete only after success (never overwriting existing/newer `economy/state`).
+- **G3 Pause Shadow (`ProgressSyncRepository.kt`)**:
+  - Added `ProgressSyncCoordinator.shouldSyncEconomyViaProgress(firestoreActive)` and skipped both economy fetch/restore and upload inside `runSyncNow()` when `FirestoreSyncManager.isFirestoreActiveForDedupe(ctx)` is true.
+- **G4 Tests (`Patch5iTest.kt`)**:
+  - Verified one-time lazy import triggers only when `economy/state` is missing, never overwrites newer/existing `economy/state`, maps `progress/state` (`updatedAt` / `updatedAtMs`) without `isAdminUnlimited`, and pauses `ProgressSyncCoordinator` when `FirestoreSyncManager` is active.
+
 ## [3.5.32] — 2026-12-30 (versionCode 379) — H-05 Step 3 Dual-Write Economy + X-Ray Logic
 
 - sync: H-05 Step 3 — dual-write economy to `users/{uid}/economy/state` with read preference `economy > progress > sync`; H-02 deletion covers `economy` (30th collection, 34 subcollections); prep: X-Ray logic (`XRayController`, `ConfidenceMeter`) shipped ahead of `v3.6.0` UI.

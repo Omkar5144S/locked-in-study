@@ -567,6 +567,13 @@ object ProgressSyncCoordinator {
     internal fun shouldApplyProgressStudySnapshot(firestoreActive: Boolean): Boolean =
         !firestoreActive
 
+    /**
+     * H-05 Step 4 (v3.5.33): Pause `ProgressSyncCoordinator` economy uploads & restores
+     * when `FirestoreSyncManager` is active (`users/{uid}/economy/state` is primary).
+     */
+    internal fun shouldSyncEconomyViaProgress(firestoreActive: Boolean): Boolean =
+        !firestoreActive
+
     fun start(context: Context) {
         val appCtx = context.applicationContext
         appContext = appCtx
@@ -601,6 +608,11 @@ object ProgressSyncCoordinator {
         if (paused) return
         mutex.withLock {
             if (paused) return@withLock
+            // H-05 Step 4 (v3.5.33): Pause legacy progress/state economy uploads & restores
+            // while FirestoreSyncManager is active (`users/{uid}/economy/state` is primary).
+            if (!shouldSyncEconomyViaProgress(FirestoreSyncManager.isFirestoreActiveForDedupe(ctx))) {
+                return@withLock
+            }
             val pair = ProgressSyncRepository.signedInTokenAndUid(ctx)
             if (pair == null) {
                 // Signed out / guest: keep local progress untouched, reset first-sync state.
