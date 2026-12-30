@@ -32,13 +32,21 @@ interface SpatialMemoryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertBrush(brush: BrushEntity)
 
-    @Query("SELECT * FROM brushes WHERE brush_family_id = :brushFamilyId LIMIT 1")
+    @Query("SELECT brush_family_id, family_proto_blob FROM brushes WHERE brush_family_id = :brushFamilyId LIMIT 1")
     suspend fun getBrush(brushFamilyId: String): BrushEntity?
 
-    @Query("SELECT * FROM stroke_clusters WHERE cluster_id = :clusterId LIMIT 1")
+    @Query(
+        """
+        SELECT cluster_id, page_id, topic_id, min_x, max_x, min_y, max_y,
+               stroke_count, updated_at_epoch_ms, color_hint_argb
+        FROM stroke_clusters
+        WHERE cluster_id = :clusterId
+        LIMIT 1
+        """
+    )
     suspend fun getCluster(clusterId: Long): StrokeClusterEntity?
 
-    @Query("SELECT * FROM cluster_payloads WHERE cluster_id = :clusterId LIMIT 1")
+    @Query("SELECT cluster_id, brush_family_id, strokes_blob FROM cluster_payloads WHERE cluster_id = :clusterId LIMIT 1")
     suspend fun getPayload(clusterId: Long): ClusterPayloadEntity?
 
     @Query("DELETE FROM stroke_clusters WHERE cluster_id = :clusterId")
@@ -108,6 +116,6 @@ interface SpatialMemoryDao {
     /**
      * Stage 2: Fetches compressed BLOB payloads strictly for winning cluster IDs.
      */
-    @Query("SELECT * FROM cluster_payloads WHERE cluster_id IN (:clusterIds)")
+    @Query("SELECT cluster_id, brush_family_id, strokes_blob FROM cluster_payloads WHERE cluster_id IN (:clusterIds)")
     suspend fun loadPayloads(clusterIds: List<Long>): List<ClusterPayloadEntity>
 }

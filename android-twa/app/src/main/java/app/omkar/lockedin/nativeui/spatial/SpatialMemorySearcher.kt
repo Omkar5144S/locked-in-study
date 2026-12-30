@@ -40,7 +40,8 @@ data class SpatialMatch(
     val pageId: Long,
     val topicId: Int,
     val bounds: SpatialBounds,
-    val strokes: List<SpatialStrokeBatch>
+    val strokes: List<SpatialStrokeBatch>,
+    val colorHintArgb: Int = 0
 )
 
 /**
@@ -109,9 +110,40 @@ object StrokeInputBatchCodec {
 }
 
 /**
- * Exact in-memory geometry predicates for Stage 3 filtering.
+ * Exact in-memory geometry predicates for Stage 2 metadata validation and Stage 3 stroke filtering.
  */
 object SpatialGeometryFilter {
+
+    /**
+     * Builds clamped, non-inverted normalized `[0..COORD_SCALE]` bounds for 3D R*-Tree queries.
+     */
+    fun normalizeQueryBounds(
+        rawMinX: Int,
+        rawMaxX: Int,
+        rawMinY: Int,
+        rawMaxY: Int
+    ): SpatialBounds {
+        val cMinX = min(rawMinX, rawMaxX).coerceIn(0, SpatialMemoryDatabase.COORD_SCALE)
+        val cMaxX = max(rawMinX, rawMaxX).coerceIn(0, SpatialMemoryDatabase.COORD_SCALE)
+        val cMinY = min(rawMinY, rawMaxY).coerceIn(0, SpatialMemoryDatabase.COORD_SCALE)
+        val cMaxY = max(rawMinY, rawMaxY).coerceIn(0, SpatialMemoryDatabase.COORD_SCALE)
+        return SpatialBounds(cMinX, cMaxX, cMinY, cMaxY)
+    }
+
+    /**
+     * v3.5.46 G1: Exact in-memory metadata overlap filter executed BEFORE fetching any BLOB payloads.
+     */
+    fun overlapsMetadataBounds(
+        cluster: app.omkar.lockedin.data.spatial.StrokeClusterEntity,
+        queryBounds: SpatialBounds,
+        topicId: Int = -1,
+        excludePageId: Long = -1L
+    ): Boolean {
+        if (cluster.pageId == excludePageId) return false
+        if (topicId >= 0 && cluster.topicId != topicId) return false
+        val clusterBounds = SpatialBounds(cluster.minX, cluster.maxX, cluster.minY, cluster.maxY)
+        return clusterBounds.overlaps(queryBounds)
+    }
 
     /**
      * Standard even-odd ray-casting point-in-polygon check in normalized `[0..1]` space.
@@ -242,16 +274,17 @@ object SpatialGeometryFilter {
 }
 
 /**
- * v3.5.41 G5: Two-stage offline Spatial Memory search pipeline.
+ * v3.5.41 G5 + v3.5.46 G1/G3: Multi-stage offline Spatial Memory search pipeline.
  *
- * - Stage 1: Coarse 3D R*-Tree overlap lookup (`queryRegionClusters`, metadata only).
- * - Stage 2: Fetch compressed BLOB payloads strictly for winning cluster IDs (`loadPayloads`).
- * - Stage 3: Decode `StrokeInputBatch` payloads on [computeDispatcher] (`Dispatchers.Default`)
- *   and apply exact AABB overlap (rectangular) or ray-casting point-in-polygon (freehand lasso).
+ * - Stage 1 ([ioDispatcher]): Coarse 3D R*-Tree overlap lookup (`queryRegionClusters`, metadata only, zero BLOB I/O).
+ * - Stage 2 ([computeDispatcher]): Exact in-memory Kotlin metadata overlap filter confirming true spatial & topic match.
+ * - Stage 3 ([ioDispatcher]): Fetch compressed `cluster_payloads` BLOBs ONLY for clusters passing Stages 1 & 2.
+ * - Stage 4 ([computeDispatcher]): Decode payloads and run exact AABB / lasso ray-casting geometry filtering.
  */
 class SpatialMemorySearcher(
     private val dao: SpatialMemoryDao,
-    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
     /**
      * Searches cross-page stroke clusters matching either a rectangular bounding box or an
@@ -271,29 +304,46 @@ class SpatialMemorySearcher(
         val coarseBounds = if (useLasso) {
             SpatialGeometryFilter.computeNormalizedPolygonBounds(lassoPolygon!!)
         } else {
-            SpatialBounds(queryMinX, queryMaxX, queryMinY, queryMaxY)
+            SpatialGeometryFilter.normalizeQueryBounds(queryMinX, queryMaxX, queryMinY, queryMaxY)
         }
 
-        // Stage 1: Coarse R*-Tree lookup (metadata only, zero BLOB overflow I/O).
-        val candidates = dao.queryRegionClusters(
-            queryMinX = coarseBounds.minX,
-            queryMaxX = coarseBounds.maxX,
-            queryMinY = coarseBounds.minY,
-            queryMaxY = coarseBounds.maxY,
-            topicId = topicId,
-            excludePageId = excludePageId,
-            limit = limit.coerceIn(1, MAX_LIMIT)
-        )
-        if (candidates.isEmpty()) return emptyList()
+        // Stage 1: Coarse 3D R*-Tree lookup on IO dispatcher (metadata only, zero BLOB overflow I/O).
+        val coarseCandidates = withContext(ioDispatcher) {
+            dao.queryRegionClusters(
+                queryMinX = coarseBounds.minX,
+                queryMaxX = coarseBounds.maxX,
+                queryMinY = coarseBounds.minY,
+                queryMaxY = coarseBounds.maxY,
+                topicId = topicId,
+                excludePageId = excludePageId,
+                limit = limit.coerceIn(1, MAX_LIMIT)
+            )
+        }
+        if (coarseCandidates.isEmpty()) return emptyList()
 
-        // Stage 2: Fetch BLOB payloads strictly for winning candidate IDs.
-        val payloads = dao.loadPayloads(candidates.map { it.clusterId })
-            .associateBy { it.clusterId }
+        // Stage 2: Exact in-memory Kotlin metadata filter BEFORE any BLOB fetch.
+        val confirmedCandidates = withContext(computeDispatcher) {
+            coarseCandidates.filter { cluster ->
+                SpatialGeometryFilter.overlapsMetadataBounds(
+                    cluster = cluster,
+                    queryBounds = coarseBounds,
+                    topicId = topicId,
+                    excludePageId = excludePageId
+                )
+            }
+        }
+        if (confirmedCandidates.isEmpty()) return emptyList()
 
-        // Stage 3: Decode payloads & run exact geometry filtering on Dispatchers.Default.
+        // Stage 3: Fetch BLOB payloads on IO dispatcher strictly for clusters passing Stages 1 & 2.
+        val payloads = withContext(ioDispatcher) {
+            dao.loadPayloads(confirmedCandidates.map { it.clusterId })
+                .associateBy { it.clusterId }
+        }
+
+        // Stage 4: Decode payloads & run exact stroke geometry filtering on Dispatchers.Default.
         return withContext(computeDispatcher) {
-            val matches = ArrayList<SpatialMatch>(candidates.size)
-            for (cluster in candidates) {
+            val matches = ArrayList<SpatialMatch>(confirmedCandidates.size)
+            for (cluster in confirmedCandidates) {
                 val payload = payloads[cluster.clusterId] ?: continue
                 val strokes = runCatching { StrokeInputBatchCodec.decode(payload.strokesBlob) }
                     .getOrNull() ?: continue
@@ -314,7 +364,8 @@ class SpatialMemorySearcher(
                                 minY = cluster.minY,
                                 maxY = cluster.maxY
                             ),
-                            strokes = strokes
+                            strokes = strokes,
+                            colorHintArgb = cluster.colorHintArgb
                         )
                     )
                 }

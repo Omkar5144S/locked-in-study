@@ -1,3 +1,18 @@
+## [3.5.46] — 2026-12-30 (versionCode 393) — Spatial Memory Ghost Overlay Logic
+
+- feat: hardened the Spatial Memory 2-stage R*-Tree search pipeline with IO-dispatcher isolation and in-memory metadata overlap filtering prior to BLOB fetch, eliminated all `SELECT *` queries from `SpatialMemoryDao`, and introduced the debounced, immutable `GhostOverlayController` / `GhostOverlayState` ViewModel pipeline. Zero Compose ghost rendering edits (deferred to 3.6.x/3.7.x); all 143 screenshot goldens remain unchanged.
+- **G1 Spatial Memory 2-Stage Search Logic (`SpatialMemorySearcher.kt`)**:
+  - Added `SpatialGeometryFilter.normalizeQueryBounds(...)` (clamped, non-inverted `[0..1,000,000]` R*-Tree query bounds) and `overlapsMetadataBounds(...)` confirming true spatial/topic/page overlap in memory BEFORE fetching `cluster_payloads` BLOBs.
+  - Enforced `ioDispatcher: CoroutineDispatcher = Dispatchers.IO` on both Stage 1 (`queryRegionClusters`) and Stage 3 (`loadPayloads`) so spatial queries never run on the Main thread.
+  - Propagated `colorHintArgb` onto `SpatialMatch`.
+- **G2 Ghost Overlay Data Pipeline & State (`GhostOverlayController.kt`)**:
+  - Added immutable `GhostViewportQuery`, `GhostOverlayCluster`, and `GhostOverlayState` models.
+  - Added `GhostOverlayController` debouncing rapid viewport/camera changes (`100ms` default) via cancellable coroutine jobs, skipping duplicate queries, exposing read-only `StateFlow<GhostOverlayState>`, and never mutating stroke data or hoisting active strokes.
+- **G3 Vertical Partitioning Enforcement (`SpatialMemoryDao.kt`)**:
+  - Replaced every remaining `SELECT *` on `stroke_clusters`, `cluster_payloads`, and `brushes` with explicit column lists so metadata scans stay slim and BLOBs stay isolated.
+- **Tests (`GhostOverlayLogicTest.kt`)**:
+  - Verified R*-Tree bounds normalization/clamping, metadata & stroke geometry edge cases (overlap, boundary touch, disjoint, inverted, lasso), 100ms debounce coalescing rapid pan/zoom bursts to 1 query, pre-BLOB Stage 2 filtering, off-main-thread IO dispatcher execution, and zero `SELECT *` in `SpatialMemoryDao.kt`.
+
 ## [3.5.45] — 2026-12-30 (versionCode 392) — Mistake DNA UI Wiring & Logic
 
 - feat: wired Mistake DNA end-to-end into CBT and PYQ flows (16-bit `failureModeMask` distractors, immutable UUIDv7 event logs, 72h EWMA decay derived in Room DAOs, 1-in-5 tripwire cooldown + 2-clean-solve auto-silence), enforced CPU-default XNNPACK + `ThermalGuardrail` inference gating in `LiteRtInferenceSession`, and added the zero-recomposition `TripwireMicroChip` Compose component. All 143 screenshot goldens remain unchanged.
