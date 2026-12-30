@@ -1087,3 +1087,34 @@ interface MistakeDnaDao {
         upsertProfile(existing.copy(lastTriggeredMs = nowMs))
     }
 }
+
+/** v3.6.6 G2: DAO for Focus Timer Thought Parking Lot (strictly local until reviewed). */
+@Dao
+interface FocusParkedThoughtDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(thought: FocusParkedThoughtEntity)
+
+    @Query("SELECT * FROM focus_parked_thoughts WHERE sessionId = :sessionId AND status = 'UNREVIEWED' ORDER BY createdAt ASC")
+    suspend fun getUnreviewedForSession(sessionId: String): List<FocusParkedThoughtEntity>
+
+    @Query("SELECT * FROM focus_parked_thoughts WHERE sessionId = :sessionId ORDER BY createdAt ASC")
+    suspend fun getAllForSession(sessionId: String): List<FocusParkedThoughtEntity>
+
+    @Query("SELECT * FROM focus_parked_thoughts WHERE status = 'UNREVIEWED' ORDER BY createdAt ASC")
+    suspend fun getAllUnreviewed(): List<FocusParkedThoughtEntity>
+
+    @Query("SELECT COUNT(*) FROM focus_parked_thoughts WHERE status = 'UNREVIEWED'")
+    suspend fun countUnreviewed(): Int
+
+    @Query("SELECT * FROM focus_parked_thoughts WHERE status = 'INBOX' ORDER BY createdAt DESC")
+    suspend fun getInbox(): List<FocusParkedThoughtEntity>
+
+    @Query("UPDATE focus_parked_thoughts SET status = :status, noteId = COALESCE(:noteId, noteId) WHERE id = :id")
+    suspend fun updateStatus(id: String, status: String, noteId: String? = null)
+
+    @Query("DELETE FROM focus_parked_thoughts WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM focus_parked_thoughts WHERE status = 'DISCARDED'")
+    suspend fun purgeDiscarded(): Int
+}

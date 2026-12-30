@@ -2,6 +2,7 @@ package app.omkar.lockedin.nativeui.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,8 +23,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,8 +45,10 @@ import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.nativeui.ai.local.DeviceAiCapabilityDetector
 import app.omkar.lockedin.nativeui.ai.local.LocalAiModelCatalog
 import app.omkar.lockedin.nativeui.ai.local.LocalAiModelStorage
+import app.omkar.lockedin.nativeui.ai.local.LocalModelSpec
 import app.omkar.lockedin.nativeui.ai.local.SenseiModelManager
 import app.omkar.lockedin.nativeui.ai.local.SenseiModelStatus
+import app.omkar.lockedin.nativeui.ai.local.SenseiSelfTestResult
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
@@ -64,15 +69,22 @@ fun SenseiModelSettingsDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val manager = remember(context) {
-        val tier = DeviceAiCapabilityDetector.detect(context).tier
-        val spec = LocalAiModelCatalog.specForTier(tier) ?: LocalAiModelCatalog.GEMMA_3_1B
+    val capabilities = remember(context) { DeviceAiCapabilityDetector.detect(context) }
+    val recommendedSpec = remember(capabilities) {
+        LocalAiModelCatalog.recommendSpecForDevice(
+            totalRamBytes = capabilities.totalRamBytes,
+            thermalHeadroom = capabilities.thermalHeadroom
+        )
+    }
+    var selectedSpec by remember(recommendedSpec) { mutableStateOf(recommendedSpec) }
+    val manager = remember(context, selectedSpec) {
         SenseiModelManager(
             modelsDirectory = LocalAiModelStorage.modelsDir(context),
-            spec = spec
+            spec = selectedSpec
         )
     }
     val status by manager.status.collectAsState()
+    var testResult by remember(selectedSpec) { mutableStateOf<SenseiSelfTestResult?>(null) }
 
     GlassAlertDialog(
         onDismissRequest = onDismiss,
@@ -82,6 +94,7 @@ fun SenseiModelSettingsDialog(
                 status = status,
                 palette = palette,
                 onStartDownload = {
+                    testResult = null
                     val job = scope.launch {
                         manager.downloadFromManifestOrUrl(explicitUrl = modelDownloadUrl)
                     }
@@ -89,13 +102,32 @@ fun SenseiModelSettingsDialog(
                 },
                 onCancelDownload = { manager.cancelDownload() },
                 onRetryDownload = {
+                    testResult = null
                     val job = scope.launch {
                         manager.downloadFromManifestOrUrl(explicitUrl = modelDownloadUrl)
                     }
                     manager.attachDownloadJob(job)
                 },
-                onDeleteModel = { manager.deleteModel() },
-                onRefresh = { manager.refresh() }
+                onDeleteModel = {
+                    testResult = null
+                    manager.deleteModel()
+                },
+                onRefresh = { manager.refresh() },
+                availableSpecs = LocalAiModelCatalog.ALL_TIERS,
+                recommendedSpecId = recommendedSpec.id,
+                onSelectSpec = { spec ->
+                    if (spec.id != selectedSpec.id) {
+                        manager.cancelDownload()
+                        testResult = null
+                        selectedSpec = spec
+                    }
+                },
+                selfTestResult = testResult,
+                onTestModel = {
+                    scope.launch {
+                        testResult = manager.testModel()
+                    }
+                }
             )
         },
         confirmButton = {
@@ -119,7 +151,12 @@ fun SenseiModelSettingsContent(
     onRetryDownload: () -> Unit,
     onDeleteModel: () -> Unit,
     onRefresh: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    availableSpecs: List<LocalModelSpec> = emptyList(),
+    recommendedSpecId: String? = null,
+    onSelectSpec: (LocalModelSpec) -> Unit = {},
+    selfTestResult: SenseiSelfTestResult? = null,
+    onTestModel: () -> Unit = {}
 ) {
     val inferenceAllowed = LocalAiModelStorage.canStartInference(status)
     val badgeLabel = when (status) {
@@ -172,6 +209,64 @@ fun SenseiModelSettingsContent(
                     color = badgeColor,
                     fontWeight = FontWeight.Bold
                 )
+            }
+        }
+
+        // v3.6.6 G4: 3-tier selector (Small / Medium / Large) with size, language & recommendation badge.
+        if (availableSpecs.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Select Model Tier",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.textSecondary
+                )
+                availableSpecs.forEach { spec ->
+                    val isSelected = spec.id == status.spec.id
+                    val isRecommended = spec.id == recommendedSpecId
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(Dimens.radiusSm))
+                            .background(if (isSelected) palette.primary.copy(alpha = 0.14f) else palette.surface2.copy(alpha = 0.4f))
+                            .border(
+                                width = if (isSelected) 1.5.dp else 1.dp,
+                                color = if (isSelected) palette.primary else palette.border,
+                                shape = RoundedCornerShape(Dimens.radiusSm)
+                            )
+                            .clickable { onSelectSpec(spec) }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${spec.tierLabel} · ${spec.displayName}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = palette.textPrimary
+                                )
+                                if (isRecommended) {
+                                    Text(
+                                        text = "Recommended for your device",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = EmeraldFocus,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "${LocalAiModelStorage.formatBytes(spec.diskSizeBytes)} · ${spec.languages}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textSecondary
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -303,6 +398,12 @@ fun SenseiModelSettingsContent(
                 ) {
                     OutlinedButton(
                         modifier = Modifier.weight(1f),
+                        onClick = onTestModel
+                    ) {
+                        Text("Test model")
+                    }
+                    OutlinedButton(
+                        modifier = Modifier.weight(1f),
                         onClick = onRefresh
                     ) {
                         Text("Re-verify")
@@ -313,6 +414,14 @@ fun SenseiModelSettingsContent(
                     ) {
                         Text("Delete Model", color = CrimsonAlert)
                     }
+                }
+                selfTestResult?.let { result ->
+                    Text(
+                        text = result.message,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (result.passed) EmeraldFocus else CrimsonAlert
+                    )
                 }
             }
         }

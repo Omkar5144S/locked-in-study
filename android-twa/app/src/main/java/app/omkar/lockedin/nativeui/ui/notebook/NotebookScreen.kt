@@ -1307,13 +1307,16 @@ internal fun ProNotebookStudio(
         else {
             val db = ghostDbRef.value ?: app.omkar.lockedin.data.spatial.SpatialMemoryDatabase.build(context)
                 .also { ghostDbRef.value = it }
+            val throttleMs = app.omkar.lockedin.nativeui.ui.theme.PerformanceMode.effectiveSpatialThrottleMs(context)
             app.omkar.lockedin.nativeui.spatial.GhostOverlayController(
                 searcher = app.omkar.lockedin.nativeui.spatial.SpatialMemorySearcher(
                     dao = db.spatialMemoryDao(),
                     computeDispatcher = Dispatchers.Default,
                     ioDispatcher = Dispatchers.IO
                 ),
-                scope = ioScope
+                scope = ioScope,
+                debounceMs = throttleMs,
+                minIntervalMs = throttleMs
             )
         }
     }
@@ -6754,8 +6757,10 @@ internal fun ProNotebookStudio(
                         else -> uiState.decks.maxByOrNull { it.updatedAtMs }
                     }
                 }
-                val summaries = uiState.folderSummaries.ifEmpty {
-                    uiState.folders.map { SubjectFolderSummary(it, 1, 0L) }
+                val summaries = remember(uiState.folderSummaries, uiState.folders) {
+                    uiState.folderSummaries.ifEmpty {
+                        uiState.folders.map { SubjectFolderSummary(it, 1, 0L) }
+                    }
                 }
                 DocumentShelfFoldersContent(
                     isLandscape = isLandscape,

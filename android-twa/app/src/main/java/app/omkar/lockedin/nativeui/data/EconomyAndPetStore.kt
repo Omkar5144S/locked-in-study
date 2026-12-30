@@ -540,6 +540,8 @@ object EconomyAndPetStore {
         it.attachLedgerSink(sink = ::appendLedgerEntryAsync)
     }
 
+    private val pendingWrites = java.util.concurrent.CopyOnWriteArrayList<kotlinx.coroutines.Job>()
+
     private fun appendLedgerEntryAsync(entry: EconomyLedgerEntry) {
         val ctx = appContext ?: return
         val resolvedNodeId = runCatching { HlcNodeIdProvider.getOrCreate(ctx) }.getOrDefault(entry.nodeId)
@@ -554,12 +556,45 @@ object EconomyAndPetStore {
             nodeId = resolvedNodeId,
             createdAtMs = entry.createdAtMs
         )
-        ledgerScope.launch {
+        val job = ledgerScope.launch {
             runCatching {
                 val db = (ctx as? Application)?.container?.database ?: return@runCatching
                 db.economyLedgerDao().append(entity)
             }
         }
+        pendingWrites.add(job)
+        job.invokeOnCompletion { pendingWrites.remove(job) }
+    }
+
+    /** Awaits all queued append-only Room ledger inserts (used by shutdown/tests). */
+    suspend fun awaitPendingLedgerWrites() {
+        for (job in pendingWrites.toList()) {
+            job.join()
+        }
+    }
+
+    /**
+     * v3.6.6 G3: Recomputes coin/XP/petXP/freeze balances strictly from `SUM(delta*)` in
+     * `economy_ledger` (never trusting stale cached prefs when ledger entries exist).
+     */
+    suspend fun hydrateFromLedger(db: app.omkar.lockedin.data.db.AppDatabase): Boolean {
+        val dao = db.economyLedgerDao()
+        val activeCount = dao.countActive()
+        if (activeCount <= 0) return false
+        val coins = dao.sumCoins().coerceAtLeast(0)
+        val totalXp = dao.sumTotalXp().coerceAtLeast(0)
+        val petXp = dao.sumPetXp().coerceAtLeast(0)
+        val freezes = dao.sumStreakFreezes().coerceAtLeast(0)
+        val current = ledger.value
+        val hydrated = current.copy(
+            coins = coins,
+            totalXp = totalXp,
+            petXp = petXp,
+            streakFreezes = freezes
+        )
+        ledger.replace(hydrated)
+        persistSnapshot(hydrated)
+        return true
     }
 
     /** Single reactive source of truth for every coin/XP/theme/pet surface. */
@@ -574,10 +609,27 @@ object EconomyAndPetStore {
                 if (!initialized) {
                     val app = context.applicationContext
                     appContext = app
-                    ledger.replace(readFromPrefs(prefs(app)))
+                    // Load non-balance cosmetics/preferences from prefs; balances are authoritatively
+                    // hydrated from SUM(deltaCoins) in economy_ledger on cold start.
+                    val baseState = readFromPrefs(prefs(app))
+                    ledger.replace(baseState)
                     initialized = true
+                    ledgerScope.launch {
+                        runCatching {
+                            val db = (app as? Application)?.container?.database ?: return@runCatching
+                            hydrateFromLedger(db)
+                        }
+                    }
                 }
             }
+        }
+    }
+
+    internal fun resetForTest() {
+        synchronized(this) {
+            initialized = false
+            appContext = null
+            ledger.replace(EconomyState())
         }
     }
 

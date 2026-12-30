@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -157,15 +158,33 @@ private enum class HubSectionTab(val label: String) {
     EXAM_PREP("Exam Prep")
 }
 
+/** Pure cache-invalidation gate so Open/Hide toggles never re-query Room when unchanged. */
+object CoreDashboardCachePolicy {
+    fun shouldReload(
+        expanded: Boolean,
+        hasLoaded: Boolean,
+        lastLoadedInvalidationSignal: Int,
+        currentInvalidationSignal: Int,
+        lastLoadedRefreshNonce: Int,
+        currentRefreshNonce: Int
+    ): Boolean {
+        if (!expanded) return false
+        if (!hasLoaded) return true
+        if (currentInvalidationSignal != lastLoadedInvalidationSignal) return true
+        return currentRefreshNonce != lastLoadedRefreshNonce
+    }
+}
+
 /**
- * v3.6.0 G1/G2 + v3.6.1 G1/G2: Expandable entry hub mounted at the bottom of Insights Overview
+ * v3.6.0 G1/G2 + v3.6.1 G1/G2 + v3.6.6 G4: Expandable entry hub mounted at the bottom of Insights Overview
  * (below fold, preserving all 143 baseline screenshot goldens).
- * Loads all 4 Room query groups in parallel via [CoreDashboardLoader.loadAllParallel] and wires
- * live Notebook strokes lazily without subscribing InsightsScreen to whiteboardState.
+ * Caches [CoreDashboardSnapshot] across Open/Hide toggles and tab switches until explicit Refresh
+ * or Room [invalidationSignal] bump.
  */
 @Composable
 fun CoreDashboardsHubSection(
     liveStrokesProvider: () -> List<SharedStroke> = { emptyList() },
+    invalidationSignal: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -173,9 +192,23 @@ fun CoreDashboardsHubSection(
     var expanded by remember { mutableStateOf(false) }
     var activeTab by remember { mutableStateOf(HubSectionTab.DASHBOARDS) }
     var snapshot by remember { mutableStateOf(CoreDashboardSnapshot()) }
+    var hasLoadedSnapshot by remember { mutableStateOf(false) }
+    var lastLoadedInvalidation by remember { mutableIntStateOf(-1) }
+    var refreshNonce by remember { mutableIntStateOf(0) }
+    var lastLoadedRefreshNonce by remember { mutableIntStateOf(-1) }
 
-    LaunchedEffect(expanded) {
-        if (!expanded) return@LaunchedEffect
+    LaunchedEffect(expanded, invalidationSignal, refreshNonce) {
+        if (!CoreDashboardCachePolicy.shouldReload(
+                expanded = expanded,
+                hasLoaded = hasLoadedSnapshot,
+                lastLoadedInvalidationSignal = lastLoadedInvalidation,
+                currentInvalidationSignal = invalidationSignal,
+                lastLoadedRefreshNonce = lastLoadedRefreshNonce,
+                currentRefreshNonce = refreshNonce
+            )
+        ) {
+            return@LaunchedEffect
+        }
         val db = (context.applicationContext as? Application)?.getContainer()?.database
         val mistakeDao = db?.mistakeDnaDao()
         val syllabusDao = db?.syllabusNodeDao()
@@ -220,6 +253,9 @@ fun CoreDashboardsHubSection(
                 }
             }
         )
+        hasLoadedSnapshot = true
+        lastLoadedInvalidation = invalidationSignal
+        lastLoadedRefreshNonce = refreshNonce
     }
 
     Column(
@@ -264,7 +300,8 @@ fun CoreDashboardsHubSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 HubSectionTab.entries.forEach { tab ->
                     FilterChip(
@@ -273,6 +310,11 @@ fun CoreDashboardsHubSection(
                         label = { Text(tab.label) }
                     )
                 }
+                FilterChip(
+                    selected = false,
+                    onClick = { refreshNonce++ },
+                    label = { Text("Refresh") }
+                )
             }
 
             when (activeTab) {

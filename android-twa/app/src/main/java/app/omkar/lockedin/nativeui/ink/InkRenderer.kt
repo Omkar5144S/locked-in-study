@@ -33,10 +33,12 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import app.omkar.lockedin.nativeui.haptics.rememberLockedInHaptics
 import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
+import app.omkar.lockedin.nativeui.ui.theme.PerformanceMode
 import app.omkar.lockedin.nativeui.ui.rooms.InkPoint
 import app.omkar.lockedin.nativeui.ui.rooms.NormalizedPoint
 import app.omkar.lockedin.nativeui.ui.rooms.SharedStroke
@@ -411,6 +413,11 @@ fun InkRenderer(
         }
     }
     val density = LocalDensity.current.density
+    val context = LocalContext.current
+    val effectiveDpr = remember(context, density) { PerformanceMode.effectiveCanvasDpr(context, density) }
+    val backingScale = remember(density, effectiveDpr) {
+        (effectiveDpr / density.coerceAtLeast(0.5f)).coerceIn(0.25f, 1.0f)
+    }
     val haptics = rememberLockedInHaptics()
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var strokeStartCanvasSize by remember { mutableStateOf(IntSize.Zero) }
@@ -437,10 +444,15 @@ fun InkRenderer(
     }
 
     // Regenerate baked layer ONLY when completed strokes list or canvas size changes.
-    LaunchedEffect(strokes, canvasSize, density) {
+    LaunchedEffect(strokes, canvasSize, density, effectiveDpr) {
         if (canvasSize.width <= 0 || canvasSize.height <= 0) return@LaunchedEffect
-        val bitmap = ImageBitmap(canvasSize.width, canvasSize.height)
+        val backingW = PerformanceMode.scaledBackingDimension(canvasSize.width, density, effectiveDpr)
+        val backingH = PerformanceMode.scaledBackingDimension(canvasSize.height, density, effectiveDpr)
+        val bitmap = ImageBitmap(backingW, backingH)
         val canvas = ComposeCanvas(bitmap)
+        if (backingScale < 0.999f) {
+            canvas.scale(backingScale, backingScale)
+        }
         val fillPaint = androidx.compose.ui.graphics.Paint().apply {
             isAntiAlias = true
             style = androidx.compose.ui.graphics.PaintingStyle.Fill
@@ -606,7 +618,7 @@ fun InkRenderer(
                     @Suppress("UNUSED_VARIABLE")
                     val versionRead = bakedVersion
                     bakedBitmap?.let { bmp ->
-                        drawImage(bmp)
+                        drawImage(image = bmp, dstSize = canvasSize)
                     }
                     // Synchronous wet-to-dry handoff until bakedBitmap catches up.
                     val remaining = PendingStrokeHandoff.remainingPending(pendingStrokes, bakedStrokeIds)
@@ -1114,6 +1126,11 @@ fun InkRenderer(
         }
     }
     val density = LocalDensity.current.density
+    val context = LocalContext.current
+    val effectiveDpr = remember(context, density) { PerformanceMode.effectiveCanvasDpr(context, density) }
+    val backingScale = remember(density, effectiveDpr) {
+        (effectiveDpr / density.coerceAtLeast(0.5f)).coerceIn(0.25f, 1.0f)
+    }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var bakedBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     val boundsCache = remember { HashMap<String, InkBounds>() }
@@ -1144,8 +1161,10 @@ fun InkRenderer(
     val lodBucket = InkViewportCulling.lodStepForZoom(zoomScale)
     val viewportKey = "$canvasSize:$pageTemplate:$lodBucket:${(panOffsetX / 32f).toInt()}:${(panOffsetY / 32f).toInt()}:${(zoomScale * 10f).toInt()}"
 
-    LaunchedEffect(strokes, canvasSize, density, viewportKey, zoomInProgress) {
+    LaunchedEffect(strokes, canvasSize, density, effectiveDpr, viewportKey, zoomInProgress) {
         if (canvasSize.width <= 0 || canvasSize.height <= 0) return@LaunchedEffect
+        val backingW = PerformanceMode.scaledBackingDimension(canvasSize.width, density, effectiveDpr)
+        val backingH = PerformanceMode.scaledBackingDimension(canvasSize.height, density, effectiveDpr)
         // v3.5.34 G1: Skip full bitmap re-bake during active pinch-zoom/pan gestures.
         // Invalidate only on stroke commit, undo/redo, zoom-end, page/template or size change.
         val strokesUnchanged = strokes.size == lastBakedCount && strokes.lastOrNull()?.id == lastBakedStrokeId
@@ -1173,8 +1192,8 @@ fun InkRenderer(
             currentViewportKey = viewportKey,
             currentStrokes = strokes,
             hasExistingBitmap = existing != null &&
-                existing.width == canvasSize.width &&
-                existing.height == canvasSize.height
+                existing.width == backingW &&
+                existing.height == backingH
         )
 
         val fillPaint = androidx.compose.ui.graphics.Paint().apply {
@@ -1244,7 +1263,14 @@ fun InkRenderer(
             boundsCache[added.id] = InkViewportCulling.computeBounds(added.points)
                 ?: InkBounds(0f, 0f, 0f, 0f)
             val canvas = ComposeCanvas(existing)
+            if (backingScale < 0.999f) {
+                canvas.save()
+                canvas.scale(backingScale, backingScale)
+            }
             drawStrokeToCanvas(canvas, added)
+            if (backingScale < 0.999f) {
+                canvas.restore()
+            }
             bakedStrokeIds.add(added.id)
         } else {
             val visibleStrokes = InkViewportCulling.filterVisibleStrokes(
@@ -1253,8 +1279,11 @@ fun InkRenderer(
                 bufferPx = bufferPx,
                 boundsCache = boundsCache
             )
-            val bitmap = ImageBitmap(canvasSize.width, canvasSize.height)
+            val bitmap = ImageBitmap(backingW, backingH)
             val canvas = ComposeCanvas(bitmap)
+            if (backingScale < 0.999f) {
+                canvas.scale(backingScale, backingScale)
+            }
             // Highlighters paint beneath standard ink for readability.
             val (highlighters, normalStrokes) = visibleStrokes.partition { it.isHighlighter }
             for (pass in listOf(highlighters, normalStrokes)) {
@@ -1371,7 +1400,7 @@ fun InkRenderer(
                         }
                         @Suppress("UNUSED_VARIABLE")
                         val versionRead = bakedVersion
-                        bakedBitmap?.let { bmp -> drawImage(bmp) }
+                        bakedBitmap?.let { bmp -> drawImage(image = bmp, dstSize = canvasSize) }
 
                         // Synchronous wet-to-dry handoff: draw committed strokes not yet baked into bakedBitmap.
                         val localRemaining = PendingStrokeHandoff.remainingPending(localPendingStrokes, bakedStrokeIds)

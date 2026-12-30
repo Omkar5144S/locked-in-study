@@ -47,9 +47,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SyllabusClosureEntity::class,
         MistakeEventEntity::class,
         DnaProfileLocalEntity::class,
-        EconomyLedgerEntryEntity::class
+        EconomyLedgerEntryEntity::class,
+        FocusParkedThoughtEntity::class
     ],
-    version = 21,
+    version = 22,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -84,6 +85,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun syllabusNodeDao(): SyllabusNodeDao
     abstract fun mistakeDnaDao(): MistakeDnaDao
     abstract fun economyLedgerDao(): EconomyLedgerDao
+    abstract fun focusParkedThoughtDao(): FocusParkedThoughtDao
 
     companion object {
         const val DB_NAME = "lockedin.db"
@@ -622,6 +624,37 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v21 -> v22 (v3.6.6 G2): Adds `focus_parked_thoughts` table for crash-safe Focus timer
+         * thought parking lot persistence (strictly local until explicitly reviewed).
+         */
+        val MIGRATION_21_22: Migration = object : Migration(21, 22) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `focus_parked_thoughts` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`sessionId` TEXT NOT NULL, " +
+                        "`noteId` TEXT, " +
+                        "`text` TEXT NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, " +
+                        "`status` TEXT NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_focus_parked_thoughts_sessionId` " +
+                        "ON `focus_parked_thoughts` (`sessionId`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_focus_parked_thoughts_status` " +
+                        "ON `focus_parked_thoughts` (`status`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_focus_parked_thoughts_createdAt` " +
+                        "ON `focus_parked_thoughts` (`createdAt`)"
+                )
+            }
+        }
+
         fun build(context: Context, name: String = DB_NAME): AppDatabase {
             // Milestone D10: Room deletes corrupt files itself, so detect a bad
             // header first and record the recovery notice before reopening.
@@ -664,7 +697,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_17_18,
                     MIGRATION_18_19,
                     MIGRATION_19_20,
-                    MIGRATION_20_21
+                    MIGRATION_20_21,
+                    MIGRATION_21_22
                 )
                 .build()
             // Room opens lazily; force it so corruption is caught by the wrapper, not a later query.

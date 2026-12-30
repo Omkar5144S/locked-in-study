@@ -369,6 +369,96 @@ object FieldLevelLwwResolver {
         val raw = obj.opt(key)
         return if (raw === JSONObject.NULL) null else raw
     }
+
+    const val KEY_FIELD_HLCS = "fieldHlcs"
+    const val KEY_UPDATED_AT_HLC = "updatedAtHlc"
+
+    /** Extracts a per-field HLC map from a record JSON object's `fieldHlcs` sub-object. */
+    fun extractFieldHlcs(obj: JSONObject): Map<String, String> {
+        val sub = obj.optJSONObject(KEY_FIELD_HLCS) ?: return emptyMap()
+        val out = linkedMapOf<String, String>()
+        val it = sub.keys()
+        while (it.hasNext()) {
+            val k = it.next()
+            val v = sub.optString(k, "")
+            if (HlcTimestamp.parse(v) != null) out[k] = v
+        }
+        return out
+    }
+
+    /** Encodes a per-field HLC map into a JSONObject suitable for embedding or persistence. */
+    fun encodeFieldHlcs(fieldHlcs: Map<String, String>): JSONObject {
+        val out = JSONObject()
+        for ((k, v) in fieldHlcs) {
+            if (HlcTimestamp.parse(v) != null) out.put(k, v)
+        }
+        return out
+    }
+}
+
+/**
+ * v3.6.6 G3: Persistent store for `FieldLevelLwwResolver` per-record per-field HLC maps.
+ * Key format: `"<bucket>|<recordId>"` -> `{ "title": "<hlc>", "body": "<hlc>", ... }`.
+ */
+object HlcFieldMapStore {
+    private const val PREFS_NAME = "lockedin_hlc_sync"
+    private const val KEY_FIELD_HLC_MAPS = "record_field_hlc_maps_json"
+    internal const val MAX_RECORDS = 5_000
+
+    fun recordKey(bucket: String, id: String): String = "$bucket|$id"
+
+    fun loadAll(context: Context): MutableMap<String, Map<String, String>> {
+        val raw = context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_FIELD_HLC_MAPS, null)
+            ?: return mutableMapOf()
+        return runCatching {
+            val root = JSONObject(raw)
+            val result = linkedMapOf<String, Map<String, String>>()
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val rk = keys.next()
+                val obj = root.optJSONObject(rk) ?: continue
+                val fieldMap = linkedMapOf<String, String>()
+                val fk = obj.keys()
+                while (fk.hasNext()) {
+                    val f = fk.next()
+                    val hlc = obj.optString(f, "")
+                    if (HlcTimestamp.parse(hlc) != null) fieldMap[f] = hlc
+                }
+                if (fieldMap.isNotEmpty()) result[rk] = fieldMap
+            }
+            result
+        }.getOrDefault(mutableMapOf())
+    }
+
+    fun get(context: Context, bucket: String, id: String): Map<String, String> =
+        loadAll(context)[recordKey(bucket, id)].orEmpty()
+
+    fun putAll(context: Context, updates: Map<String, Map<String, String>>) {
+        if (updates.isEmpty()) return
+        val existing = loadAll(context)
+        for ((k, v) in updates) {
+            if (v.isNotEmpty()) existing[k] = v
+        }
+        val capped = if (existing.size <= MAX_RECORDS) {
+            existing
+        } else {
+            existing.entries
+                .sortedByDescending { entry -> entry.value.values.maxOrNull().orEmpty() }
+                .take(MAX_RECORDS)
+                .associate { it.key to it.value }
+        }
+        val root = JSONObject()
+        for ((k, fieldMap) in capped) {
+            root.put(k, FieldLevelLwwResolver.encodeFieldHlcs(fieldMap))
+        }
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_FIELD_HLC_MAPS, root.toString())
+            .apply()
+    }
 }
 
 /**

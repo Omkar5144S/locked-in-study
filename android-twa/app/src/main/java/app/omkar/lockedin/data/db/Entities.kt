@@ -529,3 +529,31 @@ data class EconomyLedgerEntryEntity(
     val syncedAtHlc: String? = null,
     val deletedAtHlc: String? = null
 )
+
+/**
+ * v3.6.6 G2: Room-persisted distracting thoughts captured during an active Focus/Pomodoro session.
+ * Intentionally local-only (not synced to Firestore until explicitly reviewed/moved to a note).
+ */
+@Entity(
+    tableName = "focus_parked_thoughts",
+    indices = [
+        Index(value = ["sessionId"]),
+        Index(value = ["status"]),
+        Index(value = ["createdAt"])
+    ]
+)
+data class FocusParkedThoughtEntity(
+    @PrimaryKey val id: String,
+    val sessionId: String,
+    val noteId: String? = null,
+    val text: String,
+    val createdAt: Long,
+    val status: String = STATUS_UNREVIEWED
+) {
+    companion object {
+        const val STATUS_UNREVIEWED = "UNREVIEWED"
+        const val STATUS_INBOX = "INBOX"
+        const val STATUS_MOVED_TO_NOTE = "MOVED_TO_NOTE"
+        const val STATUS_DISCARDED = "DISCARDED"
+    }
+}

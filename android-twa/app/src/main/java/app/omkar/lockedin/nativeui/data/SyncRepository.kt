@@ -249,7 +249,10 @@ object SyncConflictResolver {
     fun merge(
         local: SyncPayload,
         cloud: SyncPayload,
-        nowMs: Long = maxOf(local.updatedAtMs, cloud.updatedAtMs)
+        nowMs: Long = maxOf(local.updatedAtMs, cloud.updatedAtMs),
+        localFieldHlcMaps: Map<String, Map<String, String>> = emptyMap(),
+        cloudFieldHlcMaps: Map<String, Map<String, String>> = emptyMap(),
+        onMergedFieldHlcs: ((bucket: String, id: String, fieldHlcs: Map<String, String>) -> Unit)? = null
     ): SyncPayload {
         val mergedData = linkedMapOf<String, List<SyncEntityRecord>>()
         val allBuckets = (local.data.keys + cloud.data.keys).toSet()
@@ -261,8 +264,23 @@ object SyncConflictResolver {
             }
             for (cloudRec in cloud.data[bucket].orEmpty()) {
                 val existing = byId[cloudRec.id]
+                if (existing == null) {
+                    byId[cloudRec.id] = cloudRec
+                    continue
+                }
+                val hlcMerged = mergeRecordWithFieldLww(
+                    bucket = bucket,
+                    localRec = existing,
+                    cloudRec = cloudRec,
+                    externalLocalFieldHlcs = localFieldHlcMaps["$bucket|${existing.id}"].orEmpty(),
+                    externalCloudFieldHlcs = cloudFieldHlcMaps["$bucket|${cloudRec.id}"].orEmpty()
+                )
+                if (hlcMerged != null) {
+                    byId[cloudRec.id] = hlcMerged.first
+                    onMergedFieldHlcs?.invoke(bucket, cloudRec.id, hlcMerged.second)
+                    continue
+                }
                 val shouldTakeCloud = when {
-                    existing == null -> true
                     // N15: Both records lack real updatedAtMs -> compare content hash before choosing.
                     existing.updatedAtMs == 0L && cloudRec.updatedAtMs == 0L -> {
                         existing.payloadJson.hashCode() != cloudRec.payloadJson.hashCode() &&
@@ -310,6 +328,72 @@ object SyncConflictResolver {
             data = mergedData,
             prefs = mergedPrefs
         )
+    }
+
+    /**
+     * v3.6.6 G3: Performs field-level HLC LWW convergence for two records edited offline
+     * on separate devices when either record carries per-field HLC maps or `updatedAtHlc`.
+     * Returns `null` for legacy records lacking any HLC metadata so existing LWW stays unchanged.
+     */
+    internal fun mergeRecordWithFieldLww(
+        @Suppress("UNUSED_PARAMETER") bucket: String,
+        localRec: SyncEntityRecord,
+        cloudRec: SyncEntityRecord,
+        externalLocalFieldHlcs: Map<String, String> = emptyMap(),
+        externalCloudFieldHlcs: Map<String, String> = emptyMap()
+    ): Pair<SyncEntityRecord, Map<String, String>>? {
+        val localJson = runCatching { JSONObject(localRec.payloadJson) }.getOrNull() ?: return null
+        val cloudJson = runCatching { JSONObject(cloudRec.payloadJson) }.getOrNull() ?: return null
+
+        val localHlcs = linkedMapOf<String, String>().apply {
+            putAll(externalLocalFieldHlcs)
+            putAll(app.omkar.lockedin.nativeui.sync.FieldLevelLwwResolver.extractFieldHlcs(localJson))
+        }
+        val cloudHlcs = linkedMapOf<String, String>().apply {
+            putAll(externalCloudFieldHlcs)
+            putAll(app.omkar.lockedin.nativeui.sync.FieldLevelLwwResolver.extractFieldHlcs(cloudJson))
+        }
+        val localFallbackHlc = localJson.optString(app.omkar.lockedin.nativeui.sync.FieldLevelLwwResolver.KEY_UPDATED_AT_HLC, "")
+        val cloudFallbackHlc = cloudJson.optString(app.omkar.lockedin.nativeui.sync.FieldLevelLwwResolver.KEY_UPDATED_AT_HLC, "")
+
+        val hasAnyHlc = localHlcs.isNotEmpty() || cloudHlcs.isNotEmpty() ||
+            app.omkar.lockedin.nativeui.sync.HlcTimestamp.parse(localFallbackHlc) != null ||
+            app.omkar.lockedin.nativeui.sync.HlcTimestamp.parse(cloudFallbackHlc) != null
+        if (!hasAnyHlc) return null
+
+        // Strip nested metadata map so it isn't compared as a scalar field value.
+        val localData = JSONObject(localJson.toString()).apply {
+            remove(app.omkar.lockedin.nativeui.sync.FieldLevelLwwResolver.KEY_FIELD_HLCS)
+        }
+        val cloudData = JSONObject(cloudJson.toString()).apply {
+            remove(app.omkar.lockedin.nativeui.sync.FieldLevelLwwResolver.KEY_FIELD_HLCS)
+        }
+        val result = app.omkar.lockedin.nativeui.sync.FieldLevelLwwResolver.mergeJsonObjects(
+            localJson = localData,
+            localFieldHlcs = localHlcs,
+            remoteJson = cloudData,
+            remoteFieldHlcs = cloudHlcs,
+            fallbackLocalHlc = localFallbackHlc,
+            fallbackRemoteHlc = cloudFallbackHlc
+        )
+        val mergedJson = result.merged
+        mergedJson.put(
+            app.omkar.lockedin.nativeui.sync.FieldLevelLwwResolver.KEY_FIELD_HLCS,
+            app.omkar.lockedin.nativeui.sync.FieldLevelLwwResolver.encodeFieldHlcs(result.fieldHlcs)
+        )
+        if (result.winningHlc.isNotBlank()) {
+            mergedJson.put(
+                app.omkar.lockedin.nativeui.sync.FieldLevelLwwResolver.KEY_UPDATED_AT_HLC,
+                result.winningHlc
+            )
+        }
+        val mergedUpdatedAtMs = maxOf(localRec.updatedAtMs, cloudRec.updatedAtMs)
+        mergedJson.put("updatedAtMs", mergedUpdatedAtMs)
+        return SyncEntityRecord(
+            id = localRec.id,
+            updatedAtMs = mergedUpdatedAtMs,
+            payloadJson = mergedJson.toString()
+        ) to result.fieldHlcs
     }
 }
 

@@ -23,11 +23,13 @@ data class LocalModelSpec(
     val tier: DeviceAiTier,
     val quantization: String,
     val diskSizeBytes: Long,
-    val estimatedResidentRamBytes: Long
+    val estimatedResidentRamBytes: Long,
+    val tierLabel: String = "Small",
+    val languages: String = "EN · HI · Multilingual"
 )
 
 /**
- * Catalog and RAM-gated selector for on-device Sensei models.
+ * Catalog and RAM/thermal-gated selector for on-device Sensei models (Small / Medium / Large).
  */
 object LocalAiModelCatalog {
     val GEMMA_3_1B = LocalModelSpec(
@@ -36,7 +38,20 @@ object LocalAiModelCatalog {
         tier = DeviceAiTier.TIER_1_GEMMA_3_1B,
         quantization = "W4_AFP16",
         diskSizeBytes = 770_000_000L, // ~0.77 GB on disk
-        estimatedResidentRamBytes = 1_100_000_000L
+        estimatedResidentRamBytes = 1_100_000_000L,
+        tierLabel = "Small",
+        languages = "EN · HI · Fast"
+    )
+
+    val GEMMA_3_2B_MEDIUM = LocalModelSpec(
+        id = "gemma-3-2b-w4-balanced",
+        displayName = "Gemma 3 2B Balanced",
+        tier = DeviceAiTier.TIER_1_GEMMA_3_1B,
+        quantization = "INT4",
+        diskSizeBytes = 1_450_000_000L, // ~1.45 GB on disk
+        estimatedResidentRamBytes = 1_900_000_000L,
+        tierLabel = "Medium",
+        languages = "EN · HI · Multilingual"
     )
 
     val GEMMA_4_E2B = LocalModelSpec(
@@ -45,8 +60,41 @@ object LocalAiModelCatalog {
         tier = DeviceAiTier.TIER_2_GEMMA_4_E2B,
         quantization = "INT4",
         diskSizeBytes = 2_590_000_000L, // ~2.59 GB on disk
-        estimatedResidentRamBytes = 2_860_000_000L // ~2.86 GB resident on Mali GPU
+        estimatedResidentRamBytes = 2_860_000_000L, // ~2.86 GB resident on Mali GPU
+        tierLabel = "Large",
+        languages = "EN · HI · Full Multilingual"
     )
+
+    /** Ordered Small -> Medium -> Large tiers for the Sensei model picker UI. */
+    val ALL_TIERS: List<LocalModelSpec> = listOf(
+        GEMMA_3_1B,
+        GEMMA_3_2B_MEDIUM,
+        GEMMA_4_E2B
+    )
+
+    const val MEDIUM_MIN_RAM_BYTES: Long = 6_000_000_000L
+    const val THERMAL_STEP_DOWN_THRESHOLD: Float = 0.85f
+
+    /**
+     * Recommends the best Sensei tier using BOTH total RAM and API 31+ thermal headroom.
+     * Steps down one tier when thermal headroom indicates sustained throttling risk.
+     */
+    fun recommendSpecForDevice(
+        totalRamBytes: Long,
+        thermalHeadroom: Float? = null
+    ): LocalModelSpec {
+        val base = when {
+            totalRamBytes >= DeviceAiCapabilityDetector.TIER_2_MIN_RAM_BYTES -> GEMMA_4_E2B
+            totalRamBytes >= MEDIUM_MIN_RAM_BYTES -> GEMMA_3_2B_MEDIUM
+            else -> GEMMA_3_1B
+        }
+        val hot = thermalHeadroom != null && !thermalHeadroom.isNaN() && thermalHeadroom >= THERMAL_STEP_DOWN_THRESHOLD
+        if (!hot) return base
+        return when (base.id) {
+            GEMMA_4_E2B.id -> GEMMA_3_2B_MEDIUM
+            else -> GEMMA_3_1B
+        }
+    }
 
     fun specForTier(tier: DeviceAiTier): LocalModelSpec? = when (tier) {
         DeviceAiTier.DISABLED -> null

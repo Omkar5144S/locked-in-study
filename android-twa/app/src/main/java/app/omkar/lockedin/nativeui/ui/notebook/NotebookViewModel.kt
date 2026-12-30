@@ -1366,7 +1366,6 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val ctx = getApplication<Application>()
         viewModelScope.launch(Dispatchers.IO) {
             val folders = NotesStorage.loadFolders(ctx)
-            val summaries = NotesStorage.loadFolderSummaries(ctx)
             val prefs = NotesStorage.loadNotebookPreferences(ctx)
             val folder = _state.value.selectedFolder.takeIf { it in folders } ?: folders.firstOrNull() ?: "Physics"
             val decks = NotesStorage.loadDecksForFolder(ctx, folder)
@@ -1374,12 +1373,6 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             val deck = decks.firstOrNull()?.let { NotesStorage.hydrateDeckPage(it, it.safePageIndex) }
             decks.forEach { runCatching { app.omkar.lockedin.nativeui.ink.NoteSearchIndex.indexDeck(it) } }
             deck?.let { runCatching { app.omkar.lockedin.nativeui.ink.NoteSearchIndex.indexDeck(it) } }
-            // v3.4.1.6 G1: lazily index metadata/extraBlocks/OCR without hydrating strokes.
-            viewModelScope.launch(Dispatchers.IO) {
-                app.omkar.lockedin.nativeui.ink.NoteSearchIndex.ensureAllFoldersIndexedLazy {
-                    NotesStorage.loadAllExistingDecks(ctx, hydrateAllPages = false)
-                }
-            }
             val liveImageIds = buildSet {
                 decks.forEach { d -> d.pages.forEach { p -> p.extraBlocks.forEach { if (it is ExtraBlock.ImageBlock) add(it.id) } } }
                 deck?.pages?.forEach { p -> p.extraBlocks.forEach { if (it is ExtraBlock.ImageBlock) add(it.id) } }
@@ -1388,7 +1381,6 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             _state.update {
                 it.copy(
                     folders = folders,
-                    folderSummaries = summaries,
                     notebookPreferences = prefs,
                     selectedFolder = folder,
                     decks = decks,
@@ -1404,6 +1396,16 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
                     palmGuardEnabled = prefs.defaultPalmGuard,
                     customColorSwatches = prefs.customColorSwatches
                 )
+            }
+            // v3.6.6 G1: Defer non-critical folder roll-ups & background search index behind a
+            // 250 ms cold-start idle gate so mid-range MediaTek/Dimensity devices render fast.
+            viewModelScope.launch(Dispatchers.IO) {
+                kotlinx.coroutines.delay(app.omkar.lockedin.nativeui.ui.theme.PerformanceMode.COLD_START_IDLE_GATE_MS)
+                val summaries = NotesStorage.loadFolderSummaries(ctx)
+                _state.update { it.copy(folderSummaries = summaries) }
+                app.omkar.lockedin.nativeui.ink.NoteSearchIndex.ensureAllFoldersIndexedLazy {
+                    NotesStorage.loadAllExistingDecks(ctx, hydrateAllPages = false)
+                }
             }
         }
     }

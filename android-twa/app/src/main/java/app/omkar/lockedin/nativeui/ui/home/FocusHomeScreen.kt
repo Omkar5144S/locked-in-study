@@ -419,6 +419,21 @@ fun FocusHomeScreen(
     var parkingDraft by remember { mutableStateOf("") }
     var showParkingReview by remember { mutableStateOf(false) }
     var parkingSummaryDismissed by remember(parkingSessionId, uiState.sessionJustCompleted) { mutableStateOf(false) }
+    // v3.6.6 G2: Room-persisted distracting thoughts (survive app kill / completion / reboot).
+    var dbParkedThoughts by remember { mutableStateOf<List<app.omkar.lockedin.data.db.FocusParkedThoughtEntity>>(emptyList()) }
+    var unreviewedPastThoughts by remember { mutableStateOf<List<app.omkar.lockedin.data.db.FocusParkedThoughtEntity>>(emptyList()) }
+    var showPastThoughtsReview by remember { mutableStateOf(false) }
+    var inlineThoughtDraft by remember { mutableStateOf("") }
+    var thoughtDbRefreshTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(parkingSessionId, uiState.sessionJustCompleted, uiState.isPaused, thoughtDbRefreshTick) {
+        val db = (context.applicationContext as? app.omkar.lockedin.Application)?.getContainer()?.database ?: return@LaunchedEffect
+        val allUnreviewed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { app.omkar.lockedin.nativeui.data.FocusParkedThoughtsManager.loadAllUnreviewed(db) }
+                .getOrDefault(emptyList())
+        }
+        dbParkedThoughts = allUnreviewed.filter { it.sessionId == parkingSessionId }
+        unreviewedPastThoughts = allUnreviewed.filter { it.sessionId != parkingSessionId }
+    }
     var adaptiveBreakDismissed by remember(parkingSessionId, uiState.sessionJustCompleted) { mutableStateOf(false) }
     var debriefDismissed by remember(parkingSessionId, uiState.sessionJustCompleted) { mutableStateOf(false) }
 
@@ -892,9 +907,62 @@ fun FocusHomeScreen(
             }
         }
 
-        // Milestone C8: parking-lot summary card at session end.
+        // v3.6.6 G2: Non-blocking inline review card after timer ends or pauses.
+        val reviewThoughts = if (showPastThoughtsReview) {
+            dbParkedThoughts + unreviewedPastThoughts
+        } else {
+            dbParkedThoughts
+        }
+        if (((uiState.sessionJustCompleted || uiState.isPaused) && dbParkedThoughts.isNotEmpty() && !parkingSummaryDismissed) ||
+            (showPastThoughtsReview && unreviewedPastThoughts.isNotEmpty())
+        ) {
+            ParkedThoughtsReviewCard(
+                thoughts = reviewThoughts,
+                onMoveToNote = { thought ->
+                    val db = pillContainer?.database ?: return@ParkedThoughtsReviewCard
+                    pillScope.launch {
+                        runCatching {
+                            app.omkar.lockedin.nativeui.data.FocusParkedThoughtsManager.moveToCurrentNote(context, db, thought)
+                        }
+                        thoughtDbRefreshTick++
+                        Toast.makeText(context, "Added as bullet to note", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onKeepForLater = { thought ->
+                    val db = pillContainer?.database ?: return@ParkedThoughtsReviewCard
+                    pillScope.launch {
+                        runCatching {
+                            app.omkar.lockedin.nativeui.data.FocusParkedThoughtsManager.keepForLater(db, thought.id)
+                        }
+                        thoughtDbRefreshTick++
+                    }
+                },
+                onDiscard = { thought ->
+                    val db = pillContainer?.database ?: return@ParkedThoughtsReviewCard
+                    pillScope.launch {
+                        runCatching {
+                            app.omkar.lockedin.nativeui.data.FocusParkedThoughtsManager.discard(db, thought.id)
+                        }
+                        thoughtDbRefreshTick++
+                    }
+                },
+                onDismiss = {
+                    parkingSummaryDismissed = true
+                    showPastThoughtsReview = false
+                },
+                modifier = Modifier.padding(horizontal = 2.dp, vertical = 4.dp)
+            )
+        } else if (unreviewedPastThoughts.isNotEmpty() && !uiState.isRunning) {
+            UnreviewedThoughtsBadge(
+                count = unreviewedPastThoughts.size,
+                onClick = { showPastThoughtsReview = true },
+                modifier = Modifier.padding(horizontal = 2.dp, vertical = 4.dp)
+            )
+        }
+
+        // Milestone C8: parking-lot summary card at session end (legacy SP fallback).
         val parkingSummary = ParkingLotLogic.summaryCard(parkingThoughts)
-        if (uiState.sessionJustCompleted && parkingSummary != null && !parkingSummaryDismissed) {
+        if (uiState.sessionJustCompleted && parkingSummary != null && dbParkedThoughts.isEmpty() && !parkingSummaryDismissed) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1932,6 +2000,32 @@ fun FocusHomeScreen(
         }
 
         // Milestone C8: parking-lot entry point while a session is active.
+        if (uiState.isRunning) {
+            InlineThoughtParkingInput(
+                draft = inlineThoughtDraft,
+                parkedCount = dbParkedThoughts.size,
+                onDraftChange = { inlineThoughtDraft = it },
+                onSubmit = {
+                    val text = inlineThoughtDraft.trim()
+                    val db = pillContainer?.database
+                    if (text.isNotEmpty() && db != null) {
+                        inlineThoughtDraft = ""
+                        pillScope.launch {
+                            runCatching {
+                                app.omkar.lockedin.nativeui.data.FocusParkedThoughtsManager.parkThought(
+                                    db = db,
+                                    sessionId = parkingSessionId,
+                                    text = text
+                                )
+                            }
+                            thoughtDbRefreshTick++
+                        }
+                    }
+                },
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+
         if (uiState.isRunning || uiState.isPaused) {
             Row(
                 modifier = Modifier

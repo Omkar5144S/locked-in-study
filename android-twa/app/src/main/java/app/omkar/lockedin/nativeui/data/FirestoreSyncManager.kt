@@ -1039,7 +1039,18 @@ object FirestoreSyncManager {
                             SyncDiagnostics.formatStatus(runResult)
                         }
                         FirestoreConflictEngine.InitialMigrationDecision.PULL_AND_MERGE_FROM_CLOUD -> {
-                            val merged = SyncConflictResolver.merge(localPayload, cloudPayload, now)
+                            val persistedFieldHlcs = app.omkar.lockedin.nativeui.sync.HlcFieldMapStore.loadAll(ctx)
+                            val updatedFieldHlcs = linkedMapOf<String, Map<String, String>>()
+                            val merged = SyncConflictResolver.merge(
+                                local = localPayload,
+                                cloud = cloudPayload,
+                                nowMs = now,
+                                localFieldHlcMaps = persistedFieldHlcs,
+                                onMergedFieldHlcs = { bucket, id, map ->
+                                    updatedFieldHlcs[app.omkar.lockedin.nativeui.sync.HlcFieldMapStore.recordKey(bucket, id)] = map
+                                }
+                            )
+                            app.omkar.lockedin.nativeui.sync.HlcFieldMapStore.putAll(ctx, updatedFieldHlcs)
                             applyMergedPayload(ctx, merged)
                             val written = pushPayloadBatched(db, uid, merged, now)
                             val runResult = SyncRunResult(attempted = written, succeeded = written, failed = 0, finishedAtMs = now)
@@ -1096,7 +1107,18 @@ object FirestoreSyncManager {
                         // Hotfix 5a.5.5 (Rec #2) + Patch 5b (Rec #1): pass only toPull records & guard dirty prefs.
                         val pullOnlyCloud = FirestoreConflictEngine.buildPullOnlyPayload(cloudPayload, toPull)
                             .copy(prefs = mergeCloudPrefs)
-                        val merged = SyncConflictResolver.merge(localPayload, pullOnlyCloud, now)
+                        val persistedFieldHlcs = app.omkar.lockedin.nativeui.sync.HlcFieldMapStore.loadAll(ctx)
+                        val updatedFieldHlcs = linkedMapOf<String, Map<String, String>>()
+                        val merged = SyncConflictResolver.merge(
+                            local = localPayload,
+                            cloud = pullOnlyCloud,
+                            nowMs = now,
+                            localFieldHlcMaps = persistedFieldHlcs,
+                            onMergedFieldHlcs = { bucket, id, map ->
+                                updatedFieldHlcs[app.omkar.lockedin.nativeui.sync.HlcFieldMapStore.recordKey(bucket, id)] = map
+                            }
+                        )
+                        app.omkar.lockedin.nativeui.sync.HlcFieldMapStore.putAll(ctx, updatedFieldHlcs)
                         applyMergedPayload(ctx, merged)
                         toPull.keys.forEach { bucket ->
                             mergedPullCollections.add(FirestoreDocCodec.bucketToCollection(bucket))
@@ -1255,6 +1277,14 @@ object FirestoreSyncManager {
             message = SyncDiagnostics.formatStatus(result),
             conflict = null
         )
+        // v3.6.6 G3: Record confirmed HLC watermark after every verified sync pull/push.
+        if (result.failed == 0 && nowMs > 0L) {
+            runCatching {
+                val nodeId = app.omkar.lockedin.nativeui.sync.HlcNodeIdProvider.getOrCreate(context)
+                val hlc = app.omkar.lockedin.nativeui.sync.HlcTimestamp(nowMs, 0, nodeId).toHlcString()
+                app.omkar.lockedin.nativeui.sync.HlcSyncWatermarkStore.recordConfirmedWatermark(context, nodeId, hlc)
+            }
+        }
     }
 
     suspend fun runPerCollectionDiagnostic(context: Context): List<CollectionDiagnosticResult> = withContext(Dispatchers.IO) {

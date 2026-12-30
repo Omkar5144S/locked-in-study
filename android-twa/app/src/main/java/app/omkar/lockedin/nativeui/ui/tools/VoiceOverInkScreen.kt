@@ -1,5 +1,8 @@
 package app.omkar.lockedin.nativeui.ui.tools
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -17,11 +20,14 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +37,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -38,14 +45,16 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.nativeui.ui.rooms.SharedStroke
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
+import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import kotlinx.coroutines.delay
 
 /**
- * v3.6.1 G1: Voice-Over-Ink screen (P3 Advanced Tool).
- * Aligns audio waveform segments to dry ink stroke timestamps off the main thread.
+ * v3.6.1 G1 + v3.6.6 G4: Voice-Over-Ink screen (P3 Advanced Tool).
+ * Captures/plays real `AudioRecord` / `AudioTrack` PCM behind runtime `RECORD_AUDIO` permission
+ * and aligns audio waveform segments to dry ink stroke timestamps off the main thread.
  * Uses strict GPU-isolated drawing via drawWithCache, graphicsLayer, and offset.
  */
 @Composable
@@ -54,24 +63,47 @@ fun VoiceOverInkScreen(
     pcmSamples: ShortArray? = null,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val palette = LocalLockedInPalette.current
-    var segments by remember(strokes, pcmSamples) { mutableStateOf<List<VoiceInkSegment>>(emptyList()) }
+    val audioEngine = remember { VoiceOverInkAudioEngine() }
+    val isRecording by audioEngine.isRecording.collectAsState()
+    val isAudioPlaying by audioEngine.isPlaying.collectAsState()
+    val recordedPcm by audioEngine.capturedPcm.collectAsState()
+    val audioError by audioEngine.error.collectAsState()
+
+    val effectivePcm = recordedPcm ?: pcmSamples
+    var segments by remember(strokes, effectivePcm) { mutableStateOf<List<VoiceInkSegment>>(emptyList()) }
     var progress by remember { mutableFloatStateOf(0f) }
     var isPlaying by remember { mutableStateOf(false) }
-    var isRecording by remember { mutableStateOf(false) }
 
-    // Process waveform buckets strictly on Dispatchers.Default.
-    LaunchedEffect(strokes, pcmSamples) {
-        segments = VoiceOverInkProcessor.buildSegmentsAsync(strokes = strokes, pcmSamples = pcmSamples)
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            audioEngine.startRecording(context, scope)
+        }
     }
 
-    LaunchedEffect(isPlaying, segments) {
+    DisposableEffect(audioEngine) {
+        onDispose {
+            audioEngine.release()
+        }
+    }
+
+    // Process waveform buckets strictly on Dispatchers.Default.
+    LaunchedEffect(strokes, effectivePcm) {
+        segments = VoiceOverInkProcessor.buildSegmentsAsync(strokes = strokes, pcmSamples = effectivePcm)
+    }
+
+    LaunchedEffect(isPlaying, isAudioPlaying, segments) {
         if (!isPlaying || segments.isEmpty()) return@LaunchedEffect
         while (isPlaying && progress < 1f) {
             delay(40L)
             progress = (progress + 0.025f).coerceAtMost(1f)
             if (progress >= 1f) {
                 isPlaying = false
+                audioEngine.stopPlayback()
             }
         }
     }
@@ -187,22 +219,46 @@ fun VoiceOverInkScreen(
             )
         }
 
+        audioError?.let { err ->
+            Text(
+                text = err,
+                style = MaterialTheme.typography.labelSmall,
+                color = CrimsonAlert
+            )
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             OutlinedButton(
                 modifier = Modifier.weight(1f),
-                onClick = { isRecording = !isRecording }
+                onClick = {
+                    if (isRecording) {
+                        audioEngine.stopRecording()
+                    } else if (VoiceOverInkAudioEngine.hasRecordPermission(context)) {
+                        audioEngine.startRecording(context, scope)
+                    } else {
+                        micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                }
             ) {
-                Text(if (isRecording) "Stop Arm" else "Arm Voice Sync")
+                Text(if (isRecording) "Stop Recording" else "Record PCM")
             }
             Button(
                 modifier = Modifier.weight(1f),
                 enabled = segments.isNotEmpty(),
                 onClick = {
-                    if (progress >= 1f) progress = 0f
-                    isPlaying = !isPlaying
+                    if (isPlaying) {
+                        isPlaying = false
+                        audioEngine.stopPlayback()
+                    } else {
+                        if (progress >= 1f) progress = 0f
+                        isPlaying = true
+                        if (effectivePcm != null && effectivePcm.isNotEmpty()) {
+                            audioEngine.startPlayback(scope, effectivePcm)
+                        }
+                    }
                 }
             ) {
                 Text(if (isPlaying) "Pause" else "Play Sync")

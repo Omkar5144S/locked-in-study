@@ -59,6 +59,7 @@ class GhostOverlayController(
     private val searcher: SpatialMemorySearcher,
     private val scope: CoroutineScope,
     private val debounceMs: Long = DEFAULT_DEBOUNCE_MS,
+    private val minIntervalMs: Long = DEFAULT_MIN_INTERVAL_MS,
     private val clockMs: () -> Long = System::currentTimeMillis
 ) {
     private val _state = MutableStateFlow(GhostOverlayState())
@@ -66,10 +67,11 @@ class GhostOverlayController(
 
     private var pendingJob: Job? = null
     private var lastSubmittedViewport: GhostViewportQuery? = null
+    private var lastQueryExecutedAtMs: Long = -1L
 
     /**
-     * Queues a viewport update with debounce cancellation so only the settled viewport triggers
-     * a 2-stage R*-Tree + payload lookup.
+     * Queues a viewport update with debounce + minimum-interval throttling (max 10 Hz on
+     * low-RAM devices) so continuous pan/zoom never spams R*-Tree lookups.
      */
     fun onViewportChanged(viewport: GhostViewportQuery) {
         if (viewport == lastSubmittedViewport && !_state.value.isLoading && pendingJob?.isActive != true) {
@@ -78,8 +80,12 @@ class GhostOverlayController(
         lastSubmittedViewport = viewport
         pendingJob?.cancel()
         pendingJob = scope.launch {
-            if (debounceMs > 0L) {
-                delay(debounceMs)
+            val now = clockMs()
+            val sinceLast = if (lastQueryExecutedAtMs >= 0L) (now - lastQueryExecutedAtMs).coerceAtLeast(0L) else minIntervalMs
+            val throttleWait = (minIntervalMs - sinceLast).coerceAtLeast(0L)
+            val waitMs = maxOf(debounceMs.coerceAtLeast(0L), throttleWait)
+            if (waitMs > 0L) {
+                delay(waitMs)
             }
             executeQuery(viewport)
         }
@@ -97,6 +103,7 @@ class GhostOverlayController(
         val current = _state.value
         _state.value = current.copy(isLoading = true, activeViewport = viewport, error = null)
         val startedAt = clockMs()
+        lastQueryExecutedAtMs = startedAt
         val bounds = viewport.normalizedBounds()
         runCatching {
             searcher.searchRegion(
@@ -143,5 +150,6 @@ class GhostOverlayController(
 
     companion object {
         const val DEFAULT_DEBOUNCE_MS: Long = 100L
+        const val DEFAULT_MIN_INTERVAL_MS: Long = 100L // max 10 Hz during continuous pan/zoom
     }
 }

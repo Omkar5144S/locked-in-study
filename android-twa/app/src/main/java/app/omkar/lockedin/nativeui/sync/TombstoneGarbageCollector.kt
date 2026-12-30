@@ -93,22 +93,27 @@ object TombstoneGarbageCollector {
 
     const val DEFAULT_RETENTION_MS: Long = 7L * 24L * 60L * 60L * 1000L
     const val DEFAULT_MIN_INTERVAL_MS: Long = 6L * 60L * 60L * 1000L
+    const val DEFAULT_MIN_REPLICA_ACK_COUNT: Int = 1
 
     /**
      * Pure calculation returning the lowest confirmed replica HLC watermark and age cutoff,
-     * or `null` if purging is unsafe (empty/missing/invalid replica watermarks).
+     * or `null` if purging is unsafe (empty/missing/invalid replica watermarks or fewer than
+     * [minReplicaAckCount] confirmed replicas).
      */
     fun computeSafeBounds(
         nowMs: Long,
         confirmedReplicaHlcs: List<String?>,
-        retentionMs: Long = DEFAULT_RETENTION_MS
+        retentionMs: Long = DEFAULT_RETENTION_MS,
+        minReplicaAckCount: Int = DEFAULT_MIN_REPLICA_ACK_COUNT
     ): Pair<String, String>? {
-        if (confirmedReplicaHlcs.isEmpty()) return null
+        val requiredAcks = minReplicaAckCount.coerceAtLeast(1)
+        if (confirmedReplicaHlcs.size < requiredAcks) return null
         val parsedReplicas = mutableListOf<HlcTimestamp>()
         for (raw in confirmedReplicaHlcs) {
             val parsed = HlcTimestamp.parse(raw) ?: return null
             parsedReplicas.add(parsed)
         }
+        if (parsedReplicas.size < requiredAcks) return null
         val minConfirmed = parsedReplicas.minOrNull() ?: return null
         val ageCutoffMs = (nowMs - retentionMs.coerceAtLeast(0L)).coerceAtLeast(0L)
         val ageCutoffHlc = HlcTimestamp.cutoffString(ageCutoffMs)
@@ -122,10 +127,11 @@ object TombstoneGarbageCollector {
         deletedAtHlc: String?,
         nowMs: Long,
         confirmedReplicaHlcs: List<String?>,
-        retentionMs: Long = DEFAULT_RETENTION_MS
+        retentionMs: Long = DEFAULT_RETENTION_MS,
+        minReplicaAckCount: Int = DEFAULT_MIN_REPLICA_ACK_COUNT
     ): Boolean {
         val deleted = HlcTimestamp.parse(deletedAtHlc) ?: return false
-        val bounds = computeSafeBounds(nowMs, confirmedReplicaHlcs, retentionMs) ?: return false
+        val bounds = computeSafeBounds(nowMs, confirmedReplicaHlcs, retentionMs, minReplicaAckCount) ?: return false
         val ageCutoff = HlcTimestamp.parse(bounds.first) ?: return false
         val confirmed = HlcTimestamp.parse(bounds.second) ?: return false
         return deleted < ageCutoff && deleted <= confirmed
@@ -138,9 +144,17 @@ object TombstoneGarbageCollector {
         db: AppDatabase,
         nowMs: Long,
         confirmedReplicaHlcs: List<String?>,
-        retentionMs: Long = DEFAULT_RETENTION_MS
+        retentionMs: Long = DEFAULT_RETENTION_MS,
+        minReplicaAckCount: Int = DEFAULT_MIN_REPLICA_ACK_COUNT
     ): TombstoneGcResult {
-        val bounds = computeSafeBounds(nowMs, confirmedReplicaHlcs, retentionMs)
+        val requiredAcks = minReplicaAckCount.coerceAtLeast(1)
+        if (confirmedReplicaHlcs.size < requiredAcks) {
+            return TombstoneGcResult(
+                skipped = true,
+                reason = "insufficient_replica_acks"
+            )
+        }
+        val bounds = computeSafeBounds(nowMs, confirmedReplicaHlcs, retentionMs, requiredAcks)
             ?: return TombstoneGcResult(
                 skipped = true,
                 reason = "missing_or_unconfirmed_replica_watermarks"
@@ -184,7 +198,8 @@ object TombstoneGarbageCollector {
         db: AppDatabase,
         nowMs: Long = System.currentTimeMillis(),
         retentionMs: Long = DEFAULT_RETENTION_MS,
-        minIntervalMs: Long = DEFAULT_MIN_INTERVAL_MS
+        minIntervalMs: Long = DEFAULT_MIN_INTERVAL_MS,
+        minReplicaAckCount: Int = DEFAULT_MIN_REPLICA_ACK_COUNT
     ): TombstoneGcResult = withContext(Dispatchers.IO) {
         val lastRunMs = HlcSyncWatermarkStore.getLastGcRunMs(context)
         if (lastRunMs > 0L && nowMs - lastRunMs < minIntervalMs) {
@@ -198,7 +213,7 @@ object TombstoneGarbageCollector {
             )
         }
         val result = runCatching {
-            purgeNow(db, nowMs, watermarks.values.toList(), retentionMs)
+            purgeNow(db, nowMs, watermarks.values.toList(), retentionMs, minReplicaAckCount)
         }.getOrElse { err ->
             Log.w(TAG, "Tombstone GC skipped after error: ${err.message}")
             return@withContext TombstoneGcResult(skipped = true, reason = "error:${err.javaClass.simpleName}")

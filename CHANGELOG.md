@@ -1,3 +1,27 @@
+## [3.6.6] — 2026-12-31 (versionCode 401) — Realme 15X Perf Floor, Focus Thoughts Persistence & Sync Stabilization
+
+- feat: expanded the device performance floor with Realme 15X (`<6 GB` MediaTek/Dimensity), replaced in-memory Focus distractions with Room-persisted Thought Parking Lot (`focus_parked_thoughts`), fixed offline-edit 2-record HLC convergence + Tombstone GC `minReplicaAckCount` + Economy Ledger cold-start hydration, upgraded Sensei local model picker to 3 tiers with `If-Range` ETag resume and self-test, cached `CoreDashboardSnapshot` across Open/Hide toggles, and wired real `AudioRecord`/`AudioTrack` PCM capture/playback in `VoiceOverInkScreen`. All 143 baseline screenshot goldens and ProGuard/R8 hard pins (`-dontoptimize`, `proguard-android.txt`, `android.enableR8.fullMode=false`) remain strictly untouched.
+- **G1 Realme 15X Performance Tuning (`PerformanceMode.kt`, `InkRenderer.kt`, `GhostOverlayController.kt`, `NotebookScreen.kt`, `NotebookViewModel.kt`, `docs/DEVICE_MATRIX.md`)**:
+  - Added Realme 15X to `DEVICE_TEST_MATRIX` alongside iQOO 15 and Vivo Y33s.
+  - Capped ink canvas backing-store `ImageBitmap` DPR to `2.0f` on `<6 GB` RAM devices (`InkRenderer` and `ScalableInkRenderer`) with transparent logical-coordinate scaling on draw and blit.
+  - Throttled Spatial Memory R*-Tree queries to max `10 Hz` (`100 ms` min interval) during continuous pan/zoom on low-RAM / Dimensity devices.
+  - Deferred non-critical folder roll-ups and lazy search indexing behind a `250 ms` cold-start idle gate in `NotebookViewModel.loadNotebooksState()`.
+  - Memoized fallback `folderSummaries` in `NotebookScreen` Library view.
+- **G2 Focus Timer & Distracting Thoughts Persistence (`Entities.kt`, `Daos.kt`, `AppDatabase.kt`, `FocusParkedThoughtsManager.kt`, `ParkedThoughtsUi.kt`, `FocusHomeScreen.kt`)**:
+  - Added Room table `focus_parked_thoughts` (`AppDatabase` v21 → v22, `MIGRATION_21_22`) storing `id`, `sessionId`, `noteId`, `text`, `createdAt`, `status` (strictly local until reviewed).
+  - Added inline `InlineThoughtParkingInput` during active Focus sessions, non-blocking `ParkedThoughtsReviewCard` on pause/completion with `"Move to current note"` (Markdown bullet), `"Keep for later"` (global inbox), and `"Discard"` actions, plus `UnreviewedThoughtsBadge` for past unreviewed sessions.
+- **G3 Sync Utility Bug Fixes (`HlcSyncEngine.kt`, `SyncRepository.kt`, `FirestoreSyncManager.kt`, `TombstoneGarbageCollector.kt`, `EconomyAndPetStore.kt`)**:
+  - Added `HlcFieldMapStore` persisting per-record per-field HLC maps and wired `SyncConflictResolver.merge` to run `FieldLevelLwwResolver.mergeJsonObjects` for deterministic offline-edit convergence.
+  - Wired `HlcSyncWatermarkStore.recordConfirmedWatermark(...)` after every verified sync pull/push in `FirestoreSyncManager.markSyncComplete`.
+  - Added configurable `minReplicaAckCount` guard (default `1`) in `TombstoneGarbageCollector` so unacknowledged deletions are never purged.
+  - Updated `EconomyAndPetStore.hydrateFromLedger(db)` to recompute balances strictly from `SUM(delta*)` in `economy_ledger` on cold start.
+- **G4 General Utility Bug Sweep (`LocalAiModelManager.kt`, `LocalAiModelStorage.kt`, `SenseiModelSettingsScreen.kt`, `CoreDashboardsHubSection.kt`, `VoiceOverInkAudioEngine.kt`, `VoiceOverInkScreen.kt`)**:
+  - Added 3 Sensei model tiers (`Small` / `Medium` / `Large`) with size, language labels, `"Recommended for your device"` RAM+thermal badge, `.part.meta` ETag persistence + `If-Range` header validation, and `"Test model"` checksum/readability self-test.
+  - Cached `CoreDashboardSnapshot` across Open/Hide toggles and tab switches in `CoreDashboardsHubSection` with explicit Refresh button and Room invalidation signal.
+  - Added non-blocking `VoiceOverInkAudioEngine` (`AudioRecord` PCM16 capture + `AudioTrack` playback) wired behind runtime `RECORD_AUDIO` permission in `VoiceOverInkScreen`.
+- **G5 Tests (`V366StabilizationTest.kt`)**:
+  - Added tests for Realme 15X DPR cap/throttle/idle gate, Room `focus_parked_thoughts` persistence & review flow, 100-trial deterministic 2-record offline HLC convergence, tombstone GC `minReplicaAckCount` guard, economy ledger cold-start hydration, Sensei 3-tier recommendation + ETag `If-Range` + self-test, dashboard cache policy, and VoiceOverInk PCM peak helper.
+
 ## [3.6.5] — 2026-12-31 (versionCode 400) — Premium Notebook Polish: Lock, Living Outputs, Search, Tags/Folders, OCR & Multi-Page
 
 - feat: hardened AES-256-GCM note locking (SN-03 fix), 6-kind Living Studio outputs with `sourceHash` tracking & revert, inverted-index full-text search with `<mark>` highlighting & filters, closure-table folder/tag management with drag-move support, multi-language offline OCR bridge (`eng+tur+hin+ara+chi_sim+jpn+kor`), and canonical multi-page canvas schema with block lasso operations. All 143 baseline screenshot goldens and ProGuard/R8 hard pins remain strictly untouched.
