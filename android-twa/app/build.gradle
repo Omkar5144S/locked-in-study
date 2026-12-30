@@ -64,8 +64,8 @@ android {
         applicationId "app.omkar.lockedin"
         minSdkVersion 26
         targetSdkVersion 35
-        versionCode 387
-        versionName "3.5.40"
+        versionCode 388
+        versionName "3.5.41"
         buildConfigField "String", "TURN_URLS", "\"${turnUrls.replace('\\', '\\\\').replace('"', '\\"')}\""
         buildConfigField "String", "TURN_USERNAME", "\"${turnUsername.replace('\\', '\\\\').replace('"', '\\"')}\""
         buildConfigField "String", "TURN_PASSWORD", "\"${turnPassword.replace('\\', '\\\\').replace('"', '\\"')}\""
@@ -233,6 +233,7 @@ dependencies {
     implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
     implementation 'androidx.room:room-runtime:2.8.5'
     implementation 'androidx.room:room-ktx:2.8.5'
+    implementation 'androidx.sqlite:sqlite-bundled:2.7.1'
     ksp 'androidx.room:room-compiler:2.8.5'
 
     implementation platform('com.google.firebase:firebase-bom:33.7.0')

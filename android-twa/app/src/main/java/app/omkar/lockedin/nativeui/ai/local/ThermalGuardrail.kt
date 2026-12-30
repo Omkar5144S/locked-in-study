@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 /**
  * v3.5.40 G3: Thermal guardrail actions governing Sensei local inference throughput.
@@ -50,32 +52,51 @@ class ThermalGuardrail(
     )
     val budget: StateFlow<ThermalBudget> = _budget.asStateFlow()
 
+    private val monitorLock = Any()
+
     @Volatile
     private var latestThermalStatus: Int = PowerManager.THERMAL_STATUS_NONE
     private var pollJob: Job? = null
     private var registeredListener: PowerManager.OnThermalStatusChangedListener? = null
+    private var thermalExecutor: ExecutorService? = null
 
     fun startMonitoring(scope: CoroutineScope) {
-        stopMonitoring()
-        val pm = context?.applicationContext?.getSystemService(Context.POWER_SERVICE) as? PowerManager
-        if (pm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val listener = PowerManager.OnThermalStatusChangedListener { status ->
-                latestThermalStatus = status
-                updateBudget(readHeadroom(pm), status)
+        synchronized(monitorLock) {
+            stopMonitoringLocked()
+            val pm = context?.applicationContext?.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            if (pm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val listener = PowerManager.OnThermalStatusChangedListener { status ->
+                    latestThermalStatus = status
+                    updateBudget(readHeadroom(pm), status)
+                }
+                registeredListener = listener
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val exec = Executors.newSingleThreadExecutor { runnable ->
+                        Thread(runnable, "lockedin-thermal-listener").apply { isDaemon = true }
+                    }
+                    thermalExecutor = exec
+                    runCatching { pm.addThermalStatusListener(exec, listener) }
+                } else {
+                    runCatching { pm.addThermalStatusListener(listener) }
+                }
             }
-            registeredListener = listener
-            runCatching { pm.addThermalStatusListener(listener) }
-        }
-        pollJob = scope.launch(Dispatchers.Default) {
-            while (isActive) {
-                val headroom = readHeadroom(pm)
-                updateBudget(headroom, latestThermalStatus)
-                delay(pollIntervalMs)
+            pollJob = scope.launch(Dispatchers.Default) {
+                while (isActive) {
+                    val headroom = readHeadroom(pm)
+                    updateBudget(headroom, latestThermalStatus)
+                    delay(pollIntervalMs)
+                }
             }
         }
     }
 
     fun stopMonitoring() {
+        synchronized(monitorLock) {
+            stopMonitoringLocked()
+        }
+    }
+
+    private fun stopMonitoringLocked() {
         pollJob?.cancel()
         pollJob = null
         val listener = registeredListener
@@ -84,6 +105,8 @@ class ThermalGuardrail(
             val pm = context.applicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
             runCatching { pm?.removeThermalStatusListener(listener) }
         }
+        thermalExecutor?.shutdownNow()
+        thermalExecutor = null
     }
 
     fun sampleNow(headroom: Float?, thermalStatus: Int = latestThermalStatus): ThermalBudget {

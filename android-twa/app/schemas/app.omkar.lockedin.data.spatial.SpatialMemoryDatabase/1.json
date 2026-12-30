@@ -1,0 +1,173 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "2971a36d21fa79daf02d22571a2eee61",
+    "entities": [
+      {
+        "tableName": "stroke_clusters",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`cluster_id` INTEGER NOT NULL, `page_id` INTEGER NOT NULL, `topic_id` INTEGER NOT NULL, `min_x` INTEGER NOT NULL, `max_x` INTEGER NOT NULL, `min_y` INTEGER NOT NULL, `max_y` INTEGER NOT NULL, `stroke_count` INTEGER NOT NULL, `updated_at_epoch_ms` INTEGER NOT NULL, `color_hint_argb` INTEGER NOT NULL, PRIMARY KEY(`cluster_id`))",
+        "fields": [
+          {
+            "fieldPath": "clusterId",
+            "columnName": "cluster_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pageId",
+            "columnName": "page_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "topicId",
+            "columnName": "topic_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "minX",
+            "columnName": "min_x",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "maxX",
+            "columnName": "max_x",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "minY",
+            "columnName": "min_y",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "maxY",
+            "columnName": "max_y",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "strokeCount",
+            "columnName": "stroke_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtEpochMs",
+            "columnName": "updated_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "colorHintArgb",
+            "columnName": "color_hint_argb",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "cluster_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_stroke_clusters_page_id",
+            "unique": false,
+            "columnNames": [
+              "page_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_stroke_clusters_page_id` ON `${TABLE_NAME}` (`page_id`)"
+          },
+          {
+            "name": "index_stroke_clusters_topic_id_updated_at_epoch_ms",
+            "unique": false,
+            "columnNames": [
+              "topic_id",
+              "updated_at_epoch_ms"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_stroke_clusters_topic_id_updated_at_epoch_ms` ON `${TABLE_NAME}` (`topic_id`, `updated_at_epoch_ms`)"
+          }
+        ]
+      },
+      {
+        "tableName": "cluster_payloads",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`cluster_id` INTEGER NOT NULL, `brush_family_id` TEXT NOT NULL, `strokes_blob` BLOB NOT NULL, PRIMARY KEY(`cluster_id`), FOREIGN KEY(`cluster_id`) REFERENCES `stroke_clusters`(`cluster_id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "clusterId",
+            "columnName": "cluster_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "brushFamilyId",
+            "columnName": "brush_family_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "strokesBlob",
+            "columnName": "strokes_blob",
+            "affinity": "BLOB",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "cluster_id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "stroke_clusters",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "cluster_id"
+            ],
+            "referencedColumns": [
+              "cluster_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "brushes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`brush_family_id` TEXT NOT NULL, `family_proto_blob` BLOB NOT NULL, PRIMARY KEY(`brush_family_id`))",
+        "fields": [
+          {
+            "fieldPath": "brushFamilyId",
+            "columnName": "brush_family_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "familyProtoBlob",
+            "columnName": "family_proto_blob",
+            "affinity": "BLOB",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "brush_family_id"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2971a36d21fa79daf02d22571a2eee61')"
+    ]
+  }
+}

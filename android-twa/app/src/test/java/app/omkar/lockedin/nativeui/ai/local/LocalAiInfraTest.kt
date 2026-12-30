@@ -276,7 +276,14 @@ class LocalAiInfraTest {
         assertEquals(3, aborted.attempts)
         assertEquals(3, badPrefixCpu.callCount)
 
-        // 4. onTrimMemory unloads model immediately under system pressure.
+        // 4. v3.5.41 G1: Strict JSONObject GPU self-test rejects extra keys, wrong types, accepts valid whitespace/newlines.
+        assertTrue(abortSession.isValidSelfTestPayload("{\n  \"ok\" : true,\n\t\"id\" : 1\n}", 1))
+        assertFalse(abortSession.isValidSelfTestPayload("{\"ok\":true,\"id\":1,\"extra\":0}", 1))
+        assertFalse(abortSession.isValidSelfTestPayload("{\"ok\":\"true\",\"id\":1}", 1))
+        assertFalse(abortSession.isValidSelfTestPayload("{\"ok\":true,\"id\":\"1\"}", 1))
+        assertFalse(abortSession.isValidSelfTestPayload("{\"ok\":true}", 1))
+
+        // 5. onTrimMemory unloads model immediately under system pressure.
         val registryCpu = FakeEngine(LiteRtBackend.CPU_XNNPACK, mutableListOf())
         val trimSession = LiteRtInferenceSession(
             cpuEngine = registryCpu,

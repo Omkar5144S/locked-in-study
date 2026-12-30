@@ -1,6 +1,7 @@
 package app.omkar.lockedin.nativeui.ai.local
 
 import android.content.ComponentCallbacks2
+import org.json.JSONObject
 import java.util.concurrent.CopyOnWriteArraySet
 
 /**
@@ -237,12 +238,13 @@ class LiteRtInferenceSession(
 
     /**
      * Runs 3 deterministic JSON checksum prompts on GPU.
-     * Any malformed JSON across the 3 prompts marks GPU permanently disabled for this session.
+     * Uses strict [JSONObject] key/type validation so whitespace formatting or unexpected keys
+     * cannot skew the verdict. Any malformed output disables GPU permanently for this session.
      */
     internal suspend fun runGpuChecksumSelfTest(engine: LiteRtBackendEngine): Boolean {
         var malformedCount = 0
         for ((index, prompt) in GPU_SELF_TEST_PROMPTS.withIndex()) {
-            val expectedKey = "\"ok\":true"
+            val expectedId = index + 1
             val output = runCatching {
                 engine.generateJsonStream(
                     systemPrompt = GPU_SELF_TEST_SYSTEM_PROMPT,
@@ -252,12 +254,22 @@ class LiteRtInferenceSession(
                     onToken = { prefix -> LiteRtJsonValidator.isValidJsonPrefix(prefix) }
                 )
             }.getOrDefault("")
-            val valid = LiteRtJsonValidator.isValidCompleteJsonObject(output) &&
-                output.replace(" ", "").contains(expectedKey) &&
-                output.replace(" ", "").contains("\"id\":${index + 1}")
+            val valid = isValidSelfTestPayload(output, expectedId)
             if (!valid) malformedCount++
         }
         return malformedCount == 0
+    }
+
+    internal fun isValidSelfTestPayload(rawOutput: String, expectedId: Int): Boolean {
+        if (!LiteRtJsonValidator.isValidCompleteJsonObject(rawOutput)) return false
+        return runCatching {
+            val obj = JSONObject(rawOutput.trim())
+            if (obj.length() != 2) return@runCatching false
+            val okValue = obj.opt("ok")
+            val idValue = obj.opt("id")
+            okValue is Boolean && okValue &&
+                (idValue is Int && idValue == expectedId || idValue is Long && idValue == expectedId.toLong())
+        }.getOrDefault(false)
     }
 
     /**

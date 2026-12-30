@@ -1,3 +1,23 @@
+## [3.5.41] — 2026-12-30 (versionCode 388) — Offline Spatial Memory Engine (R*-Tree + BundledSQLiteDriver) + v3.5.40 Cleanup
+
+- feat: added zero-UI Offline Spatial Memory Engine backed by a dedicated `SpatialMemoryDatabase` using `BundledSQLiteDriver` (`androidx.sqlite:sqlite-bundled:2.7.1`) with WAL tuning, vertically partitioned schema (`stroke_clusters`, `cluster_payloads`, `brushes`), 3D `rtree_i32` virtual table + sync triggers, and a two-stage coarse-to-exact region/lasso search pipeline. Zero UI changes; ghost overlay rendering remains deferred to v3.7.1.
+- **G1 v3.5.40 Cleanup (`LiteRtInferenceSession.kt`, `ThermalGuardrail.kt`)**:
+  - Replaced `output.replace(" ", "").contains(...)` GPU self-test check with strict `org.json.JSONObject` key-count, key-name, and value-type validation.
+  - Synchronized `ThermalGuardrail.startMonitoring`/`stopMonitoring` and passed a dedicated daemon background `Executor` to `addThermalStatusListener` on API 30+.
+- **G2 BundledSQLiteDriver + WAL (`build.gradle`, `SpatialMemoryDatabase.kt`)**:
+  - Added `androidx.sqlite:sqlite-bundled:2.7.1` (latest stable) and configured `SpatialMemoryDatabase` with `.setDriver(BundledSQLiteDriver())` and `SQLiteConnection`-based `RoomDatabase.Callback` (`onCreate` / `onOpen`).
+  - Configured `PRAGMA journal_mode=WAL`, `PRAGMA synchronous=NORMAL`, `PRAGMA busy_timeout=5000`, `PRAGMA wal_autocheckpoint=1000`, `PRAGMA foreign_keys=ON`, and `PRAGMA recursive_triggers=ON` in `onOpen`.
+- **G3 Vertically Partitioned Schema (`SpatialMemoryEntities.kt`)**:
+  - Added `StrokeClusterEntity` (`stroke_clusters`, indices on `(page_id)` and `(topic_id, updated_at_epoch_ms)`), `ClusterPayloadEntity` (`cluster_payloads`, `ColumnInfo.BLOB`, FK `CASCADE` delete to `stroke_clusters`), and `BrushEntity` (`brushes`, `ColumnInfo.BLOB`).
+- **G4 3D R*-Tree + Sync Triggers (`SpatialMemoryDatabase.kt`)**:
+  - Created `cluster_rtree` (`rtree_i32(cluster_id, min_x, max_x, min_y, max_y, min_topic, max_topic)`) in `onCreate(SQLiteConnection)` with normalized `[0..1,000,000]` integer coordinates.
+  - Added `trg_cluster_ai`, `trg_cluster_au`, and `trg_cluster_ad` transactional sync triggers.
+- **G5 Two-Stage Search Pipeline (`SpatialMemoryDao.kt`, `SpatialMemorySearcher.kt`)**:
+  - Added `loadPageClusters(pageId)` B-tree fast path, `queryRegionClusters(...)` metadata-only R*-Tree lookup (excluding active page, `LIMIT 12`), and `loadPayloads(clusterIds)` Stage 2 BLOB fetch.
+  - Added `SpatialMemorySearcher.searchRegion(...)` with `StrokeInputBatch` binary codec, `Dispatchers.Default` decoding, exact AABB overlap, and ray-casting point-in-polygon lasso filtering.
+- **Tests (`SpatialMemoryTest.kt`, `SpatialMemoryDatabaseTest.kt`, `LocalAiInfraTest.kt`)**:
+  - Covers strict GPU self-test JSON validation, `BundledSQLiteDriver` + WAL verification, FK cascade deletes, R*-Tree insert/update/delete trigger verification, 99%+ pruning, false-positive rejection, and `<100ms` search over a 500k-stroke corpus.
+
 ## [3.5.40] — 2026-12-30 (versionCode 387) — Local AI Infra (Thermal Guardrails + RAM Tiers + CPU-Default JSON) + Mutex Cleanup
 
 - feat: added zero-UI local Sensei AI infrastructure (RAM-gated tiers, thermal guardrails, CPU-default LiteRT-LM v0.21.0 session boundary with GPU checksum self-test, PerformanceHintManager wrapper, `onTrimMemory` unloading) and eliminated the unbounded per-page mutex map in `LivingSyllabusIndexer`. Zero UI changes; Mistake DNA UI wiring remains deferred to v3.7.0.
