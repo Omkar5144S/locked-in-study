@@ -2,9 +2,11 @@ package app.omkar.lockedin.nativeui.ink
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -14,6 +16,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Canvas as ComposeCanvas
 import androidx.compose.ui.graphics.Color
@@ -391,7 +394,10 @@ fun InkRenderer(
     var bakedBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
 
     val activePoints = remember { mutableStateListOf<InkPointSample>() }
+    val pendingStrokes = remember { mutableStateListOf<InkStrokeData>() }
+    val bakedStrokeIds = remember { HashSet<String>() }
     var activeTick by remember { mutableIntStateOf(0) }
+    var bakedVersion by remember { mutableIntStateOf(0) }
     val wetCache = remember { WetOutlinePathCache() }
 
     val latestColor by rememberUpdatedState(color)
@@ -399,6 +405,13 @@ fun InkRenderer(
     val latestPressureScale by rememberUpdatedState(pressureScale)
     val latestOpacity by rememberUpdatedState(opacity)
     val latestOnStrokeComplete by rememberUpdatedState(onStrokeComplete)
+
+    // Synchronous wet-to-dry cleanup once upstream strokes finish baking into bakedBitmap.
+    SideEffect {
+        if (pendingStrokes.isNotEmpty() && bakedStrokeIds.isNotEmpty()) {
+            pendingStrokes.removeAll { it.id in bakedStrokeIds }
+        }
+    }
 
     // Regenerate baked layer ONLY when completed strokes list or canvas size changes.
     LaunchedEffect(strokes, canvasSize, density) {
@@ -462,10 +475,15 @@ fun InkRenderer(
                 canvas.drawPath(InkGeometry.buildSmoothPath(stroke.points), strokePaint)
             }
         }
+        bakedStrokeIds.clear()
+        for (stroke in strokes) {
+            bakedStrokeIds.add(stroke.id)
+        }
         bakedBitmap = bitmap
+        bakedVersion++
     }
 
-    Canvas(
+    Spacer(
         modifier = modifier
             .fillMaxSize()
             .onSizeChanged { newSize ->
@@ -548,6 +566,7 @@ fun InkRenderer(
                                     pressureScale = latestPressureScale,
                                     opacity = latestOpacity
                                 )
+                                pendingStrokes.add(completed)
                                 activePoints.clear()
                                 strokeStartCanvasSize = IntSize.Zero
                                 activeTick++
@@ -558,64 +577,74 @@ fun InkRenderer(
                     }
                 }
             }
-    ) {
-        // Layer 1: cached baked bitmap of all completed strokes.
-        bakedBitmap?.let { bmp ->
-            drawImage(bmp)
-        }
+            .drawWithCache {
+                onDrawBehind {
+                    // Layer 1: cached baked bitmap of all completed strokes (invalidates only on bake).
+                    @Suppress("UNUSED_VARIABLE")
+                    val versionRead = bakedVersion
+                    bakedBitmap?.let { bmp ->
+                        drawImage(bmp)
+                    }
+                    // Synchronous wet-to-dry handoff until bakedBitmap catches up.
+                    val remaining = PendingStrokeHandoff.remainingPending(pendingStrokes, bakedStrokeIds)
+                    for (stroke in remaining) {
+                        PendingStrokeHandoff.drawStroke(this, stroke, density, zoomScale = 1f)
+                    }
 
-        // Layer 2: wet in-flight stroke rendered with baked parity (highlighter uses shared double-stroke glow).
-        if (!focusFrozen && activeTick >= 0 && activePoints.isNotEmpty()) {
-            val isHi = latestOpacity < 0.6f
-            val wetWidthPx = InkGeometry.computeStrokeWidthPx(
-                baseWidthDp = latestBaseWidthDp,
-                density = density,
-                pressure = if (isHi) 0.5f else InkGeometry.averagePressure(activePoints),
-                pressureScale = if (isHi) 0f else latestPressureScale
-            )
-            if (isHi) {
-                val smoothPath = InkGeometry.buildSmoothPath(activePoints)
-                InkHighlighterGlow.drawHighlighterWithGlow(
-                    drawScope = this,
-                    path = smoothPath,
-                    baseColor = latestColor,
-                    baseWidthPx = wetWidthPx,
-                    density = density
-                )
-            } else {
-                val wetPath = wetCache.getOrBuild(
-                    points = activePoints,
-                    baseWidthDp = latestBaseWidthDp,
-                    density = density,
-                    pressureScale = latestPressureScale,
-                    isHighlighter = false
-                )
-                if (wetPath != null) {
-                    drawPath(
-                        path = wetPath,
-                        color = latestColor.copy(alpha = (latestColor.alpha * latestOpacity).coerceIn(0f, 1f)),
-                        style = Fill
-                    )
+                    // Layer 2: wet in-flight stroke rendered with baked parity (highlighter uses shared double-stroke glow).
+                    if (!focusFrozen && activeTick >= 0 && activePoints.isNotEmpty()) {
+                        val isHi = latestOpacity < 0.6f
+                        val wetWidthPx = InkGeometry.computeStrokeWidthPx(
+                            baseWidthDp = latestBaseWidthDp,
+                            density = density,
+                            pressure = if (isHi) 0.5f else InkGeometry.averagePressure(activePoints),
+                            pressureScale = if (isHi) 0f else latestPressureScale
+                        )
+                        if (isHi) {
+                            val smoothPath = InkGeometry.buildSmoothPath(activePoints)
+                            InkHighlighterGlow.drawHighlighterWithGlow(
+                                drawScope = this,
+                                path = smoothPath,
+                                baseColor = latestColor,
+                                baseWidthPx = wetWidthPx,
+                                density = density
+                            )
+                        } else {
+                            val wetPath = wetCache.getOrBuild(
+                                points = activePoints,
+                                baseWidthDp = latestBaseWidthDp,
+                                density = density,
+                                pressureScale = latestPressureScale,
+                                isHighlighter = false
+                            )
+                            if (wetPath != null) {
+                                drawPath(
+                                    path = wetPath,
+                                    color = latestColor.copy(alpha = (latestColor.alpha * latestOpacity).coerceIn(0f, 1f)),
+                                    style = Fill
+                                )
+                            }
+                        }
+
+                        // Layer 2b: 16ms velocity prediction ghost line (skipped under reduced motion, low battery, or disabled).
+                        if (InkPowerPolicy.isPredictionEnabled(enablePrediction, reducedMotion, batteryThrottled) && activePoints.size >= 2) {
+                            val predicted = InkGeometry.predictNextPoint(activePoints, horizonMs = 16f)
+                            if (predicted != null) {
+                                val lastPt = activePoints.last()
+                                drawLine(
+                                    color = latestColor.copy(alpha = (latestColor.alpha * latestOpacity * 0.45f).coerceIn(0f, 1f)),
+                                    start = Offset(lastPt.x, lastPt.y),
+                                    end = Offset(predicted.x, predicted.y),
+                                    strokeWidth = (wetWidthPx * 0.7f).coerceAtLeast(1f),
+                                    cap = StrokeCap.Round,
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
+                                )
+                            }
+                        }
+                    }
                 }
             }
-
-            // Layer 2b: 16ms velocity prediction ghost line (skipped under reduced motion, low battery, or disabled).
-            if (InkPowerPolicy.isPredictionEnabled(enablePrediction, reducedMotion, batteryThrottled) && activePoints.size >= 2) {
-                val predicted = InkGeometry.predictNextPoint(activePoints, horizonMs = 16f)
-                if (predicted != null) {
-                    val lastPt = activePoints.last()
-                    drawLine(
-                        color = latestColor.copy(alpha = (latestColor.alpha * latestOpacity * 0.45f).coerceIn(0f, 1f)),
-                        start = Offset(lastPt.x, lastPt.y),
-                        end = Offset(predicted.x, predicted.y),
-                        strokeWidth = (wetWidthPx * 0.7f).coerceAtLeast(1f),
-                        cap = StrokeCap.Round,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
-                    )
-                }
-            }
-        }
-    }
+    )
 }
 
 /**
@@ -912,6 +941,106 @@ object InkStrokeAdapter {
  * velocity-modulated Fountain taper, Pencil grain jitter, Highlighter transparency,
  * stroke-level Eraser with cursor, and reduced-motion-safe prediction).
  */
+/**
+ * v3.5.36 G2: Synchronous wet-to-dry handoff helpers preventing 1-frame flicker
+ * between pen-up clear and asynchronous baked bitmap completion.
+ */
+data class PendingHandoffEntry(
+    val stroke: InkStrokeData,
+    val expectedUpstreamCount: Int = Int.MAX_VALUE
+)
+
+object PendingStrokeHandoff {
+    fun shouldKeep(
+        entry: PendingHandoffEntry,
+        bakedIds: Set<String>,
+        bakedCount: Int
+    ): Boolean {
+        if (entry.stroke.id in bakedIds) return false
+        if (bakedCount >= entry.expectedUpstreamCount) return false
+        return true
+    }
+
+    fun remainingPending(
+        pending: List<InkStrokeData>,
+        bakedIds: Set<String>
+    ): List<InkStrokeData> {
+        if (pending.isEmpty()) return emptyList()
+        if (bakedIds.isEmpty()) return pending
+        var anyBaked = false
+        for (i in pending.indices) {
+            if (pending[i].id in bakedIds) {
+                anyBaked = true
+                break
+            }
+        }
+        if (!anyBaked) return pending
+        val out = ArrayList<InkStrokeData>(pending.size)
+        for (i in pending.indices) {
+            val s = pending[i]
+            if (s.id !in bakedIds) out.add(s)
+        }
+        return out
+    }
+
+    fun drawStroke(
+        drawScope: DrawScope,
+        stroke: InkStrokeData,
+        density: Float,
+        zoomScale: Float
+    ) {
+        if (stroke.points.isEmpty()) return
+        val renderPoints = InkViewportCulling.applyLod(stroke.points, zoomScale)
+        if (stroke.isHighlighter) {
+            val smoothPath = InkGeometry.buildSmoothPath(renderPoints)
+            val baseWidthPx = InkGeometry.computeStrokeWidthPx(
+                baseWidthDp = stroke.baseWidthDp,
+                density = density,
+                pressure = 0.5f,
+                pressureScale = 0f
+            )
+            InkHighlighterGlow.drawHighlighterWithGlow(
+                drawScope = drawScope,
+                path = smoothPath,
+                baseColor = stroke.color,
+                baseWidthPx = baseWidthPx,
+                density = density
+            )
+            return
+        }
+        val drawColor = stroke.color.copy(alpha = (stroke.color.alpha * stroke.opacity).coerceIn(0f, 1f))
+        if (OutlineInk.isOutlineApplicable(stroke)) {
+            val polygon = InkGeometry.buildOutlinePolygonForSamples(
+                points = renderPoints,
+                baseWidthDp = stroke.baseWidthDp,
+                density = density,
+                pressureScale = stroke.pressureScale,
+                isHighlighter = stroke.isHighlighter
+            )
+            if (polygon.isNotEmpty()) {
+                drawScope.drawPath(
+                    path = InkGeometry.buildOutlineComposePath(polygon),
+                    color = drawColor,
+                    style = Fill
+                )
+            }
+        } else {
+            val avgPressure = InkGeometry.averagePressure(renderPoints)
+            val widthPx = InkGeometry.computeStrokeWidthPx(
+                baseWidthDp = stroke.baseWidthDp,
+                density = density,
+                pressure = avgPressure,
+                pressureScale = stroke.pressureScale
+            )
+            drawScope.drawPath(
+                path = InkGeometry.buildSmoothPath(renderPoints),
+                color = drawColor,
+                style = Stroke(width = widthPx, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun InkRenderer(
@@ -928,7 +1057,9 @@ fun InkRenderer(
     pageTemplate: PageTemplate = PageTemplate.BLANK,
     templateLineColor: Color = Color.Gray,
     zoomInProgress: Boolean = false,
-    infiniteMode: Boolean = false
+    infiniteMode: Boolean = false,
+    pendingStrokesProvider: (() -> List<PendingHandoffEntry>)? = null,
+    onBakedStateChanged: ((bakedIds: Set<String>, bakedCount: Int, lastId: String?) -> Unit)? = null
 ) {
     if (!isEnabled) {
         Box(modifier = modifier)
@@ -956,12 +1087,14 @@ fun InkRenderer(
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var bakedBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     val boundsCache = remember { HashMap<String, InkBounds>() }
+    val bakedStrokeIds = remember { HashSet<String>() }
     var lastBakedCount by remember { mutableIntStateOf(0) }
     var lastBakedStrokeId by remember { mutableStateOf<String?>(null) }
     var lastViewportKey by remember { mutableStateOf("") }
     var bakedVersion by remember { mutableIntStateOf(0) }
 
     val activePoints = remember { mutableStateListOf<InkPointSample>() }
+    val localPendingStrokes = remember { mutableStateListOf<InkStrokeData>() }
     var activeTick by remember { mutableIntStateOf(0) }
     val wetCache = remember { WetOutlinePathCache() }
     var eraserCursor by remember { mutableStateOf<Offset?>(null) }
@@ -971,6 +1104,12 @@ fun InkRenderer(
     val latestStrokes by rememberUpdatedState(strokes)
     val latestOnStrokeComplete by rememberUpdatedState(onStrokeComplete)
     val latestOnEraseStroke by rememberUpdatedState(onEraseStroke)
+
+    SideEffect {
+        if (localPendingStrokes.isNotEmpty() && bakedStrokeIds.isNotEmpty()) {
+            localPendingStrokes.removeAll { it.id in bakedStrokeIds }
+        }
+    }
 
     val lodBucket = InkViewportCulling.lodStepForZoom(zoomScale)
     val viewportKey = "$canvasSize:$pageTemplate:$lodBucket:${(panOffsetX / 32f).toInt()}:${(panOffsetY / 32f).toInt()}:${(zoomScale * 10f).toInt()}"
@@ -1076,6 +1215,7 @@ fun InkRenderer(
                 ?: InkBounds(0f, 0f, 0f, 0f)
             val canvas = ComposeCanvas(existing)
             drawStrokeToCanvas(canvas, added)
+            bakedStrokeIds.add(added.id)
         } else {
             val visibleStrokes = InkViewportCulling.filterVisibleStrokes(
                 strokes = strokes,
@@ -1092,6 +1232,10 @@ fun InkRenderer(
                     drawStrokeToCanvas(canvas, stroke)
                 }
             }
+            bakedStrokeIds.clear()
+            for (stroke in strokes) {
+                bakedStrokeIds.add(stroke.id)
+            }
             bakedBitmap = bitmap
         }
 
@@ -1099,6 +1243,7 @@ fun InkRenderer(
         lastBakedStrokeId = strokes.lastOrNull()?.id
         lastViewportKey = viewportKey
         bakedVersion++
+        onBakedStateChanged?.invoke(bakedStrokeIds, lastBakedCount, lastBakedStrokeId)
     }
 
     val inputModifier = if (handleInput) {
@@ -1154,6 +1299,7 @@ fun InkRenderer(
                             lastTouchMs = System.currentTimeMillis()
                             focusFrozen = false
                             val completed = style.toStrokeData(activePoints.toList())
+                            localPendingStrokes.add(completed)
                             activePoints.clear()
                             activeTick++
                             latestOnStrokeComplete(completed)
@@ -1167,7 +1313,7 @@ fun InkRenderer(
         Modifier
     }
 
-    Canvas(
+    Spacer(
         modifier = modifier
             .fillMaxSize()
             .onSizeChanged { newSize ->
@@ -1176,95 +1322,112 @@ fun InkRenderer(
                 }
             }
             .then(inputModifier)
-    ) {
-        withTransform({
-            translate(left = panOffsetX, top = panOffsetY)
-            scale(scaleX = zoomScale, scaleY = zoomScale, pivot = Offset(size.width * 0.5f, size.height * 0.5f))
-        }) {
-            if (pageTemplate != PageTemplate.BLANK) {
-                drawPageTemplate(
-                    template = pageTemplate,
-                    lineColor = templateLineColor,
-                    density = density,
-                    panOffsetX = panOffsetX,
-                    panOffsetY = panOffsetY,
-                    zoomScale = zoomScale,
-                    infiniteMode = infiniteMode
-                )
-            }
-            @Suppress("UNUSED_VARIABLE")
-            val versionRead = bakedVersion
-            bakedBitmap?.let { bmp -> drawImage(bmp) }
-        }
+            .drawWithCache {
+                onDrawBehind {
+                    withTransform({
+                        translate(left = panOffsetX, top = panOffsetY)
+                        scale(scaleX = zoomScale, scaleY = zoomScale, pivot = Offset(size.width * 0.5f, size.height * 0.5f))
+                    }) {
+                        if (pageTemplate != PageTemplate.BLANK) {
+                            drawPageTemplate(
+                                template = pageTemplate,
+                                lineColor = templateLineColor,
+                                density = density,
+                                panOffsetX = panOffsetX,
+                                panOffsetY = panOffsetY,
+                                zoomScale = zoomScale,
+                                infiniteMode = infiniteMode
+                            )
+                        }
+                        @Suppress("UNUSED_VARIABLE")
+                        val versionRead = bakedVersion
+                        bakedBitmap?.let { bmp -> drawImage(bmp) }
 
-        if (!handleInput) return@Canvas
+                        // Synchronous wet-to-dry handoff: draw committed strokes not yet baked into bakedBitmap.
+                        val localRemaining = PendingStrokeHandoff.remainingPending(localPendingStrokes, bakedStrokeIds)
+                        for (stroke in localRemaining) {
+                            PendingStrokeHandoff.drawStroke(this, stroke, density, zoomScale)
+                        }
+                        val externalPending = pendingStrokesProvider?.invoke()
+                        if (!externalPending.isNullOrEmpty()) {
+                            for (entry in externalPending) {
+                                if (PendingStrokeHandoff.shouldKeep(entry, bakedStrokeIds, lastBakedCount)) {
+                                    PendingStrokeHandoff.drawStroke(this, entry.stroke, density, zoomScale)
+                                }
+                            }
+                        }
+                    }
 
-        val style = latestPenStyle
-        if (style.type == PenType.ERASER) {
-            eraserCursor?.let { pos ->
-                val cursorEffect = if (style.eraserMode == InkEraserMode.PIXEL) {
-                    PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
-                } else {
-                    null
-                }
-                drawCircle(
-                    color = Color.Gray.copy(alpha = if (reducedMotion) 0.55f else 0.35f),
-                    radius = style.baseWidthDp * density,
-                    center = pos,
-                    style = Stroke(width = 2f, pathEffect = cursorEffect)
-                )
-            }
-            return@Canvas
-        }
+                    if (!handleInput) return@onDrawBehind
 
-        if (!focusFrozen && activeTick >= 0 && activePoints.isNotEmpty()) {
-            val isHi = style.type == PenType.HIGHLIGHTER
-            val wetWidthPx = InkGeometry.computeStrokeWidthPx(
-                baseWidthDp = style.baseWidthDp,
-                density = density,
-                pressure = if (isHi) 0.5f else InkGeometry.averagePressure(activePoints),
-                pressureScale = if (isHi) 0f else style.pressureScale
-            )
-            if (isHi) {
-                val smoothPath = InkGeometry.buildSmoothPath(activePoints)
-                InkHighlighterGlow.drawHighlighterWithGlow(
-                    drawScope = this,
-                    path = smoothPath,
-                    baseColor = style.color,
-                    baseWidthPx = wetWidthPx,
-                    density = density
-                )
-            } else {
-                val wetPath = wetCache.getOrBuild(
-                    points = activePoints,
-                    baseWidthDp = style.baseWidthDp,
-                    density = density,
-                    pressureScale = style.pressureScale,
-                    isHighlighter = false
-                )
-                if (wetPath != null) {
-                    drawPath(
-                        path = wetPath,
-                        color = style.color.copy(alpha = (style.color.alpha * style.opacity).coerceIn(0f, 1f)),
-                        style = Fill
-                    )
+                    val style = latestPenStyle
+                    if (style.type == PenType.ERASER) {
+                        eraserCursor?.let { pos ->
+                            val cursorEffect = if (style.eraserMode == InkEraserMode.PIXEL) {
+                                PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+                            } else {
+                                null
+                            }
+                            drawCircle(
+                                color = Color.Gray.copy(alpha = if (reducedMotion) 0.55f else 0.35f),
+                                radius = style.baseWidthDp * density,
+                                center = pos,
+                                style = Stroke(width = 2f, pathEffect = cursorEffect)
+                            )
+                        }
+                        return@onDrawBehind
+                    }
+
+                    if (!focusFrozen && activeTick >= 0 && activePoints.isNotEmpty()) {
+                        val isHi = style.type == PenType.HIGHLIGHTER
+                        val wetWidthPx = InkGeometry.computeStrokeWidthPx(
+                            baseWidthDp = style.baseWidthDp,
+                            density = density,
+                            pressure = if (isHi) 0.5f else InkGeometry.averagePressure(activePoints),
+                            pressureScale = if (isHi) 0f else style.pressureScale
+                        )
+                        if (isHi) {
+                            val smoothPath = InkGeometry.buildSmoothPath(activePoints)
+                            InkHighlighterGlow.drawHighlighterWithGlow(
+                                drawScope = this,
+                                path = smoothPath,
+                                baseColor = style.color,
+                                baseWidthPx = wetWidthPx,
+                                density = density
+                            )
+                        } else {
+                            val wetPath = wetCache.getOrBuild(
+                                points = activePoints,
+                                baseWidthDp = style.baseWidthDp,
+                                density = density,
+                                pressureScale = style.pressureScale,
+                                isHighlighter = false
+                            )
+                            if (wetPath != null) {
+                                drawPath(
+                                    path = wetPath,
+                                    color = style.color.copy(alpha = (style.color.alpha * style.opacity).coerceIn(0f, 1f)),
+                                    style = Fill
+                                )
+                            }
+                        }
+                        if (InkPowerPolicy.isPredictionEnabled(style.type.supportsPrediction, reducedMotion, batteryThrottled) && activePoints.size >= 2) {
+                            InkGeometry.predictNextPoint(activePoints, horizonMs = 16f)?.let { predicted ->
+                                val lastPt = activePoints.last()
+                                drawLine(
+                                    color = style.color.copy(alpha = (style.color.alpha * style.opacity * 0.45f).coerceIn(0f, 1f)),
+                                    start = Offset(lastPt.x, lastPt.y),
+                                    end = Offset(predicted.x, predicted.y),
+                                    strokeWidth = (wetWidthPx * 0.7f).coerceAtLeast(1f),
+                                    cap = StrokeCap.Round,
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
+                                )
+                            }
+                        }
+                    }
                 }
             }
-            if (InkPowerPolicy.isPredictionEnabled(style.type.supportsPrediction, reducedMotion, batteryThrottled) && activePoints.size >= 2) {
-                InkGeometry.predictNextPoint(activePoints, horizonMs = 16f)?.let { predicted ->
-                    val lastPt = activePoints.last()
-                    drawLine(
-                        color = style.color.copy(alpha = (style.color.alpha * style.opacity * 0.45f).coerceIn(0f, 1f)),
-                        start = Offset(lastPt.x, lastPt.y),
-                        end = Offset(predicted.x, predicted.y),
-                        strokeWidth = (wetWidthPx * 0.7f).coerceAtLeast(1f),
-                        cap = StrokeCap.Round,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
-                    )
-                }
-            }
-        }
-    }
+    )
 }
 
 /**

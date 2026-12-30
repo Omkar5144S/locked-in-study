@@ -1035,7 +1035,7 @@ internal fun DrawScope.renderStudioStroke(
                 }
             }
             "polyline" -> {
-                reusablePath.reset()
+                reusablePath.rewind()
                 reusablePath.moveTo(pts[0].x * w, pts[0].y * h)
                 for (i in 1 until pts.size) {
                     reusablePath.lineTo(pts[i].x * w, pts[i].y * h)
@@ -1070,7 +1070,7 @@ internal fun DrawScope.renderStudioStroke(
                         NormalizedPoint(right, bottom)
                     )
                 }
-                reusablePath.reset()
+                reusablePath.rewind()
                 reusablePath.moveTo(a.x * w, a.y * h)
                 reusablePath.lineTo(b.x * w, b.y * h)
                 reusablePath.lineTo(c.x * w, c.y * h)
@@ -1085,7 +1085,7 @@ internal fun DrawScope.renderStudioStroke(
                 val effectiveJoin = if (isChiselStyle) StrokeJoin.Bevel else StrokeJoin.Round
                 val effectiveColor = if (isPencilStyle) color.copy(alpha = (color.alpha * 0.78f).coerceIn(0.15f, 0.85f)) else color
                 if (isBrushStyle && pts.size >= 2) {
-                    reusablePath.reset()
+                    reusablePath.rewind()
                     reusablePath.moveTo(pts.first().x * w, pts.first().y * h)
                     for (i in 1 until pts.lastIndex) {
                         val cx = pts[i].x * w
@@ -1122,7 +1122,7 @@ internal fun DrawScope.renderStudioStroke(
                             val midX = (curX + nextX) * 0.5f
                             val midY = (curY + nextY) * 0.5f
                             val segW = ((pointWidths[i - 1] + pointWidths[i] * 2f + pointWidths[i + 1]) * 0.25f).coerceAtLeast(0.8f)
-                            reusablePath.reset()
+                            reusablePath.rewind()
                             reusablePath.moveTo(prevMidX, prevMidY)
                             reusablePath.quadraticTo(curX, curY, midX, midY)
                             drawPath(
@@ -1143,7 +1143,7 @@ internal fun DrawScope.renderStudioStroke(
                         )
                     }
                 } else {
-                    reusablePath.reset()
+                    reusablePath.rewind()
                     reusablePath.moveTo(pts.first().x * w, pts.first().y * h)
                     for (i in 1 until pts.lastIndex) {
                         val cx = pts[i].x * w
@@ -1228,7 +1228,7 @@ internal fun InfiniteCanvasMinimap(
                 for (s in strokes) {
                     val pts = s.points
                     if (pts.isEmpty()) continue
-                    minimapReusablePath.reset()
+                    minimapReusablePath.rewind()
                     minimapReusablePath.moveTo(mapX(pts.first().x), mapY(pts.first().y))
                     val stride = (pts.size / 64).coerceAtLeast(1)
                     var i = stride

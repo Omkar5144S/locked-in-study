@@ -249,8 +249,10 @@ import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInChip
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -968,7 +970,12 @@ internal fun ProNotebookStudio(
     val livePointsBuffer = remember { ArrayList<NormalizedPoint>(512) }
     val liveWidthsBuffer = remember { ArrayList<Float>(512) }
     val liveRawInkPointsBuffer = remember { ArrayList<InkPoint>(512) }
+    // v3.5.36 G1: Read ONLY inside draw-phase lambdas of isolated leaf composables (never in ProNotebookStudio).
     var liveStrokeTick by remember { mutableIntStateOf(0) }
+    // v3.5.36 G2: Synchronous wet-to-dry handoff buffer preventing 1-2 frame flicker on pen-up.
+    val pendingHandoffStrokes = remember { mutableStateListOf<app.omkar.lockedin.nativeui.ink.PendingHandoffEntry>() }
+    val lastBakedStrokeIdsRef = remember { java.util.concurrent.atomic.AtomicReference<Set<String>>(emptySet()) }
+    val lastBakedCountRef = remember { java.util.concurrent.atomic.AtomicInteger(0) }
     var isCanvasDrawing by remember { mutableStateOf(false) }
     LaunchedEffect(isCanvasDrawing) {
         onCanvasDrawingChanged(isCanvasDrawing)
@@ -1094,8 +1101,8 @@ internal fun ProNotebookStudio(
         (wbState.tool == WhiteboardTool.PEN || wbState.tool == WhiteboardTool.HIGHLIGHTER) &&
             (wbState.penStyle == PenStyle.FOUNTAIN || wbState.penStyle == PenStyle.BALLPOINT)
 
-    // Compose overlay is skipped only when the surface is actually present to draw.
-    val frontBufferInUse: Boolean = frontBufferActive() && frontBufferHolder.value != null
+    // v3.5.36 G1: Helper invoked inside draw phase / touch handlers so ProNotebookStudio never reads frontBufferHolder.
+    fun isFrontBufferInUse(): Boolean = frontBufferActive() && frontBufferHolder.value != null
     // v3.4.1.5 G5: battery-aware prediction skip + focus-freeze idle tracking for front buffer
     val batteryThrottled by app.omkar.lockedin.nativeui.ink.rememberBatteryThrottledState()
     val inkFocusRunning by app.omkar.lockedin.nativeui.ink.rememberFocusRunningState()
@@ -1131,7 +1138,8 @@ internal fun ProNotebookStudio(
         try {
             canvas.drawColor(android.graphics.Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
             if (!frontBufferActive() || inkFocusFrozen) return
-            if (srcPts.isEmpty()) return
+            val ptCount = srcPts.size
+            if (ptCount == 0) return
             val w = canvas.width.toFloat()
             val h = canvas.height.toFloat()
             if (w <= 0f || h <= 0f) return
@@ -1144,80 +1152,67 @@ internal fun ProNotebookStudio(
             } else {
                 wbState.strokeThickness.coerceIn(1f, 24f)
             }
-            // R2 Step 1a + v3.4.1.5 G5: append predicted points unless throttled/reduced-motion.
-            val predicted = if (app.omkar.lockedin.nativeui.ink.InkPowerPolicy.isPredictionEnabled(true, latestReducedMotionForInk, batteryThrottled)) {
-                WhiteboardModel.predictStrokePoints(srcPts, unrestricted = isInfiniteBoard)
-            } else {
-                emptyList()
-            }
-            val pts: List<NormalizedPoint> = if (predicted.isNotEmpty()) srcPts + predicted.drop(1) else srcPts
-            fun mx(nx: Float) = nx * w
-            fun my(ny: Float) = ny * h
             val argb = Color(wbState.selectedColorArgb).toArgb()
             frontPaint.color = if (isHi) (argb and 0x00FFFFFF) or (107 shl 24) else argb
             frontPaint.pathEffect = null
-            // v3.5.34 G1: Fast wet-stroke path for long strokes (>160 pts) avoids O(N) outline rebuild per move.
-            if (pts.size > 160 && !isHi) {
-                frontPath.rewind()
-                frontPath.moveTo(mx(pts[0].x), my(pts[0].y))
-                for (i in 1 until pts.lastIndex) {
-                    val cx = mx(pts[i].x)
-                    val cy = my(pts[i].y)
-                    val midX = (cx + mx(pts[i + 1].x)) * 0.5f
-                    val midY = (cy + my(pts[i + 1].y)) * 0.5f
-                    frontPath.quadTo(cx, cy, midX, midY)
-                }
-                frontPath.lineTo(mx(pts.last().x), my(pts.last().y))
+
+            // v3.5.36 G3: Unified zero-alloc quadratic-Bezier fast path (removed >160 pt threshold
+            // and per-move OutlineInk/ArrayList/prediction allocations). Full OutlineInk polygon bakes
+            // once on pen-up inside InkRenderer.
+            if (ptCount == 1) {
+                val p0 = srcPts[0]
+                frontPaint.style = android.graphics.Paint.Style.FILL
+                canvas.drawCircle(p0.x * w, p0.y * h, (baseWidth * 0.5f).coerceAtLeast(0.75f), frontPaint)
                 frontPaint.style = android.graphics.Paint.Style.STROKE
-                frontPaint.strokeWidth = baseWidth.coerceAtLeast(1f)
-                canvas.drawPath(frontPath, frontPaint)
-            } else {
-                // v3.5.0 G3: Render live front-buffer freehand ink via filled outline polygons
-                // so wet strokes visually match the baked OutlineInk renderer.
-                val rawSamples = ArrayList<app.omkar.lockedin.nativeui.ink.OutlineInk.Sample>(pts.size)
-                val rawBuf = liveRawInkPointsBuffer
-                for (i in pts.indices) {
-                    val force = if (isHi) 0.5f else rawBuf.getOrNull(i)?.pressure ?: 0.5f
-                    rawSamples.add(app.omkar.lockedin.nativeui.ink.OutlineInk.Sample(mx(pts[i].x), my(pts[i].y), force))
-                }
-                val minDistPx = app.omkar.lockedin.nativeui.ink.OutlineInk.mmToPx(
-                    app.omkar.lockedin.nativeui.ink.OutlineInk.DEDUPE_MIN_DIST_MM,
-                    density.density
-                )
-                val prepared = app.omkar.lockedin.nativeui.ink.OutlineInk.smoothSamples(
-                    app.omkar.lockedin.nativeui.ink.OutlineInk.dedupeSamples(rawSamples, minDistPx),
-                    app.omkar.lockedin.nativeui.ink.OutlineInk.DEFAULT_SMOOTHING
-                )
-                val sensitivity = when {
-                    isHi -> 0f
-                    wbState.penStyle == PenStyle.BALLPOINT -> 0f
-                    wbState.penStyle == PenStyle.PENCIL -> 0.3f
-                    wbState.penStyle == PenStyle.BRUSH -> 0.2f
-                    else -> 1f
-                }
-                val radii = prepared.map { s ->
-                    app.omkar.lockedin.nativeui.ink.OutlineInk.strokeRadius(baseWidth, s.force, sensitivity)
-                }
-                val polygon = app.omkar.lockedin.nativeui.ink.OutlineInk.buildOutlinePolygon(prepared, radii)
-                if (polygon.isNotEmpty()) {
-                    frontPath.rewind()
-                    frontPath.moveTo(polygon[0].x, polygon[0].y)
-                    for (i in 1 until polygon.size) {
-                        frontPath.lineTo(polygon[i].x, polygon[i].y)
+                return
+            }
+
+            frontPath.rewind()
+            val p0 = srcPts[0]
+            frontPath.moveTo(p0.x * w, p0.y * h)
+            val lastIdx = ptCount - 1
+            for (i in 1 until lastIdx) {
+                val cur = srcPts[i]
+                val next = srcPts[i + 1]
+                val cx = cur.x * w
+                val cy = cur.y * h
+                frontPath.quadTo(cx, cy, (cx + next.x * w) * 0.5f, (cy + next.y * h) * 0.5f)
+            }
+            val last = srcPts[lastIdx]
+            frontPath.lineTo(last.x * w, last.y * h)
+
+            // Zero-alloc inline velocity prediction (matches WhiteboardModel.predictStrokePoints: count=2, maxExt=0.02f).
+            if (ptCount >= 3 && app.omkar.lockedin.nativeui.ink.InkPowerPolicy.isPredictionEnabled(true, latestReducedMotionForInk, batteryThrottled)) {
+                val prev = srcPts[lastIdx - 1]
+                val vx = last.x - prev.x
+                val vy = last.y - prev.y
+                val stepLen = kotlin.math.hypot(vx.toDouble(), vy.toDouble()).toFloat()
+                if (stepLen > 0f && stepLen.isFinite()) {
+                    val totalLen = stepLen * 2f
+                    val scale = if (totalLen > 0.02f) 0.02f / totalLen else 1f
+                    var predX = last.x + vx * scale * 2f
+                    var predY = last.y + vy * scale * 2f
+                    if (!isInfiniteBoard) {
+                        predX = predX.coerceIn(0f, 1f)
+                        predY = predY.coerceIn(0f, 1f)
                     }
-                    frontPath.close()
-                    frontPaint.style = android.graphics.Paint.Style.FILL
-                    canvas.drawPath(frontPath, frontPaint)
-                    frontPaint.style = android.graphics.Paint.Style.STROKE
+                    frontPath.lineTo(predX * w, predY * h)
                 }
             }
+
+            frontPaint.style = android.graphics.Paint.Style.STROKE
+            frontPaint.strokeWidth = baseWidth.coerceAtLeast(1f)
+            canvas.drawPath(frontPath, frontPaint)
         } finally {
             runCatching { holder.unlockCanvasAndPost(canvas) }
         }
     }
 
+    // v3.5.36 G1: Do NOT key on liveStrokeTick — drawFrontBufferStroke() is invoked synchronously
+    // on ACTION_DOWN/MOVE/UP. Keying on liveStrokeTick previously recomposed all of ProNotebookStudio
+    // and cancelled/relaunched this coroutine on every single pointer move.
     LaunchedEffect(
-        liveStrokeTick, wbState.zoomScale, wbState.panOffsetX, wbState.panOffsetY,
+        wbState.zoomScale, wbState.panOffsetX, wbState.panOffsetY,
         wbState.selectedColorArgb, wbState.strokeThickness, wbState.tool, wbState.penStyle, canvasSize
     ) {
         drawFrontBufferStroke()
@@ -2095,6 +2090,7 @@ internal fun ProNotebookStudio(
 
                 livePointsBuffer.clear()
                 liveWidthsBuffer.clear()
+                liveRawInkPointsBuffer.clear()
                 dwellShapeJob?.cancel()
 
                 if (isErasing) {
@@ -2124,7 +2120,12 @@ internal fun ProNotebookStudio(
                         onEmitLaser(snappedStart.x, snappedStart.y)
                     }
                 }
-                liveStrokeTick++
+                if (!isFrontBufferInUse() || latencyDebugEnabled) {
+                    liveStrokeTick++
+                }
+                if (isFrontBufferInUse()) {
+                    drawFrontBufferStroke()
+                }
                 isCanvasDrawing = true
                 disallowIntercept.invoke(true)
             }
@@ -2398,7 +2399,40 @@ internal fun ProNotebookStudio(
                                     }
                                     PenUpDecision.KeepInkAndScheduleDwell -> {
                                         val committed = attachedVm?.commitWhiteboardStrokeReturning(committedPts, committedWidths, committedRaw)
-                                        if (committed == null) {
+                                        if (committed != null) {
+                                            val color = Color(WhiteboardModel.calibrateInkColorForPaper(committed.colorArgb, isLightPaper))
+                                            pendingHandoffStrokes.add(
+                                                app.omkar.lockedin.nativeui.ink.PendingHandoffEntry(
+                                                    stroke = InkStrokeAdapter.fromSharedStroke(committed, cw, ch, colorOverride = color),
+                                                    expectedUpstreamCount = Int.MAX_VALUE
+                                                )
+                                            )
+                                        } else {
+                                            val handoffSamples = committedPts.mapIndexed { idx, np ->
+                                                val raw = committedRaw.getOrNull(idx)
+                                                InkPointSample(
+                                                    x = np.x * cw,
+                                                    y = np.y * ch,
+                                                    pressure = raw?.pressure ?: 1f,
+                                                    timeMs = raw?.timeMs ?: (idx.toLong() * 8L)
+                                                )
+                                            }
+                                            val handoffColor = Color(WhiteboardModel.calibrateInkColorForPaper(wbState.selectedColorArgb, isLightPaper))
+                                            pendingHandoffStrokes.add(
+                                                app.omkar.lockedin.nativeui.ink.PendingHandoffEntry(
+                                                    stroke = app.omkar.lockedin.nativeui.ink.InkStrokeData(
+                                                        id = "handoff_${System.nanoTime()}",
+                                                        points = handoffSamples,
+                                                        color = handoffColor,
+                                                        baseWidthDp = wbState.strokeThickness.coerceAtLeast(0.5f),
+                                                        pressureScale = if (wbState.penStyle == PenStyle.FOUNTAIN) 0.8f else 0f,
+                                                        opacity = 1f,
+                                                        isHighlighter = false,
+                                                        isFountain = wbState.penStyle == PenStyle.FOUNTAIN
+                                                    ),
+                                                    expectedUpstreamCount = latestStrokes.size + 1
+                                                )
+                                            )
                                             if (committedWidths.size == committedPts.size) {
                                                 onCommitStrokeWithWidths(committedPts, committedWidths, committedRaw)
                                             } else {
@@ -2458,6 +2492,32 @@ internal fun ProNotebookStudio(
                                         }
                                     }
                                 }
+                            } else if (pointerState.effectiveTool == WhiteboardTool.HIGHLIGHTER && committedPts.isNotEmpty()) {
+                                val hiSamples = committedPts.mapIndexed { idx, np ->
+                                    val raw = committedRaw.getOrNull(idx)
+                                    InkPointSample(
+                                        x = np.x * cw,
+                                        y = np.y * ch,
+                                        pressure = 0.5f,
+                                        timeMs = raw?.timeMs ?: (idx.toLong() * 8L)
+                                    )
+                                }
+                                val hiColor = Color(WhiteboardModel.calibrateInkColorForPaper(wbState.selectedColorArgb, isLightPaper))
+                                pendingHandoffStrokes.add(
+                                    app.omkar.lockedin.nativeui.ink.PendingHandoffEntry(
+                                        stroke = app.omkar.lockedin.nativeui.ink.InkStrokeData(
+                                            id = "handoff_${System.nanoTime()}",
+                                            points = hiSamples,
+                                            color = hiColor,
+                                            baseWidthDp = (wbState.strokeThickness * 2.2f).coerceIn(6f, 48f),
+                                            pressureScale = 0f,
+                                            opacity = 0.42f,
+                                            isHighlighter = true
+                                        ),
+                                        expectedUpstreamCount = latestStrokes.size + 1
+                                    )
+                                )
+                                onCommitStroke(committedPts)
                             } else if (pointerState.effectiveTool == WhiteboardTool.PEN && committedWidths.size == committedPts.size) {
                                 onCommitStrokeWithWidths(committedPts, committedWidths, committedRaw)
                             } else {
@@ -3234,7 +3294,9 @@ internal fun ProNotebookStudio(
                                                 eventTimeMs = event.eventTime,
                                                 isFinalSample = true
                                             )
-                                            liveStrokeTick++
+                                            if (!isFrontBufferInUse() || latencyDebugEnabled) {
+                                                liveStrokeTick++
+                                            }
                                             // R2 Step 1 fix: draw front-buffer synchronously in the
                                             // input handler (effect-based redraw landed a frame late).
                                             drawFrontBufferStroke()
@@ -3395,7 +3457,9 @@ internal fun ProNotebookStudio(
                                                 eventTimeMs = event.eventTime,
                                                 isFinalSample = true
                                             )
-                                            liveStrokeTick++
+                                            if (!isFrontBufferInUse() || latencyDebugEnabled) {
+                                                liveStrokeTick++
+                                            }
                                         }
                                         finishInkDrawingGesture(event)
                                         drawFrontBufferStroke()
@@ -3425,28 +3489,43 @@ internal fun ProNotebookStudio(
                     )
                 }
 
-                // Layer 1a: Legacy grid background (suppressed when an InkRenderer PageTemplate is active)
+                // Layer 1a: Legacy grid background cached via drawWithCache (suppressed when an InkRenderer PageTemplate is active)
                 if (localPageTemplate == PageTemplate.BLANK) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        withTransform({
-                            translate(left = wbState.panOffsetX, top = wbState.panOffsetY)
-                            scale(scaleX = wbState.zoomScale, scaleY = wbState.zoomScale, pivot = Offset(size.width * 0.5f, size.height * 0.5f))
-                        }) {
-                            drawNotebookGrid(
-                                gridMode = wbState.gridMode,
-                                paperColor = paperBgColor,
-                                zoomScale = wbState.zoomScale,
-                                minZoom = minZoom,
-                                maxZoom = maxZoom,
-                                panOffsetX = wbState.panOffsetX,
-                                panOffsetY = wbState.panOffsetY,
-                                singlePageBounds = !isInfiniteBoard
-                            )
+                    Spacer(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .drawWithCache {
+                                onDrawBehind {
+                                    withTransform({
+                                        translate(left = wbState.panOffsetX, top = wbState.panOffsetY)
+                                        scale(scaleX = wbState.zoomScale, scaleY = wbState.zoomScale, pivot = Offset(size.width * 0.5f, size.height * 0.5f))
+                                    }) {
+                                        drawNotebookGrid(
+                                            gridMode = wbState.gridMode,
+                                            paperColor = paperBgColor,
+                                            zoomScale = wbState.zoomScale,
+                                            minZoom = minZoom,
+                                            maxZoom = maxZoom,
+                                            panOffsetX = wbState.panOffsetX,
+                                            panOffsetY = wbState.panOffsetY,
+                                            singlePageBounds = !isInfiniteBoard
+                                        )
+                                    }
+                                }
+                            }
+                    )
+                }
+
+                // Layer 1b: v3.4.1.1 G1 / v3.5.36 G2 — InkRenderer with drawWithCache + synchronous wet-to-dry handoff.
+                SideEffect {
+                    val bakedIds = lastBakedStrokeIdsRef.get()
+                    val bakedCount = lastBakedCountRef.get()
+                    if (pendingHandoffStrokes.isNotEmpty()) {
+                        pendingHandoffStrokes.removeAll { entry ->
+                            !app.omkar.lockedin.nativeui.ink.PendingStrokeHandoff.shouldKeep(entry, bakedIds, bakedCount)
                         }
                     }
                 }
-
-                // Layer 1b: v3.4.1.1 G1 — InkRenderer replaces inline baked-bitmap Canvas.
                 InkRenderer(
                     strokes = inkRendererStrokes,
                     penStyle = inkEnginePenStyle,
@@ -3475,6 +3554,16 @@ internal fun ProNotebookStudio(
                     templateLineColor = if (isLightPaper) LockedInColors.Slate8002 else Color.White,
                     zoomInProgress = isZoomingOrPanning,
                     infiniteMode = isInfiniteBoard,
+                    pendingStrokesProvider = { pendingHandoffStrokes },
+                    onBakedStateChanged = { bakedIds, bakedCount, _ ->
+                        lastBakedStrokeIdsRef.set(bakedIds)
+                        lastBakedCountRef.set(bakedCount)
+                        if (pendingHandoffStrokes.isNotEmpty()) {
+                            pendingHandoffStrokes.removeAll { entry ->
+                                !app.omkar.lockedin.nativeui.ink.PendingStrokeHandoff.shouldKeep(entry, bakedIds, bakedCount)
+                            }
+                        }
+                    },
                     modifier = Modifier.fillMaxSize()
                 )
 
@@ -3560,109 +3649,38 @@ internal fun ProNotebookStudio(
                     }
                 }
 
-                // Layer 2a: Isolated wet active-ink overlay (reads ONLY liveStrokeTick so
-                // pointer moves NEVER redraw handles, lasso overlays, ruler, or viewfinder).
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val w = size.width
-                    val h = size.height
-                    @Suppress("UNUSED_VARIABLE")
-                    val activeDrawTick = liveStrokeTick
-                    if (livePointsBuffer.isEmpty() || frontBufferInUse) return@Canvas
-                    withTransform({
-                        translate(left = wbState.panOffsetX, top = wbState.panOffsetY)
-                        scale(scaleX = wbState.zoomScale, scaleY = wbState.zoomScale, pivot = Offset(w * 0.5f, h * 0.5f))
-                    }) {
-                        val isLasso = wbState.tool == WhiteboardTool.LASSO || pointerState.barrelLasso
-                        val isRectMarquee = isLasso && selectionMode == app.omkar.lockedin.nativeui.ink.SelectionMode.RECTANGLE
-                        val isHi = !isLasso && wbState.tool == WhiteboardTool.HIGHLIGHTER
-                        val isEr = !isLasso && wbState.tool == WhiteboardTool.ERASER
-                        val previewColor = when {
-                            isLasso -> palette.primaryBright
-                            isEr -> paperBgColor
-                            else -> Color(wbState.selectedColorArgb)
-                        }.copy(alpha = if (isHi) 0.42f else 1f)
-                        val previewWidth = when {
-                            isEr -> (wbState.strokeThickness * 3.0f).coerceIn(10f, 56f)
-                            isHi -> (wbState.strokeThickness * 2.2f).coerceIn(6f, 48f)
-                            else -> wbState.strokeThickness
-                        }
-                        val activeShape = when (wbState.tool) {
-                            WhiteboardTool.LINE -> "line"
-                            WhiteboardTool.DASHED_LINE -> "dashed_line"
-                            WhiteboardTool.ARROW -> "arrow"
-                            WhiteboardTool.RECTANGLE -> "rectangle"
-                            WhiteboardTool.CIRCLE -> "circle"
-                            WhiteboardTool.TRIANGLE -> "triangle"
-                            WhiteboardTool.ELLIPSE -> "ellipse"
-                            WhiteboardTool.CLOZE -> "cloze"
-                            WhiteboardTool.TAPE -> "tape"
-                            else -> "freehand"
-                        }
-                        if (isRectMarquee && livePointsBuffer.size >= 2) {
-                            val p0 = livePointsBuffer.first()
-                            val p1 = livePointsBuffer.last()
-                            val left = minOf(p0.x, p1.x) * w
-                            val top = minOf(p0.y, p1.y) * h
-                            val rectW = (maxOf(p0.x, p1.x) - minOf(p0.x, p1.x)) * w
-                            val rectH = (maxOf(p0.y, p1.y) - minOf(p0.y, p1.y)) * h
-                            val borderW = (1.5.dp.toPx() / wbState.zoomScale.coerceIn(0.5f, 4f)).coerceAtLeast(1f)
-                            drawRect(
-                                color = palette.primary.copy(alpha = 0.15f),
-                                topLeft = Offset(left, top),
-                                size = Size(rectW, rectH)
-                            )
-                            drawRect(
-                                color = palette.primary,
-                                topLeft = Offset(left, top),
-                                size = Size(rectW, rectH),
-                                style = Stroke(width = borderW)
-                            )
-                        } else {
-                            drawLiveStrokeZeroAlloc(
-                                pts = livePointsBuffer,
-                                widths = if (!isLasso && wbState.tool == WhiteboardTool.PEN) liveWidthsBuffer else emptyList(),
-                                color = previewColor,
-                                width = previewWidth,
-                                shape = activeShape,
-                                isDashed = wbState.tool == WhiteboardTool.DASHED_LINE,
-                                penStyleId = wbState.penStyle.id,
-                                isLasso = isLasso,
-                                canvasW = w,
-                                canvasH = h,
-                                nativePath = liveNativePath,
-                                nativePaint = liveNativePaint,
-                                haloPaint = liveHaloPaint,
-                                lassoDashEffect = liveLassoDashEffect,
-                                strokeDashEffect = liveStrokeDashEffect
-                            )
-                        }
-                        if (activeShape == "freehand" && !isLasso) {
-                            val predicted = WhiteboardModel.predictStrokePoints(
-                                livePointsBuffer,
-                                unrestricted = latestIsInfiniteBoard
-                            )
-                            if (predicted.isNotEmpty()) {
-                                drawLiveStrokeZeroAlloc(
-                                    pts = predicted,
-                                    widths = emptyList(),
-                                    color = previewColor,
-                                    width = previewWidth,
-                                    shape = "freehand",
-                                    isDashed = false,
-                                    penStyleId = wbState.penStyle.id,
-                                    isLasso = false,
-                                    canvasW = w,
-                                    canvasH = h,
-                                    nativePath = liveNativePath,
-                                    nativePaint = liveNativePaint,
-                                    haloPaint = liveHaloPaint,
-                                    lassoDashEffect = liveLassoDashEffect,
-                                    strokeDashEffect = liveStrokeDashEffect
-                                )
-                            }
-                        }
-                    }
-                }
+                // Layer 2a: v3.5.36 G1 — Isolated wet active-ink overlay leaf composable.
+                // Reads liveStrokeTick and front-buffer state ONLY inside its draw phase.
+                WetInkOverlayCanvas(
+                    readTick = { liveStrokeTick },
+                    isFrontBufferActive = { isFrontBufferInUse() },
+                    livePointsBuffer = livePointsBuffer,
+                    liveWidthsBuffer = liveWidthsBuffer,
+                    panOffsetX = wbState.panOffsetX,
+                    panOffsetY = wbState.panOffsetY,
+                    zoomScale = wbState.zoomScale,
+                    tool = wbState.tool,
+                    barrelLasso = pointerState.barrelLasso,
+                    selectionMode = selectionMode,
+                    paperBgColor = paperBgColor,
+                    primaryColor = palette.primary,
+                    primaryBrightColor = palette.primaryBright,
+                    selectedColorArgb = wbState.selectedColorArgb,
+                    strokeThickness = wbState.strokeThickness,
+                    penStyleId = wbState.penStyle.id,
+                    isInfiniteBoard = latestIsInfiniteBoard,
+                    predictionEnabled = app.omkar.lockedin.nativeui.ink.InkPowerPolicy.isPredictionEnabled(
+                        true,
+                        latestReducedMotionForInk,
+                        batteryThrottled
+                    ),
+                    nativePath = liveNativePath,
+                    nativePaint = liveNativePaint,
+                    haloPaint = liveHaloPaint,
+                    lassoDashEffect = liveLassoDashEffect,
+                    strokeDashEffect = liveStrokeDashEffect,
+                    modifier = Modifier.fillMaxSize()
+                )
 
                 // Layer 2b: Live Lasso transform matrix, handles, viewfinder, lasers, ruler
                 Canvas(modifier = Modifier.fillMaxSize()) {
@@ -4478,25 +4496,14 @@ internal fun ProNotebookStudio(
                 }
             }
 
-            // R2 Step 1c: latency debug overlay (toggled by long-pressing the version
-            // text in Settings). Input age = handler uptime - MotionEvent.eventTime (EMA).
+            // R2 Step 1c: latency debug overlay isolated in its own leaf composable so
+            // ProNotebookStudio never reads liveStrokeTick during composition.
             if (latencyDebugEnabled) {
-                val overlayTick = liveStrokeTick
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(Dimens.space2)
-                        .clip(RoundedCornerShape(Dimens.radiusXs))
-                        .background(Color.Black.copy(alpha = 0.65f))
-                        .padding(horizontal = Dimens.space2, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = "ink age ${String.format(Locale.US, "%.1f", pointerState.inputAgeEmaMs)} ms EMA • samples ${pointerState.inputAgeSamples} • predict+front-buffer",
-                        color = Color.White,
-                        style = LockedInTypography.labelSmall,
-                        maxLines = 1
-                    )
-                }
+                LatencyDebugOverlay(
+                    readTick = { liveStrokeTick },
+                    pointerState = pointerState,
+                    modifier = Modifier.align(Alignment.TopStart)
+                )
             }
 
             equationSuggestion?.let { suggestion ->
@@ -9269,4 +9276,170 @@ internal enum class StudioGestureMode {
     SINGLE_ITEM_DRAG,
     INK_DRAW,
     MULTI_TRANSFORM
+}
+
+/**
+ * v3.5.36 G1: Isolated wet active-ink overlay composable.
+ * Reads [readTick] and [isFrontBufferActive] strictly inside the draw phase so
+ * pointer moves never recompose ProNotebookStudio, static paper/grid, or InkRenderer.
+ */
+@Composable
+private fun WetInkOverlayCanvas(
+    readTick: () -> Int,
+    isFrontBufferActive: () -> Boolean,
+    livePointsBuffer: List<NormalizedPoint>,
+    liveWidthsBuffer: List<Float>,
+    panOffsetX: Float,
+    panOffsetY: Float,
+    zoomScale: Float,
+    tool: WhiteboardTool,
+    barrelLasso: Boolean,
+    selectionMode: app.omkar.lockedin.nativeui.ink.SelectionMode,
+    paperBgColor: Color,
+    primaryColor: Color,
+    primaryBrightColor: Color,
+    selectedColorArgb: Long,
+    strokeThickness: Float,
+    penStyleId: String,
+    isInfiniteBoard: Boolean,
+    predictionEnabled: Boolean,
+    nativePath: android.graphics.Path,
+    nativePaint: android.graphics.Paint,
+    haloPaint: android.graphics.Paint,
+    lassoDashEffect: android.graphics.DashPathEffect,
+    strokeDashEffect: android.graphics.DashPathEffect,
+    modifier: Modifier = Modifier
+) {
+    Spacer(
+        modifier = modifier.drawWithCache {
+            onDrawBehind {
+                @Suppress("UNUSED_VARIABLE")
+                val activeDrawTick = readTick()
+                if (livePointsBuffer.isEmpty() || isFrontBufferActive()) return@onDrawBehind
+                val w = size.width
+                val h = size.height
+                withTransform({
+                    translate(left = panOffsetX, top = panOffsetY)
+                    scale(scaleX = zoomScale, scaleY = zoomScale, pivot = Offset(w * 0.5f, h * 0.5f))
+                }) {
+                    val isLasso = tool == WhiteboardTool.LASSO || barrelLasso
+                    val isRectMarquee = isLasso && selectionMode == app.omkar.lockedin.nativeui.ink.SelectionMode.RECTANGLE
+                    val isHi = !isLasso && tool == WhiteboardTool.HIGHLIGHTER
+                    val isEr = !isLasso && tool == WhiteboardTool.ERASER
+                    val previewColor = when {
+                        isLasso -> primaryBrightColor
+                        isEr -> paperBgColor
+                        else -> Color(selectedColorArgb)
+                    }.copy(alpha = if (isHi) 0.42f else 1f)
+                    val previewWidth = when {
+                        isEr -> (strokeThickness * 3.0f).coerceIn(10f, 56f)
+                        isHi -> (strokeThickness * 2.2f).coerceIn(6f, 48f)
+                        else -> strokeThickness
+                    }
+                    val activeShape = when (tool) {
+                        WhiteboardTool.LINE -> "line"
+                        WhiteboardTool.DASHED_LINE -> "dashed_line"
+                        WhiteboardTool.ARROW -> "arrow"
+                        WhiteboardTool.RECTANGLE -> "rectangle"
+                        WhiteboardTool.CIRCLE -> "circle"
+                        WhiteboardTool.TRIANGLE -> "triangle"
+                        WhiteboardTool.ELLIPSE -> "ellipse"
+                        WhiteboardTool.CLOZE -> "cloze"
+                        WhiteboardTool.TAPE -> "tape"
+                        else -> "freehand"
+                    }
+                    if (isRectMarquee && livePointsBuffer.size >= 2) {
+                        val p0 = livePointsBuffer.first()
+                        val p1 = livePointsBuffer.last()
+                        val left = minOf(p0.x, p1.x) * w
+                        val top = minOf(p0.y, p1.y) * h
+                        val rectW = (maxOf(p0.x, p1.x) - minOf(p0.x, p1.x)) * w
+                        val rectH = (maxOf(p0.y, p1.y) - minOf(p0.y, p1.y)) * h
+                        val borderW = (1.5.dp.toPx() / zoomScale.coerceIn(0.5f, 4f)).coerceAtLeast(1f)
+                        drawRect(
+                            color = primaryColor.copy(alpha = 0.15f),
+                            topLeft = Offset(left, top),
+                            size = Size(rectW, rectH)
+                        )
+                        drawRect(
+                            color = primaryColor,
+                            topLeft = Offset(left, top),
+                            size = Size(rectW, rectH),
+                            style = Stroke(width = borderW)
+                        )
+                    } else {
+                        drawLiveStrokeZeroAlloc(
+                            pts = livePointsBuffer,
+                            widths = if (!isLasso && tool == WhiteboardTool.PEN) liveWidthsBuffer else emptyList(),
+                            color = previewColor,
+                            width = previewWidth,
+                            shape = activeShape,
+                            isDashed = tool == WhiteboardTool.DASHED_LINE,
+                            penStyleId = penStyleId,
+                            isLasso = isLasso,
+                            canvasW = w,
+                            canvasH = h,
+                            nativePath = nativePath,
+                            nativePaint = nativePaint,
+                            haloPaint = haloPaint,
+                            lassoDashEffect = lassoDashEffect,
+                            strokeDashEffect = strokeDashEffect
+                        )
+                    }
+                    if (activeShape == "freehand" && !isLasso && predictionEnabled) {
+                        val predicted = WhiteboardModel.predictStrokePoints(
+                            livePointsBuffer,
+                            unrestricted = isInfiniteBoard
+                        )
+                        if (predicted.isNotEmpty()) {
+                            drawLiveStrokeZeroAlloc(
+                                pts = predicted,
+                                widths = emptyList(),
+                                color = previewColor,
+                                width = previewWidth,
+                                shape = "freehand",
+                                isDashed = false,
+                                penStyleId = penStyleId,
+                                isLasso = false,
+                                canvasW = w,
+                                canvasH = h,
+                                nativePath = nativePath,
+                                nativePaint = nativePaint,
+                                haloPaint = haloPaint,
+                                lassoDashEffect = lassoDashEffect,
+                                strokeDashEffect = strokeDashEffect
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    )
+}
+
+/**
+ * v3.5.36 G1: Leaf debug overlay isolating liveStrokeTick reads from ProNotebookStudio.
+ */
+@Composable
+private fun LatencyDebugOverlay(
+    readTick: () -> Int,
+    pointerState: StudioCanvasPointerState,
+    modifier: Modifier = Modifier
+) {
+    @Suppress("UNUSED_VARIABLE")
+    val tick = readTick()
+    Box(
+        modifier = modifier
+            .padding(Dimens.space2)
+            .clip(RoundedCornerShape(Dimens.radiusXs))
+            .background(Color.Black.copy(alpha = 0.65f))
+            .padding(horizontal = Dimens.space2, vertical = 4.dp)
+    ) {
+        Text(
+            text = "ink age ${String.format(Locale.US, "%.1f", pointerState.inputAgeEmaMs)} ms EMA • samples ${pointerState.inputAgeSamples} • predict+front-buffer",
+            color = Color.White,
+            style = LockedInTypography.labelSmall,
+            maxLines = 1
+        )
+    }
 }

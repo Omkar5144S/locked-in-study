@@ -1,3 +1,21 @@
+## [3.5.36] — 2026-12-30 (versionCode 383) — Critical Ink Lag Hotfix & Recomposition Audit
+
+- fix: permanently eliminated full-`ProNotebookStudio` recomposition on every `ACTION_MOVE`, unified zero-alloc wet-ink front buffer rendering (removed `>160 pts` hitch), upgraded static layers to `Modifier.drawWithCache`, added synchronous wet-to-dry stroke handoff (`PendingStrokeHandoff`), and replaced `Path.reset()` with `Path.rewind()` in canvas helpers.
+- **G1 Recomposition Audit & State Isolation (`NotebookScreen.kt`)**:
+  - Removed `liveStrokeTick` from `LaunchedEffect(...)` keys in `ProNotebookStudio` (was recomposing the entire 9,272-line screen and cancelling/relaunching a coroutine on every `ACTION_MOVE`, plus double-drawing the front buffer).
+  - Extracted Layer 2a into isolated `WetInkOverlayCanvas` reading `readTick()` strictly inside the draw phase.
+  - Extracted `LatencyDebugOverlay` so `liveStrokeTick` is never read in `ProNotebookStudio`'s composition body.
+  - Removed composition-phase `frontBufferHolder.value` read; gated `liveStrokeTick++` to non-front-buffer fallback or debug overlay only.
+- **G2 True Static Layer Caching & Synchronous Wet-to-Dry Handoff (`InkRenderer.kt`, `NotebookScreen.kt`)**:
+  - Switched Layer 1a (`drawNotebookGrid`) and `InkRenderer` static/wet layers to `Modifier.drawWithCache { onDrawBehind { ... } }`.
+  - Added `PendingHandoffEntry` and `PendingStrokeHandoff` with local `pendingStrokes` updated synchronously on pen-up before clearing wet buffers and cleaned up via `SideEffect` once upstream `bakedBitmap` catches up.
+- **G3 MotionEvent & Zero-Alloc Path Optimization (`NotebookScreen.kt`, `NotebookCanvasHelpers.kt`)**:
+  - Removed the `pts.size > 160` threshold in `drawFrontBufferStroke()` and replaced the per-move `OutlineInk` polygon rebuild + `ArrayList`/`map`/prediction list copies with a unified zero-allocation quadratic-Bezier fast path reusing `frontPath.rewind()` + inline velocity prediction.
+  - Called `drawFrontBufferStroke()` synchronously on `ACTION_DOWN` and cleared stale `liveRawInkPointsBuffer` on gesture start.
+  - Replaced `reusablePath.reset()` / `minimapReusablePath.reset()` with `.rewind()` in `NotebookCanvasHelpers.kt` (6 call sites).
+- **G4 Tests (`InkHotfix3536Test.kt`)**:
+  - Added unit tests for `PendingStrokeHandoff`, source-level wiring invariants, and a Robolectric Compose recomposition-count audit verifying 0 parent/static recompositions during continuous pointer moves.
+
 ## [3.5.35] — 2026-12-30 (versionCode 382) — H-05 Step 5 Demote AccountSyncManager + Cursor Invariant
 
 - sync: H-05 Step 5 — demoted `AccountSyncManager` (no fallback writes to `users/{uid}/sync/state`); enforced `SyncCursorEntity` / collection pull cursor invariant preventing the v3.5.23 data-loss regression; added cycle-safe cause-chain inspection in `NotesPowerSync.classifySyncError`. Pure Kotlin logic only; no Composable edits.
