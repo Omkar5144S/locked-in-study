@@ -3,15 +3,19 @@ package app.omkar.lockedin.nativeui.ui.dashboards
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,7 +28,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.Application
+import app.omkar.lockedin.data.db.DnaProfileLocalEntity
+import app.omkar.lockedin.data.db.FormulaBankEntryEntity
+import app.omkar.lockedin.data.db.MistakeEventEntity
+import app.omkar.lockedin.data.db.SessionEntity
+import app.omkar.lockedin.data.db.SyllabusNodeEntity
+import app.omkar.lockedin.data.db.SyllabusNodeRollup
 import app.omkar.lockedin.nativeui.data.ConceptGraphLogic
+import app.omkar.lockedin.nativeui.ui.examprep.ExamEveEngine
+import app.omkar.lockedin.nativeui.ui.examprep.ExamEveScreen
+import app.omkar.lockedin.nativeui.ui.examprep.ExamEveState
+import app.omkar.lockedin.nativeui.ui.examprep.GhostExaminerScreen
+import app.omkar.lockedin.nativeui.ui.examprep.MistakeDnaScreen
+import app.omkar.lockedin.nativeui.ui.examprep.MistakeDnaUiBuilder
+import app.omkar.lockedin.nativeui.ui.examprep.MistakeDnaUiState
 import app.omkar.lockedin.nativeui.ui.learning.FormulaGenealogyBuilder
 import app.omkar.lockedin.nativeui.ui.learning.FormulaGenealogyTree
 import app.omkar.lockedin.nativeui.ui.learning.FormulaGenealogyView
@@ -33,66 +50,176 @@ import app.omkar.lockedin.nativeui.ui.learning.InkDnaMetrics
 import app.omkar.lockedin.nativeui.ui.learning.InkDnaView
 import app.omkar.lockedin.nativeui.ui.learning.LectureReplayTimeline
 import app.omkar.lockedin.nativeui.ui.learning.LectureReplayView
+import app.omkar.lockedin.nativeui.ui.rooms.NotesStorage
+import app.omkar.lockedin.nativeui.ui.rooms.SharedStroke
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import app.omkar.lockedin.nativeui.ui.tools.ConceptThreadBuilder
+import app.omkar.lockedin.nativeui.ui.tools.ConceptThreadScreen
+import app.omkar.lockedin.nativeui.ui.tools.ConceptThreadState
+import app.omkar.lockedin.nativeui.ui.tools.MathSandboxScreen
+import app.omkar.lockedin.nativeui.ui.tools.MirrorModeScreen
+import app.omkar.lockedin.nativeui.ui.tools.VoiceOverInkScreen
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 /**
- * v3.6.0 G1/G2: Expandable entry hub mounted at the bottom of Insights Overview (below fold,
- * preserving all 143 baseline screenshot goldens). Loads live data from Room DAOs on Dispatchers.IO.
+ * Immutable aggregated payload loaded in parallel for Core Dashboards, Learning Aids,
+ * Advanced Tools (P3), and Exam Prep (P4).
  */
-@Composable
-fun CoreDashboardsHubSection(modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val palette = LocalLockedInPalette.current
-    var expanded by remember { mutableStateOf(false) }
+@Immutable
+data class CoreDashboardSnapshot(
+    val xRayState: XRayDashboardState = XRayDashboardState(isLoading = true),
+    val trapRadarState: TrapRadarDashboardState = TrapRadarDashboardState(isLoading = true),
+    val syllabusPulseState: SyllabusPulseState = SyllabusPulseState(isLoading = true),
+    val focusCadenceState: FocusCadenceState = FocusCadenceState(isLoading = true),
+    val genealogyTree: FormulaGenealogyTree = FormulaGenealogyTree(rootId = ""),
+    val conceptThreadState: ConceptThreadState = ConceptThreadState(),
+    val mistakeDnaUiState: MistakeDnaUiState = MistakeDnaUiState(),
+    val examEveState: ExamEveState = ExamEveEngine.buildDefaultState(),
+    val liveStrokes: List<SharedStroke> = emptyList(),
+    val inkDnaMetrics: InkDnaMetrics = InkDnaMetrics(),
+    val replayTimeline: LectureReplayTimeline = LectureReplayTimeline(emptyList(), 0L)
+)
 
-    var xRayState by remember { mutableStateOf(XRayDashboardState(isLoading = true)) }
-    var trapRadarState by remember { mutableStateOf(TrapRadarDashboardState(isLoading = true)) }
-    var syllabusPulseState by remember { mutableStateOf(SyllabusPulseState(isLoading = true)) }
-    var focusCadenceState by remember { mutableStateOf(FocusCadenceState(isLoading = true)) }
-    var genealogyTree by remember { mutableStateOf(FormulaGenealogyTree(rootId = "")) }
-    var inkDnaMetrics by remember { mutableStateOf(InkDnaMetrics()) }
-    var replayTimeline by remember { mutableStateOf(LectureReplayTimeline(emptyList(), 0L)) }
-
-    LaunchedEffect(expanded) {
-        if (!expanded) return@LaunchedEffect
-        withContext(Dispatchers.IO) {
-            val db = (context.applicationContext as? Application)?.getContainer()?.database
-            val nowMs = System.currentTimeMillis()
-
-            val mistakeDao = db?.mistakeDnaDao()
-            val events = runCatching { mistakeDao?.getAllEventsChronological().orEmpty() }.getOrDefault(emptyList())
-            val profiles = runCatching { mistakeDao?.getAllProfiles().orEmpty() }.getOrDefault(emptyList())
-            xRayState = DashboardCalculators.buildXRayState(events, profiles, nowMs)
-            trapRadarState = DashboardCalculators.buildTrapRadarState(events, profiles, nowMs)
-
-            val syllabusDao = db?.syllabusNodeDao()
-            val nodes = runCatching {
-                syllabusDao?.getNodesForExam("JEE_MAIN", "2026.1").orEmpty()
-                    .ifEmpty { syllabusDao?.getNodesForExam("JEE_MAIN", "2026").orEmpty() }
-            }.getOrDefault(emptyList())
-            val rollups = if (nodes.isNotEmpty()) {
-                runCatching { syllabusDao?.getRollupsForAncestors(nodes.map { it.nodeId }).orEmpty() }.getOrDefault(emptyList())
-            } else {
-                emptyList()
+/**
+ * v3.6.1 G2: Structured parallel loader executing all 4 independent Room queries and live
+ * stroke resolution concurrently inside `coroutineScope { async {} }`.
+ * Cancels cleanly with the caller's coroutine scope (zero leaked detached scopes).
+ */
+object CoreDashboardLoader {
+    suspend fun loadAllParallel(
+        loadMistakes: suspend () -> Pair<List<MistakeEventEntity>, List<DnaProfileLocalEntity>>,
+        loadSyllabus: suspend () -> Pair<List<SyllabusNodeEntity>, List<SyllabusNodeRollup>>,
+        loadSessions: suspend () -> List<SessionEntity>,
+        loadGenealogySources: suspend () -> Pair<List<ConceptGraphLogic.Edge>, List<FormulaBankEntryEntity>>,
+        loadStrokes: suspend () -> List<SharedStroke> = { emptyList() },
+        nowMs: Long = System.currentTimeMillis(),
+        dispatcher: CoroutineDispatcher = Dispatchers.IO
+    ): CoreDashboardSnapshot = withContext(dispatcher) {
+        coroutineScope {
+            val mistakeDeferred = async {
+                runCatching { loadMistakes() }.getOrDefault(emptyList<MistakeEventEntity>() to emptyList())
             }
-            syllabusPulseState = DashboardCalculators.buildSyllabusPulseState(nodes, rollups, "JEE_MAIN")
+            val syllabusDeferred = async {
+                runCatching { loadSyllabus() }.getOrDefault(emptyList<SyllabusNodeEntity>() to emptyList())
+            }
+            val sessionsDeferred = async {
+                runCatching { loadSessions() }.getOrDefault(emptyList())
+            }
+            val genealogyDeferred = async {
+                runCatching { loadGenealogySources() }
+                    .getOrDefault(emptyList<ConceptGraphLogic.Edge>() to emptyList())
+            }
+            val strokesDeferred = async {
+                runCatching { loadStrokes() }.getOrDefault(emptyList())
+            }
 
-            val sessions = runCatching { db?.sessionEntityDao()?.getRecent(200).orEmpty() }.getOrDefault(emptyList())
-            focusCadenceState = DashboardCalculators.buildFocusCadenceState(sessions)
+            val (events, profiles) = mistakeDeferred.await()
+            val (nodes, rollups) = syllabusDeferred.await()
+            val sessions = sessionsDeferred.await()
+            val (edges, formulas) = genealogyDeferred.await()
+            val strokes = strokesDeferred.await()
 
-            val edges = runCatching { ConceptGraphLogic.loadEdges(context) }.getOrDefault(emptyList())
-            val formulas = runCatching { db?.formulaBankDao()?.getRecent(100).orEmpty() }.getOrDefault(emptyList())
             val rootChapter = formulas.firstOrNull()?.chapter
                 ?: edges.firstOrNull()?.source
                 ?: ""
-            genealogyTree = FormulaGenealogyBuilder.buildTree(rootChapter, edges, formulas)
+            val mistakeUi = MistakeDnaUiBuilder.build(events, profiles, nowMs)
+            val topModes = mistakeUi.modes
+                .filter { it.eventCount > 0 && !it.isSilenced }
+                .take(2)
+                .map { it.mode }
 
-            inkDnaMetrics = InkDnaAnalyzer.analyze(emptyList())
-            replayTimeline = LectureReplayTimeline.fromStrokes(emptyList())
+            CoreDashboardSnapshot(
+                xRayState = DashboardCalculators.buildXRayState(events, profiles, nowMs),
+                trapRadarState = DashboardCalculators.buildTrapRadarState(events, profiles, nowMs),
+                syllabusPulseState = DashboardCalculators.buildSyllabusPulseState(nodes, rollups, "JEE_MAIN"),
+                focusCadenceState = DashboardCalculators.buildFocusCadenceState(sessions),
+                genealogyTree = FormulaGenealogyBuilder.buildTree(rootChapter, edges, formulas),
+                conceptThreadState = ConceptThreadBuilder.build(rootChapter, edges),
+                mistakeDnaUiState = mistakeUi,
+                examEveState = ExamEveEngine.buildDefaultState(topFailureModes = topModes),
+                liveStrokes = strokes,
+                inkDnaMetrics = InkDnaAnalyzer.analyze(strokes),
+                replayTimeline = LectureReplayTimeline.fromStrokes(strokes)
+            )
         }
+    }
+}
+
+private enum class HubSectionTab(val label: String) {
+    DASHBOARDS("Dashboards"),
+    LEARNING("Learning"),
+    TOOLS("Tools"),
+    EXAM_PREP("Exam Prep")
+}
+
+/**
+ * v3.6.0 G1/G2 + v3.6.1 G1/G2: Expandable entry hub mounted at the bottom of Insights Overview
+ * (below fold, preserving all 143 baseline screenshot goldens).
+ * Loads all 4 Room query groups in parallel via [CoreDashboardLoader.loadAllParallel] and wires
+ * live Notebook strokes lazily without subscribing InsightsScreen to whiteboardState.
+ */
+@Composable
+fun CoreDashboardsHubSection(
+    liveStrokesProvider: () -> List<SharedStroke> = { emptyList() },
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val palette = LocalLockedInPalette.current
+    var expanded by remember { mutableStateOf(false) }
+    var activeTab by remember { mutableStateOf(HubSectionTab.DASHBOARDS) }
+    var snapshot by remember { mutableStateOf(CoreDashboardSnapshot()) }
+
+    LaunchedEffect(expanded) {
+        if (!expanded) return@LaunchedEffect
+        val db = (context.applicationContext as? Application)?.getContainer()?.database
+        val mistakeDao = db?.mistakeDnaDao()
+        val syllabusDao = db?.syllabusNodeDao()
+        val sessionDao = db?.sessionEntityDao()
+        val formulaDao = db?.formulaBankDao()
+
+        snapshot = CoreDashboardLoader.loadAllParallel(
+            loadMistakes = {
+                val events = mistakeDao?.getAllEventsChronological().orEmpty()
+                val profiles = mistakeDao?.getAllProfiles().orEmpty()
+                events to profiles
+            },
+            loadSyllabus = {
+                val nodes = syllabusDao?.getNodesForExam("JEE_MAIN", "2026.1").orEmpty()
+                    .ifEmpty { syllabusDao?.getNodesForExam("JEE_MAIN", "2026").orEmpty() }
+                val rollups = if (nodes.isNotEmpty()) {
+                    syllabusDao?.getRollupsForAncestors(nodes.map { it.nodeId }).orEmpty()
+                } else {
+                    emptyList()
+                }
+                nodes to rollups
+            },
+            loadSessions = {
+                sessionDao?.getRecent(200).orEmpty()
+            },
+            loadGenealogySources = {
+                val edges = ConceptGraphLogic.loadEdges(context)
+                val formulas = formulaDao?.getRecent(100).orEmpty()
+                edges to formulas
+            },
+            loadStrokes = {
+                val live = liveStrokesProvider()
+                if (live.isNotEmpty()) {
+                    live
+                } else {
+                    NotesStorage.loadAllExistingDecks(context, hydrateAllPages = false)
+                        .asSequence()
+                        .sortedByDescending { it.updatedAtMs }
+                        .map { it.activePage.strokes }
+                        .firstOrNull { it.isNotEmpty() }
+                        .orEmpty()
+                }
+            }
+        )
     }
 
     Column(
@@ -119,7 +246,7 @@ fun CoreDashboardsHubSection(modifier: Modifier = Modifier) {
                     color = palette.textPrimary
                 )
                 Text(
-                    text = "X-Ray · Trap Radar · Syllabus Pulse · Focus Cadence",
+                    text = "Dashboards · Learning · Tools · Exam Prep",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.textSecondary
                 )
@@ -133,13 +260,45 @@ fun CoreDashboardsHubSection(modifier: Modifier = Modifier) {
         }
 
         if (expanded) {
-            XRayDashboardScreen(state = xRayState)
-            TrapRadarDashboardScreen(state = trapRadarState)
-            SyllabusPulseDashboardScreen(state = syllabusPulseState)
-            FocusCadenceDashboardScreen(state = focusCadenceState)
-            FormulaGenealogyView(tree = genealogyTree)
-            InkDnaView(metrics = inkDnaMetrics)
-            LectureReplayView(timeline = replayTimeline)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                HubSectionTab.entries.forEach { tab ->
+                    FilterChip(
+                        selected = activeTab == tab,
+                        onClick = { activeTab = tab },
+                        label = { Text(tab.label) }
+                    )
+                }
+            }
+
+            when (activeTab) {
+                HubSectionTab.DASHBOARDS -> {
+                    XRayDashboardScreen(state = snapshot.xRayState)
+                    TrapRadarDashboardScreen(state = snapshot.trapRadarState)
+                    SyllabusPulseDashboardScreen(state = snapshot.syllabusPulseState)
+                    FocusCadenceDashboardScreen(state = snapshot.focusCadenceState)
+                }
+                HubSectionTab.LEARNING -> {
+                    FormulaGenealogyView(tree = snapshot.genealogyTree)
+                    InkDnaView(metrics = snapshot.inkDnaMetrics)
+                    LectureReplayView(timeline = snapshot.replayTimeline)
+                }
+                HubSectionTab.TOOLS -> {
+                    MathSandboxScreen()
+                    VoiceOverInkScreen(strokes = snapshot.liveStrokes)
+                    MirrorModeScreen(strokes = snapshot.liveStrokes)
+                    ConceptThreadScreen(state = snapshot.conceptThreadState)
+                }
+                HubSectionTab.EXAM_PREP -> {
+                    MistakeDnaScreen(state = snapshot.mistakeDnaUiState)
+                    ExamEveScreen(initialState = snapshot.examEveState)
+                    GhostExaminerScreen()
+                }
+            }
         }
     }
 }

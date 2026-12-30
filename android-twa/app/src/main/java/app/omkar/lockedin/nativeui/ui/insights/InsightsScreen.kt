@@ -137,6 +137,7 @@ fun InsightsScreen(
     onAskDoubt: (subject: String, chapter: String) -> Unit = { _, _ -> },
     onStartMock: () -> Unit = {},
     onOpenMockResult: (mockTestId: String) -> Unit = {},
+    liveStrokesProvider: () -> List<app.omkar.lockedin.nativeui.ui.rooms.SharedStroke> = { emptyList() },
     modifier: Modifier = Modifier
 ) {
     val roles = LocalColorRoles.current
@@ -168,7 +169,9 @@ fun InsightsScreen(
                             onOpenResult = onOpenMockResult
                         )
                         CrashFreeSection()
-                        app.omkar.lockedin.nativeui.ui.dashboards.CoreDashboardsHubSection()
+                        app.omkar.lockedin.nativeui.ui.dashboards.CoreDashboardsHubSection(
+                            liveStrokesProvider = liveStrokesProvider
+                        )
                     }
                 },
                 modifier = Modifier.weight(1f)

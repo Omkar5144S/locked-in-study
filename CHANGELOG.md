@@ -1,3 +1,20 @@
+## [3.6.1] — 2026-12-30 (versionCode 396) — Advanced Tools, DNA UI & Core Optimizations
+
+- feat: added P3 Advanced Tools (Math Sandbox, Voice-Over-Ink, Mirror Mode, Concept Thread), P4 Exam Prep UI (Mistake DNA Profile, Exam-Eve Cram Mode, Ghost Examiner), live Notebook stroke wiring into Ink DNA & Lecture Replay, parallel `coroutineScope { async {} }` Room loading in `CoreDashboardsHubSection`, and HTTP `Range` resume + release-manifest wiring for Sensei Local AI downloads. All 143 baseline screenshot goldens, Flow State UI isolation, and ProGuard/R8 hard pins remain strictly untouched.
+- **G1 P3 & P4 UI (`ui/tools/*`, `ui/examprep/*`)**:
+  - Added `MathSandboxScreen` (off-main-thread `MathSolver` evaluation + GPU curve preview), `VoiceOverInkScreen` (non-blocking stroke/PCM waveform alignment), `MirrorModeScreen` (`HORIZONTAL`/`VERTICAL`/`QUAD` dry-stroke reflection on `Dispatchers.Default`), and `ConceptThreadScreen` (prerequisite → current → dependent thread spine).
+  - Added `MistakeDnaScreen` (backed by v3.5.45 `MistakeDnaEwma`, `FailureModeMask`, UUIDv7 event log, and 2-clean-solve silence state), `ExamEveScreen` (integrating `ExamModeLogic` & `ExamDayLogic` with GPU readiness ring), and `GhostExaminerScreen` (timed simulated CBT runner with ghost pacing bar and off-main-thread `+4/-1/0` scoring).
+  - Strictly uses `Modifier.drawWithCache`, `Modifier.graphicsLayer`, and `Modifier.offset { IntOffset.Zero }` with zero `RenderEffect.createBlurEffect`, zero procedural noise, and zero main-thread blocking.
+  - Mounted all P3 & P4 views behind expandable section tabs (`Dashboards`, `Learning`, `Tools`, `Exam Prep`) inside `CoreDashboardsHubSection` below the fold of `InsightsScreen`.
+- **G2 Core Optimizations (`CoreDashboardsHubSection.kt`, `InsightsScreen.kt`, `NativeMainActivity.kt`, `LocalAiModelStorage.kt`, `SenseiModelSettingsScreen.kt`)**:
+  - Wired live Notebook `SharedStroke` lists into `InkDnaView`, `LectureReplayView`, `VoiceOverInkScreen`, and `MirrorModeScreen` via a lazy `liveStrokesProvider` lambda (zero `whiteboardState.collectAsState` subscription in `InsightsScreen`) with `NotesStorage.loadAllExistingDecks` fallback on `Dispatchers.IO`.
+  - Replaced sequential DB queries with `CoreDashboardLoader.loadAllParallel(...)` running all 4 independent Room query groups concurrently inside `coroutineScope { async {} }` with structured cancellation.
+  - Added HTTP `Range` resume (206 Partial Content append, 200 fallback restart, 416 reset, `.part.meta` URL/offset persistence across network handoffs) and `DEFAULT_RELEASE_MANIFEST_URL` (`latest.json`) manifest resolution in `LocalAiModelStorage.kt` / `SenseiModelManager`.
+- **G3 Flow State UI Preservation**:
+  - Zero edits to `InkRenderer.kt`, `PointerRadialMenu.kt`, `NotebookScreen.kt`, `NotebookEditorChrome.kt`, or `pendingStrokes` / `PendingStrokeHandoff`.
+- **G4 Tests (`AdvancedToolsTest.kt`, `ExamPrepAndParallelLoadTest.kt`, `SenseiHttpResumeTest.kt`)**:
+  - Added pure-JVM and Compose `createComposeRule()` UI tests covering all 7 new screens, parallel async DB loading + cancellation, HTTP Range resume + SHA-256 verification, and Flow State UI source invariants.
+
 ## [3.6.0] — 2026-12-30 (versionCode 395) — Core Dashboards, Learning Aids & AI UX
 
 - feat: shipped P1 zero-recomposition Core Dashboards (X-Ray, Trap Radar, Syllabus Pulse, Focus Cadence), P2 Learning Aids (Lecture Replay, Socratic Hints, Ink DNA, Formula Genealogy), and transparent Sensei Local AI (LiteRT-LM v0.21.0) download/storage/fallback UX. All 143 baseline screenshot goldens and all ProGuard/R8 hard pins remain strictly untouched.

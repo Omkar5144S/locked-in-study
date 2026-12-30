@@ -83,14 +83,14 @@ fun SenseiModelSettingsDialog(
                 palette = palette,
                 onStartDownload = {
                     val job = scope.launch {
-                        manager.downloadFromUrl(modelDownloadUrl)
+                        manager.downloadFromManifestOrUrl(explicitUrl = modelDownloadUrl)
                     }
                     manager.attachDownloadJob(job)
                 },
                 onCancelDownload = { manager.cancelDownload() },
                 onRetryDownload = {
                     val job = scope.launch {
-                        manager.downloadFromUrl(modelDownloadUrl)
+                        manager.downloadFromManifestOrUrl(explicitUrl = modelDownloadUrl)
                     }
                     manager.attachDownloadJob(job)
                 },

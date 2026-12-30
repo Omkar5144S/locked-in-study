@@ -1304,6 +1304,14 @@ class NativeMainActivity : ComponentActivity() {
                                         aiDoubtViewModel.updateQuestion("Explain key concepts and traps in $chap ($subj)")
                                         pendingStudySubTab = "ai"
                                         currentDestination = LockedInDestination.Study
+                                    },
+                                    liveStrokesProvider = {
+                                        val deckStrokes = notebookViewModel.state.value.activeDeck?.activePage?.strokes.orEmpty()
+                                        if (deckStrokes.isNotEmpty()) {
+                                            deckStrokes
+                                        } else {
+                                            notebookViewModel.whiteboardState.value.personalStrokes
+                                        }
                                     }
                                 )
                                 }

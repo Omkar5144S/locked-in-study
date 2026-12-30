@@ -8,7 +8,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -56,8 +58,19 @@ sealed class SenseiModelStatus {
 }
 
 /**
- * v3.6.0 G3: Deterministic local storage layout, integrity verifier, and explicit inference gate
- * for Sensei LiteRT-LM v0.21.0 model weights.
+ * v3.6.1 G2: Parsed release-manifest descriptor for optional on-device Sensei model packs.
+ */
+data class SenseiModelManifestEntry(
+    val modelId: String,
+    val downloadUrl: String,
+    val sha256: String? = null,
+    val sizeBytes: Long? = null
+)
+
+/**
+ * v3.6.0 G3 + v3.6.1 G2: Deterministic local storage layout, release-manifest resolver,
+ * `.part` resume offset metadata, integrity verifier, and explicit inference gate for
+ * Sensei LiteRT-LM v0.21.0 model weights.
  */
 object LocalAiModelStorage {
     const val RUNTIME_LABEL: String = "LiteRT-LM v0.21.0"
@@ -65,7 +78,12 @@ object LocalAiModelStorage {
     const val MODEL_FILE_EXTENSION: String = ".litertlm"
     const val SHA256_SIDECAR_EXTENSION: String = ".sha256"
     const val PARTIAL_FILE_EXTENSION: String = ".part"
+    const val PARTIAL_META_EXTENSION: String = ".part.meta"
     const val DEFAULT_MIN_VALID_BYTES: Long = 1_024L
+
+    /** Matches `StreamingApkUpdater.R2_MANIFEST_URL` (GitHub Releases `latest.json`). */
+    const val DEFAULT_RELEASE_MANIFEST_URL: String =
+        "https://github.com/Omkar5144S/locked-in-study/releases/latest/download/latest.json"
 
     fun modelsDir(context: Context): File =
         File(context.applicationContext.filesDir, MODELS_DIR_NAME)
@@ -81,6 +99,123 @@ object LocalAiModelStorage {
 
     fun partialFile(modelFile: File): File =
         File(modelFile.parentFile, "${modelFile.name}$PARTIAL_FILE_EXTENSION")
+
+    fun partialMetaFile(modelFile: File): File =
+        File(modelFile.parentFile, "${modelFile.name}$PARTIAL_META_EXTENSION")
+
+    /**
+     * Resolves the Sensei model download entry from a release `latest.json` payload.
+     * Supports both `senseiModels.<modelId>` / `senseiModels[...]` and flat `senseiModelUrl` keys.
+     */
+    fun parseManifestEntry(
+        manifestJson: String,
+        spec: LocalModelSpec
+    ): SenseiModelManifestEntry? = runCatching {
+        val root = JSONObject(manifestJson)
+
+        val modelsObj = root.optJSONObject("senseiModels")
+        if (modelsObj != null) {
+            val entry = modelsObj.optJSONObject(spec.id)
+            if (entry != null) {
+                val url = entry.optString("url").trim()
+                if (url.startsWith("https://") || url.startsWith("http://")) {
+                    val sha = entry.optString("sha256").trim().takeIf { it.length == 64 }
+                    val size = entry.optLong("sizeBytes", -1L).takeIf { it > 0L }
+                    return@runCatching SenseiModelManifestEntry(
+                        modelId = spec.id,
+                        downloadUrl = url,
+                        sha256 = sha,
+                        sizeBytes = size
+                    )
+                }
+            }
+        }
+
+        val modelsArr = root.optJSONArray("senseiModels")
+        if (modelsArr != null) {
+            for (i in 0 until modelsArr.length()) {
+                val item = modelsArr.optJSONObject(i) ?: continue
+                if (!item.optString("id").equals(spec.id, ignoreCase = true)) continue
+                val url = item.optString("url").trim()
+                if (url.startsWith("https://") || url.startsWith("http://")) {
+                    val sha = item.optString("sha256").trim().takeIf { it.length == 64 }
+                    val size = item.optLong("sizeBytes", -1L).takeIf { it > 0L }
+                    return@runCatching SenseiModelManifestEntry(
+                        modelId = spec.id,
+                        downloadUrl = url,
+                        sha256 = sha,
+                        sizeBytes = size
+                    )
+                }
+            }
+        }
+
+        val flatUrl = root.optString("senseiModelUrl").trim()
+        if (flatUrl.startsWith("https://") || flatUrl.startsWith("http://")) {
+            val sha = root.optString("senseiModelSha256").trim().takeIf { it.length == 64 }
+            val size = root.optLong("senseiModelSizeBytes", -1L).takeIf { it > 0L }
+            return@runCatching SenseiModelManifestEntry(
+                modelId = spec.id,
+                downloadUrl = flatUrl,
+                sha256 = sha,
+                sizeBytes = size
+            )
+        }
+        null
+    }.getOrNull()
+
+    /**
+     * Parses HTTP `Content-Range` response headers like `bytes 100-199/500`.
+     * Returns `Pair(rangeStart, totalBytesOrNull)` or null if malformed.
+     */
+    fun parseContentRangeHeader(headerValue: String?): Pair<Long, Long?>? {
+        if (headerValue.isNullOrBlank()) return null
+        val match = Regex("""bytes\s+(\d+)-\d+/(\d+|\*)""", RegexOption.IGNORE_CASE)
+            .find(headerValue.trim()) ?: return null
+        val start = match.groupValues[1].toLongOrNull() ?: return null
+        val total = match.groupValues[2].toLongOrNull()
+        return start to total
+    }
+
+    /** Persists resume metadata (URL + `.part` offset) so network handoffs validate correctly. */
+    fun writePartialMeta(modelFile: File, url: String, offsetBytes: Long, expectedSha256: String? = null) {
+        val metaFile = partialMetaFile(modelFile)
+        metaFile.parentFile?.mkdirs()
+        val obj = JSONObject()
+            .put("url", url)
+            .put("offset", offsetBytes.coerceAtLeast(0L))
+            .put("sha256", expectedSha256?.trim().orEmpty())
+        metaFile.writeText(obj.toString())
+    }
+
+    /** Reads persisted `.part` resume offset only if the URL matches the active request. */
+    fun readValidatedResumeOffset(modelFile: File, url: String): Long {
+        val partFile = partialFile(modelFile)
+        if (!partFile.exists() || !partFile.isFile) return 0L
+        val diskSize = partFile.length()
+        if (diskSize <= 0L) return 0L
+
+        val metaFile = partialMetaFile(modelFile)
+        if (!metaFile.exists() || !metaFile.isFile) return diskSize
+        return runCatching {
+            val obj = JSONObject(metaFile.readText())
+            val savedUrl = obj.optString("url")
+            val savedOffset = obj.optLong("offset", -1L)
+            if (savedUrl != url) {
+                // URL changed; do not stitch bytes from a different artifact.
+                0L
+            } else if (savedOffset in 1L..diskSize) {
+                savedOffset
+            } else {
+                diskSize
+            }
+        }.getOrDefault(0L)
+    }
+
+    fun clearPartialArtifacts(modelFile: File) {
+        partialFile(modelFile).delete()
+        partialMetaFile(modelFile).delete()
+    }
 
     /**
      * Hard inference gate: returns true ONLY when [status] is [SenseiModelStatus.Ready]
@@ -174,8 +309,9 @@ object LocalAiModelStorage {
 }
 
 /**
- * Coordinates on-device Sensei model inspection, atomic download with progress, verification,
- * and deletion. Never reports Ready until the file is atomically renamed and SHA-256 verified.
+ * Coordinates on-device Sensei model inspection, HTTP Range resumable download with live progress,
+ * release-manifest lookup, SHA-256 verification, and deletion. Never reports Ready until the file
+ * is atomically renamed and SHA-256 verified.
  */
 class SenseiModelManager(
     private val modelsDirectory: File,
@@ -217,8 +353,53 @@ class SenseiModelManager(
     }
 
     /**
-     * Streams weights to a `.part` temp file, emits live progress, computes SHA-256, and
-     * atomically promotes to the final `.litertlm` path only on complete verification.
+     * Fetches the release `latest.json` manifest (matching `StreamingApkUpdater.R2_MANIFEST_URL`)
+     * to resolve the active Sensei model weight pack URL and optional SHA-256 digest.
+     */
+    suspend fun fetchManifestEntry(
+        manifestUrl: String = LocalAiModelStorage.DEFAULT_RELEASE_MANIFEST_URL
+    ): SenseiModelManifestEntry? = withContext(Dispatchers.IO) {
+        var conn: HttpURLConnection? = null
+        try {
+            conn = (URL(manifestUrl).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 15_000
+                instanceFollowRedirects = true
+            }
+            if (conn.responseCode !in 200..299) return@withContext null
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            LocalAiModelStorage.parseManifestEntry(body, spec)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Exception) {
+            null
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    /**
+     * Resolves download URL from [manifestUrl] if [explicitUrl] is null, then performs a
+     * resumable HTTP `Range` download.
+     */
+    suspend fun downloadFromManifestOrUrl(
+        explicitUrl: String? = null,
+        explicitSha256: String? = null,
+        manifestUrl: String = LocalAiModelStorage.DEFAULT_RELEASE_MANIFEST_URL
+    ): SenseiModelStatus {
+        val trimmed = explicitUrl?.trim().orEmpty()
+        if (trimmed.isNotEmpty()) {
+            return downloadFromUrl(trimmed, explicitSha256)
+        }
+        val entry = fetchManifestEntry(manifestUrl)
+            ?: return downloadFromUrl(null, explicitSha256)
+        return downloadFromUrl(entry.downloadUrl, explicitSha256 ?: entry.sha256)
+    }
+
+    /**
+     * Streams weights to a `.part` temp file using HTTP `Range: bytes=<offset>-` resume when
+     * a validated partial file exists on disk. Preserves `.part` and `.part.meta` on transient
+     * network drops/handoffs so subsequent calls continue seamlessly without re-downloading.
      */
     suspend fun downloadFromUrl(
         downloadUrl: String?,
@@ -237,10 +418,15 @@ class SenseiModelManager(
 
         modelsDirectory.mkdirs()
         val partFile = LocalAiModelStorage.partialFile(targetFile)
+        val resumeOffset = LocalAiModelStorage.readValidatedResumeOffset(targetFile, trimmedUrl)
+        if (resumeOffset == 0L && partFile.exists()) {
+            LocalAiModelStorage.clearPartialArtifacts(targetFile)
+        }
+
         _status.value = SenseiModelStatus.Downloading(
             spec = spec,
             targetPath = targetFile.absolutePath,
-            bytesDownloaded = 0L,
+            bytesDownloaded = resumeOffset,
             totalBytes = spec.diskSizeBytes
         )
 
@@ -250,10 +436,28 @@ class SenseiModelManager(
                 connectTimeout = 15_000
                 readTimeout = 30_000
                 instanceFollowRedirects = true
+                if (resumeOffset > 0L) {
+                    setRequestProperty("Range", "bytes=$resumeOffset-")
+                }
             }
             val code = conn.responseCode
+            val isPartial = code == HttpURLConnection.HTTP_PARTIAL && resumeOffset > 0L
+            if (code == 416 && resumeOffset > 0L) {
+                // Range not satisfiable: discard stale .part so next retry starts cleanly.
+                LocalAiModelStorage.clearPartialArtifacts(targetFile)
+                val failed = SenseiModelStatus.DownloadFailed(
+                    spec = spec,
+                    targetPath = targetFile.absolutePath,
+                    reason = "Server rejected resume offset (HTTP 416). Partial file reset; retry download."
+                )
+                _status.value = failed
+                return@withContext failed
+            }
             if (code !in 200..299) {
-                partFile.delete()
+                // Preserve .part on transient 5xx so next attempt can resume.
+                if (code in 400..499 && code != 408 && code != 429) {
+                    LocalAiModelStorage.clearPartialArtifacts(targetFile)
+                }
                 val failed = SenseiModelStatus.DownloadFailed(
                     spec = spec,
                     targetPath = targetFile.absolutePath,
@@ -263,19 +467,54 @@ class SenseiModelManager(
                 return@withContext failed
             }
 
-            val totalBytes = conn.contentLengthLong.takeIf { it > 0L } ?: spec.diskSizeBytes
-            val md = MessageDigest.getInstance("SHA-256")
-            var downloaded = 0L
-            val buffer = ByteArray(16 * 1024)
+            val appendMode: Boolean
+            val startOffset: Long
+            val totalBytes: Long
+            if (isPartial) {
+                val contentRange = LocalAiModelStorage.parseContentRangeHeader(conn.getHeaderField("Content-Range"))
+                if (contentRange != null && contentRange.first != resumeOffset) {
+                    // Server returned mismatched range; restart cleanly rather than corrupting weights.
+                    LocalAiModelStorage.clearPartialArtifacts(targetFile)
+                    val failed = SenseiModelStatus.DownloadFailed(
+                        spec = spec,
+                        targetPath = targetFile.absolutePath,
+                        reason = "Resume offset mismatch from server (${contentRange.first} != $resumeOffset). Partial file reset."
+                    )
+                    _status.value = failed
+                    return@withContext failed
+                }
+                appendMode = true
+                startOffset = resumeOffset
+                val contentLen = conn.contentLengthLong.takeIf { it > 0L }
+                totalBytes = contentRange?.second
+                    ?: contentLen?.let { resumeOffset + it }
+                    ?: spec.diskSizeBytes
+            } else {
+                appendMode = false
+                startOffset = 0L
+                totalBytes = conn.contentLengthLong.takeIf { it > 0L } ?: spec.diskSizeBytes
+                if (resumeOffset > 0L) {
+                    LocalAiModelStorage.clearPartialArtifacts(targetFile)
+                }
+            }
 
+            var downloaded = startOffset
+            val buffer = ByteArray(16 * 1024)
+            var lastMetaFlushBytes = downloaded
+
+            LocalAiModelStorage.writePartialMeta(targetFile, trimmedUrl, downloaded, expectedSha256)
             conn.inputStream.use { input ->
-                partFile.outputStream().use { output ->
+                FileOutputStream(partFile, appendMode).use { output ->
                     while (true) {
                         val read = input.read(buffer)
                         if (read <= 0) break
                         output.write(buffer, 0, read)
-                        md.update(buffer, 0, read)
                         downloaded += read
+                        if (downloaded - lastMetaFlushBytes >= 256 * 1024L) {
+                            output.flush()
+                            LocalAiModelStorage.writePartialMeta(targetFile, trimmedUrl, downloaded, expectedSha256)
+                            lastMetaFlushBytes = downloaded
+                        }
                         _status.value = SenseiModelStatus.Downloading(
                             spec = spec,
                             targetPath = targetFile.absolutePath,
@@ -287,10 +526,10 @@ class SenseiModelManager(
                     runCatching { output.fd.sync() }
                 }
             }
+            LocalAiModelStorage.writePartialMeta(targetFile, trimmedUrl, downloaded, expectedSha256)
 
-            val actualSha = md.digest().joinToString("") { "%02x".format(it) }
             if (downloaded < minValidBytes) {
-                partFile.delete()
+                LocalAiModelStorage.clearPartialArtifacts(targetFile)
                 val failed = SenseiModelStatus.DownloadFailed(
                     spec = spec,
                     targetPath = targetFile.absolutePath,
@@ -299,8 +538,11 @@ class SenseiModelManager(
                 _status.value = failed
                 return@withContext failed
             }
+
+            // Verify SHA-256 over the full assembled .part file (prefix + resumed tail).
+            val actualSha = LocalAiModelStorage.computeSha256Hex(partFile)
             if (expectedSha256 != null && !actualSha.equals(expectedSha256.trim(), ignoreCase = true)) {
-                partFile.delete()
+                LocalAiModelStorage.clearPartialArtifacts(targetFile)
                 val failed = SenseiModelStatus.DownloadFailed(
                     spec = spec,
                     targetPath = targetFile.absolutePath,
@@ -316,6 +558,7 @@ class SenseiModelManager(
                 partFile.copyTo(targetFile, overwrite = true)
                 partFile.delete()
             }
+            LocalAiModelStorage.partialMetaFile(targetFile).delete()
             LocalAiModelStorage.writeVerifiedMarker(targetFile, actualSha)
             val ready = SenseiModelStatus.Ready(
                 spec = spec,
@@ -326,12 +569,18 @@ class SenseiModelManager(
             _status.value = ready
             ready
         } catch (ce: CancellationException) {
-            partFile.delete()
+            // Preserve .part and record exact flushed offset for resume on next start.
+            if (partFile.exists() && partFile.length() > 0L) {
+                LocalAiModelStorage.writePartialMeta(targetFile, trimmedUrl, partFile.length(), expectedSha256)
+            }
             val missing = LocalAiModelStorage.inspect(targetFile, spec, minValidBytes)
             _status.value = missing
             throw ce
         } catch (ex: Exception) {
-            partFile.delete()
+            // Preserve .part and offset metadata across network drops/handoffs so retry resumes.
+            if (partFile.exists() && partFile.length() > 0L) {
+                LocalAiModelStorage.writePartialMeta(targetFile, trimmedUrl, partFile.length(), expectedSha256)
+            }
             val failed = SenseiModelStatus.DownloadFailed(
                 spec = spec,
                 targetPath = targetFile.absolutePath,
@@ -348,17 +597,19 @@ class SenseiModelManager(
         activeDownloadJob = job
     }
 
-    fun cancelDownload() {
+    fun cancelDownload(clearPartial: Boolean = false) {
         activeDownloadJob?.cancel()
         activeDownloadJob = null
-        LocalAiModelStorage.partialFile(targetFile).delete()
+        if (clearPartial) {
+            LocalAiModelStorage.clearPartialArtifacts(targetFile)
+        }
         _status.value = LocalAiModelStorage.inspect(targetFile, spec, minValidBytes)
     }
 
     fun deleteModel(): SenseiModelStatus {
         activeDownloadJob?.cancel()
         activeDownloadJob = null
-        LocalAiModelStorage.partialFile(targetFile).delete()
+        LocalAiModelStorage.clearPartialArtifacts(targetFile)
         LocalAiModelStorage.sidecarFile(targetFile).delete()
         targetFile.delete()
         val missing = SenseiModelStatus.ModelMissing(
