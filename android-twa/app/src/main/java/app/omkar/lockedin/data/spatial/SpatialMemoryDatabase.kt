@@ -5,6 +5,7 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 
@@ -98,15 +99,22 @@ abstract class SpatialMemoryDatabase : RoomDatabase() {
             connection.execSQL(CREATE_TRIGGER_AD_SQL)
         }
 
-        fun build(context: Context, name: String = DB_NAME): SpatialMemoryDatabase =
+        fun build(
+            context: Context,
+            name: String = DB_NAME,
+            driver: SQLiteDriver = BundledSQLiteDriver()
+        ): SpatialMemoryDatabase =
             Room.databaseBuilder(context.applicationContext, SpatialMemoryDatabase::class.java, name)
-                .setDriver(BundledSQLiteDriver())
+                .setDriver(driver)
                 .addCallback(createCallback())
                 .build()
 
-        fun buildInMemory(context: Context): SpatialMemoryDatabase =
+        fun buildInMemory(
+            context: Context,
+            driver: SQLiteDriver = BundledSQLiteDriver()
+        ): SpatialMemoryDatabase =
             Room.inMemoryDatabaseBuilder(context.applicationContext, SpatialMemoryDatabase::class.java)
-                .setDriver(BundledSQLiteDriver())
+                .setDriver(driver)
                 .addCallback(createCallback())
                 .build()
     }
