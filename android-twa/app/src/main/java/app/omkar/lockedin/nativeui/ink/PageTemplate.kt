@@ -79,13 +79,15 @@ object PageTemplateGeometry {
         val bottom = if (infiniteMode) vpBottom else heightPx
         fun firstStep(bound: Float, step: Float): Float =
             if (infiniteMode) kotlin.math.floor(bound / step) * step else step
+        fun inRange(v: Float, max: Float): Boolean =
+            if (infiniteMode) v <= max else v < max
 
         when (template) {
             PageTemplate.BLANK -> Unit
             PageTemplate.RULED -> {
                 val step = RULED_STEP_DP * d
                 var y = firstStep(top, step)
-                while (y <= bottom) {
+                while (inRange(y, bottom)) {
                     commands.add(TemplateDrawCommand.Line(left, y, right, y))
                     y += step
                 }
@@ -93,12 +95,12 @@ object PageTemplateGeometry {
             PageTemplate.GRID_SMALL -> {
                 val step = GRID_SMALL_STEP_DP * d
                 var y = firstStep(top, step)
-                while (y <= bottom) {
+                while (inRange(y, bottom)) {
                     commands.add(TemplateDrawCommand.Line(left, y, right, y))
                     y += step
                 }
                 var x = firstStep(left, step)
-                while (x <= right) {
+                while (inRange(x, right)) {
                     commands.add(TemplateDrawCommand.Line(x, top, x, bottom))
                     x += step
                 }
@@ -106,12 +108,12 @@ object PageTemplateGeometry {
             PageTemplate.GRID_LARGE -> {
                 val step = GRID_LARGE_STEP_DP * d
                 var y = firstStep(top, step)
-                while (y <= bottom) {
+                while (inRange(y, bottom)) {
                     commands.add(TemplateDrawCommand.Line(left, y, right, y))
                     y += step
                 }
                 var x = firstStep(left, step)
-                while (x <= right) {
+                while (inRange(x, right)) {
                     commands.add(TemplateDrawCommand.Line(x, top, x, bottom))
                     x += step
                 }
@@ -120,9 +122,9 @@ object PageTemplateGeometry {
                 val step = DOT_SPACING_DP * d
                 val radius = (DOT_DIAMETER_DP * 0.5f) * d
                 var y = firstStep(top, step)
-                while (y <= bottom) {
+                while (inRange(y, bottom)) {
                     var x = firstStep(left, step)
-                    while (x <= right) {
+                    while (inRange(x, right)) {
                         commands.add(TemplateDrawCommand.Dot(x, y, radius))
                         x += step
                     }
