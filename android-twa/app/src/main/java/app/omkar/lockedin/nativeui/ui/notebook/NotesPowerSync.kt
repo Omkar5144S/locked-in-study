@@ -135,7 +135,8 @@ object NotesPowerSync {
 
     /**
      * Pure error classifier surfacing exact failure reasons instead of silent "Offline".
-     * Returns "Auth expired", "PERMISSION_DENIED", "Network unavailable", or concise message.
+     * Inspects the full cause chain (cycle-safe, max depth 8) so wrapped IOExceptions
+     * (e.g. `RuntimeException(UnknownHostException(...))`) return "Network unavailable".
      */
     fun classifySyncError(
         throwable: Throwable? = null,
@@ -144,28 +145,43 @@ object NotesPowerSync {
     ): String {
         if (authExpired || httpCode == 401) return "Auth expired"
         if (httpCode == 403) return "PERMISSION_DENIED"
-        if (throwable is java.net.UnknownHostException ||
-            throwable is java.net.ConnectException ||
-            throwable is java.net.SocketTimeoutException ||
-            throwable is java.net.NoRouteToHostException ||
-            throwable is java.io.IOException
-        ) {
-            return "Network unavailable"
+        var cur: Throwable? = throwable
+        var depth = 0
+        while (cur != null && depth < 8) {
+            if (cur is java.net.UnknownHostException ||
+                cur is java.net.ConnectException ||
+                cur is java.net.SocketTimeoutException ||
+                cur is java.net.NoRouteToHostException ||
+                cur is java.io.IOException
+            ) {
+                return "Network unavailable"
+            }
+            val next = cur.cause
+            if (next === cur) break
+            cur = next
+            depth++
+        }
+        cur = throwable
+        depth = 0
+        while (cur != null && depth < 8) {
+            val lower = cur.message?.trim()?.lowercase().orEmpty()
+            when {
+                "401" in lower || "auth expired" in lower || "session expired" in lower ||
+                    "unauthenticated" in lower || "re-authorize" in lower ||
+                    "authorization required" in lower -> return "Auth expired"
+                "403" in lower || "permission_denied" in lower || "permission denied" in lower ||
+                    "forbidden" in lower -> return "PERMISSION_DENIED"
+                "unable to resolve host" in lower || "network unavailable" in lower ||
+                    "timeout" in lower || "timed out" in lower || "connection refused" in lower ||
+                    "no address associated" in lower || "network is unreachable" in lower -> return "Network unavailable"
+            }
+            val next = cur.cause
+            if (next === cur) break
+            cur = next
+            depth++
         }
         val msg = throwable?.message?.trim().orEmpty()
-        val lower = msg.lowercase()
-        return when {
-            "401" in lower || "auth expired" in lower || "session expired" in lower ||
-                "unauthenticated" in lower || "re-authorize" in lower ||
-                "authorization required" in lower -> "Auth expired"
-            "403" in lower || "permission_denied" in lower || "permission denied" in lower ||
-                "forbidden" in lower -> "PERMISSION_DENIED"
-            "unable to resolve host" in lower || "network unavailable" in lower ||
-                "timeout" in lower || "timed out" in lower || "connection refused" in lower ||
-                "no address associated" in lower || "network is unreachable" in lower -> "Network unavailable"
-            msg.isNotBlank() -> msg.take(64)
-            else -> "Sync unavailable"
-        }
+        return if (msg.isNotBlank()) msg.take(64) else "Sync unavailable"
     }
 
     /** Explains why [isSyncAvailable] returned false instead of generic "Offline / guest". */

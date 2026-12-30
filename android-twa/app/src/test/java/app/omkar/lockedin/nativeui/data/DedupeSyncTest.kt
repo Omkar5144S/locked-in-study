@@ -14,13 +14,13 @@ class DedupeSyncTest {
     }
 
     @Test
-    fun accountSyncRunsAsFallbackAfterThreeConsecutiveFailures() {
-        assertTrue(AccountSyncManager.shouldRunFallback(firestoreActive = true, consecutiveFirestoreFailures = 3))
-        assertTrue(AccountSyncManager.shouldRunFallback(firestoreActive = true, consecutiveFirestoreFailures = 5))
+    fun accountSyncAlwaysDemotedEvenAfterConsecutiveFailures() {
+        assertFalse(AccountSyncManager.shouldRunFallback(firestoreActive = true, consecutiveFirestoreFailures = 3))
+        assertFalse(AccountSyncManager.shouldRunFallback(firestoreActive = true, consecutiveFirestoreFailures = 5))
     }
 
     @Test
-    fun accountSyncRunsWhenFirestoreInactive() {
-        assertTrue(AccountSyncManager.shouldRunFallback(firestoreActive = false, consecutiveFirestoreFailures = 0))
+    fun accountSyncAlwaysDemotedWhenFirestoreInactive() {
+        assertFalse(AccountSyncManager.shouldRunFallback(firestoreActive = false, consecutiveFirestoreFailures = 0))
     }
 }

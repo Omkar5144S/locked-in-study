@@ -1,3 +1,17 @@
+## [3.5.35] — 2026-12-30 (versionCode 382) — H-05 Step 5 Demote AccountSyncManager + Cursor Invariant
+
+- sync: H-05 Step 5 — demoted `AccountSyncManager` (no fallback writes to `users/{uid}/sync/state`); enforced `SyncCursorEntity` / collection pull cursor invariant preventing the v3.5.23 data-loss regression; added cycle-safe cause-chain inspection in `NotesPowerSync.classifySyncError`. Pure Kotlin logic only; no Composable edits.
+- **G1 H-05 Step 5 (`AccountSyncManager.kt`, `DedupeSyncTest.kt`)**:
+  - `AccountSyncManager.shouldRunFallback` now unconditionally returns `false`; `start()` no longer spawns a polling loop and `pushRemote()` is a safe no-op. `FirestoreSyncManager` and `ProgressSyncCoordinator` are the sole sync engines.
+  - Updated `DedupeSyncTest` to verify fallback remains disabled under all states.
+- **G2 Sync Cursor Invariant (`FirestoreSyncManager.kt`)**:
+  - Added `FirestoreDeltaFilter.resolveCollectionPullCursor` and `filterPullCursorsForMergedCollections`.
+  - `SEED_LOCAL_TO_CLOUD` and push-only syncs never advance collection pull cursors (`col_last_server_sync_*` / `col_last_sync_*`); only collections whose delta query returned and merged snapshots into local storage advance.
+  - `markSyncComplete` enforces monotonic non-regressing cursor updates via `resolveCollectionPullCursor`.
+- **G3 Wrapped Exception Classification (`NotesPowerSync.kt`, `Patch5kTest.kt`)**:
+  - Updated `NotesPowerSync.classifySyncError` to walk `throwable.cause` (cycle-safe, max depth 8) so wrapped network errors like `RuntimeException(UnknownHostException(...))` return `"Network unavailable"`.
+  - Added `Patch5kTest.kt` verifying G1, G2, and G3 invariants.
+
 ## [3.5.34] — 2026-12-30 (versionCode 381) — Critical Notebook Fix (Ink Lag, Handles, Pages, Sync Offline)
 
 - fix: resolved 4 critical notebook defects — (1) real-time ink lag, (2) oversized selection handles + broken deselection + plot label clipping, (3) infinite/A4 page system rendering, (4) sync stuck on generic `"Offline"`.

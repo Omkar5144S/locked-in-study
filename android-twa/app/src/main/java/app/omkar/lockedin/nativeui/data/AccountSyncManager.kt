@@ -147,11 +147,15 @@ object AccountSyncManager {
         return chunk to (safeOffset + chunk.size)
     }
 
-    /** True only when AccountSyncManager should act as fallback (Firestore inactive or failed 3x). */
+    /**
+     * H-05 Step 5 (v3.5.35): Demoted — `AccountSyncManager` no longer acts as a fallback
+     * writer to `users/{uid}/sync/state`. `FirestoreSyncManager` and `ProgressSyncCoordinator`
+     * are the sole sync engines.
+     */
     internal fun shouldRunFallback(
-        firestoreActive: Boolean,
-        consecutiveFirestoreFailures: Int
-    ): Boolean = !firestoreActive || consecutiveFirestoreFailures >= FIRESTORE_FAILURE_THRESHOLD
+        @Suppress("UNUSED_PARAMETER") firestoreActive: Boolean,
+        @Suppress("UNUSED_PARAMETER") consecutiveFirestoreFailures: Int
+    ): Boolean = false
 
     /** True only for a signed-in (non-guest) Firebase user. */
     fun isSyncEnabled(context: Context): Boolean {
@@ -168,17 +172,10 @@ object AccountSyncManager {
         val ctx = context.applicationContext
         appContext = ctx
         this.onApplied = onApplied
-        if (loopJob?.isActive == true) {
-            scope.launch { syncOnce(ctx) }
-            return
-        }
-        loopJob = scope.launch {
-            while (isActive) {
-                val active = appContext ?: break
-                syncOnce(active)
-                delay(if (isSyncEnabled(active)) POLL_INTERVAL_MS else 60_000L)
-            }
-        }
+        // H-05 Step 5 (v3.5.35): Fallback polling loop demoted/disabled; FirestoreSyncManager
+        // and ProgressSyncCoordinator are the sole sync engines.
+        loopJob?.cancel()
+        loopJob = null
     }
 
     fun stop() {
@@ -704,29 +701,13 @@ object AccountSyncManager {
     }
 
     private fun pushRemote(
-        context: Context,
-        token: String,
-        uid: String,
-        snapshot: AccountSyncSnapshot
-    ): Result<Unit> = runCatching {
-        val encoded = encodeSnapshot(context, snapshot)
-        val fields = JSONObject().apply {
-            put("schema", JSONObject().put("stringValue", AccountSyncMerge.SCHEMA))
-            put("payload", JSONObject().put("stringValue", encoded))
-            put("updatedAtMs", JSONObject().put("integerValue", snapshot.updatedAtMs.toString()))
-            put("deviceId", JSONObject().put("stringValue", snapshot.deviceId.take(80)))
-            put("uid", JSONObject().put("stringValue", snapshot.uid.take(128)))
-        }
-        val url = "${docUrl(uid)}?key=${URLEncoder.encode(WEB_API_KEY, "UTF-8")}"
-        val (code, body) = http("PATCH", url, JSONObject().put("fields", fields).toString(), token)
-        when {
-            code == 401 || code == 403 -> {
-                PresenceAuth.invalidateToken(context)
-                error("Session expired. Sign in again to sync.")
-            }
-            code !in 200..299 -> error("Cloud write failed (HTTP $code ${body.take(120)})")
-            else -> Unit
-        }
+        @Suppress("UNUSED_PARAMETER") context: Context,
+        @Suppress("UNUSED_PARAMETER") token: String,
+        @Suppress("UNUSED_PARAMETER") uid: String,
+        @Suppress("UNUSED_PARAMETER") snapshot: AccountSyncSnapshot
+    ): Result<Unit> {
+        // H-05 Step 5 (v3.5.35): Fallback writes to `users/{uid}/sync/state` are disabled.
+        return Result.success(Unit)
     }
 
     /** gzip+base64, dropping the oldest study days until the document fits the field limit. */

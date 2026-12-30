@@ -420,6 +420,32 @@ object FirestoreDeltaFilter {
     fun shouldDownload(docUpdatedAtMs: Long, lastSyncedAtMs: Long): Boolean =
         lastSyncedAtMs <= 0L || docUpdatedAtMs > lastSyncedAtMs
 
+    /**
+     * v3.5.35 G2 (SyncCursorEntity invariant): NEVER advance a collection's pull cursor
+     * solely because a single-record online write succeeded. Only advance after a delta
+     * query (`updatedAtServer > cursor`) finishes cleanly and merges all returned snapshots.
+     */
+    fun resolveCollectionPullCursor(
+        existingCursorMs: Long,
+        deltaQueryMergedMaxServerMs: Long,
+        deltaPullCompletedAndMerged: Boolean
+    ): Long {
+        if (!deltaPullCompletedAndMerged) return existingCursorMs
+        if (deltaQueryMergedMaxServerMs <= 0L) return existingCursorMs
+        return maxOf(existingCursorMs, deltaQueryMergedMaxServerMs)
+    }
+
+    /**
+     * Filters candidate collection pull cursors strictly to collections whose delta pull
+     * completed cleanly and merged into local storage (never push-only collections).
+     */
+    fun filterPullCursorsForMergedCollections(
+        candidateCursors: Map<String, Long>,
+        mergedCollections: Set<String>
+    ): Map<String, Long> = candidateCursors.filter { (col, ts) ->
+        ts > 0L && col in mergedCollections
+    }
+
     /** Max updatedAtMs observed in a downloaded cloud payload (0 if empty). */
     fun maxCloudUpdatedAtMs(
         recordsByBucket: Map<String, List<SyncEntityRecord>>,
@@ -997,7 +1023,13 @@ object FirestoreSyncManager {
                         FirestoreConflictEngine.InitialMigrationDecision.SEED_LOCAL_TO_CLOUD -> {
                             val written = pushPayloadBatched(db, uid, localPayload, now)
                             val runResult = SyncRunResult(attempted = written, succeeded = written, failed = 0, finishedAtMs = now)
-                            markSyncComplete(ctx, now, runResult, colCursors, colSchemaVersions, colServerCursors)
+                            // v3.5.35 G2 invariant: push-only seed must NEVER advance pull cursors.
+                            markSyncComplete(
+                                ctx, now, runResult,
+                                colCursors = emptyMap(),
+                                colSchemaVersions = colSchemaVersions,
+                                colServerCursors = emptyMap()
+                            )
                             SyncDiagnostics.formatStatus(runResult)
                         }
                         FirestoreConflictEngine.InitialMigrationDecision.PULL_AND_MERGE_FROM_CLOUD -> {
@@ -1053,12 +1085,19 @@ object FirestoreSyncManager {
 
                     val lastSyncMs = prefs(ctx).getLong(KEY_LAST_SYNC_MS, 0L)
                     val mergeCloudPrefs = effectiveCloudPrefsForMerge(cloudPayload.prefs, localModifiedMs, lastSyncMs)
+                    val mergedPullCollections = linkedSetOf<String>()
                     if (toPull.isNotEmpty() || mergeCloudPrefs.isNotEmpty()) {
                         // Hotfix 5a.5.5 (Rec #2) + Patch 5b (Rec #1): pass only toPull records & guard dirty prefs.
                         val pullOnlyCloud = FirestoreConflictEngine.buildPullOnlyPayload(cloudPayload, toPull)
                             .copy(prefs = mergeCloudPrefs)
                         val merged = SyncConflictResolver.merge(localPayload, pullOnlyCloud, now)
                         applyMergedPayload(ctx, merged)
+                        toPull.keys.forEach { bucket ->
+                            mergedPullCollections.add(FirestoreDocCodec.bucketToCollection(bucket))
+                        }
+                        if (mergeCloudPrefs.isNotEmpty()) {
+                            mergedPullCollections.add(FirestoreDocCodec.COLLECTION_PREFS)
+                        }
                     }
                     val syncableLocalPrefs = SyncSerializer.filterSyncablePrefs(localPayload.prefs)
                     val pushPrefs = if (shouldPushPrefs(
@@ -1082,7 +1121,7 @@ object FirestoreSyncManager {
                     val written = if (toPush.isNotEmpty() || pushPayload.prefs.isNotEmpty()) {
                         pushPayloadBatched(db, uid, pushPayload, now)
                     } else 0
-                    // Hotfix Rec #1: record lastSyncedServerMs after push completes so local edits are clean.
+                    // Per-record dirty baseline only (never advances collection pull cursors).
                     if (written > 0) {
                         for ((bucket, records) in toPush) {
                             val collection = FirestoreDocCodec.bucketToCollection(bucket)
@@ -1094,7 +1133,11 @@ object FirestoreSyncManager {
                     }
                     saveLastSyncedServerMsMap(ctx, lastSyncedMap)
                     val runResult = SyncRunResult(attempted = written, succeeded = written, failed = 0, finishedAtMs = now)
-                    markSyncComplete(ctx, now, runResult, colCursors, colSchemaVersions, colServerCursors)
+                    // v3.5.35 G2 invariant: advance collection pull cursors ONLY for collections
+                    // whose delta query returned and merged snapshots into local storage.
+                    val safePullCursors = FirestoreDeltaFilter.filterPullCursorsForMergedCollections(colCursors, mergedPullCollections)
+                    val safePullServerCursors = FirestoreDeltaFilter.filterPullCursorsForMergedCollections(colServerCursors, mergedPullCollections)
+                    markSyncComplete(ctx, now, runResult, safePullCursors, colSchemaVersions, safePullServerCursors)
                     SyncDiagnostics.formatStatus(runResult)
                 }
                 consecutiveFailures = 0
@@ -1185,7 +1228,15 @@ object FirestoreSyncManager {
                 if (ts > 0L) putLong(FirestoreDeltaFilter.collectionLastSyncKey(col), ts)
             }
             for ((col, sts) in colServerCursors) {
-                if (sts > 0L) putLong(FirestoreDeltaFilter.collectionLastServerSyncKey(col), sts)
+                val existing = getCollectionLastServerSyncMs(context, col)
+                val next = FirestoreDeltaFilter.resolveCollectionPullCursor(
+                    existingCursorMs = existing,
+                    deltaQueryMergedMaxServerMs = sts,
+                    deltaPullCompletedAndMerged = sts > 0L
+                )
+                if (next > existing) {
+                    putLong(FirestoreDeltaFilter.collectionLastServerSyncKey(col), next)
+                }
             }
             for ((col, schemaVer) in colSchemaVersions) {
                 putInt(FirestoreDeltaFilter.collectionSchemaVersionKey(col), schemaVer)
