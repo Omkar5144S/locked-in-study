@@ -1,3 +1,21 @@
+## [3.6.0] — 2026-12-30 (versionCode 395) — Core Dashboards, Learning Aids & AI UX
+
+- feat: shipped P1 zero-recomposition Core Dashboards (X-Ray, Trap Radar, Syllabus Pulse, Focus Cadence), P2 Learning Aids (Lecture Replay, Socratic Hints, Ink DNA, Formula Genealogy), and transparent Sensei Local AI (LiteRT-LM v0.21.0) download/storage/fallback UX. All 143 baseline screenshot goldens and all ProGuard/R8 hard pins remain strictly untouched.
+- **G1 P1 Core Dashboards (`ui/dashboards/*`)**:
+  - Added immutable snapshot models & pure calculators (`DashboardModels.kt`) wired to `MistakeDnaEwma`, `FailureModeMask`, Room `SyllabusNodeRollup` closure-table joins, and `SessionEntity` focus blocks.
+  - Added `XRayDashboardScreen`, `TrapRadarDashboardScreen`, `SyllabusPulseDashboardScreen`, and `FocusCadenceDashboardScreen` strictly using `Modifier.drawWithCache`, `Modifier.graphicsLayer`, and `Modifier.offset` with zero `RenderEffect.createBlurEffect`, zero procedural noise, and zero hoisted pointer/stroke state.
+  - Mounted `CoreDashboardsHubSection` below the fold inside `InsightsScreen` footer (after `CrashFreeSection`) so `04_insights_tab` remains pixel-identical.
+- **G2 P2 Learning Aids & Wiring (`ui/learning/*`)**:
+  - Added `LectureReplayTimeline` (O(log N) binary-search slicing off-main-thread on `Dispatchers.Default`) + `LectureReplayView` scrubber with 1x/2x/4x playback.
+  - Added `SocraticHintController` strictly gating local inference on BOTH `LocalAiModelStorage.canStartInference(...)` and `ThermalGuardrail.sampleCurrent()`, plus `SocraticHintOverlay`.
+  - Added `InkDnaAnalyzer` + `InkDnaView` and `FormulaGenealogyBuilder` + `FormulaGenealogyView` wired to `ConceptGraphLogic` and `FormulaBankEntryEntity`.
+- **G3 Sensei AI Transparency & Management (`LocalAiModelStorage.kt`, `SenseiModelSettingsScreen.kt`, `SenseiSettingsDialog.kt`, `LiteRtInferenceSession.kt`)**:
+  - Added deterministic storage path (`files/sensei_models/<modelId>.litertlm`), SHA-256 sidecar verification, atomic `.part` download streaming with live byte progress, and hard inference lock until fully verified on disk.
+  - Added `SenseiModelSettingsDialog` / `SenseiModelSettingsContent` showing exact LiteRT-LM v0.21.0 storage path, disk size, GPU-driven download progress bar, and explicit `Model Missing`, `Downloading`, `Download Failed`, and `Verified & Ready` fallback states.
+  - Added optional `modelFileVerifier` hard gate to `LiteRtInferenceSession.classifyStructuredJson(...)`.
+- **G4 Tests**:
+  - Added `CoreDashboardsTest.kt`, `LearningAidsTest.kt`, and `SenseiModelTransparencyTest.kt` covering pure calculations, ThermalGuardrail & model-verification gates, source-level zero-recomposition invariants, and Compose `createComposeRule()` UI assertions.
+
 ## [3.5.47] — 2026-12-30 (versionCode 394) — Ink Landmines & R8 Unblock
 
 - fix: added surgical `@Keep` annotations and explicit ProGuard/R8 keep rules for `app.omkar.lockedin.nativeui.ink.**` and Notebook Toolbar / Radial Menu classes to unblock the R8 toolbar smoke test without altering `-dontoptimize`, `proguard-android.txt`, or `android.enableR8.fullMode=false`, and eliminated per-frame `PathEffect.dashPathEffect` allocations in `InkRenderer.kt` (M-10). Zero core ink rendering rewrite; zero Flow State UI regressions; all 143 screenshot goldens remain unchanged.

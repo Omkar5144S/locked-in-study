@@ -168,6 +168,7 @@ fun InsightsScreen(
                             onOpenResult = onOpenMockResult
                         )
                         CrashFreeSection()
+                        app.omkar.lockedin.nativeui.ui.dashboards.CoreDashboardsHubSection()
                     }
                 },
                 modifier = Modifier.weight(1f)

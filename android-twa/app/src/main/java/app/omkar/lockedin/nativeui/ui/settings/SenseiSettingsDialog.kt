@@ -42,6 +42,14 @@ fun SenseiSettingsDialog(
 ) {
     val context = LocalContext.current
     var settings by remember { mutableStateOf(SenseiPreferences.load(context)) }
+    var showLocalModelDialog by remember { mutableStateOf(false) }
+
+    if (showLocalModelDialog) {
+        SenseiModelSettingsDialog(
+            palette = palette,
+            onDismiss = { showLocalModelDialog = false }
+        )
+    }
 
     fun save(updated: SenseiSettings) {
         settings = updated
@@ -88,6 +96,12 @@ fun SenseiSettingsDialog(
                 }
 
                 Spacer(Modifier.height(4.dp))
+                OutlinedButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { showLocalModelDialog = true }
+                ) {
+                    Text("Local AI Model (LiteRT-LM v0.21.0)")
+                }
                 Button(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onOpenAiKeyConfig

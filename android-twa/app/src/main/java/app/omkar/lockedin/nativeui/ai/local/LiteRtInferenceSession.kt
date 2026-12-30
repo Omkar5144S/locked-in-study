@@ -185,7 +185,8 @@ class LiteRtInferenceSession(
     private val gpuEngine: LiteRtBackendEngine? = null,
     private val enableGpuDelegate: Boolean = false,
     private val registerForTrimMemory: Boolean = true,
-    private val thermalGuardrail: ThermalGuardrail? = null
+    private val thermalGuardrail: ThermalGuardrail? = null,
+    private val modelFileVerifier: (() -> Boolean)? = null
 ) {
     @Volatile
     var activeBackend: LiteRtBackend = LiteRtBackend.CPU_XNNPACK
@@ -290,6 +291,15 @@ class LiteRtInferenceSession(
         maxOutputTokens: Int = MAX_OUTPUT_TOKENS,
         maxRetries: Int = MAX_RETRIES
     ): StructuredJsonResult = withContext(Dispatchers.Default) {
+        if (modelFileVerifier != null && !modelFileVerifier.invoke()) {
+            return@withContext StructuredJsonResult(
+                ok = false,
+                json = null,
+                backendUsed = activeBackend,
+                attempts = 0,
+                error = "model_not_verified_on_disk"
+            )
+        }
         val thermalBudget = thermalGuardrail?.budget?.value
         if (thermalBudget?.action == SenseiAction.PAUSE) {
             unload()
