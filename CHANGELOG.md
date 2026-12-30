@@ -1,3 +1,17 @@
+## [3.5.47] — 2026-12-30 (versionCode 394) — Ink Landmines & R8 Unblock
+
+- fix: added surgical `@Keep` annotations and explicit ProGuard/R8 keep rules for `app.omkar.lockedin.nativeui.ink.**` and Notebook Toolbar / Radial Menu classes to unblock the R8 toolbar smoke test without altering `-dontoptimize`, `proguard-android.txt`, or `android.enableR8.fullMode=false`, and eliminated per-frame `PathEffect.dashPathEffect` allocations in `InkRenderer.kt` (M-10). Zero core ink rendering rewrite; zero Flow State UI regressions; all 143 screenshot goldens remain unchanged.
+- **G1 Ink Landmines & R8 Hardening (`proguard-rules.pro`, `InkRenderer.kt`)**:
+  - Added `@androidx.annotation.Keep` rules plus explicit keeps for `app.omkar.lockedin.nativeui.ink.**` (including inner/lambda classes) and `NotebookScreenKt$*` / `NotebookEditorChromeKt$*` / `PointerRadialMenuKt$*`.
+  - Applied `@Keep` to `InkPointSample`, `InkStrokeData`, `InkGeometry`, `InkResizeGuard`, `InkHighlighterGlow`, `InkBounds`, `InkViewportCulling`, `InkStrokeAdapter`, `PendingHandoffEntry`, `PendingStrokeHandoff`, and `WetOutlinePathCache`.
+  - Hoisted `PREDICTION_DASH_EFFECT` and `ERASER_CURSOR_DASH_EFFECT` out of `onDrawBehind` draw loops in `InkRenderer.kt` to eliminate per-frame dash `PathEffect` GC allocations (M-10). Preserved `zoomInProgress` rebake guard (M-09) and legacy overload compatibility (L-01) with zero rendering rewrite.
+- **G2 R8 Toolbar Smoke Test Enablement (`PointerRadialMenu.kt`, `proguard-rules.pro`)**:
+  - Annotated `RadialMenuAction`, `RadialMenuSlot`, and `RadialMenuGeometry` with `@Keep` and pinned `NotebookEditorChromeKt$*` / `PointerRadialMenuKt$*` synthetic lambda classes so Compose toolbar overlays and callbacks survive R8 shrinking intact without reflection lookups or blur effects.
+- **G3 Flow State UI Preservation**:
+  - Preserved `Modifier.offset { ... }`, `Modifier.graphicsLayer { ... }`, `Modifier.drawWithCache { ... }`, and isolated `pendingStrokes` / `PendingStrokeHandoff` buffers without adding any state hoisting.
+- **Tests (`InkR8KeepVerificationTest.kt`)**:
+  - Verified reflective instantiation and method resolution of kept Ink & Toolbar classes, ProGuard/R8 hard pins + targeted keeps, hoisted dash `PathEffect` constants (zero per-frame allocations inside `onDrawBehind`), absence of `RenderEffect.createBlurEffect` across `ink/` and `notebook/`, and preserved Flow State UI modifiers in `PointerRadialMenu.kt`.
+
 ## [3.5.46] — 2026-12-30 (versionCode 393) — Spatial Memory Ghost Overlay Logic
 
 - feat: hardened the Spatial Memory 2-stage R*-Tree search pipeline with IO-dispatcher isolation and in-memory metadata overlap filtering prior to BLOB fetch, eliminated all `SELECT *` queries from `SpatialMemoryDao`, and introduced the debounced, immutable `GhostOverlayController` / `GhostOverlayState` ViewModel pipeline. Zero Compose ghost rendering edits (deferred to 3.6.x/3.7.x); all 143 screenshot goldens remain unchanged.

@@ -40,6 +40,18 @@
 -keep class app.omkar.lockedin.nativeui.ui.notebook.** { *; }
 -keep interface app.omkar.lockedin.nativeui.ui.notebook.** { *; }
 
+# v3.5.47 G1/G2: Targeted InkRenderer & Toolbar R8 keeps (preserves -dontoptimize & fullMode=false)
+-keep @androidx.annotation.Keep class * { *; }
+-keepclassmembers class * {
+    @androidx.annotation.Keep *;
+}
+-keep class app.omkar.lockedin.nativeui.ink.** { *; }
+-keep interface app.omkar.lockedin.nativeui.ink.** { *; }
+-keep class app.omkar.lockedin.nativeui.ink.**$* { *; }
+-keep class app.omkar.lockedin.nativeui.ui.notebook.NotebookScreenKt$* { *; }
+-keep class app.omkar.lockedin.nativeui.ui.notebook.NotebookEditorChromeKt$* { *; }
+-keep class app.omkar.lockedin.nativeui.ui.notebook.PointerRadialMenuKt$* { *; }
+
 # Rooms package (NotesShelfLevel enum lives here; referenced by ProNotebookStudio)
 -keep class app.omkar.lockedin.nativeui.ui.rooms.** { *; }
 -keep interface app.omkar.lockedin.nativeui.ui.rooms.** { *; }

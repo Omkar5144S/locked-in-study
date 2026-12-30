@@ -1,5 +1,6 @@
 package app.omkar.lockedin.nativeui.ink
 
+import androidx.annotation.Keep
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -43,9 +44,14 @@ import java.util.UUID
 import kotlin.math.max
 import kotlin.math.min
 
+/** v3.5.47 G1 (M-10): Hoisted immutable dash PathEffects to eliminate per-frame allocations. */
+internal val PREDICTION_DASH_EFFECT: PathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
+internal val ERASER_CURSOR_DASH_EFFECT: PathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+
 /**
  * Raw sampled pointer coordinate for [InkRenderer].
  */
+@Keep
 data class InkPointSample(
     val x: Float,
     val y: Float,
@@ -56,6 +62,7 @@ data class InkPointSample(
 /**
  * Completed or in-flight stroke rendered by [InkRenderer].
  */
+@Keep
 data class InkStrokeData(
     val id: String = UUID.randomUUID().toString(),
     val points: List<InkPointSample>,
@@ -73,6 +80,7 @@ data class InkStrokeData(
  * Pure-Kotlin geometry helpers for Bezier path smoothing and pointer math.
  * Safe to unit-test on JVM without Robolectric.
  */
+@Keep
 object InkGeometry {
     /**
      * Generates smooth quadratic Bezier segments through midpoints.
@@ -637,7 +645,7 @@ fun InkRenderer(
                                     end = Offset(predicted.x, predicted.y),
                                     strokeWidth = (wetWidthPx * 0.7f).coerceAtLeast(1f),
                                     cap = StrokeCap.Round,
-                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
+                                    pathEffect = PREDICTION_DASH_EFFECT
                                 )
                             }
                         }
@@ -652,6 +660,7 @@ fun InkRenderer(
  * (e.g., device rotation or split-screen resize) so points are never committed against
  * a mismatched coordinate frame.
  */
+@Keep
 internal object InkResizeGuard {
     fun shouldCancelActiveStroke(
         hasActivePoints: Boolean,
@@ -671,6 +680,7 @@ internal object InkResizeGuard {
  * Pure-Kotlin double-stroke glow parameters for highlighter rendering (v3.5.8 G3).
  * Pure presentation: no blur, no RenderEffect, no stroke model or OIIX changes.
  */
+@Keep
 internal object InkHighlighterGlow {
     const val GLOW_EXTRA_DP: Float = 4f
     const val GLOW_ALPHA: Float = 0.2f
@@ -735,11 +745,13 @@ internal object InkHighlighterGlow {
  * Pure-Kotlin viewport culling, stroke LOD, and incremental bitmap decision helpers
  * for [InkRenderer] (v3.4.1.1 G3).
  */
+@Keep
 data class InkBounds(val left: Float, val top: Float, val right: Float, val bottom: Float) {
     fun intersects(other: InkBounds): Boolean =
         right >= other.left && left <= other.right && bottom >= other.top && top <= other.bottom
 }
 
+@Keep
 object InkViewportCulling {
     const val BUFFER_DP = 100f
     const val LOD_COARSE_ZOOM = 0.5f
@@ -860,6 +872,7 @@ object InkViewportCulling {
  * and [InkStrokeData] (pixel-space samples used by [InkRenderer]).
  * Does NOT modify [SharedStroke], [InkPoint], or [NormalizedPoint].
  */
+@Keep
 object InkStrokeAdapter {
     fun fromSharedStroke(
         stroke: SharedStroke,
@@ -945,11 +958,13 @@ object InkStrokeAdapter {
  * v3.5.36 G2: Synchronous wet-to-dry handoff helpers preventing 1-frame flicker
  * between pen-up clear and asynchronous baked bitmap completion.
  */
+@Keep
 data class PendingHandoffEntry(
     val stroke: InkStrokeData,
     val expectedUpstreamCount: Int = Int.MAX_VALUE
 )
 
+@Keep
 object PendingStrokeHandoff {
     fun shouldKeep(
         entry: PendingHandoffEntry,
@@ -1364,7 +1379,7 @@ fun InkRenderer(
                     if (style.type == PenType.ERASER) {
                         eraserCursor?.let { pos ->
                             val cursorEffect = if (style.eraserMode == InkEraserMode.PIXEL) {
-                                PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+                                ERASER_CURSOR_DASH_EFFECT
                             } else {
                                 null
                             }
@@ -1420,7 +1435,7 @@ fun InkRenderer(
                                     end = Offset(predicted.x, predicted.y),
                                     strokeWidth = (wetWidthPx * 0.7f).coerceAtLeast(1f),
                                     cap = StrokeCap.Round,
-                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
+                                    pathEffect = PREDICTION_DASH_EFFECT
                                 )
                             }
                         }
@@ -1434,6 +1449,7 @@ fun InkRenderer(
  * Dirty-flag cache for the in-flight wet outline polygon so frames without new samples
  * skip polygon reconstruction on lower-end devices.
  */
+@Keep
 private class WetOutlinePathCache {
     private var lastCount: Int = -1
     private var lastX: Float = Float.NaN

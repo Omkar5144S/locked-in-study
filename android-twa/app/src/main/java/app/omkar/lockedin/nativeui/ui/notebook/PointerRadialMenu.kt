@@ -2,6 +2,7 @@ package app.omkar.lockedin.nativeui.ui.notebook
 
 import android.graphics.Paint
 import android.graphics.Typeface
+import androidx.annotation.Keep
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -51,6 +52,7 @@ import kotlin.math.sin
 /**
  * v3.5.37 G2: Pointer-anchored radial wedge menu action types.
  */
+@Keep
 internal enum class RadialMenuAction {
     TOOL_PEN,
     TOOL_HIGHLIGHTER,
@@ -60,6 +62,7 @@ internal enum class RadialMenuAction {
     CYCLE_COLOR
 }
 
+@Keep
 internal data class RadialMenuSlot(
     val action: RadialMenuAction,
     val label: String,
@@ -69,6 +72,7 @@ internal data class RadialMenuSlot(
 /**
  * Pure-Kotlin geometry and color-cycle helpers for [PointerRadialMenuOverlay].
  */
+@Keep
 internal object RadialMenuGeometry {
     const val WEDGE_GAP_DEG = 3.5f
     const val INNER_RADIUS_DP = 32f
