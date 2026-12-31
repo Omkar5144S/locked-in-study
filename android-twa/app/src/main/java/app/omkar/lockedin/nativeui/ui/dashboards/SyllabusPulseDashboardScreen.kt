@@ -13,7 +13,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,9 +47,11 @@ import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 @Composable
 fun SyllabusPulseDashboardScreen(
     state: SyllabusPulseState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    initialExpandedAll: Boolean = false
 ) {
     val palette = LocalLockedInPalette.current
+    var showAllNodes by remember(initialExpandedAll) { mutableStateOf(initialExpandedAll) }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -100,8 +107,9 @@ fun SyllabusPulseDashboardScreen(
                     .fillMaxWidth()
                     .height(28.dp)
             )
-            // Top weighted syllabus roll-up rows
-            state.nodes.take(10).forEach { node ->
+            // Top weighted syllabus roll-up rows (expandable to show ALL chapters, e.g. 99/99)
+            val displayedNodes = if (showAllNodes) state.nodes else state.nodes.take(10)
+            displayedNodes.forEach { node ->
                 val pulsePct = (node.pulseScore * 100f).toInt()
                 val tone = when {
                     node.pulseScore >= 0.65f -> EmeraldFocus
@@ -133,6 +141,19 @@ fun SyllabusPulseDashboardScreen(
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = tone
+                    )
+                }
+            }
+            if (state.nodes.size > 10) {
+                TextButton(
+                    onClick = { showAllNodes = !showAllNodes },
+                    modifier = Modifier.align(Alignment.End)
+                ) {
+                    Text(
+                        text = if (showAllNodes) "Show top 10" else "Show all ${state.nodes.size} chapters",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.primary,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }

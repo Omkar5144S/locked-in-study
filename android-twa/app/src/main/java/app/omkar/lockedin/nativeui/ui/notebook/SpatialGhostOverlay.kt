@@ -270,7 +270,7 @@ internal fun Constellation2dOverlayDialog(
                         color = palette.textPrimary
                     )
                     Text(
-                        text = "${graph.nodes.size} nodes · ${graph.edges.size} links (Closure + Mistake DNA)",
+                        text = "${graph.nodes.size} nodes · ${graph.chapterCount} chapters · ${graph.edges.size} links (Closure + Mistake DNA)",
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.textSecondary
                     )

@@ -1266,7 +1266,7 @@ internal fun ProNotebookStudio(
 
     val ioScope = rememberCoroutineScope()
 
-    // v3.6.4 G1: Constellation 2D graph loader & lazy Spatial Memory Ghost Overlay controller
+    // v3.6.4 G1 + v3.6.7 G1: Constellation 2D full-syllabus loader (Room syllabus_nodes + closure + Mistake DNA)
     LaunchedEffect(showConstellation2dDialog, uiState.decks) {
         if (!showConstellation2dDialog) return@LaunchedEffect
         val built = withContext(Dispatchers.IO) {
@@ -1294,7 +1294,10 @@ internal fun ProNotebookStudio(
                     updatedAtMs = d.updatedAtMs
                 )
             }
-            app.omkar.lockedin.nativeui.spatial.Constellation2dEngine.buildGraph(
+            val db = (context.applicationContext as? app.omkar.lockedin.Application)?.getContainer()?.database
+            app.omkar.lockedin.nativeui.spatial.Constellation2dLoader.load(
+                syllabusNodeDao = db?.syllabusNodeDao(),
+                mistakeDnaDao = db?.mistakeDnaDao(),
                 constellationGraph = baseGraph,
                 notes = noteNodes,
                 flaggedMistakes = mistakes

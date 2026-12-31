@@ -224,6 +224,7 @@ fun CoreDashboardsHubSection(
             loadSyllabus = {
                 val nodes = syllabusDao?.getNodesForExam("JEE_MAIN", "2026.1").orEmpty()
                     .ifEmpty { syllabusDao?.getNodesForExam("JEE_MAIN", "2026").orEmpty() }
+                    .ifEmpty { syllabusDao?.getAllNodes().orEmpty() }
                 val rollups = if (nodes.isNotEmpty()) {
                     syllabusDao?.getRollupsForAncestors(nodes.map { it.nodeId }).orEmpty()
                 } else {

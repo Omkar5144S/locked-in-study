@@ -1,3 +1,18 @@
+## [3.6.7] — 2026-12-31 (versionCode 402) — Constellation 2D Full Syllabus Fix & Feature Completeness Audit
+
+- fix: resolved Constellation 2D showing only PYQ/history chapters instead of all 99 imported Living Syllabus chapters, synced `syllabus_nodes` + `syllabus_closure` during Settings syllabus import, added full-chapter expansion toggle in Syllabus Pulse Dashboard, and added Compose UI + end-to-end integration tests covering all major features. All 143 baseline screenshot goldens and ProGuard/R8 hard pins (`-dontoptimize`, `proguard-android.txt`, `android.enableR8.fullMode=false`) remain strictly untouched.
+- **G1 Constellation 2D Full Syllabus Visibility Fix (`Daos.kt`, `AhoCorasickAutomaton.kt`, `Constellation2dEngine.kt`, `NotebookScreen.kt`, `SpatialGhostOverlay.kt`, `SettingsHub.kt`)**:
+  - Added `SyllabusNodeDao.getAllNodes()` and `SyllabusNodeDao.getAllClosures()` queries (no schema bump required; stays Room v22).
+  - Added `Constellation2dLoader.load(...)` injecting `syllabusNodeDao()` and `mistakeDnaDao()` so ALL `syllabus_nodes` rows and closure ancestry edges surface unconditionally, overlaying PYQ/study mastery and Mistake DNA links on top.
+  - Added `SyllabusTreeLoader.buildFromLegacySyllabusJson(...)` and wired `SettingsHub` syllabus import to populate `syllabus_nodes` + `syllabus_closure` atomically alongside legacy tables.
+  - Updated `Constellation2dOverlayDialog` subtitle to report total nodes, exact chapter count, and edge links.
+  - Capped `Constellation2dEngine.layoutGraph` relaxation iterations for >180 and >400 nodes to keep layout under budget on Realme 15X.
+- **G2 Feature Visibility & Dynamic UI Audit (`SyllabusPulseDashboardScreen.kt`, `CoreDashboardsHubSection.kt`)**:
+  - Added expandable `"Show all N chapters"` / `"Show top 10"` toggle in `SyllabusPulseDashboardScreen` so all 99 chapters are viewable in the dashboard without regressing compact default height.
+  - Added `syllabusDao.getAllNodes()` fallback in `CoreDashboardsHubSection` when version-pinned lookup returns empty.
+- **G3/G4 Tests (`V367ConstellationAuditTest.kt`)**:
+  - Added unit, Compose `TestRule` UI visibility, and Room end-to-end integration tests covering 99-chapter import → Constellation + Syllabus Pulse, Mistake DNA → TripwireMicroChip + Constellation, 4-hour audio transcript seeking without 3h cutoff, locked-note search exclusion, Sensei AI 3-tier settings states, Spatial Memory Ghost Overlays, and Focus Timer parked thoughts persistence.
+
 ## [3.6.6] — 2026-12-31 (versionCode 401) — Realme 15X Perf Floor, Focus Thoughts Persistence & Sync Stabilization
 
 - feat: expanded the device performance floor with Realme 15X (`<6 GB` MediaTek/Dimensity), replaced in-memory Focus distractions with Room-persisted Thought Parking Lot (`focus_parked_thoughts`), fixed offline-edit 2-record HLC convergence + Tombstone GC `minReplicaAckCount` + Economy Ledger cold-start hydration, upgraded Sensei local model picker to 3 tiers with `If-Range` ETag resume and self-test, cached `CoreDashboardSnapshot` across Open/Hide toggles, and wired real `AudioRecord`/`AudioTrack` PCM capture/playback in `VoiceOverInkScreen`. All 143 baseline screenshot goldens and ProGuard/R8 hard pins (`-dontoptimize`, `proguard-android.txt`, `android.enableR8.fullMode=false`) remain strictly untouched.

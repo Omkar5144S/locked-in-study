@@ -674,7 +674,9 @@ fun SettingsHub(
                             withContext(Dispatchers.IO) {
                                 val app = context.applicationContext as LockedInApplication
                                 val db = app.getContainer().database
-                                val root = JSONObject(context.assets.open("syllabus/jee_main.json").bufferedReader().use { it.readText() })
+                                val rawSyllabusJson = context.assets.open("syllabus/jee_main.json").bufferedReader().use { it.readText() }
+                                val root = JSONObject(rawSyllabusJson)
+                                val livingTree = app.omkar.lockedin.nativeui.syllabus.SyllabusTreeLoader.buildFromLegacySyllabusJson(rawSyllabusJson)
                                 val subjectRows = mutableListOf<SyllabusSubjectEntity>()
                                 val chapterRows = mutableListOf<SyllabusChapterEntity>()
                                 val topicRows = mutableListOf<SyllabusTopicEntity>()
@@ -703,6 +705,7 @@ fun SettingsHub(
                                     db.syllabusChapterDao().insertAll(chapterRows)
                                     db.syllabusTopicDao().insertAll(topicRows)
                                     db.chapterAliasDao().upsertAll(aliasRows)
+                                    db.syllabusNodeDao().upsertTree(livingTree.nodeEntities, livingTree.closures)
                                 }
                                 ChapterNormalizer.replaceAliases(aliasRows)
                                 context.getSharedPreferences(StudyHistoryStore.PREFS_NAME, Context.MODE_PRIVATE).edit { putBoolean("syllabus_imported_jee_main", true); putString("exam_label", "JEE Main") }

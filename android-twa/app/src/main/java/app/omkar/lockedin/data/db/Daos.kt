@@ -957,6 +957,12 @@ interface SyllabusNodeDao {
     @Query("SELECT * FROM syllabus_nodes WHERE exam_code = :examCode AND syllabus_version = :syllabusVersion")
     suspend fun getNodesForExam(examCode: String, syllabusVersion: String): List<SyllabusNodeEntity>
 
+    @Query("SELECT * FROM syllabus_nodes ORDER BY node_type ASC, title ASC")
+    suspend fun getAllNodes(): List<SyllabusNodeEntity>
+
+    @Query("SELECT * FROM syllabus_closure WHERE depth > 0 ORDER BY depth ASC, ancestor_id ASC, descendant_id ASC")
+    suspend fun getAllClosures(): List<SyllabusClosureEntity>
+
     @Query("SELECT * FROM syllabus_nodes WHERE parent_id = :parentId")
     suspend fun getChildren(parentId: String): List<SyllabusNodeEntity>
 

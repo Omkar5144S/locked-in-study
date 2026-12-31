@@ -359,6 +359,108 @@ object SyllabusTreeLoader {
     }
 
     /**
+     * Converts bundled legacy `assets/syllabus/jee_main.json` (or `neet.json`) format
+     * (`examId`, `subjects[].chapters[]`) into Living Syllabus [LoadedSyllabusTree] rows
+     * with full transitive closure entries so `syllabus_nodes` + `syllabus_closure` stay in sync.
+     */
+    fun buildFromLegacySyllabusJson(
+        jsonText: String,
+        syllabusVersion: String = "2026.1"
+    ): LoadedSyllabusTree {
+        val root = JSONObject(jsonText)
+        val rawExamId = root.optString("examId", "jee_main").trim()
+        val examCode = rawExamId.uppercase(Locale.ROOT)
+        val displayName = root.optString("displayName", examCode)
+        val examNodeId = "${examCode.lowercase(Locale.ROOT)}::exam"
+        val parsedNodes = ArrayList<SyllabusTreeNode>(128)
+        parsedNodes.add(
+            SyllabusTreeNode(
+                entity = SyllabusNodeEntity(
+                    nodeId = examNodeId,
+                    parentId = null,
+                    examCode = examCode,
+                    syllabusVersion = syllabusVersion,
+                    nodeType = "EXAM",
+                    title = displayName,
+                    examWeightagePct = 100f,
+                    isActiveInExam = true
+                ),
+                keywords = emptyList(),
+                shapeTags = emptyList()
+            )
+        )
+        val subjects = root.optJSONArray("subjects")
+        if (subjects != null) {
+            for (si in 0 until subjects.length()) {
+                val s = subjects.getJSONObject(si)
+                val sid = s.getString("id")
+                val sName = s.getString("name")
+                val subjectNodeId = "${examCode.lowercase(Locale.ROOT)}::subj::$sid"
+                parsedNodes.add(
+                    SyllabusTreeNode(
+                        entity = SyllabusNodeEntity(
+                            nodeId = subjectNodeId,
+                            parentId = examNodeId,
+                            examCode = examCode,
+                            syllabusVersion = syllabusVersion,
+                            nodeType = "SUBJECT",
+                            title = sName,
+                            examWeightagePct = 33.3f,
+                            isActiveInExam = true
+                        ),
+                        keywords = listOf(sName),
+                        shapeTags = emptyList()
+                    )
+                )
+                val chapters = s.optJSONArray("chapters") ?: continue
+                for (ci in 0 until chapters.length()) {
+                    val c = chapters.getJSONObject(ci)
+                    val cid = c.getString("id")
+                    val cName = c.getString("name")
+                    val weight = c.optDouble("weight", 0.0).toFloat()
+                    val keywords = ArrayList<String>()
+                    val topicsArr = c.optJSONArray("topics")
+                    if (topicsArr != null) {
+                        for (ti in 0 until topicsArr.length()) {
+                            val kw = topicsArr.optString(ti).trim()
+                            if (kw.isNotEmpty()) keywords.add(kw)
+                        }
+                    }
+                    val aliasesArr = c.optJSONArray("aliases")
+                    if (aliasesArr != null) {
+                        for (ai in 0 until aliasesArr.length()) {
+                            val kw = aliasesArr.optString(ai).trim()
+                            if (kw.isNotEmpty()) keywords.add(kw)
+                        }
+                    }
+                    parsedNodes.add(
+                        SyllabusTreeNode(
+                            entity = SyllabusNodeEntity(
+                                nodeId = cid,
+                                parentId = subjectNodeId,
+                                examCode = examCode,
+                                syllabusVersion = syllabusVersion,
+                                nodeType = "CHAPTER",
+                                title = cName,
+                                examWeightagePct = weight,
+                                isActiveInExam = true
+                            ),
+                            keywords = keywords,
+                            shapeTags = emptyList()
+                        )
+                    )
+                }
+            }
+        }
+        val closures = buildClosureTable(parsedNodes.map { it.entity })
+        return LoadedSyllabusTree(
+            syllabusVersion = syllabusVersion,
+            nodes = parsedNodes,
+            closures = closures
+        )
+    }
+
+    /**
      * Builds the complete transitive Closure Table for an adjacency list of [SyllabusNodeEntity].
      * Includes self-links `(nodeId, nodeId, depth = 0)` and all ancestor pairs up to the root.
      */

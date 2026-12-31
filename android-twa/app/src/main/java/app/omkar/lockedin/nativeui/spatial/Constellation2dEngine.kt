@@ -1,8 +1,14 @@
 package app.omkar.lockedin.nativeui.spatial
 
 import androidx.annotation.Keep
+import app.omkar.lockedin.data.db.MistakeDnaDao
+import app.omkar.lockedin.data.db.SyllabusNodeDao
+import app.omkar.lockedin.data.db.SyllabusNodeEntity
 import app.omkar.lockedin.nativeui.data.ConstellationGraph
 import app.omkar.lockedin.nativeui.data.FlaggedMistakeEntry
+import app.omkar.lockedin.nativeui.mistake.FailureMode
+import app.omkar.lockedin.nativeui.mistake.MistakeDnaEwma
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -82,8 +88,88 @@ data class Constellation2dGraph(
     val nodeById: Map<String, Constellation2dNode>
         get() = nodes.associateBy { it.id }
 
+    /** Total CHAPTER nodes present (never filtered by study history). */
+    val chapterCount: Int
+        get() = nodes.count { it.kind == Constellation2dNodeKind.SYLLABUS_CHAPTER }
+
+    /** Total Mistake DNA concept nodes present. */
+    val mistakeNodeCount: Int
+        get() = nodes.count { it.kind == Constellation2dNodeKind.MISTAKE_CONCEPT }
+
     companion object {
         val EMPTY = Constellation2dGraph(emptyList(), emptyList())
+    }
+}
+
+/**
+ * v3.6.7 G1: Full-syllabus loader for Constellation 2D.
+ * Always queries ALL `syllabus_nodes` + `syllabus_closure` rows and `mistake_events` +
+ * `dna_profile_local` from Room, then overlays PYQ/study history and Note links on top.
+ * Never filters out nodes without study history.
+ */
+object Constellation2dLoader {
+    suspend fun load(
+        syllabusNodeDao: SyllabusNodeDao?,
+        mistakeDnaDao: MistakeDnaDao?,
+        constellationGraph: ConstellationGraph? = null,
+        notes: List<NoteLinkNode> = emptyList(),
+        flaggedMistakes: List<FlaggedMistakeEntry> = emptyList(),
+        nowMs: Long = System.currentTimeMillis(),
+        includeSubtopics: Boolean = false
+    ): Constellation2dGraph {
+        val allSyllabusNodes = runCatching { syllabusNodeDao?.getAllNodes().orEmpty() }
+            .getOrDefault(emptyList())
+        val visibleSyllabusNodes = if (includeSubtopics) {
+            allSyllabusNodes
+        } else {
+            allSyllabusNodes.filter { !it.nodeType.equals("SUBTOPIC", ignoreCase = true) }
+        }
+        val closureLinks = runCatching {
+            syllabusNodeDao?.getAllClosures().orEmpty().map { c ->
+                ClosureLink(
+                    ancestorId = c.ancestorId,
+                    descendantId = c.descendantId,
+                    depth = c.depth
+                )
+            }
+        }.getOrDefault(emptyList())
+
+        val mistakeLinks = runCatching {
+            val events = mistakeDnaDao?.getAllEventsChronological().orEmpty()
+            val profilesByBit = mistakeDnaDao?.getAllProfiles().orEmpty().associateBy { it.failureMode }
+            if (events.isEmpty()) {
+                emptyList()
+            } else {
+                events.groupBy { it.conceptId.ifBlank { "mode_${it.failureMode}" } to it.failureMode }
+                    .map { (key, groupEvents) ->
+                        val (conceptId, modeBit) = key
+                        val mode = FailureMode.entries.firstOrNull { it.bit == modeBit }
+                        val profile = profilesByBit[modeBit]
+                        val risk = if (profile != null) {
+                            MistakeDnaEwma.projectedScore(profile.ewmaScore, profile.lastUpdatedMs, nowMs)
+                        } else {
+                            MistakeDnaEwma.deriveProfileFromEventLog(groupEvents, modeBit, nowMs).ewmaScore
+                        }.coerceIn(0.25f, 1f)
+                        val modeLabel = mode?.wireName?.replace('_', ' ') ?: "Failure #$modeBit"
+                        MistakeDnaLink(
+                            conceptId = "${conceptId}::$modeBit",
+                            label = "$conceptId ($modeLabel)",
+                            failureMode = modeBit,
+                            riskScore = risk,
+                            relatedChapterId = conceptId
+                        )
+                    }
+            }
+        }.getOrDefault(emptyList())
+
+        return Constellation2dEngine.buildGraph(
+            constellationGraph = constellationGraph,
+            syllabusNodes = visibleSyllabusNodes,
+            closureLinks = closureLinks,
+            mistakeLinks = mistakeLinks,
+            notes = notes,
+            flaggedMistakes = flaggedMistakes
+        )
     }
 }
 
@@ -101,6 +187,7 @@ object Constellation2dEngine {
 
     fun buildGraph(
         constellationGraph: ConstellationGraph? = null,
+        syllabusNodes: List<SyllabusNodeEntity> = emptyList(),
         closureLinks: List<ClosureLink> = emptyList(),
         mistakeLinks: List<MistakeDnaLink> = emptyList(),
         notes: List<NoteLinkNode> = emptyList(),
@@ -110,6 +197,10 @@ object Constellation2dEngine {
         val rawNodes = LinkedHashMap<String, Constellation2dNode>()
         val rawEdges = ArrayList<Constellation2dEdge>()
         val seenEdges = HashSet<String>()
+        val syllabusNodeIdByNormalizedTitle = HashMap<String, String>()
+
+        fun normalizeKey(value: String): String =
+            value.trim().lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), " ").trim()
 
         fun addEdge(from: String, to: String, kind: Constellation2dEdgeKind, strength: Float) {
             if (from == to || from !in rawNodes || to !in rawNodes) return
@@ -119,33 +210,101 @@ object Constellation2dEngine {
             }
         }
 
-        // 1. Seed Subject/Chapter nodes from existing ConstellationGraph.
+        // 0. Seed ALL Living Syllabus nodes first (never filtered by study history).
+        val titleByNodeId = syllabusNodes.associate { it.nodeId to it.title }
+        for (sn in syllabusNodes) {
+            val isRoot = sn.nodeType.equals("EXAM", ignoreCase = true) ||
+                sn.nodeType.equals("SUBJECT", ignoreCase = true)
+            val isSubtopic = sn.nodeType.equals("SUBTOPIC", ignoreCase = true)
+            val kind = if (isRoot) Constellation2dNodeKind.SYLLABUS_ROOT else Constellation2dNodeKind.SYLLABUS_CHAPTER
+            val weight = when {
+                sn.nodeType.equals("EXAM", ignoreCase = true) -> 1.5f
+                sn.nodeType.equals("SUBJECT", ignoreCase = true) -> 1.35f
+                isSubtopic -> 0.78f
+                else -> 0.95f + (sn.examWeightagePct.coerceIn(0f, 10f) / 40f)
+            }
+            val parentTitle = sn.parentId?.let { titleByNodeId[it] }
+            val subtitle = buildString {
+                if (!parentTitle.isNullOrBlank()) append(parentTitle).append(" · ")
+                append(if (isRoot) sn.nodeType else "Unstudied")
+            }
+            rawNodes[sn.nodeId] = Constellation2dNode(
+                id = sn.nodeId,
+                label = sn.title.ifBlank { sn.nodeId },
+                kind = kind,
+                x = 0.5f,
+                y = 0.5f,
+                weight = weight,
+                riskScore = 0f,
+                subtitle = subtitle
+            )
+            val normTitle = normalizeKey(sn.title)
+            if (normTitle.isNotEmpty() && !isRoot) {
+                syllabusNodeIdByNormalizedTitle.putIfAbsent(normTitle, sn.nodeId)
+            }
+            if (isRoot && normTitle.isNotEmpty()) {
+                syllabusNodeIdByNormalizedTitle.putIfAbsent("root::$normTitle", sn.nodeId)
+            }
+        }
+        // Connect direct parent-child edges declared on syllabus_nodes (closure links enrich ancestry).
+        for (sn in syllabusNodes) {
+            val pid = sn.parentId ?: continue
+            if (pid in rawNodes && sn.nodeId in rawNodes) {
+                addEdge(pid, sn.nodeId, Constellation2dEdgeKind.CLOSURE, 0.9f)
+            }
+        }
+
+        // 1. Overlay Subject/Chapter mastery & stats from ConstellationGraph without dropping unstudied syllabus nodes.
         if (constellationGraph != null) {
             for (subj in constellationGraph.subjects) {
-                val rootId = "subj::${subj.subject}"
-                rawNodes[rootId] = Constellation2dNode(
-                    id = rootId,
-                    label = subj.subject,
-                    kind = Constellation2dNodeKind.SYLLABUS_ROOT,
-                    x = subj.x.coerceIn(MIN_COORD, MAX_COORD),
-                    y = subj.y.coerceIn(MIN_COORD, MAX_COORD),
-                    weight = 1.4f,
-                    riskScore = (1f - subj.masteryScore).coerceIn(0f, 1f),
-                    subtitle = "${(subj.masteryScore * 100).toInt()}% mastery"
-                )
-                for (chap in subj.chapters) {
-                    val chapId = "chap::${chap.id}"
-                    rawNodes[chapId] = Constellation2dNode(
-                        id = chapId,
-                        label = chap.chapter,
-                        kind = Constellation2dNodeKind.SYLLABUS_CHAPTER,
-                        x = chap.x.coerceIn(MIN_COORD, MAX_COORD),
-                        y = chap.y.coerceIn(MIN_COORD, MAX_COORD),
-                        weight = 1.0f + (chap.totalQuestions.coerceAtMost(20) / 40f),
-                        riskScore = (1f - chap.masteryScore).coerceIn(0f, 1f),
-                        subtitle = "${chap.subject} · ${(chap.masteryScore * 100).toInt()}%"
+                val matchedRootId = syllabusNodeIdByNormalizedTitle["root::${normalizeKey(subj.subject)}"]
+                val rootId = matchedRootId ?: "subj::${subj.subject}"
+                if (matchedRootId != null) {
+                    val existing = rawNodes[matchedRootId]
+                    if (existing != null) {
+                        rawNodes[matchedRootId] = existing.copy(
+                            riskScore = (1f - subj.masteryScore).coerceIn(0f, 1f),
+                            subtitle = "${(subj.masteryScore * 100).toInt()}% mastery"
+                        )
+                    }
+                } else {
+                    rawNodes[rootId] = Constellation2dNode(
+                        id = rootId,
+                        label = subj.subject,
+                        kind = Constellation2dNodeKind.SYLLABUS_ROOT,
+                        x = subj.x.coerceIn(MIN_COORD, MAX_COORD),
+                        y = subj.y.coerceIn(MIN_COORD, MAX_COORD),
+                        weight = 1.4f,
+                        riskScore = (1f - subj.masteryScore).coerceIn(0f, 1f),
+                        subtitle = "${(subj.masteryScore * 100).toInt()}% mastery"
                     )
-                    addEdge(rootId, chapId, Constellation2dEdgeKind.CLOSURE, 0.85f)
+                }
+                for (chap in subj.chapters) {
+                    val matchedChapId = syllabusNodeIdByNormalizedTitle[normalizeKey(chap.chapter)]
+                    if (matchedChapId != null) {
+                        val existing = rawNodes[matchedChapId]
+                        if (existing != null) {
+                            rawNodes[matchedChapId] = existing.copy(
+                                weight = maxOf(existing.weight, 1.0f + (chap.totalQuestions.coerceAtMost(20) / 40f)),
+                                riskScore = (1f - chap.masteryScore).coerceIn(0f, 1f),
+                                subtitle = "${chap.subject} · ${(chap.masteryScore * 100).toInt()}% (${chap.attempted} PYQ)"
+                            )
+                        }
+                        addEdge(rootId, matchedChapId, Constellation2dEdgeKind.CLOSURE, 0.85f)
+                    } else {
+                        val chapId = "chap::${chap.id}"
+                        rawNodes[chapId] = Constellation2dNode(
+                            id = chapId,
+                            label = chap.chapter,
+                            kind = Constellation2dNodeKind.SYLLABUS_CHAPTER,
+                            x = chap.x.coerceIn(MIN_COORD, MAX_COORD),
+                            y = chap.y.coerceIn(MIN_COORD, MAX_COORD),
+                            weight = 1.0f + (chap.totalQuestions.coerceAtMost(20) / 40f),
+                            riskScore = (1f - chap.masteryScore).coerceIn(0f, 1f),
+                            subtitle = "${chap.subject} · ${(chap.masteryScore * 100).toInt()}%"
+                        )
+                        addEdge(rootId, chapId, Constellation2dEdgeKind.CLOSURE, 0.85f)
+                    }
                 }
             }
         }
@@ -193,7 +352,11 @@ object Constellation2dEngine {
                 )
             }
             val targetId = m.relatedChapterId?.let { chap ->
-                rawNodes.keys.firstOrNull { it == chap || it == "chap::$chap" || it.endsWith("::$chap", ignoreCase = true) }
+                val chapNorm = normalizeKey(chap)
+                rawNodes.keys.firstOrNull {
+                    it == chap || it == "chap::$chap" || it.endsWith("::$chap", ignoreCase = true) ||
+                        it.contains(chap, ignoreCase = true)
+                } ?: syllabusNodeIdByNormalizedTitle[chapNorm]
             }
             if (targetId != null) {
                 addEdge(id, targetId, Constellation2dEdgeKind.MISTAKE_DNA, m.riskScore.coerceIn(0.35f, 1f))
@@ -326,7 +489,11 @@ object Constellation2dEngine {
         // Bounded deterministic repulsion + edge attraction relaxation.
         val fx = FloatArray(n)
         val fy = FloatArray(n)
-        val iterations = relaxationIterations.coerceIn(0, 24)
+        val iterations = when {
+            n > 400 -> relaxationIterations.coerceIn(0, 2)
+            n > 180 -> relaxationIterations.coerceIn(0, 4)
+            else -> relaxationIterations.coerceIn(0, 24)
+        }
         val minSpacing = 0.095f
         val repulsionK = 0.0028f
         val attractionK = 0.04f
