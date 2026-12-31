@@ -1,4 +1,5 @@
 package app.omkar.lockedin.nativeui.ui.settings
+import app.omkar.lockedin.nativeui.syllabus.SyllabusTreeLoader
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 import app.omkar.lockedin.nativeui.ui.theme.GlassDialogButton
 
@@ -676,7 +677,7 @@ fun SettingsHub(
                                 val db = app.getContainer().database
                                 val rawSyllabusJson = context.assets.open("syllabus/jee_main.json").bufferedReader().use { it.readText() }
                                 val root = JSONObject(rawSyllabusJson)
-                                val livingTree = app.omkar.lockedin.nativeui.syllabus.SyllabusTreeLoader.buildFromLegacySyllabusJson(rawSyllabusJson)
+                                val livingTree = SyllabusTreeLoader.buildFromLegacySyllabusJson(rawSyllabusJson)
                                 val subjectRows = mutableListOf<SyllabusSubjectEntity>()
                                 val chapterRows = mutableListOf<SyllabusChapterEntity>()
                                 val topicRows = mutableListOf<SyllabusTopicEntity>()
