@@ -81,19 +81,32 @@ data class TombstoneGcResult(
 }
 
 /**
- * Safely purges soft-deleted Room records (`deletedAtHlc IS NOT NULL`) ONLY when BOTH:
- * 1. `deletedAtHlc` is strictly older than the retention window (default 7 days), AND
- * 2. `deletedAtHlc <= min(confirmedReplicaHlcs)` proving every known replica has synced the deletion.
+ * Safely purges soft-deleted Room records (`deletedAtHlc IS NOT NULL`) ONLY when ALL hold:
+ * 1. At least [minReplicaAckCount] distinct known replicas have confirmed sync (default 2 for
+ *    multi-device safety, or dynamically raised to `maxOf(configuredMin, knownReplicaCount)`).
+ * 2. `deletedAtHlc` is strictly older than the retention window (default 7 days), AND
+ * 3. `deletedAtHlc <= min(confirmedReplicaHlcs)` proving every known replica has synced the deletion.
  *
- * If no confirmed replica watermark exists, or any replica HLC is invalid/blank, GC skips safely
- * and never hard-deletes unsynced local edits.
+ * Known Replica Invariant:
+ * A replica is considered "known" once its `replicaId` has recorded at least one valid, strictly
+ * monotonic HLC watermark in [HlcSyncWatermarkStore]. Unacknowledged, missing, or malformed
+ * replica watermarks fail closed and prevent hard deletion of any tombstone.
  */
 object TombstoneGarbageCollector {
     private const val TAG = "TombstoneGC"
 
     const val DEFAULT_RETENTION_MS: Long = 7L * 24L * 60L * 60L * 1000L
     const val DEFAULT_MIN_INTERVAL_MS: Long = 6L * 60L * 60L * 1000L
-    const val DEFAULT_MIN_REPLICA_ACK_COUNT: Int = 1
+    const val DEFAULT_MIN_REPLICA_ACK_COUNT: Int = 2
+
+    /**
+     * Derives the effective minimum replica ack threshold from active known sync peers and
+     * the configured floor (always at least 1, defaulting to [DEFAULT_MIN_REPLICA_ACK_COUNT]).
+     */
+    fun requiredReplicaAckCount(
+        knownReplicaCount: Int,
+        configuredMin: Int = DEFAULT_MIN_REPLICA_ACK_COUNT
+    ): Int = maxOf(configuredMin.coerceAtLeast(1), knownReplicaCount.coerceAtLeast(0))
 
     /**
      * Pure calculation returning the lowest confirmed replica HLC watermark and age cutoff,
@@ -212,8 +225,12 @@ object TombstoneGarbageCollector {
                 reason = "no_confirmed_replica_watermarks"
             )
         }
+        val effectiveMinAcks = requiredReplicaAckCount(
+            knownReplicaCount = watermarks.size,
+            configuredMin = minReplicaAckCount
+        )
         val result = runCatching {
-            purgeNow(db, nowMs, watermarks.values.toList(), retentionMs, minReplicaAckCount)
+            purgeNow(db, nowMs, watermarks.values.toList(), retentionMs, effectiveMinAcks)
         }.getOrElse { err ->
             Log.w(TAG, "Tombstone GC skipped after error: ${err.message}")
             return@withContext TombstoneGcResult(skipped = true, reason = "error:${err.javaClass.simpleName}")

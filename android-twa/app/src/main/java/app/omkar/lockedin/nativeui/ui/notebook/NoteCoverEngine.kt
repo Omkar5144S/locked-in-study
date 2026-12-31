@@ -67,6 +67,38 @@ data class NoteCoverSpec(
 )
 
 @Keep
+data class LockedArtifactStatus(
+    val isLocked: Boolean,
+    val thumbnailProtected: Boolean,
+    val transcriptProtected: Boolean,
+    val audioMetadataProtected: Boolean,
+    val badgeLabel: String
+)
+
+@Keep
+object LockedNoteArtifactPolicy {
+    const val LOCKED_TITLE = "Locked note"
+    const val ENCRYPTED_BADGE = "Encrypted"
+    const val ENCRYPTED_AUDIO_LABEL = "Audio encrypted — unlock note to access"
+
+    /** Never generate or cache plaintext thumbnail bitmaps for locked notes. */
+    fun shouldGenerateThumbnail(deck: NoteDeck): Boolean = !deck.isLocked
+
+    /** Masks plaintext note titles on library and shelf cards when locked. */
+    fun displayTitle(deck: NoteDeck): String =
+        if (deck.isLocked) LOCKED_TITLE else deck.title.ifBlank { "Untitled Note" }
+
+    /** Explicit artifact protection status used by library/editor UI & tests. */
+    fun artifactStatus(deck: NoteDeck): LockedArtifactStatus = LockedArtifactStatus(
+        isLocked = deck.isLocked,
+        thumbnailProtected = deck.isLocked,
+        transcriptProtected = deck.isLocked,
+        audioMetadataProtected = deck.isLocked,
+        badgeLabel = if (deck.isLocked) ENCRYPTED_BADGE else ""
+    )
+}
+
+@Keep
 object NoteCoverEngine {
     const val PREVIEW_MAX_CHARS = 100
 
@@ -195,7 +227,7 @@ fun NoteCoverCard(
                 )
             } else if (spec.isLocked) {
                 Text(
-                    text = "Protected",
+                    text = "Protected • Encrypted",
                     style = MaterialTheme.typography.labelSmall,
                     color = palette.textMuted
                 )

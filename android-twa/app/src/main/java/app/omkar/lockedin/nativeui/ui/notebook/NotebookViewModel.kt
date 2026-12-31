@@ -1844,11 +1844,14 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    /** v3.6.3 G3: Locks/unlocks a deck and immediately purges plaintext from search index when locked. */
+    /** v3.6.3 G3 + v3.6.12 G3: Locks/unlocks a deck, evicts cached thumbnails, and purges plaintext from search index. */
     fun setDeckLocked(deckId: String, locked: Boolean) {
         val ctx = getApplication<Application>()
         val target = (_state.value.decks + _state.value.trashedDecks).firstOrNull { it.id == deckId } ?: return
         val updated = target.copy(isLocked = locked, updatedAtMs = System.currentTimeMillis())
+        if (locked) {
+            DeckCoverCache.evictDeck(deckId)
+        }
         viewModelScope.launch(Dispatchers.IO) {
             NotesStorage.saveDeck(ctx, updated)
             searchFts5Store.upsertDeck(updated)

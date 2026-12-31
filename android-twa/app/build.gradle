@@ -64,8 +64,8 @@ android {
         applicationId "app.omkar.lockedin"
         minSdkVersion 26
         targetSdkVersion 35
-        versionCode 406
-        versionName "3.6.11"
+        versionCode 407
+        versionName "3.6.12"
         buildConfigField "String", "TURN_URLS", "\"${turnUrls.replace('\\', '\\\\').replace('"', '\\"')}\""
         buildConfigField "String", "TURN_USERNAME", "\"${turnUsername.replace('\\', '\\\\').replace('"', '\\"')}\""
         buildConfigField "String", "TURN_PASSWORD", "\"${turnPassword.replace('\\', '\\\\').replace('"', '\\"')}\""
@@ -82,6 +82,11 @@ android {
             reset()
             include 'arm64-v8a', 'armeabi-v7a'
             universalApk false
+        }
+    }
+    bundle {
+        abi {
+            enableSplit true
         }
     }
     signingConfigs {

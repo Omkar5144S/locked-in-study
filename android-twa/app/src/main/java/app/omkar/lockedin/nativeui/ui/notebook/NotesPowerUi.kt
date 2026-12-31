@@ -45,6 +45,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -234,10 +235,31 @@ fun PageAudioStrip(
     audioDurationMs: Long,
     onAttach: (path: String, durationMs: Long) -> Unit,
     onClear: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isLocked: Boolean = false
 ) {
     val context = LocalContext.current
     val palette = LocalLockedInPalette.current
+    if (isLocked) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(Dimens.radiusSm))
+                .background(palette.surface)
+                .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
+                .padding(Dimens.space3),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(Icons.Rounded.Lock, contentDescription = "Audio encrypted", tint = palette.textSecondary, modifier = Modifier.size(18.dp))
+            Text(
+                text = LockedNoteArtifactPolicy.ENCRYPTED_AUDIO_LABEL,
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.textSecondary
+            )
+        }
+        return
+    }
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
     var recording by remember { mutableStateOf(false) }

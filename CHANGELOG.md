@@ -1,3 +1,19 @@
+## [3.6.12] — 2026-12-31 (versionCode 407) — Release Candidate: Audit Blocker Clearance & Polish
+
+- Release Candidate: Audit blocker clearance, manifest cleanup, and sync safety fixes.
+- **G1 Manifest Permission Cleanup (`AndroidManifest.xml`)**:
+  - Removed `REQUEST_INSTALL_PACKAGES` and `SYSTEM_ALERT_WINDOW` for least privilege (SN-04 fix).
+  - Active updater and overlay code paths already guard on `canRequestPackageInstalls()` and `Settings.canDrawOverlays()` at runtime and degrade gracefully without adding permissions.
+- **G2 Sync & Ledger Safety (`TombstoneGarbageCollector.kt`, `EconomyAndPetStore.kt`)**:
+  - Raised `DEFAULT_MIN_REPLICA_ACK_COUNT` from `1` to `2`, added dynamic `requiredReplicaAckCount(...)` scaling against known peers, and documented the known-replica invariant.
+  - Added a monotonic `mutationEpoch` guard (`replaceIfEpochUnchanged`) around cold-start `hydrateFromLedger` so concurrent user or sync mutations are never overwritten by stale DB hydration snapshots.
+- **G3 UX Polish & Locked-Note Hygiene (`NotebookScreen.kt`, `NotebookCanvasHelpers.kt`, `NoteCoverEngine.kt`, `NotebookViewModel.kt`, `NotesPowerUi.kt`)**:
+  - Wrapped Library → Note Editor `AnimatedContent` in `SharedTransitionLayout` with `Modifier.sharedBounds` matching note cards, the resume hero card, and the editor canvas.
+  - Added `LockedNoteArtifactPolicy`, skipped/evicted plaintext cover thumbnails in `DeckCoverCache` / `generateDeckCover`, masked locked note titles and audio metadata as `"Encrypted"` / `"Locked note"` across library, resume card, cover card, and `PageAudioStrip` while keeping locked notes visible in the library.
+- **G4 CI & Release Prep (`android-twa/app/build.gradle`, `CHANGELOG.md`)**:
+  - Verified per-ABI APK splits (`arm64-v8a`, `armeabi-v7a`, `universalApk false`) and added explicit `bundle { abi { enableSplit true } }`.
+  - Bumped `versionCode` to `407` and `versionName` to `3.6.12`. All 143 baseline screenshot goldens and ProGuard/R8 pins (`-dontoptimize`, `proguard-android.txt`, `android.enableR8.fullMode=false`) remain untouched.
+
 ## [3.6.11] — 2026-12-31 (versionCode 406) — Room Sync Fixes, Luna Freedom, AI Tutor Optimization & UI Polish
 
 - feat: hardened WebRTC DataChannel stroke queuing/replay (`RoomDataChannelQueue`) with explicit 4-state `RoomConnectionState` (`Connecting → Connected → Reconnecting → Offline`) in `RoomPresenceAwarenessBanner`, freed Luna mascot from the 120dp corner trap via `freeRoam` mode + pure `LunaPhysicsEngine` (momentum decay, 0.70 restitution 4-edge bounce, spring release scale, sinusoidal idle float), upgraded AI Tutor with 60ms `StreamDeltaThrottle`, `AiTypingIndicator` animated dots, `AiDoubtResponseCache` LRU caching, 5-turn (10-message) context memory, clickable `OfflineStudyEngine.NoteCitation` sources, and general-knowledge grounding disclaimer, plus draw-phase lambda `LinearWavyProgressIndicator(progress = { ... })` to skip recomposition during fast download ticks. All 143 baseline screenshot goldens and ProGuard/R8 hard pins (`-dontoptimize`, `proguard-android.txt`, `android.enableR8.fullMode=false`) remain strictly untouched.

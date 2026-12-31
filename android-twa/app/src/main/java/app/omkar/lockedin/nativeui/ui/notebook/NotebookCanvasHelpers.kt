@@ -352,10 +352,24 @@ internal object DeckCoverCache {
             map.remove(eldest)
         }
     }
+
+    /** Clears all cached cover thumbnails for [deckId] (used when a note is locked). */
+    @Synchronized
+    fun evictDeck(deckId: String) {
+        val prefix = "$deckId:"
+        val it = map.keys.iterator()
+        while (it.hasNext()) {
+            if (it.next().startsWith(prefix)) it.remove()
+        }
+    }
 }
 
-/** R2 Step 2: generated page-1 cover thumbnail for library cards (null = blank page). */
+/** R2 Step 2 + v3.6.12 G3: generated page-1 cover thumbnail (null for blank or locked notes). */
 internal fun generateDeckCover(context: Context, deck: NoteDeck): ImageBitmap? {
+    if (!LockedNoteArtifactPolicy.shouldGenerateThumbnail(deck)) {
+        DeckCoverCache.evictDeck(deck.id)
+        return null
+    }
     val cacheKey = "${deck.id}:${deck.updatedAtMs}"
     DeckCoverCache.get(cacheKey)?.let { return it }
     val page = runCatching { NotesStorage.hydrateDeckPage(deck, 0).pages.firstOrNull() }.getOrNull() ?: return null

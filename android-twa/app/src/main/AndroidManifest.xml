@@ -30,7 +30,10 @@
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <!-- SN-04 / least-privilege (v3.6.12 G1): REQUEST_INSTALL_PACKAGES removed.
+         In-app APK updater (StreamingApkUpdater, GitHubReleaseUpdater, SettingsHub) checks
+         PackageManager.canRequestPackageInstalls() at runtime (returns false when absent) and
+         gracefully falls back to opening the GitHub Release page in the browser. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.READ_CALENDAR"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
@@ -39,7 +42,11 @@
     <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <!-- SN-04 / least-privilege (v3.6.12 G1): SYSTEM_ALERT_WINDOW removed.
+         Overlay callers (FocusOverlayService, FocusMonitorService, FocusBridgeActivity,
+         FocusTimerService, FocusViewModel) guard on Settings.canDrawOverlays() at runtime
+         (returns false when absent) and keep the foreground notification timer active without
+         drawing over other apps. -->
     <!-- REQUEST_IGNORE_BATTERY_OPTIMIZATIONS removed for Play policy; users open standard battery settings manually. -->
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"

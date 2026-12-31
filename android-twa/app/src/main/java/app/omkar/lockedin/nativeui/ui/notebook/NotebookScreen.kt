@@ -66,6 +66,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -577,7 +579,7 @@ internal fun FullScreenNotebookDialog(
     }
 }
 
-@OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun ProNotebookStudio(
     uiState: NotebookUiState,
@@ -6811,13 +6813,14 @@ internal fun ProNotebookStudio(
     }
 
     val shelfReducedMotion = LocalReducedMotion.current
+    SharedTransitionLayout(modifier = modifier.fillMaxSize()) {
     AnimatedContent(
         targetState = uiState.notesShelfLevel,
         transitionSpec = {
             val forward = targetState.ordinal >= initialState.ordinal
             Motion.sharedAxisX(forward = forward, reducedMotion = shelfReducedMotion)
         },
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         label = "goodnotes_shelf_transition"
     ) { shelfLevel ->
         when (shelfLevel) {
@@ -6853,7 +6856,17 @@ internal fun ProNotebookStudio(
                         }
                         onOpenNotebookDeck(resolved)
                     },
-                    onOpenFolder = onOpenFolderInShelf
+                    onOpenFolder = onOpenFolderInShelf,
+                    resumeCardModifier = if (resumeDeck != null) {
+                        Modifier.sharedBounds(
+                            sharedContentState = rememberSharedContentState(key = "note_card_${resumeDeck.id}"),
+                            animatedVisibilityScope = this@AnimatedContent,
+                            enter = fadeIn(),
+                            exit = fadeOut()
+                        )
+                    } else {
+                        Modifier
+                    }
                 )
             }
 
@@ -7192,14 +7205,26 @@ internal fun ProNotebookStudio(
                                 val isSelected = itemDeck.id in librarySelectedIds
                                 var cardSizePx by remember(itemDeck.id) { mutableStateOf(IntSize(1, 1)) }
                                 var dragOffset by remember(itemDeck.id) { mutableStateOf(Offset.Zero) }
-                                var coverBitmap by remember(itemDeck.id, itemDeck.updatedAtMs) { mutableStateOf<ImageBitmap?>(null) }
-                                LaunchedEffect(itemDeck.id, itemDeck.updatedAtMs) {
-                                    coverBitmap = withContext(Dispatchers.IO) {
-                                        generateDeckCover(context, itemDeck)
+                                var coverBitmap by remember(itemDeck.id, itemDeck.updatedAtMs, itemDeck.isLocked) { mutableStateOf<ImageBitmap?>(null) }
+                                LaunchedEffect(itemDeck.id, itemDeck.updatedAtMs, itemDeck.isLocked) {
+                                    coverBitmap = if (LockedNoteArtifactPolicy.shouldGenerateThumbnail(itemDeck)) {
+                                        withContext(Dispatchers.IO) {
+                                            generateDeckCover(context, itemDeck)
+                                        }
+                                    } else {
+                                        DeckCoverCache.evictDeck(itemDeck.id)
+                                        null
                                     }
                                 }
+                                val displayDeckTitle = LockedNoteArtifactPolicy.displayTitle(itemDeck)
                                 LockedInCard(
                                     modifier = Modifier
+                                        .sharedBounds(
+                                            sharedContentState = rememberSharedContentState(key = "note_card_${itemDeck.id}"),
+                                            animatedVisibilityScope = this@AnimatedContent,
+                                            enter = fadeIn(),
+                                            exit = fadeOut()
+                                        )
                                         .onSizeChanged { cardSizePx = it }
                                         .offset { IntOffset(dragOffset.x.roundToInt(), dragOffset.y.roundToInt()) }
                                         .zIndex(if (dragOffset != Offset.Zero) 1f else 0f),
@@ -7251,7 +7276,25 @@ internal fun ProNotebookStudio(
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 val bmp = coverBitmap
-                                                if (bmp != null) {
+                                                if (itemDeck.isLocked) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
+                                                    ) {
+                                                        Icon(
+                                                            Icons.Rounded.Lock,
+                                                            contentDescription = "Locked note encrypted",
+                                                            tint = accent,
+                                                            modifier = Modifier.size(16.dp)
+                                                        )
+                                                        Text(
+                                                            text = LockedNoteArtifactPolicy.ENCRYPTED_BADGE,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = accent,
+                                                            fontWeight = FontWeight.SemiBold
+                                                        )
+                                                    }
+                                                } else if (bmp != null) {
                                                     Image(
                                                         bitmap = bmp,
                                                         contentDescription = "Cover of ${itemDeck.title}",
@@ -7353,7 +7396,7 @@ internal fun ProNotebookStudio(
                                                 }
                                             }
                                             Text(
-                                                text = itemDeck.title,
+                                                text = displayDeckTitle,
                                                 style = MaterialTheme.typography.titleSmall,
                                                 color = palette.textPrimary,
                                                 fontWeight = FontWeight.Bold,
@@ -7415,7 +7458,8 @@ internal fun ProNotebookStudio(
                                 audioPath = powerDeck.activePage.audioPath,
                                 audioDurationMs = powerDeck.activePage.audioDurationMs,
                                 onAttach = { path, duration -> attachedVm?.attachAudioToActivePage(path, duration) },
-                                onClear = { attachedVm?.clearActivePageAudio() }
+                                onClear = { attachedVm?.clearActivePageAudio() },
+                                isLocked = powerDeck.isLocked
                             )
                         }
                     }
@@ -7442,6 +7486,22 @@ internal fun ProNotebookStudio(
                 }
                 val smartInkEnabled = uiState.activeDeck?.smartInkRefinement
                     ?: uiState.notebookPreferences.smartInkRefinement
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (powerDeck != null) {
+                                Modifier.sharedBounds(
+                                    sharedContentState = rememberSharedContentState(key = "note_card_${powerDeck.id}"),
+                                    animatedVisibilityScope = this@AnimatedContent,
+                                    enter = fadeIn(),
+                                    exit = fadeOut()
+                                )
+                            } else {
+                                Modifier
+                            }
+                        )
+                ) {
                 if (isImmersiveFullscreen) {
                     Column(modifier = Modifier.fillMaxSize().background(stageBgColor)) {
                         canvasComposable(Modifier.fillMaxWidth().weight(1f))
@@ -8114,7 +8174,9 @@ internal fun ProNotebookStudio(
         }
     }
             }
+            }
         }
+    }
     }
 
     if (showNoteSearchDialog) {
@@ -9758,7 +9820,8 @@ internal fun DocumentShelfFoldersContent(
     onNewFolderClick: () -> Unit,
     onResumeDeck: (NoteDeck) -> Unit,
     onOpenFolder: (String) -> Unit,
-    @androidx.annotation.VisibleForTesting forcedParallaxRotationX: Float? = null
+    @androidx.annotation.VisibleForTesting forcedParallaxRotationX: Float? = null,
+    resumeCardModifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
     Column(
@@ -9815,7 +9878,7 @@ internal fun DocumentShelfFoldersContent(
                 item(key = "continue_last_page_hero", span = { GridItemSpan(maxLineSpan) }) {
                     val accent = Color(resumeDeck.coverAccentArgb)
                     Row(
-                        modifier = Modifier
+                        modifier = resumeCardModifier
                             .fillMaxWidth()
                             .tactilePressResistance()
                             .clip(RoundedCornerShape(Dimens.radiusLg))
@@ -9847,21 +9910,21 @@ internal fun DocumentShelfFoldersContent(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.MenuBook,
-                                    contentDescription = null, // decorative
+                                    imageVector = if (resumeDeck.isLocked) Icons.Rounded.Lock else Icons.AutoMirrored.Rounded.MenuBook,
+                                    contentDescription = if (resumeDeck.isLocked) "Locked note encrypted" else null, // decorative
                                     tint = accent,
                                     modifier = Modifier.size(21.dp)
                                 )
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(Dimens.space1)) {
                                 Text(
-                                    text = "Continue Last Page",
+                                    text = if (resumeDeck.isLocked) "Continue Last Page • ${LockedNoteArtifactPolicy.ENCRYPTED_BADGE}" else "Continue Last Page",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = accent,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = resumeDeck.title,
+                                    text = LockedNoteArtifactPolicy.displayTitle(resumeDeck),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = palette.textPrimary,
                                     fontWeight = FontWeight.Bold,

@@ -217,6 +217,10 @@ class EconomyLedger(
     private val lock = Any()
     private val _state = MutableStateFlow(initialState)
     val state: StateFlow<EconomyState> = _state.asStateFlow()
+    private var mutationEpoch: Long = 0L
+
+    /** Monotonic epoch incremented on every committed mutation; guards async cold-start hydration. */
+    fun currentMutationEpoch(): Long = synchronized(lock) { mutationEpoch }
 
     @Volatile
     private var hlcClock: HybridLogicalClock = HybridLogicalClock("economy0")
@@ -257,10 +261,33 @@ class EconomyLedger(
         }
     }
 
+    /**
+     * Atomically applies a cold-start hydration result only if no mutation occurred since
+     * [expectedEpoch] was captured. Returns `false` when discarded due to a concurrent mutation.
+     */
+    fun replaceIfEpochUnchanged(
+        expectedEpoch: Long,
+        transform: (EconomyState) -> EconomyState
+    ): Boolean = synchronized(lock) {
+        if (mutationEpoch != expectedEpoch) return false
+        val next = transform(_state.value)
+        _state.value = next
+        onPersist(next)
+        true
+    }
+
+    /** Resets the epoch counter (tests only). */
+    internal fun resetEpochForTest() {
+        synchronized(lock) {
+            mutationEpoch = 0L
+        }
+    }
+
     /** Cloud restore: persist + emit WITHOUT restamping, so [EconomyState.updatedAtMs] stays the cloud value. */
     fun replaceFromSync(nextState: EconomyState) {
         synchronized(lock) {
             if (nextState != _state.value) {
+                mutationEpoch++
                 _state.value = nextState
                 onPersist(nextState)
             }
@@ -298,6 +325,7 @@ class EconomyLedger(
             val rawNext = transform(previous)
             val next = stampedIfProgressRelevant(previous, rawNext)
             if (next != previous) {
+                mutationEpoch++
                 _state.value = next
                 onPersist(next)
                 emitDeltaIfChanged(previous, next, "ECONOMY_UPDATE")
@@ -313,6 +341,7 @@ class EconomyLedger(
             // last-write-wins by time; mood-only changes persist/emit without stamping.
             val next = stampedIfProgressRelevant(previous, rawNext)
             if (next != previous) {
+                mutationEpoch++
                 _state.value = next
                 onPersist(next)
                 emitDeltaIfChanged(previous, next, "ECONOMY_UPDATE")
@@ -574,10 +603,17 @@ object EconomyAndPetStore {
     }
 
     /**
-     * v3.6.6 G3: Recomputes coin/XP/petXP/freeze balances strictly from `SUM(delta*)` in
-     * `economy_ledger` (never trusting stale cached prefs when ledger entries exist).
+     * v3.6.6 G3 + v3.6.12 G2: Recomputes coin/XP/petXP/freeze balances strictly from `SUM(delta*)`
+     * in `economy_ledger` (never trusting stale cached prefs when ledger entries exist).
+     *
+     * Guards against cold-start hydration races using [expectedEpoch]: if any user or sync
+     * mutation advances the ledger's mutation epoch while Room aggregation is in flight, the
+     * stale hydration snapshot is discarded so fresh in-memory balances are never overwritten.
      */
-    suspend fun hydrateFromLedger(db: app.omkar.lockedin.data.db.AppDatabase): Boolean {
+    suspend fun hydrateFromLedger(
+        db: app.omkar.lockedin.data.db.AppDatabase,
+        expectedEpoch: Long = ledger.currentMutationEpoch()
+    ): Boolean {
         val dao = db.economyLedgerDao()
         val activeCount = dao.countActive()
         if (activeCount <= 0) return false
@@ -585,17 +621,18 @@ object EconomyAndPetStore {
         val totalXp = dao.sumTotalXp().coerceAtLeast(0)
         val petXp = dao.sumPetXp().coerceAtLeast(0)
         val freezes = dao.sumStreakFreezes().coerceAtLeast(0)
-        val current = ledger.value
-        val hydrated = current.copy(
-            coins = coins,
-            totalXp = totalXp,
-            petXp = petXp,
-            streakFreezes = freezes
-        )
-        ledger.replace(hydrated)
-        persistSnapshot(hydrated)
-        return true
+        return ledger.replaceIfEpochUnchanged(expectedEpoch) { current ->
+            current.copy(
+                coins = coins,
+                totalXp = totalXp,
+                petXp = petXp,
+                streakFreezes = freezes
+            )
+        }
     }
+
+    /** Current mutation epoch snapshot (for cold-start hydration race checks & tests). */
+    internal fun currentMutationEpochForTest(): Long = ledger.currentMutationEpoch()
 
     /** Single reactive source of truth for every coin/XP/theme/pet surface. */
     val state: StateFlow<EconomyState> = ledger.state
@@ -613,11 +650,12 @@ object EconomyAndPetStore {
                     // hydrated from SUM(deltaCoins) in economy_ledger on cold start.
                     val baseState = readFromPrefs(prefs(app))
                     ledger.replace(baseState)
+                    val hydrationEpoch = ledger.currentMutationEpoch()
                     initialized = true
                     ledgerScope.launch {
                         runCatching {
                             val db = (app as? Application)?.container?.database ?: return@runCatching
-                            hydrateFromLedger(db)
+                            hydrateFromLedger(db, expectedEpoch = hydrationEpoch)
                         }
                     }
                 }
@@ -629,6 +667,7 @@ object EconomyAndPetStore {
         synchronized(this) {
             initialized = false
             appContext = null
+            ledger.resetEpochForTest()
             ledger.replace(EconomyState())
         }
     }
