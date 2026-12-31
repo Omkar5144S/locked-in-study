@@ -36,8 +36,10 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Setup Gradle cache
+        uses: gradle/gradle-build-action@v3
+        with:
+          cache-read-only: false
 
       - name: Ensure Android SDK Platform 36 & Build Tools 36
         run: |
@@ -74,7 +76,7 @@ jobs:
           cd android-twa
           echo "sdk.dir=$SDK_ROOT" > local.properties
           chmod +x gradlew
-          if ! ./gradlew lintDebug assembleDebug --no-daemon --stacktrace -Dorg.gradle.jvmargs=-Xmx4g > gradle.log 2>&1; then
+          if ! ./gradlew assembleDebug --no-daemon --stacktrace -Dorg.gradle.jvmargs=-Xmx4g > gradle.log 2>&1; then
             ERR_LINE=$(grep -E -A 4 'FAILURE:|What went wrong:|Execution failed|Exception|Error:' gradle.log | head -n 12 | tr '\n' ' ')
             echo "::error::Gradle failed: $ERR_LINE"
             cat gradle.log

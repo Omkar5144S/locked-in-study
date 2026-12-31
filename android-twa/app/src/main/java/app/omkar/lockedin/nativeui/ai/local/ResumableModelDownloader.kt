@@ -119,6 +119,53 @@ object DownloadRoutingPolicy {
  *    `REPLACE_EXISTING` only on filesystems throwing [AtomicMoveNotSupportedException]).
  * 6. Rejects inference start before SHA-256 passes.
  */
+/**
+ * v3.6.10 G3: Pure JVM-testable progress emission throttle preventing hundreds of Compose
+ * state writes per second during fast Wi-Fi 7 bursts.
+ * Emits only when >= [minIntervalMs] elapsed OR >= [minPercentDelta] fraction changed
+ * (always emitting the first byte and final completion byte).
+ */
+@Keep
+class DownloadProgressThrottle(
+    private val minIntervalMs: Long = DEFAULT_MIN_INTERVAL_MS,
+    private val minPercentDelta: Float = DEFAULT_MIN_PERCENT_DELTA,
+    private val clockMs: () -> Long = System::currentTimeMillis
+) {
+    private var lastEmitMs: Long = Long.MIN_VALUE
+    private var lastEmitFraction: Float = -1f
+    private var hasEmitted: Boolean = false
+
+    fun reset() {
+        lastEmitMs = Long.MIN_VALUE
+        lastEmitFraction = -1f
+        hasEmitted = false
+    }
+
+    fun shouldEmit(bytesDownloaded: Long, totalBytes: Long): Boolean {
+        val now = clockMs()
+        val fraction = if (totalBytes > 0L) {
+            (bytesDownloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+        val isTerminal = totalBytes > 0L && bytesDownloaded >= totalBytes
+        val elapsedEnough = !hasEmitted || (now - lastEmitMs) >= minIntervalMs
+        val deltaEnough = !hasEmitted || (fraction - lastEmitFraction) >= minPercentDelta
+        if (isTerminal || elapsedEnough || deltaEnough) {
+            hasEmitted = true
+            lastEmitMs = now
+            lastEmitFraction = fraction
+            return true
+        }
+        return false
+    }
+
+    companion object {
+        const val DEFAULT_MIN_INTERVAL_MS: Long = 200L
+        const val DEFAULT_MIN_PERCENT_DELTA: Float = 0.01f
+    }
+}
+
 @Keep
 class ResumableModelDownloader(
     private val modelsDirectory: File,
@@ -126,7 +173,8 @@ class ResumableModelDownloader(
     private val minValidBytes: Long = LocalAiModelStorage.DEFAULT_MIN_VALID_BYTES,
     private val safetyMarginBytes: Long = DownloadRoutingPolicy.SAFETY_MARGIN_BYTES,
     private val availableBytesProvider: (File) -> Long = DownloadRoutingPolicy::queryAvailableBytes,
-    private val sdkIntProvider: () -> Int = { Build.VERSION.SDK_INT }
+    private val sdkIntProvider: () -> Int = { Build.VERSION.SDK_INT },
+    private val progressThrottle: DownloadProgressThrottle = DownloadProgressThrottle()
 ) {
     val targetFile: File = LocalAiModelStorage.modelFileInDir(modelsDirectory, spec)
     val partFile: File = LocalAiModelStorage.partialFile(targetFile)
@@ -281,6 +329,7 @@ class ResumableModelDownloader(
             var downloaded = startOffset
             var lastMetaFlushBytes = downloaded
             val buffer = ByteArray(16 * 1024)
+            progressThrottle.reset()
 
             LocalAiModelStorage.writePartialMeta(targetFile, trimmedUrl, downloaded, expectedSha256, activeEtag)
             conn.inputStream.use { input ->
@@ -295,15 +344,17 @@ class ResumableModelDownloader(
                             LocalAiModelStorage.writePartialMeta(targetFile, trimmedUrl, downloaded, expectedSha256, activeEtag)
                             lastMetaFlushBytes = downloaded
                         }
-                        _snapshot.value = ModelDownloadSnapshot(
-                            phase = ModelDownloadPhase.DOWNLOADING,
-                            transport = transport,
-                            bytesDownloaded = downloaded,
-                            totalBytes = totalBytes,
-                            etag = activeEtag,
-                            targetPath = targetFile.absolutePath
-                        )
-                        onProgress?.invoke(downloaded, totalBytes)
+                        if (progressThrottle.shouldEmit(downloaded, totalBytes)) {
+                            _snapshot.value = ModelDownloadSnapshot(
+                                phase = ModelDownloadPhase.DOWNLOADING,
+                                transport = transport,
+                                bytesDownloaded = downloaded,
+                                totalBytes = totalBytes,
+                                etag = activeEtag,
+                                targetPath = targetFile.absolutePath
+                            )
+                            onProgress?.invoke(downloaded, totalBytes)
+                        }
                     }
                     output.flush()
                     runCatching { output.fd.sync() }
@@ -457,8 +508,36 @@ class ResumableModelDownloader(
                 runCatching {
                     scheduleUidtJob(context, spec, downloadUrl, expectedSha256)
                 }
+            } else if (Build.VERSION.SDK_INT >= 31) {
+                runCatching {
+                    scheduleExpeditedFallbackJob(context, spec, downloadUrl, expectedSha256)
+                }
             }
             return transport
+        }
+
+        @RequiresApi(31)
+        private fun scheduleExpeditedFallbackJob(
+            context: Context,
+            spec: LocalModelSpec,
+            downloadUrl: String,
+            expectedSha256: String?
+        ) {
+            val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler ?: return
+            val extras = PersistableBundle().apply {
+                putString(EXTRA_MODEL_ID, spec.id)
+                putString(EXTRA_DOWNLOAD_URL, downloadUrl)
+                if (!expectedSha256.isNullOrBlank()) putString(EXTRA_EXPECTED_SHA256, expectedSha256)
+            }
+            val jobInfo = JobInfo.Builder(
+                JOB_ID_MODEL_DOWNLOAD,
+                ComponentName(context, ModelDownloadJobService::class.java)
+            )
+                .setExpedited(true)
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setExtras(extras)
+                .build()
+            scheduler.schedule(jobInfo)
         }
 
         @RequiresApi(34)

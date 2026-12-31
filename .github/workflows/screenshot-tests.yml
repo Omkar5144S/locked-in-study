@@ -3,8 +3,24 @@ name: Screenshot Regression Tests
 on:
   push:
     branches: [main]
+    paths:
+      - 'android-twa/app/src/main/**/ui/**'
+      - 'android-twa/app/src/main/**/canvas/**'
+      - 'android-twa/app/src/main/**/theme/**'
+      - 'android-twa/app/src/main/**/ink/**'
+      - 'android-twa/app/src/test/java/app/omkar/lockedin/screenshots/**'
+      - 'android-twa/app/src/test/screenshots/**'
+      - '.github/workflows/screenshot-tests.yml'
   pull_request:
     branches: [main]
+    paths:
+      - 'android-twa/app/src/main/**/ui/**'
+      - 'android-twa/app/src/main/**/canvas/**'
+      - 'android-twa/app/src/main/**/theme/**'
+      - 'android-twa/app/src/main/**/ink/**'
+      - 'android-twa/app/src/test/java/app/omkar/lockedin/screenshots/**'
+      - 'android-twa/app/src/test/screenshots/**'
+      - '.github/workflows/screenshot-tests.yml'
   workflow_dispatch:
     inputs:
       record:
@@ -14,7 +30,7 @@ on:
         default: false
 
 jobs:
-  screenshots:
+  roborazzi-screenshots:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -26,8 +42,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Setup Gradle cache
+        uses: gradle/gradle-build-action@v3
+        with:
+          cache-read-only: false
 
       - name: Verify or record Roborazzi screenshots (10 screens x 3 configs)
         working-directory: android-twa

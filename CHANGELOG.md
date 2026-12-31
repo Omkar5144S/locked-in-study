@@ -1,3 +1,22 @@
+## [3.6.10] — 2026-12-31 (versionCode 405) — CI Optimization, Ink Performance & AI Download Reliability
+
+- feat: sharded GitHub Actions CI into parallel `unit-tests`, `lint`, and impact-filtered `roborazzi-screenshots` jobs with `gradle/gradle-build-action@v3` caching, added `InkFrameBudgetPolicy` (`<16.6ms` @ 60Hz Vivo Y33s / `<6.9ms` @ 144Hz Realme 15X) on the 4-layer `InkCanvasSurface`, hardened `ResumableModelDownloader` with `DownloadProgressThrottle` (≥200ms or ≥1% delta) and API 31–33 expedited fallback scheduling alongside API 34+ UIDT, added `ThemeAwareSpotlightOverlay` (`CompositingStrategy.Offscreen` + `BlendMode.Clear` using `surfaceContainerHigh`/`onSurface`), added animated `LinearWavyProgressIndicator` + cycling `"Did you know?"` tip card for 100 MB+ model downloads, and wrapped `DockableActiveToolMenu` in non-destructive `CanvasFocusChrome`. All 143 baseline screenshot goldens and ProGuard/R8 hard pins (`-dontoptimize`, `proguard-android.txt`, `android.enableR8.fullMode=false`) remain strictly untouched.
+- **G1 CI Optimization & Test Sharding (`.github/workflows/android-unit-tests.yml`, `screenshot-tests.yml`, `android-apk.yml`)**:
+  - Split `unit-tests` and `lint` into parallel independent jobs using `gradle/gradle-build-action@v3` with Gradle dependency/cache persistence.
+  - Added impact-based `paths:` filters (`ui/`, `canvas/`, `theme/`, `ink/`, `screenshots/`) on `roborazzi-screenshots` (`workflow_dispatch` always runs).
+  - Removed duplicate `lintDebug` from `android-apk.yml` so `build-apk` runs `assembleDebug` directly.
+- **G2 Ink Performance (`InkCanvasSurface.kt`)**:
+  - Added `InkFrameBudgetPolicy` (`16.66ms` for 60Hz Vivo Y33s, `6.94ms` for 144Hz Realme 15X) paired with the 4-layer `InkCanvasSurface`, zero-boxing `HistoricalSampleBuffer`, and `<6 GB` RAM DPR `2.0f` cap.
+- **G3 AI Download Reliability (`ResumableModelDownloader.kt`)**:
+  - Added `DownloadProgressThrottle` (`≥200ms` or `≥1%` delta, always emitting first/final bytes) to eliminate excessive Compose state writes during Wi-Fi 7 bursts.
+  - Added API 31–33 `setExpedited(true)` JobScheduler fallback routing alongside API 34+ UIDT `setUserInitiated(true)`.
+- **G4 UI/UX Polish (`ThemeAwareSpotlightOverlay.kt`, `LinearWavyProgressIndicator.kt`, `SenseiModelSettingsScreen.kt`, `NotebookScreen.kt`)**:
+  - Added `ThemeAwareSpotlightOverlay` with `CompositingStrategy.Offscreen` + `BlendMode.Clear` cutout and strict `surfaceContainerHigh`/`onSurface` contrast tokens (no dark-mode black-on-black).
+  - Replaced static model download bar in `SenseiModelSettingsScreen` with animated `LinearWavyProgressIndicator` + cycling `DownloadDidYouKnowTipCard` for 100 MB+ downloads.
+  - Wrapped `DockableActiveToolMenu` in non-destructive `CanvasFocusChrome` fading via `Modifier.graphicsLayer { alpha = ... }` without relayout.
+- **G5 Tests (`V3610CiInkDownloadPolishTest.kt`)**:
+  - Added tests for CI parallel sharding & impact filters, `InkFrameBudgetPolicy` & 4-layer isolation invariants, `DownloadProgressThrottle` & real local HTTP Range/`If-Range` ETag resume + streaming SHA-256 + atomic promotion, `SpotlightGeometry` & dark-mode `ThemeAwareSpotlightOverlay` compositing, `LinearWavyProgressIndicator` + `"Did you know?"` tip card, and `CanvasFocusChrome` non-destructive fade.
+
 ## [3.6.9] — 2026-12-31 (versionCode 404) — Live Sync Fixes, Canvas Cutover & Samsung UX Polish
 
 - feat: cut over production search to durable Room SQLite FTS5 (`NoteSearchFts5Store`), swapped `NotebookScreen` live canvas to 4-layer `InkCanvasSurface` + 4-edge `DockableActiveToolMenu` behind rollback flags, fixed Room collaboration "can't see each other" stroke sync with HLC field-level LWW convergence + durable fallback flush + explicit presence awareness (`RoomPresenceAwarenessBanner`), added rigid `TapeDragHandleOverlay` reposition handle, and surfaced deep Room closure ancestry edges (`depth > 1`) in `Constellation2dOverlayDialog`. All 143 baseline screenshot goldens and ProGuard/R8 hard pins (`-dontoptimize`, `proguard-android.txt`, `android.enableR8.fullMode=false`) remain strictly untouched.

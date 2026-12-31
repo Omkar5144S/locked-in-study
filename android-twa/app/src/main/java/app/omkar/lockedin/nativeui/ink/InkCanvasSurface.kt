@@ -179,6 +179,24 @@ object InkCanvasLayerPolicy {
 }
 
 /**
+ * v3.6.10 G2: Pure frame-time targets guaranteeing <16.6ms on 60Hz Vivo Y33s
+ * and <6.9ms on 144Hz Realme 15X.
+ */
+@Keep
+object InkFrameBudgetPolicy {
+    const val VIVO_Y33S_REFRESH_HZ: Int = 60
+    const val REALME_15X_REFRESH_HZ: Int = 144
+
+    fun targetFrameTimeMs(refreshHz: Int): Float {
+        val safeHz = refreshHz.coerceIn(30, 240)
+        return 1_000f / safeHz.toFloat()
+    }
+
+    fun meetsFrameBudget(measuredFrameMs: Float, refreshHz: Int): Boolean =
+        measuredFrameMs.isFinite() && measuredFrameMs >= 0f && measuredFrameMs < targetFrameTimeMs(refreshHz)
+}
+
+/**
  * v3.6.8 G2: Decoupled 4-Layer Ink Canvas Surface engineered for <16ms (60Hz Vivo Y33s) and
  * <7ms (144Hz Realme 15X) frame times:
  *

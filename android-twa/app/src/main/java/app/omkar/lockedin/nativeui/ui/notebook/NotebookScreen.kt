@@ -7917,33 +7917,40 @@ internal fun ProNotebookStudio(
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 canvasComposable(Modifier.fillMaxSize())
                 if (USE_DOCKABLE_TOOL_MENU) {
-                    DockableActiveToolMenu(
-                        modifier = Modifier.fillMaxSize(),
-                        initialEdge = DockEdge.BOTTOM
+                    // v3.6.10 G4: Non-destructive Focus Mode fades chrome via graphicsLayer alpha
+                    // (zero relayout jank on 60Hz Vivo Y33s; leaf-scoped state).
+                    CanvasFocusChrome(
+                        isStrokeActive = activeSingleDragId != null,
+                        modifier = Modifier.fillMaxSize()
                     ) {
-                        val quickTools = listOf(
-                            WhiteboardTool.PEN to "Pen",
-                            WhiteboardTool.HIGHLIGHTER to "Hi",
-                            WhiteboardTool.TAPE to "Tape",
-                            WhiteboardTool.LASSO to "Sel",
-                            WhiteboardTool.ERASER to "Era"
-                        )
-                        quickTools.forEach { (tool, label) ->
-                            val selected = wbState.tool == tool
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = if (selected) palette.primaryDim else palette.surface1,
-                                border = BorderStroke(1.dp, if (selected) palette.primaryBright else palette.border),
-                                modifier = Modifier.clickable { onSelectTool(tool) }
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) palette.primaryBright else palette.textSecondary,
-                                    maxLines = 1,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
+                        DockableActiveToolMenu(
+                            modifier = Modifier.fillMaxSize(),
+                            initialEdge = DockEdge.BOTTOM
+                        ) {
+                            val quickTools = listOf(
+                                WhiteboardTool.PEN to "Pen",
+                                WhiteboardTool.HIGHLIGHTER to "Hi",
+                                WhiteboardTool.TAPE to "Tape",
+                                WhiteboardTool.LASSO to "Sel",
+                                WhiteboardTool.ERASER to "Era"
+                            )
+                            quickTools.forEach { (tool, label) ->
+                                val selected = wbState.tool == tool
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = if (selected) palette.primaryDim else palette.surface1,
+                                    border = BorderStroke(1.dp, if (selected) palette.primaryBright else palette.border),
+                                    modifier = Modifier.clickable { onSelectTool(tool) }
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) palette.primaryBright else palette.textSecondary,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
                             }
                         }
                     }

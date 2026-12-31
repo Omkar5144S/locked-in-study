@@ -49,6 +49,10 @@ import app.omkar.lockedin.nativeui.ai.local.LocalModelSpec
 import app.omkar.lockedin.nativeui.ai.local.SenseiModelManager
 import app.omkar.lockedin.nativeui.ai.local.SenseiModelStatus
 import app.omkar.lockedin.nativeui.ai.local.SenseiSelfTestResult
+import app.omkar.lockedin.nativeui.ui.components.DownloadDidYouKnowTipCard
+import app.omkar.lockedin.nativeui.ui.components.DownloadTipCatalog
+import app.omkar.lockedin.nativeui.ui.components.LinearWavyProgressIndicator
+import app.omkar.lockedin.nativeui.ui.components.ThemeAwareSpotlightOverlay
 import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
@@ -65,6 +69,8 @@ import kotlinx.coroutines.launch
 fun SenseiModelSettingsDialog(
     palette: LockedInPalette,
     modelDownloadUrl: String? = null,
+    showDiscoverySpotlight: Boolean = false,
+    onDismissSpotlight: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -134,6 +140,13 @@ fun SenseiModelSettingsDialog(
             TextButton(onClick = onDismiss) { Text("Close") }
         }
     )
+    if (showDiscoverySpotlight) {
+        ThemeAwareSpotlightOverlay(
+            title = "Offline AI Studio",
+            body = "Choose a model tier sized for your device. Downloads resume seamlessly and verify SHA-256 before unlocking local hints.",
+            onDismiss = onDismissSpotlight
+        )
+    }
 }
 
 /**
@@ -335,15 +348,15 @@ fun SenseiModelSettingsContent(
                     fontWeight = FontWeight.SemiBold,
                     color = palette.textPrimary
                 )
-                SenseiDownloadProgressBar(
+                LinearWavyProgressIndicator(
                     progress = status.progressFraction,
+                    color = palette.primary,
                     trackColor = palette.surface2,
-                    fillColor = palette.primary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(10.dp)
-                        .semantics { contentDescription = "Model download progress $pct percent" }
+                    modifier = Modifier.fillMaxWidth()
                 )
+                if (DownloadTipCatalog.shouldShowTipCard(status.totalBytes)) {
+                    DownloadDidYouKnowTipCard()
+                }
                 OutlinedButton(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onCancelDownload
