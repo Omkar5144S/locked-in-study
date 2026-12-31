@@ -274,12 +274,16 @@ class V368PerformanceReliabilityTest {
         val spec = DotGridTileSpec(spacingPx = 24, dotRadiusPx = 1.5f, backgroundArgb = 0xFF0F172A.toInt(), dotArgb = 0xFF334155.toInt())
         assertEquals(24, spec.spacingPx)
 
-        // Verify InkCanvasSurface forbids RenderEffect.createBlurEffect.
+        // Verify executable code in InkCanvasSurface forbids RenderEffect.createBlurEffect (ignore KDoc comments).
         val src = resolveMainSourceFile("app/omkar/lockedin/nativeui/ink/InkCanvasSurface.kt").readText()
-        assertFalse(src.contains("RenderEffect.createBlurEffect"))
-        assertTrue(src.contains("change.historical"))
-        assertTrue(src.contains("BitmapShader"))
-        assertTrue(src.contains("graphicsLayer"))
+        val codeOnly = src.lineSequence()
+            .map { it.trim() }
+            .filter { !it.startsWith("*") && !it.startsWith("//") && !it.startsWith("/*") }
+            .joinToString("\n")
+        assertFalse(codeOnly.contains("RenderEffect.createBlurEffect"))
+        assertTrue(codeOnly.contains("change.historical"))
+        assertTrue(codeOnly.contains("BitmapShader"))
+        assertTrue(codeOnly.contains("graphicsLayer"))
     }
 
     // -------------------------------------------------------------------------
