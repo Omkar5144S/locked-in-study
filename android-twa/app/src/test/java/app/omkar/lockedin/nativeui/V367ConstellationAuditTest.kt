@@ -1,7 +1,18 @@
 package app.omkar.lockedin.nativeui
 
 import android.content.Context
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -97,7 +108,7 @@ class V367ConstellationAuditTest {
     // -------------------------------------------------------------------------
 
     @Test
-    fun g1ConstellationRendersAll99ImportedChaptersWithoutStudyHistory() = runBlocking {
+    fun g1ConstellationRendersAll99ImportedChaptersWithoutStudyHistory(): Unit = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dbName = "v367_g1_constellation.db"
         val db = openTempDb(context, dbName)
@@ -175,7 +186,7 @@ class V367ConstellationAuditTest {
     // -------------------------------------------------------------------------
 
     @Test
-    fun g2LivingSyllabusPulseAndConstellationDialogShowAll99ChaptersAndFilters() = runBlocking {
+    fun g2LivingSyllabusPulseAndConstellationDialogShowAll99ChaptersAndFilters(): Unit = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dbName = "v367_g2_syllabus_ui.db"
         val db = openTempDb(context, dbName)
@@ -209,11 +220,21 @@ class V367ConstellationAuditTest {
             assertEquals(99, graph.chapterCount)
             assertTrue("Mistake DNA node must appear in Constellation", graph.mistakeNodeCount >= 1)
 
-            // Verify Syllabus Pulse shows all 99 chapters after tapping expand toggle.
+            // Verify Syllabus Pulse shows all 99 chapters after tapping expand toggle, then Constellation dialog.
+            var viewMode by mutableIntStateOf(0)
             composeRule.setContent {
                 LockedInTheme {
                     CompositionLocalProvider(LocalReducedMotion provides true) {
-                        SyllabusPulseDashboardScreen(state = pulseState)
+                        if (viewMode == 0) {
+                            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                                SyllabusPulseDashboardScreen(state = pulseState)
+                            }
+                        } else {
+                            Constellation2dOverlayDialog(
+                                graph = graph,
+                                onDismiss = {}
+                            )
+                        }
                     }
                 }
             }
@@ -223,17 +244,8 @@ class V367ConstellationAuditTest {
             val lastChapterTitle = pulseState.nodes.last().title
             composeRule.onNodeWithText(lastChapterTitle).assertExists()
 
-            // Verify Constellation 2D dialog shows 99 chapters, filter chips, and Mistake DNA node.
-            composeRule.setContent {
-                LockedInTheme {
-                    CompositionLocalProvider(LocalReducedMotion provides true) {
-                        Constellation2dOverlayDialog(
-                            graph = graph,
-                            onDismiss = {}
-                        )
-                    }
-                }
-            }
+            // Switch to Constellation 2D dialog and verify 99 chapters, filter chips, and Mistake DNA node.
+            composeRule.runOnIdle { viewMode = 1 }
             composeRule.onNodeWithText("Constellation 2D").assertIsDisplayed()
             composeRule.onNodeWithText("${graph.nodes.size} nodes · 99 chapters · ${graph.edges.size} links (Closure + Mistake DNA)")
                 .assertIsDisplayed()
@@ -285,26 +297,42 @@ class V367ConstellationAuditTest {
 
         var draft = "Check kinematics graph"
         var parkedSubmitted = false
+        var activeView by mutableIntStateOf(0)
         composeRule.setContent {
             LockedInTheme {
                 CompositionLocalProvider(LocalReducedMotion provides true) {
-                    androidx.compose.foundation.layout.Column {
-                        TripwireMicroChip(decision = tripwire)
-                        GhostOverlayLayer(
-                            clusters = sampleGhost,
-                            zoomScale = 1f,
-                            panOffsetX = 0f,
-                            panOffsetY = 0f,
-                            activeTopicId = 1
-                        )
-                        InlineThoughtParkingInput(
-                            draft = draft,
-                            parkedCount = 1,
-                            onDraftChange = { draft = it },
-                            onSubmit = { parkedSubmitted = true }
-                        )
-                        SenseiModelSettingsContent(
+                    when (activeView) {
+                        0 -> Column(modifier = Modifier.fillMaxWidth()) {
+                            TripwireMicroChip(decision = tripwire)
+                            Box(modifier = Modifier.fillMaxWidth().height(80.dp)) {
+                                GhostOverlayLayer(
+                                    clusters = sampleGhost,
+                                    zoomScale = 1f,
+                                    panOffsetX = 0f,
+                                    panOffsetY = 0f,
+                                    activeTopicId = 1
+                                )
+                            }
+                            InlineThoughtParkingInput(
+                                draft = draft,
+                                parkedCount = 1,
+                                onDraftChange = { draft = it },
+                                onSubmit = { parkedSubmitted = true }
+                            )
+                        }
+                        1 -> SenseiModelSettingsContent(
                             status = downloading,
+                            palette = LocalLockedInPalette.current,
+                            onStartDownload = {},
+                            onCancelDownload = {},
+                            onRetryDownload = {},
+                            onDeleteModel = {},
+                            onRefresh = {},
+                            availableSpecs = LocalAiModelCatalog.ALL_TIERS,
+                            recommendedSpecId = LocalAiModelCatalog.GEMMA_3_2B_MEDIUM.id
+                        )
+                        else -> SenseiModelSettingsContent(
+                            status = ready,
                             palette = LocalLockedInPalette.current,
                             onStartDownload = {},
                             onCancelDownload = {},
@@ -321,27 +349,13 @@ class V367ConstellationAuditTest {
         composeRule.onNodeWithText(FailureMode.SIGN_FLIP.tripwireCue).assertIsDisplayed()
         composeRule.onNodeWithText("Park").performClick()
         assertTrue("Park button must invoke onSubmit", parkedSubmitted)
+
+        composeRule.runOnIdle { activeView = 1 }
         composeRule.onNodeWithText("Downloading").assertIsDisplayed()
         composeRule.onNodeWithText("Small · Gemma 3 1B").assertExists()
 
         // Verify Ready state displays "Verified & Ready".
-        composeRule.setContent {
-            LockedInTheme {
-                CompositionLocalProvider(LocalReducedMotion provides true) {
-                    SenseiModelSettingsContent(
-                        status = ready,
-                        palette = LocalLockedInPalette.current,
-                        onStartDownload = {},
-                        onCancelDownload = {},
-                        onRetryDownload = {},
-                        onDeleteModel = {},
-                        onRefresh = {},
-                        availableSpecs = LocalAiModelCatalog.ALL_TIERS,
-                        recommendedSpecId = LocalAiModelCatalog.GEMMA_3_2B_MEDIUM.id
-                    )
-                }
-            }
-        }
+        composeRule.runOnIdle { activeView = 2 }
         composeRule.onNodeWithText("Verified & Ready").assertIsDisplayed()
 
         // Verify Sensei Model Management is wired in BOTH Settings -> Sensei Local AI AND Studio engine pill.
@@ -363,7 +377,7 @@ class V367ConstellationAuditTest {
     // -------------------------------------------------------------------------
 
     @Test
-    fun g3EndToEndSyllabusImportToRoomToConstellationAndPulse() = runBlocking {
+    fun g3EndToEndSyllabusImportToRoomToConstellationAndPulse(): Unit = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dbName = "v367_g3_syllabus_e2e.db"
         val db = openTempDb(context, dbName)
@@ -394,7 +408,7 @@ class V367ConstellationAuditTest {
     }
 
     @Test
-    fun g3EndToEndMistakeEventToTripwireAndConstellationNode() = runBlocking {
+    fun g3EndToEndMistakeEventToTripwireAndConstellationNode(): Unit = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dbName = "v367_g3_mistake_e2e.db"
         val db = openTempDb(context, dbName)
@@ -529,7 +543,7 @@ class V367ConstellationAuditTest {
     }
 
     @Test
-    fun g3ParkedThoughtsSurviveSimulatedAppKillAndSurfaceInReviewCard() = runBlocking {
+    fun g3ParkedThoughtsSurviveSimulatedAppKillAndSurfaceInReviewCard(): Unit = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dbName = "v367_g3_thoughts_reopen.db"
         context.deleteDatabase(dbName)
