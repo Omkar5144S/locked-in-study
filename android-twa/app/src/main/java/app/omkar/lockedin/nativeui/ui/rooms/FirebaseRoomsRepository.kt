@@ -913,7 +913,8 @@ class FirebaseRoomsRepository(context: Context) {
                         authorUid = readStr(fields, "authorUid"),
                         epoch = epoch,
                         createdAtMs = createdAt,
-                        shape = readStr(fields, "shape").ifBlank { "freehand" }
+                        shape = readStr(fields, "shape").ifBlank { "freehand" },
+                        hlcTimestamp = readStr(fields, "hlcTimestamp")
                     )
                 }
             }
@@ -974,7 +975,7 @@ class FirebaseRoomsRepository(context: Context) {
                 val fields = JSONObject().apply {
                     put("type", str("stroke"))
                     put("id", str(stroke.id.take(100)))
-                    put("authorUid", str(uid))
+                    put("authorUid", str(stroke.authorUid.ifBlank { uid }))
                     put("peerId", str(peerId))
                     put("color", str(hex))
                     put("colorArgb", intVal(stroke.colorArgb))
@@ -983,9 +984,12 @@ class FirebaseRoomsRepository(context: Context) {
                     put("isTape", boolVal(stroke.isTape || stroke.shape == "tape"))
                     put("shape", str(stroke.shape.ifBlank { "freehand" }))
                     put("pointsEncoded", str(encoded))
-                    put("epoch", intVal(epoch.coerceAtLeast(0)))
+                    put("epoch", intVal(maxOf(epoch, stroke.epoch).coerceAtLeast(0)))
                     put("deleted", boolVal(false))
                     put("createdAt", intVal(if (stroke.createdAtMs > 0L) stroke.createdAtMs else System.currentTimeMillis()))
+                    if (stroke.hlcTimestamp.isNotBlank()) {
+                        put("hlcTimestamp", str(stroke.hlcTimestamp))
+                    }
                     put("updatedAt", tsVal(nowIso))
                 }
                 val docName = "projects/$PROJECT_ID/databases/(default)/documents/rooms/$canonicalRoomId/whiteboard/${stroke.id.take(100)}"

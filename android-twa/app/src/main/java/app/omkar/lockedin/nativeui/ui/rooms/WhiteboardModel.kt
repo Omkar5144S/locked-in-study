@@ -1,5 +1,6 @@
 package app.omkar.lockedin.nativeui.ui.rooms
 
+import app.omkar.lockedin.nativeui.sync.HlcTimestamp
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.cos
@@ -37,7 +38,9 @@ data class SharedStroke(
     val penStyle: String = "fountain",
     val rawPoints: List<InkPoint> = points.mapIndexed { i, p -> InkPoint(p.x, p.y, timeMs = i.toLong()) },
     /** R3 Step 4: tape stroke — an opaque band that hides content until tapped. */
-    val isTape: Boolean = false
+    val isTape: Boolean = false,
+    /** v3.6.9 G3: Hybrid Logical Clock timestamp for deterministic field-level LWW room convergence. */
+    val hlcTimestamp: String = ""
 ) {
     init { require(id.isNotBlank() && thickness > 0f) }
 }
@@ -606,7 +609,9 @@ object WhiteboardModel {
             val s = event.value
             val pts = s.points.joinToString(";") { "${it.x},${it.y}" }
             val safeText = s.text.replace("|", " ").replace("\n", " ")
-            "wb1|s|${s.id}|${s.colorArgb}|${s.thickness}|$pts|${s.shape}|${if (s.isDashed) 1 else 0}|${s.alpha}|${if (s.isEraser) 1 else 0}|$safeText|${s.penStyle}|${if (s.isTape || s.shape == "tape") 1 else 0}"
+            val safeAuthor = s.authorUid.replace("|", "")
+            val safeHlc = s.hlcTimestamp.replace("|", "")
+            "wb1|s|${s.id}|${s.colorArgb}|${s.thickness}|$pts|${s.shape}|${if (s.isDashed) 1 else 0}|${s.alpha}|${if (s.isEraser) 1 else 0}|$safeText|${s.penStyle}|${if (s.isTape || s.shape == "tape") 1 else 0}|$safeAuthor|${s.epoch}|${s.createdAtMs}|$safeHlc"
         }
         is WhiteboardEvent.Undo -> "wb1|u|${event.strokeId}"
         WhiteboardEvent.Clear -> "wb1|c"
@@ -631,6 +636,10 @@ object WhiteboardModel {
                 val text = fields.getOrNull(10) ?: ""
                 val penStyle = fields.getOrNull(11)?.takeIf { it.isNotBlank() } ?: "fountain"
                 val isTape = fields.getOrNull(12) == "1"
+                val authorUid = fields.getOrNull(13).orEmpty()
+                val epoch = fields.getOrNull(14)?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+                val createdAtMs = fields.getOrNull(15)?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
+                val hlcTimestamp = fields.getOrNull(16).orEmpty()
                 WhiteboardEvent.Stroke(
                     SharedStroke(
                         id = fields[2],
@@ -638,12 +647,16 @@ object WhiteboardModel {
                         thickness = fields[4].toFloat(),
                         points = points,
                         isEraser = isEraser,
+                        authorUid = authorUid,
+                        epoch = epoch,
+                        createdAtMs = createdAtMs,
                         shape = shape,
                         isDashed = isDashed,
                         alpha = alpha,
                         text = text,
                         penStyle = penStyle,
-                        isTape = isTape || shape == "tape"
+                        isTape = isTape || shape == "tape",
+                        hlcTimestamp = hlcTimestamp
                     )
                 )
             }
@@ -652,7 +665,16 @@ object WhiteboardModel {
     }
 
     fun apply(current: List<SharedStroke>, event: WhiteboardEvent): List<SharedStroke> = when (event) {
-        is WhiteboardEvent.Stroke -> if (current.any { it.id == event.value.id }) current else current + event.value
+        is WhiteboardEvent.Stroke -> {
+            val existingIdx = current.indexOfFirst { it.id == event.value.id }
+            if (existingIdx < 0) {
+                current + event.value
+            } else {
+                val merged = mergeStrokeLww(current[existingIdx], event.value)
+                if (merged == current[existingIdx]) current
+                else current.toMutableList().apply { set(existingIdx, merged) }
+            }
+        }
         is WhiteboardEvent.Undo -> current.filterNot { it.id == event.strokeId }
         WhiteboardEvent.Clear -> emptyList()
     }
@@ -776,21 +798,79 @@ object WhiteboardModel {
         WhiteboardMode.SHARED -> state.copy(clearEpoch = state.clearEpoch + 1, sharedStrokes = emptyList(), sharedRedoStack = emptyList())
     }
 
+    /**
+     * v3.6.9 G3: Deterministic field-level LWW merge for two versions of the same stroke ID.
+     * Uses Hybrid Logical Clock ordering when present; ties break deterministically on
+     * `(epoch, createdAtMs, authorUid, points.size)` so convergence is commutative & associative.
+     */
+    fun mergeStrokeLww(local: SharedStroke, remote: SharedStroke): SharedStroke {
+        if (local.id != remote.id) return local
+        val hlcCmp = if (local.hlcTimestamp.isNotBlank() || remote.hlcTimestamp.isNotBlank()) {
+            HlcTimestamp.compareStrings(local.hlcTimestamp, remote.hlcTimestamp)
+        } else {
+            0
+        }
+        val winnerIsRemote = when {
+            hlcCmp != 0 -> hlcCmp < 0
+            local.epoch != remote.epoch -> remote.epoch > local.epoch
+            local.createdAtMs != remote.createdAtMs -> remote.createdAtMs > local.createdAtMs
+            local.authorUid != remote.authorUid -> remote.authorUid > local.authorUid
+            local.points.size != remote.points.size -> remote.points.size > local.points.size
+            else -> false
+        }
+        val winner = if (winnerIsRemote) remote else local
+        val loser = if (winnerIsRemote) local else remote
+        return winner.copy(
+            authorUid = winner.authorUid.ifBlank { loser.authorUid },
+            text = winner.text.ifBlank { loser.text },
+            imageUri = winner.imageUri.ifBlank { loser.imageUri },
+            pointWidths = if (winner.pointWidths.isNotEmpty()) winner.pointWidths else loser.pointWidths,
+            hlcTimestamp = winner.hlcTimestamp.ifBlank { loser.hlcTimestamp },
+            createdAtMs = maxOf(winner.createdAtMs, loser.createdAtMs),
+            epoch = maxOf(winner.epoch, loser.epoch)
+        )
+    }
+
+    /**
+     * v3.6.9 G3: Deterministic HLC-based room stroke merge that NEVER drops in-flight
+     * WebRTC P2P strokes or pending local edits while Firestore catches up.
+     */
     fun mergeRemoteShared(
         state: DualWhiteboardState,
         remoteStrokes: List<SharedStroke>,
         remoteClearEpoch: Int,
-        pendingLocalStrokes: List<SharedStroke> = emptyList()
+        pendingLocalStrokes: List<SharedStroke> = emptyList(),
+        deletedStrokeIds: Set<String> = emptySet()
     ): DualWhiteboardState {
         val effectiveEpoch = maxOf(state.clearEpoch, remoteClearEpoch)
         val byId = linkedMapOf<String, SharedStroke>()
-        for (s in remoteStrokes) {
-            if (s.epoch >= effectiveEpoch) byId[s.id] = s
+
+        fun upsert(stroke: SharedStroke) {
+            if (stroke.epoch < effectiveEpoch) return
+            if (stroke.id in deletedStrokeIds) return
+            val existing = byId[stroke.id]
+            byId[stroke.id] = if (existing == null) stroke else mergeStrokeLww(existing, stroke)
         }
-        for (s in pendingLocalStrokes) {
-            if (s.epoch >= effectiveEpoch) byId.putIfAbsent(s.id, s)
-        }
-        val sorted = byId.values.sortedBy { it.createdAtMs }.takeLast(300)
+
+        // Preserve already-received P2P/local shared strokes >= effectiveEpoch so stale
+        // Firestore polls can never erase strokes still in flight across devices.
+        for (s in state.sharedStrokes) upsert(s)
+        for (s in remoteStrokes) upsert(s)
+        for (s in pendingLocalStrokes) upsert(s)
+
+        val sorted = byId.values.sortedWith(
+            Comparator { a, b ->
+                val hlcCmp = if (a.hlcTimestamp.isNotBlank() && b.hlcTimestamp.isNotBlank()) {
+                    HlcTimestamp.compareStrings(a.hlcTimestamp, b.hlcTimestamp)
+                } else {
+                    0
+                }
+                if (hlcCmp != 0) return@Comparator hlcCmp
+                val msCmp = a.createdAtMs.compareTo(b.createdAtMs)
+                if (msCmp != 0) return@Comparator msCmp
+                a.id.compareTo(b.id)
+            }
+        ).takeLast(300)
         return state.copy(clearEpoch = effectiveEpoch, sharedStrokes = sorted)
     }
 

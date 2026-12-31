@@ -151,7 +151,55 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
     )
     val whiteboardState: StateFlow<DualWhiteboardState> = _whiteboardState.asStateFlow()
 
+    private var fts5DbInitialized = false
+    private val searchFts5Database: app.omkar.lockedin.data.search.NoteSearchFts5Database by lazy {
+        fts5DbInitialized = true
+        app.omkar.lockedin.data.search.NoteSearchFts5Database.build(getApplication())
+    }
+    internal var searchFts5StoreOverride: app.omkar.lockedin.data.search.NoteSearchFts5Store? = null
+    val searchFts5Store: app.omkar.lockedin.data.search.NoteSearchFts5Store
+        get() = searchFts5StoreOverride ?: lazyFts5Store
+    private val lazyFts5Store: app.omkar.lockedin.data.search.NoteSearchFts5Store by lazy {
+        app.omkar.lockedin.data.search.NoteSearchFts5Store(searchFts5Database)
+    }
+
+    /** v3.6.9 G1: Production FTS5 search query strictly on Dispatchers.IO with SN-09 locked exclusion. */
+    suspend fun searchNotes(
+        query: String,
+        deckId: String? = null,
+        limit: Int = 20,
+        filters: app.omkar.lockedin.nativeui.ink.NoteSearchFilters = app.omkar.lockedin.nativeui.ink.NoteSearchFilters()
+    ): List<app.omkar.lockedin.nativeui.ink.NoteSearchResult> = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        if (deckId != null) {
+            searchFts5Store.searchInDeck(deckId, query, limit, filters)
+        } else {
+            searchFts5Store.search(query, limit, filters)
+        }
+    }
+
+    /** v3.6.9 G1: Reads durable monotonic `index_version` from `search_index_meta`. */
+    suspend fun searchIndexVersion(): Long = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        runCatching { searchFts5Store.currentIndexVersion() }.getOrDefault(0L)
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        if (fts5DbInitialized) {
+            runCatching { searchFts5Database.close() }
+        }
+    }
+
     init {
+        NotesStorage.onDeckSavedForSearch = { deck ->
+            viewModelScope.launch(Dispatchers.IO) {
+                runCatching { searchFts5Store.upsertDeck(deck) }
+            }
+        }
+        NotesStorage.onNotebooksClearedForSearch = {
+            viewModelScope.launch(Dispatchers.IO) {
+                runCatching { searchFts5Store.rebuildAll(emptyList()) }
+            }
+        }
         loadNotebooksState()
     }
 
@@ -167,14 +215,16 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
     fun mergeRemoteSharedStrokes(
         remoteStrokes: List<SharedStroke>,
         remoteClearEpoch: Int,
-        pendingLocalStrokes: List<SharedStroke>
+        pendingLocalStrokes: List<SharedStroke>,
+        deletedStrokeIds: Set<String> = emptySet()
     ) {
         _whiteboardState.update { wb ->
             WhiteboardModel.mergeRemoteShared(
                 state = wb,
                 remoteStrokes = remoteStrokes,
                 remoteClearEpoch = remoteClearEpoch,
-                pendingLocalStrokes = pendingLocalStrokes
+                pendingLocalStrokes = pendingLocalStrokes,
+                deletedStrokeIds = deletedStrokeIds
             )
         }
     }
@@ -1371,8 +1421,8 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             val decks = NotesStorage.loadDecksForFolder(ctx, folder)
             val trashed = NotesStorage.loadTrashedDecksForFolder(ctx, folder)
             val deck = decks.firstOrNull()?.let { NotesStorage.hydrateDeckPage(it, it.safePageIndex) }
-            decks.forEach { runCatching { app.omkar.lockedin.nativeui.ink.NoteSearchIndex.indexDeck(it) } }
-            deck?.let { runCatching { app.omkar.lockedin.nativeui.ink.NoteSearchIndex.indexDeck(it) } }
+            decks.forEach { runCatching { searchFts5Store.upsertDeck(it) } }
+            deck?.let { runCatching { searchFts5Store.upsertDeck(it) } }
             val liveImageIds = buildSet {
                 decks.forEach { d -> d.pages.forEach { p -> p.extraBlocks.forEach { if (it is ExtraBlock.ImageBlock) add(it.id) } } }
                 deck?.pages?.forEach { p -> p.extraBlocks.forEach { if (it is ExtraBlock.ImageBlock) add(it.id) } }
@@ -1403,9 +1453,9 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
                 kotlinx.coroutines.delay(app.omkar.lockedin.nativeui.ui.theme.PerformanceMode.COLD_START_IDLE_GATE_MS)
                 val summaries = NotesStorage.loadFolderSummaries(ctx)
                 _state.update { it.copy(folderSummaries = summaries) }
-                app.omkar.lockedin.nativeui.ink.NoteSearchIndex.ensureAllFoldersIndexedLazy {
-                    NotesStorage.loadAllExistingDecks(ctx, hydrateAllPages = false)
-                }
+                searchFts5Store.ensureAllFoldersIndexedLazy(
+                    deckLoader = { NotesStorage.loadAllExistingDecks(ctx, hydrateAllPages = false) }
+                )
             }
         }
     }
@@ -1455,13 +1505,13 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             val trashed = NotesStorage.loadTrashedDecksForFolder(ctx, folder)
             val summaries = NotesStorage.loadFolderSummaries(ctx)
             val deck = decks.firstOrNull()?.let { NotesStorage.hydrateDeckPage(it, it.safePageIndex) }
-            decks.forEach { runCatching { app.omkar.lockedin.nativeui.ink.NoteSearchIndex.indexDeck(it) } }
-            deck?.let { runCatching { app.omkar.lockedin.nativeui.ink.NoteSearchIndex.indexDeck(it) } }
+            decks.forEach { runCatching { searchFts5Store.upsertDeck(it) } }
+            deck?.let { runCatching { searchFts5Store.upsertDeck(it) } }
             // v3.4.1.6 G1: lazily index metadata/extraBlocks/OCR without hydrating strokes.
             viewModelScope.launch(Dispatchers.IO) {
-                app.omkar.lockedin.nativeui.ink.NoteSearchIndex.ensureAllFoldersIndexedLazy {
-                    NotesStorage.loadAllExistingDecks(ctx, hydrateAllPages = false)
-                }
+                searchFts5Store.ensureAllFoldersIndexedLazy(
+                    deckLoader = { NotesStorage.loadAllExistingDecks(ctx, hydrateAllPages = false) }
+                )
             }
             _state.update {
                 it.copy(
@@ -1745,7 +1795,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch(Dispatchers.IO) {
             targets.forEach { deck ->
                 NotesStorage.deleteDeck(ctx, deck)
-                app.omkar.lockedin.nativeui.ink.NoteSearchIndex.removeDeck(deck.id)
+                searchFts5Store.removeDeck(deck.id)
             }
             refreshFolderLibrary()
             _state.update { it.copy(inkStatusMessage = "Deleted ${targets.size} notebook(s) forever") }
@@ -1759,7 +1809,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val updated = target.copy(folderNodeId = folderNodeId.trim(), updatedAtMs = System.currentTimeMillis())
         viewModelScope.launch(Dispatchers.IO) {
             NotesStorage.saveDeck(ctx, updated)
-            app.omkar.lockedin.nativeui.ink.NoteSearchIndex.indexDeck(updated)
+            searchFts5Store.upsertDeck(updated)
             refreshFolderLibrary()
         }
     }
@@ -1789,7 +1839,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val updated = target.copy(tags = normalized, updatedAtMs = System.currentTimeMillis())
         viewModelScope.launch(Dispatchers.IO) {
             NotesStorage.saveDeck(ctx, updated)
-            app.omkar.lockedin.nativeui.ink.NoteSearchIndex.indexDeck(updated)
+            searchFts5Store.upsertDeck(updated)
             refreshFolderLibrary()
         }
     }
@@ -1801,7 +1851,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val updated = target.copy(isLocked = locked, updatedAtMs = System.currentTimeMillis())
         viewModelScope.launch(Dispatchers.IO) {
             NotesStorage.saveDeck(ctx, updated)
-            app.omkar.lockedin.nativeui.ink.NoteSearchIndex.indexDeck(updated)
+            searchFts5Store.upsertDeck(updated)
             refreshFolderLibrary()
         }
     }

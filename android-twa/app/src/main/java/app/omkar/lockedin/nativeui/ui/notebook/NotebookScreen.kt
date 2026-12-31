@@ -323,6 +323,7 @@ import app.omkar.lockedin.nativeui.ink.OiiXBinding
 import app.omkar.lockedin.nativeui.ink.PenUpDecision
 import app.omkar.lockedin.nativeui.ink.savePickedImageToAppStorage
 import androidx.activity.result.PickVisualMediaRequest
+import app.omkar.lockedin.nativeui.ink.InkCanvasSurface
 import app.omkar.lockedin.nativeui.ink.InkPointSample
 import app.omkar.lockedin.nativeui.ink.InkRenderer
 import app.omkar.lockedin.nativeui.ink.InkSnapToast
@@ -463,6 +464,9 @@ private class StudioCanvasPointerState {
     var multiStartSpan: Float = 0f
     var multiMovedPx: Float = 0f
 }
+
+private const val USE_INK_CANVAS_SURFACE_V2 = true
+private const val USE_DOCKABLE_TOOL_MENU = true
 
 @Composable
 internal fun FullScreenNotebookDialog(
@@ -731,14 +735,20 @@ internal fun ProNotebookStudio(
     var showNoteSearchDialog by remember { mutableStateOf(false) }
     var noteSearchQuery by remember { mutableStateOf("") }
     var noteSearchResults by remember { mutableStateOf<List<app.omkar.lockedin.nativeui.ink.NoteSearchResult>>(emptyList()) }
+    var noteSearchIndexVersion by remember { mutableStateOf(0L) }
     LaunchedEffect(showNoteSearchDialog, noteSearchQuery, noteSearchCurrentOnly, uiState.activeDeck?.id) {
         if (showNoteSearchDialog) {
             if (noteSearchQuery.isNotBlank()) delay(200L)
             val deckId = uiState.activeDeck?.id
-            noteSearchResults = if (noteSearchCurrentOnly && deckId != null) {
-                app.omkar.lockedin.nativeui.ink.NoteSearchIndex.searchInDeck(deckId, noteSearchQuery)
+            val vm = attachedVm
+            if (vm != null) {
+                noteSearchResults = vm.searchNotes(
+                    query = noteSearchQuery,
+                    deckId = if (noteSearchCurrentOnly) deckId else null
+                )
+                noteSearchIndexVersion = vm.searchIndexVersion()
             } else {
-                app.omkar.lockedin.nativeui.ink.NoteSearchIndex.search(noteSearchQuery)
+                noteSearchResults = emptyList()
             }
         }
     }
@@ -3824,53 +3834,89 @@ internal fun ProNotebookStudio(
                     )
                 }
 
-                // Layer 1b: v3.4.1.1 G1 / v3.5.36 G2 / v3.5.37 G1 — InkRenderer with drawWithCache
-                // + synchronous wet-to-dry handoff cleanup isolated in dedicated child composable.
+                // Layer 1b: v3.6.9 G2 — Live cutover to decoupled 4-layer InkCanvasSurface
+                // (legacy InkRenderer retained behind USE_INK_CANVAS_SURFACE_V2 flag for instant rollback).
                 PendingHandoffCleanupEffect(
                     pendingHandoffStrokes = pendingHandoffStrokes,
                     lastBakedStrokeIdsRef = lastBakedStrokeIdsRef,
                     lastBakedCountRef = lastBakedCountRef
                 )
-                InkRenderer(
-                    strokes = inkRendererStrokes,
-                    penStyle = inkEnginePenStyle,
-                    onStrokeComplete = { completed ->
-                        // v3.5.5 G1: Eager pen-up ShapeSnapper removed — strokes always commit as ink.
-                        // Manual "Snap Shape" remains available in selection/overflow menu.
-                        val w = canvasSize.width.toFloat().coerceAtLeast(1f)
-                        val h = canvasSize.height.toFloat().coerceAtLeast(1f)
-                        val normPts = InkStrokeAdapter.toNormalizedPoints(completed.points, w, h)
-                        val inkPts = InkStrokeAdapter.toInkPoints(completed.points, w, h)
-                        onCommitStrokeWithWidths(normPts, emptyList(), inkPts)
-                        val lastPt = normPts.lastOrNull()
-                        if (lastPt != null && latestPrefs.autoSolveMathEnabled) {
-                            MathSolver.solveIfEquationAsync(completed.points, w, h) { answer ->
-                                if (answer != null) {
-                                    inkMathAnswer = answer to lastPt
+                if (USE_INK_CANVAS_SURFACE_V2) {
+                    val liveStrokeIds = remember(wbState.personalStrokes, lassoSelectedIds, activeSingleDragId) {
+                        wbState.personalStrokes
+                            .filter { it.shape == "freehand" && !it.isTape && it.id !in lassoSelectedIds && it.id != activeSingleDragId }
+                            .map { it.id }
+                    }
+                    InkCanvasSurface(
+                        strokes = inkRendererStrokes,
+                        strokeColor = Color(wbState.selectedColorArgb),
+                        baseWidthDp = wbState.strokeThickness,
+                        onStrokeComplete = { completed ->
+                            val w = canvasSize.width.toFloat().coerceAtLeast(1f)
+                            val h = canvasSize.height.toFloat().coerceAtLeast(1f)
+                            val normPts = InkStrokeAdapter.toNormalizedPoints(completed.points, w, h)
+                            val inkPts = InkStrokeAdapter.toInkPoints(completed.points, w, h)
+                            onCommitStrokeWithWidths(normPts, emptyList(), inkPts)
+                        },
+                        handleInput = false,
+                        drawBackgroundGrid = false,
+                        zoomScale = wbState.zoomScale,
+                        panOffsetX = wbState.panOffsetX,
+                        panOffsetY = wbState.panOffsetY,
+                        strokeIds = liveStrokeIds,
+                        onBakedStateChanged = { bakedIds, bakedCount, _ ->
+                            lastBakedStrokeIdsRef.set(bakedIds)
+                            lastBakedCountRef.set(bakedCount)
+                            if (pendingHandoffStrokes.isNotEmpty()) {
+                                pendingHandoffStrokes.removeAll { entry ->
+                                    !app.omkar.lockedin.nativeui.ink.PendingStrokeHandoff.shouldKeep(entry, bakedIds, bakedCount)
                                 }
                             }
-                        }
-                    },
-                    handleInput = false,
-                    zoomScale = wbState.zoomScale,
-                    panOffsetX = wbState.panOffsetX,
-                    panOffsetY = wbState.panOffsetY,
-                    pageTemplate = localPageTemplate,
-                    templateLineColor = if (isLightPaper) LockedInColors.Slate8002 else Color.White,
-                    zoomInProgress = isZoomingOrPanning,
-                    infiniteMode = isInfiniteBoard,
-                    pendingStrokesProvider = { pendingHandoffStrokes },
-                    onBakedStateChanged = { bakedIds, bakedCount, _ ->
-                        lastBakedStrokeIdsRef.set(bakedIds)
-                        lastBakedCountRef.set(bakedCount)
-                        if (pendingHandoffStrokes.isNotEmpty()) {
-                            pendingHandoffStrokes.removeAll { entry ->
-                                !app.omkar.lockedin.nativeui.ink.PendingStrokeHandoff.shouldKeep(entry, bakedIds, bakedCount)
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    InkRenderer(
+                        strokes = inkRendererStrokes,
+                        penStyle = inkEnginePenStyle,
+                        onStrokeComplete = { completed ->
+                            // v3.5.5 G1: Eager pen-up ShapeSnapper removed — strokes always commit as ink.
+                            // Manual "Snap Shape" remains available in selection/overflow menu.
+                            val w = canvasSize.width.toFloat().coerceAtLeast(1f)
+                            val h = canvasSize.height.toFloat().coerceAtLeast(1f)
+                            val normPts = InkStrokeAdapter.toNormalizedPoints(completed.points, w, h)
+                            val inkPts = InkStrokeAdapter.toInkPoints(completed.points, w, h)
+                            onCommitStrokeWithWidths(normPts, emptyList(), inkPts)
+                            val lastPt = normPts.lastOrNull()
+                            if (lastPt != null && latestPrefs.autoSolveMathEnabled) {
+                                MathSolver.solveIfEquationAsync(completed.points, w, h) { answer ->
+                                    if (answer != null) {
+                                        inkMathAnswer = answer to lastPt
+                                    }
+                                }
                             }
-                        }
-                    },
-                    modifier = Modifier.fillMaxSize()
-                )
+                        },
+                        handleInput = false,
+                        zoomScale = wbState.zoomScale,
+                        panOffsetX = wbState.panOffsetX,
+                        panOffsetY = wbState.panOffsetY,
+                        pageTemplate = localPageTemplate,
+                        templateLineColor = if (isLightPaper) LockedInColors.Slate8002 else Color.White,
+                        zoomInProgress = isZoomingOrPanning,
+                        infiniteMode = isInfiniteBoard,
+                        pendingStrokesProvider = { pendingHandoffStrokes },
+                        onBakedStateChanged = { bakedIds, bakedCount, _ ->
+                            lastBakedStrokeIdsRef.set(bakedIds)
+                            lastBakedCountRef.set(bakedCount)
+                            if (pendingHandoffStrokes.isNotEmpty()) {
+                                pendingHandoffStrokes.removeAll { entry ->
+                                    !app.omkar.lockedin.nativeui.ink.PendingStrokeHandoff.shouldKeep(entry, bakedIds, bakedCount)
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
 
                 // Layer 1c: Non-freehand items (shapes, text, photo, tape, cloze) + cross-fade & G4 snap overlays
                 val activeSnapOverlay = shapeSnapOverlay
@@ -3952,6 +3998,33 @@ internal fun ProNotebookStudio(
                             }
                         }
                     }
+                }
+
+                // Layer 1d: v3.6.9 G4 — Dedicated Tape drag handle for effortless rigid repositioning.
+                val activeTapeForHandle = remember(wbState.personalStrokes, selectedStrokeId, wbState.tool) {
+                    val selectedTape = wbState.personalStrokes.firstOrNull {
+                        it.id == selectedStrokeId && (it.isTape || it.shape == "tape")
+                    }
+                    selectedTape ?: if (wbState.tool == WhiteboardTool.TAPE) {
+                        wbState.personalStrokes.lastOrNull { it.isTape || it.shape == "tape" }
+                    } else null
+                }
+                if (activeTapeForHandle != null && canvasSize.width > 0 && canvasSize.height > 0) {
+                    TapeDragHandleOverlay(
+                        tapeStroke = activeTapeForHandle,
+                        canvasSize = canvasSize,
+                        zoomScale = wbState.zoomScale,
+                        panOffsetX = wbState.panOffsetX,
+                        panOffsetY = wbState.panOffsetY,
+                        isRevealed = revealedItemIds[activeTapeForHandle.id] == true,
+                        onMoveTape = { id, dxNorm, dyNorm ->
+                            attachedVm?.moveTapeStroke(id, dxNorm, dyNorm)
+                        },
+                        onToggleReveal = { id ->
+                            revealedItemIds[id] = !(revealedItemIds[id] ?: false)
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
 
                 // Layer 2a: v3.5.36 G1 — Isolated wet active-ink overlay leaf composable.
@@ -7441,12 +7514,6 @@ internal fun ProNotebookStudio(
                             onOpenSettings = { setNotebookSettingsVisible(true) },
                             onSearchNotes = {
                                 noteSearchQuery = ""
-                                val deckId = uiState.activeDeck?.id
-                                noteSearchResults = if (noteSearchCurrentOnly && deckId != null) {
-                                    app.omkar.lockedin.nativeui.ink.NoteSearchIndex.searchInDeck(deckId, "")
-                                } else {
-                                    app.omkar.lockedin.nativeui.ink.NoteSearchIndex.search("")
-                                }
                                 showNoteSearchDialog = true
                             },
                             onImportPdf = { pdfPicker.launch(arrayOf("application/pdf")) },
@@ -7737,12 +7804,6 @@ internal fun ProNotebookStudio(
                 onOpenSettings = { setNotebookSettingsVisible(true) },
                 onSearchNotes = {
                     noteSearchQuery = ""
-                    val deckId = uiState.activeDeck?.id
-                    noteSearchResults = if (noteSearchCurrentOnly && deckId != null) {
-                        app.omkar.lockedin.nativeui.ink.NoteSearchIndex.searchInDeck(deckId, "")
-                    } else {
-                        app.omkar.lockedin.nativeui.ink.NoteSearchIndex.search("")
-                    }
                     showNoteSearchDialog = true
                 },
                 onImportPdf = { pdfPicker.launch(arrayOf("application/pdf")) },
@@ -7855,6 +7916,38 @@ internal fun ProNotebookStudio(
 
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 canvasComposable(Modifier.fillMaxSize())
+                if (USE_DOCKABLE_TOOL_MENU) {
+                    DockableActiveToolMenu(
+                        modifier = Modifier.fillMaxSize(),
+                        initialEdge = DockEdge.BOTTOM
+                    ) {
+                        val quickTools = listOf(
+                            WhiteboardTool.PEN to "Pen",
+                            WhiteboardTool.HIGHLIGHTER to "Hi",
+                            WhiteboardTool.TAPE to "Tape",
+                            WhiteboardTool.LASSO to "Sel",
+                            WhiteboardTool.ERASER to "Era"
+                        )
+                        quickTools.forEach { (tool, label) ->
+                            val selected = wbState.tool == tool
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (selected) palette.primaryDim else palette.surface1,
+                                border = BorderStroke(1.dp, if (selected) palette.primaryBright else palette.border),
+                                modifier = Modifier.clickable { onSelectTool(tool) }
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) palette.primaryBright else palette.textSecondary,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
                 if (formulaStripExpanded || activeDockFlyout != EditorFlyout.NONE) {
                     Box(
                         modifier = Modifier
@@ -8020,21 +8113,24 @@ internal fun ProNotebookStudio(
     if (showNoteSearchDialog) {
         var searchKindFilter by remember { mutableStateOf<String?>(null) }
         var searchTagFilter by remember { mutableStateOf<String?>(null) }
+        var filteredResults by remember(noteSearchResults) { mutableStateOf(noteSearchResults) }
         val allSearchTags = remember(uiState.decks) { TagFilterLogic.collectAllTags(uiState.decks) }
-        val filteredResults = remember(noteSearchResults, noteSearchQuery, noteSearchCurrentOnly, searchKindFilter, searchTagFilter, uiState.activeDeck?.id) {
+        LaunchedEffect(noteSearchResults, noteSearchQuery, noteSearchCurrentOnly, searchKindFilter, searchTagFilter, uiState.activeDeck?.id) {
             val f = app.omkar.lockedin.nativeui.ink.NoteSearchFilters(
                 tag = searchTagFilter,
                 kind = searchKindFilter
             )
-            if (searchKindFilter != null || searchTagFilter != null) {
+            val vm = attachedVm
+            if ((searchKindFilter != null || searchTagFilter != null) && vm != null) {
                 val deckId = uiState.activeDeck?.id
-                if (noteSearchCurrentOnly && deckId != null) {
-                    app.omkar.lockedin.nativeui.ink.NoteSearchIndex.searchInDeck(deckId, noteSearchQuery, filters = f)
-                } else {
-                    app.omkar.lockedin.nativeui.ink.NoteSearchIndex.search(noteSearchQuery, filters = f)
-                }
+                filteredResults = vm.searchNotes(
+                    query = noteSearchQuery,
+                    deckId = if (noteSearchCurrentOnly) deckId else null,
+                    filters = f
+                )
+                noteSearchIndexVersion = vm.searchIndexVersion()
             } else {
-                noteSearchResults
+                filteredResults = noteSearchResults
             }
         }
         androidx.compose.material3.AlertDialog(
@@ -8047,7 +8143,7 @@ internal fun ProNotebookStudio(
                 ) {
                     Text(stringResource(R.string.notes_search_title))
                     Text(
-                        text = "idx v${app.omkar.lockedin.nativeui.ink.NoteSearchIndex.currentIndexVersion()}",
+                        text = "idx v$noteSearchIndexVersion",
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.textMuted
                     )
@@ -8168,7 +8264,7 @@ internal fun ProNotebookStudio(
                                             color = palette.textPrimary
                                         )
                                         if (!result.isLocked && result.snippet.isNotBlank()) {
-                                            val marked = app.omkar.lockedin.nativeui.ink.NoteSearchIndex.highlightSnippet(result.snippet, noteSearchQuery)
+                                            val marked = app.omkar.lockedin.data.search.NoteSearchFts5Store.highlightSnippet(result.snippet, noteSearchQuery)
                                             val annotated = buildAnnotatedString {
                                                 var cursor = 0
                                                 val markRegex = Regex("""<mark>(.*?)</mark>""")
@@ -9110,8 +9206,11 @@ internal fun ProNotebookStudio(
     }
 
     if (showConstellation2dDialog) {
+        val db = (context.applicationContext as? app.omkar.lockedin.Application)?.getContainer()?.database
         Constellation2dOverlayDialog(
             graph = constellation2dGraph,
+            syllabusNodeDao = db?.syllabusNodeDao(),
+            mistakeDnaDao = db?.mistakeDnaDao(),
             onOpenNote = { deckId ->
                 showConstellation2dDialog = false
                 val target = uiState.decks.firstOrNull { it.id == deckId }

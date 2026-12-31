@@ -77,7 +77,8 @@ data class Constellation2dEdge(
     val fromId: String,
     val toId: String,
     val kind: Constellation2dEdgeKind,
-    val strength: Float = 1f
+    val strength: Float = 1f,
+    val depth: Int = 1
 )
 
 @Keep
@@ -95,6 +96,10 @@ data class Constellation2dGraph(
     /** Total Mistake DNA concept nodes present. */
     val mistakeNodeCount: Int
         get() = nodes.count { it.kind == Constellation2dNodeKind.MISTAKE_CONCEPT }
+
+    /** v3.6.9 G4: Count of deep Room closure ancestry edges (`depth > 1`). */
+    val deepClosureEdgeCount: Int
+        get() = edges.count { it.kind == Constellation2dEdgeKind.CLOSURE && it.depth > 1 }
 
     companion object {
         val EMPTY = Constellation2dGraph(emptyList(), emptyList())
@@ -202,11 +207,12 @@ object Constellation2dEngine {
         fun normalizeKey(value: String): String =
             value.trim().lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), " ").trim()
 
-        fun addEdge(from: String, to: String, kind: Constellation2dEdgeKind, strength: Float) {
+        fun addEdge(from: String, to: String, kind: Constellation2dEdgeKind, strength: Float, depth: Int = 1) {
             if (from == to || from !in rawNodes || to !in rawNodes) return
-            val key = if (from < to) "$from->$to:${kind.name}" else "$to->$from:${kind.name}"
+            val depthBucket = if (kind == Constellation2dEdgeKind.CLOSURE && depth > 1) ":deep" else ""
+            val key = if (from < to) "$from->$to:${kind.name}$depthBucket" else "$to->$from:${kind.name}$depthBucket"
             if (seenEdges.add(key)) {
-                rawEdges.add(Constellation2dEdge(from, to, kind, strength.coerceIn(0.1f, 1f)))
+                rawEdges.add(Constellation2dEdge(from, to, kind, strength.coerceIn(0.1f, 1f), depth = depth.coerceAtLeast(1)))
             }
         }
 
@@ -333,7 +339,7 @@ object Constellation2dEngine {
                 )
             }
             val strength = (1f / link.depth.toFloat()).coerceIn(0.25f, 1f)
-            addEdge(link.ancestorId, link.descendantId, Constellation2dEdgeKind.CLOSURE, strength)
+            addEdge(link.ancestorId, link.descendantId, Constellation2dEdgeKind.CLOSURE, strength, depth = link.depth)
         }
 
         // 3. Mistake DNA links (risk-weighted edges connecting failure concepts to chapters).

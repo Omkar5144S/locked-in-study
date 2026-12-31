@@ -51,6 +51,10 @@ data class NoteSearchFilters(
  * - **Pre-match locked-note exclusion**: locked note plaintext NEVER enters the index or
  *   inverted token map. Locked entries store only `title = "Locked note"` with empty body fields.
  */
+@Deprecated(
+    message = "RAM-only NoteSearchIndex is deprecated in v3.6.9; use NoteSearchFts5Store on Dispatchers.IO.",
+    level = DeprecationLevel.WARNING
+)
 object NoteSearchIndex {
     const val LOCKED_NOTE_LABEL = "Locked note"
 

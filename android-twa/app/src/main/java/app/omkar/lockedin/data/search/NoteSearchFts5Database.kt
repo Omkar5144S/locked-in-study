@@ -20,13 +20,13 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import app.omkar.lockedin.nativeui.ink.ExtraBlock
 import app.omkar.lockedin.nativeui.ink.NoteSearchFilters
-import app.omkar.lockedin.nativeui.ink.NoteSearchIndex
 import app.omkar.lockedin.nativeui.ink.NoteSearchResult
 import app.omkar.lockedin.nativeui.ui.notebook.TagFilterLogic
 import app.omkar.lockedin.nativeui.ui.rooms.NoteDeck
 import app.omkar.lockedin.nativeui.ui.rooms.NotePage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * v3.6.8 G3: Durable monotonic `indexVersion` state preventing stale FTS5 shadow tables.
@@ -151,7 +151,7 @@ data class Fts5NoteDoc(
                     pageId = page.pageId,
                     deckId = deckId,
                     pageIndex = pageIndex,
-                    title = NoteSearchIndex.LOCKED_NOTE_LABEL,
+                    title = NoteSearchFts5Store.LOCKED_NOTE_LABEL,
                     markdown = "",
                     transcript = "",
                     pdfText = "",
@@ -195,9 +195,41 @@ data class Fts5NoteDoc(
 class NoteSearchFts5Store(
     private val db: NoteSearchFts5Database
 ) {
+    private val allFoldersIndexed = AtomicBoolean(false)
+    private val lazyIndexInProgress = AtomicBoolean(false)
+
     /** Reads the durable monotonic `indexVersion` stored in `search_index_meta`. */
     suspend fun currentIndexVersion(): Long = withContext(Dispatchers.IO) {
         db.metaDao().getMeta()?.indexVersion ?: 0L
+    }
+
+    fun isAllFoldersIndexed(): Boolean = allFoldersIndexed.get()
+
+    /**
+     * Lazily indexes all decks once on `Dispatchers.IO` using durable Room FTS5.
+     * Enforces SN-09 locked-note pre-match exclusion on every row.
+     */
+    suspend fun ensureAllFoldersIndexedLazy(
+        deckLoader: suspend () -> List<NoteDeck>,
+        nowMs: Long = System.currentTimeMillis()
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (allFoldersIndexed.get()) return@withContext false
+        if (!lazyIndexInProgress.compareAndSet(false, true)) return@withContext false
+        try {
+            val decks = deckLoader()
+            rebuildAll(decks, nowMs)
+            allFoldersIndexed.set(true)
+            true
+        } catch (_: Throwable) {
+            false
+        } finally {
+            lazyIndexInProgress.set(false)
+        }
+    }
+
+    /** Closes the underlying Room FTS5 database cleanly when its owner clears. */
+    fun close() {
+        runCatching { db.close() }
     }
 
     /** Incrementally replaces all indexed pages belonging to [deck] and bumps `indexVersion`. */
@@ -257,25 +289,54 @@ class NoteSearchFts5Store(
         query: String,
         limit: Int = 20,
         filters: NoteSearchFilters = NoteSearchFilters()
+    ): List<NoteSearchResult> = searchInternal(query = query, deckIdFilter = null, limit = limit, filters = filters)
+
+    /** Executes an FTS5 MATCH query scoped strictly to [deckId] with SN-09 locked-note exclusion. */
+    suspend fun searchInDeck(
+        deckId: String,
+        query: String,
+        limit: Int = 20,
+        filters: NoteSearchFilters = NoteSearchFilters()
+    ): List<NoteSearchResult> = searchInternal(query = query, deckIdFilter = deckId, limit = limit, filters = filters)
+
+    private suspend fun searchInternal(
+        query: String,
+        deckIdFilter: String?,
+        limit: Int,
+        filters: NoteSearchFilters = NoteSearchFilters()
     ): List<NoteSearchResult> = withContext(Dispatchers.IO) {
         val safeLimit = limit.coerceIn(1, 200)
         val trimmed = query.trim()
         val matchExpr = sanitizeFtsQuery(trimmed)
         val tagNorm = filters.tag?.let { TagFilterLogic.normalizeTag(it) }?.takeIf { it.isNotEmpty() }
+        val kindNorm = filters.kind?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
         val results = ArrayList<NoteSearchResult>()
 
         db.useReaderConnection { conn ->
             if (matchExpr.isEmpty()) {
-                val sql = "SELECT page_id, deck_id, page_index, title, markdown, updated_at_ms, is_locked " +
-                    "FROM ${NoteSearchFts5Database.FTS_TABLE} " +
-                    "WHERE updated_at_ms >= ? " +
-                    "ORDER BY updated_at_ms DESC LIMIT ?"
+                val sql = if (deckIdFilter != null) {
+                    "SELECT page_id, deck_id, page_index, title, markdown, updated_at_ms, is_locked, tags " +
+                        "FROM ${NoteSearchFts5Database.FTS_TABLE} " +
+                        "WHERE deck_id = ? AND updated_at_ms >= ? " +
+                        "ORDER BY page_index ASC LIMIT ?"
+                } else {
+                    "SELECT page_id, deck_id, page_index, title, markdown, updated_at_ms, is_locked, tags " +
+                        "FROM ${NoteSearchFts5Database.FTS_TABLE} " +
+                        "WHERE updated_at_ms >= ? " +
+                        "ORDER BY updated_at_ms DESC LIMIT ?"
+                }
                 conn.usePrepared(sql) { stmt ->
-                    stmt.bindLong(1, filters.sinceMs.coerceAtLeast(0L))
-                    stmt.bindLong(2, safeLimit.toLong())
+                    var param = 1
+                    if (deckIdFilter != null) stmt.bindText(param++, deckIdFilter)
+                    stmt.bindLong(param++, filters.sinceMs.coerceAtLeast(0L))
+                    stmt.bindLong(param, safeLimit.toLong())
                     while (stmt.step()) {
                         val isLocked = stmt.getText(6) == "1"
-                        val title = if (isLocked) NoteSearchIndex.LOCKED_NOTE_LABEL else stmt.getText(3)
+                        val rowTags = stmt.getText(7)
+                        if (tagNorm != null && (isLocked || !rowTags.split(' ').any { it.equals(tagNorm, ignoreCase = true) })) {
+                            continue
+                        }
+                        val title = if (isLocked) NoteSearchFts5Store.LOCKED_NOTE_LABEL else stmt.getText(3)
                         val snippet = if (isLocked) "" else stmt.getText(4).take(80)
                         results.add(
                             NoteSearchResult(
@@ -292,21 +353,49 @@ class NoteSearchFts5Store(
                     }
                 }
             } else {
-                val sql = "SELECT page_id, deck_id, page_index, title, " +
-                    "snippet(${NoteSearchFts5Database.FTS_TABLE}, 4, '<mark>', '</mark>', '…', 10), " +
-                    "is_locked, tags " +
-                    "FROM ${NoteSearchFts5Database.FTS_TABLE} " +
-                    "WHERE ${NoteSearchFts5Database.FTS_TABLE} MATCH ? " +
-                    "AND updated_at_ms >= ? " +
-                    "ORDER BY bm25(${NoteSearchFts5Database.FTS_TABLE}) ASC LIMIT ?"
+                val sql = if (deckIdFilter != null) {
+                    "SELECT page_id, deck_id, page_index, title, " +
+                        "snippet(${NoteSearchFts5Database.FTS_TABLE}, 4, '<mark>', '</mark>', '…', 10), " +
+                        "is_locked, tags, transcript, pdf_text, hwr_text " +
+                        "FROM ${NoteSearchFts5Database.FTS_TABLE} " +
+                        "WHERE ${NoteSearchFts5Database.FTS_TABLE} MATCH ? " +
+                        "AND deck_id = ? AND updated_at_ms >= ? " +
+                        "ORDER BY bm25(${NoteSearchFts5Database.FTS_TABLE}) ASC LIMIT ?"
+                } else {
+                    "SELECT page_id, deck_id, page_index, title, " +
+                        "snippet(${NoteSearchFts5Database.FTS_TABLE}, 4, '<mark>', '</mark>', '…', 10), " +
+                        "is_locked, tags, transcript, pdf_text, hwr_text " +
+                        "FROM ${NoteSearchFts5Database.FTS_TABLE} " +
+                        "WHERE ${NoteSearchFts5Database.FTS_TABLE} MATCH ? " +
+                        "AND updated_at_ms >= ? " +
+                        "ORDER BY bm25(${NoteSearchFts5Database.FTS_TABLE}) ASC LIMIT ?"
+                }
                 conn.usePrepared(sql) { stmt ->
-                    stmt.bindText(1, matchExpr)
-                    stmt.bindLong(2, filters.sinceMs.coerceAtLeast(0L))
-                    stmt.bindLong(3, safeLimit.toLong())
+                    var param = 1
+                    stmt.bindText(param++, matchExpr)
+                    if (deckIdFilter != null) stmt.bindText(param++, deckIdFilter)
+                    stmt.bindLong(param++, filters.sinceMs.coerceAtLeast(0L))
+                    stmt.bindLong(param, safeLimit.toLong())
                     while (stmt.step()) {
                         val isLocked = stmt.getText(5) == "1"
                         val rowTags = stmt.getText(6)
                         if (tagNorm != null && (isLocked || !rowTags.split(' ').any { it.equals(tagNorm, ignoreCase = true) })) {
+                            continue
+                        }
+                        val title = if (isLocked) NoteSearchFts5Store.LOCKED_NOTE_LABEL else stmt.getText(3)
+                        val snippet = if (isLocked) "" else stmt.getText(4)
+                        val qLower = trimmed.lowercase()
+                        val matchedField = when {
+                            isLocked -> "locked"
+                            title.lowercase().contains(qLower) -> "title"
+                            snippet.lowercase().contains(qLower) -> "body"
+                            stmt.getText(7).lowercase().contains(qLower) -> "transcript"
+                            stmt.getText(8).lowercase().contains(qLower) -> "pdf"
+                            stmt.getText(9).lowercase().contains(qLower) -> "hwr"
+                            rowTags.lowercase().contains(qLower) -> "tag"
+                            else -> "fts5"
+                        }
+                        if (kindNorm != null && !matchedField.equals(kindNorm, ignoreCase = true)) {
                             continue
                         }
                         results.add(
@@ -314,11 +403,11 @@ class NoteSearchFts5Store(
                                 pageId = stmt.getText(0),
                                 deckId = stmt.getText(1),
                                 pageIndex = stmt.getLong(2).toInt(),
-                                title = if (isLocked) NoteSearchIndex.LOCKED_NOTE_LABEL else stmt.getText(3),
-                                snippet = if (isLocked) "" else stmt.getText(4),
+                                title = title,
+                                snippet = snippet,
                                 pageNumber = stmt.getLong(2).toInt() + 1,
                                 isLocked = isLocked,
-                                matchedField = if (isLocked) "locked" else "fts5"
+                                matchedField = matchedField
                             )
                         )
                     }
@@ -364,7 +453,7 @@ class NoteSearchFts5Store(
                 stmt.bindText(2, doc.deckId)
                 stmt.bindLong(3, doc.pageIndex.toLong())
                 // Double-enforce SN-09 exclusion even if caller constructed Fts5NoteDoc manually.
-                stmt.bindText(4, if (doc.isLocked) NoteSearchIndex.LOCKED_NOTE_LABEL else doc.title)
+                stmt.bindText(4, if (doc.isLocked) NoteSearchFts5Store.LOCKED_NOTE_LABEL else doc.title)
                 stmt.bindText(5, if (doc.isLocked) "" else doc.markdown)
                 stmt.bindText(6, if (doc.isLocked) "" else doc.transcript)
                 stmt.bindText(7, if (doc.isLocked) "" else doc.pdfText)
@@ -393,6 +482,19 @@ class NoteSearchFts5Store(
     }
 
     companion object {
+        const val LOCKED_NOTE_LABEL = "Locked note"
+
+        /** Wraps case-insensitive query hits inside `<mark>...</mark>` for UI highlighting. */
+        fun highlightSnippet(snippet: String, query: String): String {
+            if (snippet.isBlank()) return ""
+            val q = query.trim()
+            if (q.isEmpty()) return snippet
+            // Avoid double-wrapping existing FTS5 <mark> tags.
+            if (snippet.contains("<mark>", ignoreCase = true)) return snippet
+            val escaped = Regex.escape(q)
+            return Regex(escaped, RegexOption.IGNORE_CASE).replace(snippet) { m -> "<mark>${m.value}</mark>" }
+        }
+
         /** Escapes raw user queries into safe prefix FTS5 terms (no syntax errors on punctuation). */
         fun sanitizeFtsQuery(raw: String): String {
             val tokens = Regex("""[\p{L}\p{N}]+""")

@@ -16,6 +16,7 @@ import app.omkar.lockedin.nativeui.data.LeaderboardRepository
 import app.omkar.lockedin.nativeui.data.MistakeErrorClass
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.data.StudyHistoryStore
+import app.omkar.lockedin.nativeui.sync.HybridLogicalClock
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
 import app.omkar.lockedin.nativeui.ui.notebook.NotebookViewModel
 import kotlinx.coroutines.CancellationException
@@ -94,6 +95,7 @@ data class RoomsUiState(
     val shareLiveActivity: Boolean = false,
     val peerActivities: Map<String, String> = emptyMap(),
     val peerActivityDetails: Map<String, PeerActivityEntry> = emptyMap(),
+    val activeEditors: Map<String, Long> = emptyMap(),
     val activeCheers: Map<String, SilentCheerPulse> = emptyMap(),
     val laserPulses: List<LaserPointerPulse> = emptyList(),
     // R4 Study Pods 2.0
@@ -171,45 +173,90 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
     // shared strokes and calls NotebookViewModel.mergeRemoteSharedStrokes etc.
     private var notebookVm: NotebookViewModel? = null
 
+    private val roomHlc: HybridLogicalClock = HybridLogicalClock(
+        rawNodeId = runCatching { repository.getSelfPeerId() }.getOrDefault("local000")
+    )
+    private val deletedSharedStrokeIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
     fun bindNotebook(notebook: NotebookViewModel) {
         notebookVm = notebook
         notebook.sharedHooks = NotebookViewModel.SharedHooks(
             onStrokeCommitted = { stroke, epoch ->
-                val encoded = WhiteboardModel.encode(WhiteboardEvent.Stroke(stroke))
+                val stamped = if (stroke.hlcTimestamp.isBlank() || stroke.epoch < epoch) {
+                    stroke.copy(
+                        authorUid = stroke.authorUid.ifBlank { repository.getSelfPeerId() },
+                        epoch = maxOf(stroke.epoch, epoch),
+                        createdAtMs = if (stroke.createdAtMs > 0L) stroke.createdAtMs else System.currentTimeMillis(),
+                        hlcTimestamp = roomHlc.now().toHlcString()
+                    )
+                } else {
+                    stroke
+                }
+                deletedSharedStrokeIds.remove(stamped.id)
+                val encoded = WhiteboardModel.encode(WhiteboardEvent.Stroke(stamped))
                 val sentP2p = webRtcClient.sendDataChannelMessage(encoded)
+                webRtcClient.sendDataChannelMessage("editing|1")
                 val room = _uiState.value.activeRoom
-                if (room != null && !room.isOfflineFallback && sentP2p == 0) {
-                    pendingSharedStrokes.add(stroke)
-                    scheduleSharedStrokeFlush(room.id, epoch)
+                if (room != null) {
+                    // Always enqueue for durable Firestore/reconnect flush even when sentP2p > 0
+                    // so late joiners, offline peers, and network handoffs never drop strokes.
+                    pendingSharedStrokes.removeAll { it.id == stamped.id }
+                    pendingSharedStrokes.add(stamped)
+                    if (!room.isOfflineFallback) {
+                        scheduleSharedStrokeFlush(room.id, epoch)
+                    } else if (_uiState.value.statusBanner.isNullOrBlank()) {
+                        _uiState.update {
+                            it.copy(
+                                isOfflineMode = true,
+                                statusBanner = "Single-user offline mode — ${pendingSharedStrokes.size} stroke(s) queued to sync"
+                            )
+                        }
+                    }
+                    if (sentP2p == 0 && !room.isOfflineFallback && _uiState.value.participants.size > 1) {
+                        _uiState.update {
+                            it.copy(statusBanner = it.statusBanner ?: "Syncing strokes via cloud relay (P2P reconnecting)")
+                        }
+                    }
                 }
             },
             onStrokeUndone = { removed ->
                 pendingSharedStrokes.removeAll { it.id == removed.id }
-                val sentP2p = webRtcClient.sendDataChannelMessage(
+                deletedSharedStrokeIds.add(removed.id)
+                webRtcClient.sendDataChannelMessage(
                     WhiteboardModel.encode(WhiteboardEvent.Undo(removed.id))
                 )
                 val room = _uiState.value.activeRoom
-                if (room != null && !room.isOfflineFallback && sentP2p == 0) {
+                if (room != null && !room.isOfflineFallback) {
                     viewModelScope.launch { repository.deleteWhiteboardStroke(room.id, removed.id) }
                 }
             },
             onStrokeRestored = { restored, epoch ->
-                val sentP2p = webRtcClient.sendDataChannelMessage(
-                    WhiteboardModel.encode(WhiteboardEvent.Stroke(restored))
+                val stamped = restored.copy(
+                    authorUid = restored.authorUid.ifBlank { repository.getSelfPeerId() },
+                    epoch = maxOf(restored.epoch, epoch),
+                    hlcTimestamp = roomHlc.now().toHlcString()
+                )
+                deletedSharedStrokeIds.remove(stamped.id)
+                webRtcClient.sendDataChannelMessage(
+                    WhiteboardModel.encode(WhiteboardEvent.Stroke(stamped))
                 )
                 val room = _uiState.value.activeRoom
-                if (room != null && !room.isOfflineFallback && sentP2p == 0) {
-                    pendingSharedStrokes.add(restored)
-                    scheduleSharedStrokeFlush(room.id, epoch)
+                if (room != null) {
+                    pendingSharedStrokes.removeAll { it.id == stamped.id }
+                    pendingSharedStrokes.add(stamped)
+                    if (!room.isOfflineFallback) {
+                        scheduleSharedStrokeFlush(room.id, epoch)
+                    }
                 }
             },
             onWhiteboardCleared = { oldEpoch, newEpoch ->
                 wbFlushJob?.cancel()
-                val sentP2p = webRtcClient.sendDataChannelMessage(
+                deletedSharedStrokeIds.clear()
+                webRtcClient.sendDataChannelMessage(
                     WhiteboardModel.encode(WhiteboardEvent.Clear)
                 )
                 val room = _uiState.value.activeRoom
-                if (room != null && !room.isOfflineFallback && sentP2p == 0) {
+                if (room != null && !room.isOfflineFallback) {
                     viewModelScope.launch {
                         flushPendingSharedStrokes(room.id, oldEpoch)
                         repository.clearWhiteboard(room.id, newEpoch)
@@ -223,6 +270,12 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                 webRtcClient.sendDataChannelMessage("laser|${pulse.x}|${pulse.y}|${pulse.colorArgb}")
             }
         )
+    }
+
+    /** v3.6.9 G3: Broadcasts active-editing presence state to peers in the room. */
+    fun notifyLocalEditing(isEditing: Boolean) {
+        if (_uiState.value.activeRoom == null) return
+        webRtcClient.sendDataChannelMessage("editing|${if (isEditing) 1 else 0}")
     }
 
     private val pendingSharedStrokes = CopyOnWriteArrayList<SharedStroke>()
@@ -301,7 +354,33 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         when {
             message.startsWith("wb1|") -> {
                 val event = runCatching { WhiteboardModel.decode(message) }.getOrNull() ?: return
+                when (event) {
+                    is WhiteboardEvent.Stroke -> {
+                        if (event.value.hlcTimestamp.isNotBlank()) {
+                            roomHlc.receive(event.value.hlcTimestamp)
+                        }
+                        deletedSharedStrokeIds.remove(event.value.id)
+                        val nowMs = System.currentTimeMillis()
+                        _uiState.update { state ->
+                            state.copy(activeEditors = state.activeEditors + (remoteUid to nowMs))
+                        }
+                    }
+                    is WhiteboardEvent.Undo -> deletedSharedStrokeIds.add(event.strokeId)
+                    WhiteboardEvent.Clear -> deletedSharedStrokeIds.clear()
+                }
                 notebookVm?.applyRemoteStrokeEvent(event)
+            }
+            message.startsWith("editing|") -> {
+                val active = message.removePrefix("editing|").trim() == "1"
+                val nowMs = System.currentTimeMillis()
+                _uiState.update { state ->
+                    val nextEditors = if (active) {
+                        state.activeEditors + (remoteUid to nowMs)
+                    } else {
+                        state.activeEditors - remoteUid
+                    }
+                    state.copy(activeEditors = nextEditors)
+                }
             }
             message.startsWith("laser|") -> {
                 val parts = message.split('|')
@@ -626,6 +705,8 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         val initialSeconds = computeInitialSeconds(room)
         _roomRemainingSeconds.value = initialSeconds
         pendingSharedStrokes.clear()
+        deletedSharedStrokeIds.clear()
+        _uiState.update { it.copy(activeEditors = emptyMap()) }
         notebookVm?.resetSharedStrokes()
         val ctx = getApplication<Application>()
         if (room.isPod) {
@@ -1004,7 +1085,16 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
 
         if (wbPair != null) {
             val (remoteStrokes, remoteEpoch) = wbPair
-            notebookVm?.mergeRemoteSharedStrokes(remoteStrokes, remoteEpoch, pendingSharedStrokes.toList())
+            remoteStrokes.forEach { if (it.hlcTimestamp.isNotBlank()) roomHlc.receive(it.hlcTimestamp) }
+            notebookVm?.mergeRemoteSharedStrokes(
+                remoteStrokes = remoteStrokes,
+                remoteClearEpoch = remoteEpoch,
+                pendingLocalStrokes = pendingSharedStrokes.toList(),
+                deletedStrokeIds = deletedSharedStrokeIds.toSet()
+            )
+            if (remoteRoom != null && pendingSharedStrokes.isNotEmpty()) {
+                scheduleSharedStrokeFlush(roomId, maxOf(remoteEpoch, notebookVm?.whiteboardState?.value?.clearEpoch ?: 0))
+            }
         }
 
         val nextDiag = repository.connectionDiagnostics() +
@@ -1064,8 +1154,10 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             val nextRoster = mergeLocalParticipant(participants, localPeerId, latest, nextRoom)
             val nextErr = if (nextOffline) formatSyncError(repository.lastSyncError) else null
             val activePeerIds = nextRoster.map { it.peerId }.toSet()
+            val nowMs = System.currentTimeMillis()
             val prunedActivities = latest.peerActivities.filterKeys { it in activePeerIds }
             val prunedDetails = latest.peerActivityDetails.filterKeys { it in activePeerIds }
+            val prunedEditors = latest.activeEditors.filter { (id, ts) -> id in activePeerIds && (nowMs - ts) < 6_000L }
             if (latest.activeRoom == nextRoom &&
                 latest.participants == nextRoster &&
                 latest.messages == mergedMessages &&
@@ -1075,7 +1167,8 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                 latest.syncErrorReason == nextErr &&
                 latest.statusBanner == nextBanner &&
                 latest.peerActivities == prunedActivities &&
-                latest.peerActivityDetails == prunedDetails
+                latest.peerActivityDetails == prunedDetails &&
+                latest.activeEditors == prunedEditors
             ) {
                 latest
             } else {
@@ -1090,7 +1183,8 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                     syncErrorReason = nextErr,
                     statusBanner = nextBanner,
                     peerActivities = prunedActivities,
-                    peerActivityDetails = prunedDetails
+                    peerActivityDetails = prunedDetails,
+                    activeEditors = prunedEditors
                 )
             }
         }

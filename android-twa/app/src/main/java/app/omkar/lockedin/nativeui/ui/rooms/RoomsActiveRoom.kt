@@ -941,6 +941,17 @@ internal fun ActiveRoomContent(
                 val dedupedParticipants = remember(uiState.participants) {
                     uiState.participants.distinctBy { it.peerId }
                 }
+                val activeEditorNames = remember(dedupedParticipants, uiState.activeEditors) {
+                    val nowMs = System.currentTimeMillis()
+                    dedupedParticipants
+                        .filter { p -> uiState.activeEditors[p.peerId]?.let { nowMs - it < 6_000L } == true }
+                        .map { it.displayName.ifBlank { it.initials } }
+                }
+                RoomPresenceAwarenessBanner(
+                    participantNames = dedupedParticipants.map { it.displayName.ifBlank { it.initials } },
+                    activeEditorNames = activeEditorNames,
+                    isOfflineFallback = uiState.isOfflineMode || room.isOfflineFallback
+                )
                 val ordered = remember(dedupedParticipants, pinnedPeer) {
                     if (pinnedPeer == null) dedupedParticipants else {
                         dedupedParticipants.filter { it.peerId == pinnedPeer } + dedupedParticipants.filterNot { it.peerId == pinnedPeer }

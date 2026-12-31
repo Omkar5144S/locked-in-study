@@ -504,12 +504,22 @@ object NotesStorage {
         writeGzipText(file, json)
         runCatching { NotesPowerStore.updateIndexForDeck(context, updated) }
         runCatching { NotesPowerStore.snapshotDeck(context, updated, json) }
-        runCatching { app.omkar.lockedin.nativeui.ink.NoteSearchIndex.indexDeck(updated) }
+        runCatching { onDeckSavedForSearch?.invoke(updated) }
     }
 
     /**
+     * v3.6.9 G1: Optional search-index callbacks wired by [NotebookViewModel] to durable
+     * Room FTS5 (`NoteSearchFts5Store`) so `NotesStorage` never writes to the deprecated RAM index.
+     */
+    @Volatile
+    var onDeckSavedForSearch: ((NoteDeck) -> Unit)? = null
+
+    @Volatile
+    var onNotebooksClearedForSearch: (() -> Unit)? = null
+
+    /**
      * Read-only loader returning all non-trashed decks across every folder without creating
-     * starter decks for empty folders. Used by lazy [NoteSearchIndex] and cheat-sheet scans.
+     * starter decks for empty folders. Used by lazy FTS5 indexing and cheat-sheet scans.
      */
     fun loadAllExistingDecks(context: Context, hydrateAllPages: Boolean = false): List<NoteDeck> {
         val dir = notebooksDir(context)
@@ -539,7 +549,7 @@ object NotesStorage {
             }
         }
         runCatching { NotesPowerStore.saveIndex(context, emptyList()) }
-        runCatching { app.omkar.lockedin.nativeui.ink.NoteSearchIndex.clear() }
+        runCatching { onNotebooksClearedForSearch?.invoke() }
         runCatching {
             val versionsDir = File(context.filesDir, "versions")
             if (versionsDir.exists()) versionsDir.deleteRecursively()

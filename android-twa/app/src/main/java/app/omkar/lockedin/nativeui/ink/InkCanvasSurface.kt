@@ -211,6 +211,13 @@ fun InkCanvasSurface(
     ghostAlpha: Float = 1f,
     paletteAlpha: Float = 1f,
     paletteTranslationY: Float = 0f,
+    handleInput: Boolean = true,
+    drawBackgroundGrid: Boolean = true,
+    zoomScale: Float = 1f,
+    panOffsetX: Float = 0f,
+    panOffsetY: Float = 0f,
+    strokeIds: List<String> = emptyList(),
+    onBakedStateChanged: ((Set<String>, Int, Long) -> Unit)? = null,
     ghostOverlay: @Composable BoxScope.() -> Unit = {},
     toolPalette: @Composable BoxScope.() -> Unit = {}
 ) {
@@ -241,6 +248,8 @@ fun InkCanvasSurface(
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var committedBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     var bakedCount by remember { mutableIntStateOf(0) }
+    var bakedFirstId by remember { mutableStateOf<String?>(null) }
+    var bakedLastId by remember { mutableStateOf<String?>(null) }
     var bakedBufferSize by remember { mutableStateOf(IntSize.Zero) }
     var committedVersion by remember { mutableIntStateOf(0) }
 
@@ -253,14 +262,19 @@ fun InkCanvasSurface(
     val latestPressureScale by rememberUpdatedState(pressureScale)
     val latestOpacity by rememberUpdatedState(opacity)
     val latestOnComplete by rememberUpdatedState(onStrokeComplete)
+    val latestOnBakedStateChanged by rememberUpdatedState(onBakedStateChanged)
 
     // Layer 2 incremental rasterization (runs once per completed stroke on ACTION_UP).
-    LaunchedEffect(strokes.size, canvasSize, density, effectiveDpr) {
+    LaunchedEffect(strokes, strokeIds, canvasSize, density, effectiveDpr) {
         if (canvasSize.width <= 0 || canvasSize.height <= 0) return@LaunchedEffect
         val backingW = PerformanceMode.scaledBackingDimension(canvasSize.width, density, effectiveDpr)
         val backingH = PerformanceMode.scaledBackingDimension(canvasSize.height, density, effectiveDpr)
         val targetSize = IntSize(backingW, backingH)
-        val incremental = committedBitmap != null && InkCanvasLayerPolicy.canRasterizeIncrementally(
+        val currentFirstId = strokeIds.firstOrNull()
+        val currentLastId = strokeIds.lastOrNull()
+        val samePagePrefix = bakedFirstId == null || currentFirstId == null ||
+            (bakedFirstId == currentFirstId && (strokes.size > bakedCount || bakedLastId == currentLastId))
+        val incremental = committedBitmap != null && samePagePrefix && InkCanvasLayerPolicy.canRasterizeIncrementally(
             previousBakedCount = bakedCount,
             newStrokeCount = strokes.size,
             sameBufferSize = (bakedBufferSize == targetSize)
@@ -292,8 +306,11 @@ fun InkCanvasSurface(
         }
         committedBitmap = bitmap
         bakedCount = strokes.size
+        bakedFirstId = currentFirstId
+        bakedLastId = currentLastId
         bakedBufferSize = targetSize
         committedVersion++
+        latestOnBakedStateChanged?.invoke(strokeIds.toSet(), strokes.size, committedVersion.toLong())
     }
 
     Box(
@@ -306,23 +323,37 @@ fun InkCanvasSurface(
             }
     ) {
         // Layer 1: Pre-baked BitmapShader dot-grid tile (static GPU fill).
-        Spacer(
-            modifier = Modifier
-                .fillMaxSize()
-                .drawWithCache {
-                    onDrawBehind {
-                        drawIntoCanvas { canvas ->
-                            canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, gridPaint)
+        if (drawBackgroundGrid) {
+            Spacer(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = zoomScale
+                        scaleY = zoomScale
+                        translationX = panOffsetX
+                        translationY = panOffsetY
+                    }
+                    .drawWithCache {
+                        onDrawBehind {
+                            drawIntoCanvas { canvas ->
+                                canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, gridPaint)
+                            }
                         }
                     }
-                }
-        )
+            )
+        }
 
         // Layer 2: Committed ink buffer blitted as a single GPU textured quad.
         Spacer(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = 1f }
+                .graphicsLayer {
+                    alpha = 1f
+                    scaleX = zoomScale
+                    scaleY = zoomScale
+                    translationX = panOffsetX
+                    translationY = panOffsetY
+                }
                 .drawWithCache {
                     onDrawBehind {
                         @Suppress("UNUSED_VARIABLE")
@@ -340,53 +371,55 @@ fun InkCanvasSurface(
         )
 
         // Layer 3: Isolated live stroke layer with 180Hz/360Hz change.historical extraction.
-        Spacer(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Main)
-                            val primary = event.changes.firstOrNull() ?: continue
-                            if (primary.pressed) {
-                                liveBuffer.ingestPointerChange(primary)
-                                activeTick++
-                                primary.consume()
-                            } else if (liveBuffer.size > 0) {
-                                val completed = InkStrokeData(
-                                    points = liveBuffer.toSamplesList(),
-                                    color = latestColor,
-                                    baseWidthDp = latestWidthDp,
-                                    pressureScale = latestPressureScale,
-                                    opacity = latestOpacity
-                                )
-                                liveBuffer.clear()
-                                activeTick++
-                                latestOnComplete(completed)
-                                primary.consume()
+        if (handleInput) {
+            Spacer(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Main)
+                                val primary = event.changes.firstOrNull() ?: continue
+                                if (primary.pressed) {
+                                    liveBuffer.ingestPointerChange(primary)
+                                    activeTick++
+                                    primary.consume()
+                                } else if (liveBuffer.size > 0) {
+                                    val completed = InkStrokeData(
+                                        points = liveBuffer.toSamplesList(),
+                                        color = latestColor,
+                                        baseWidthDp = latestWidthDp,
+                                        pressureScale = latestPressureScale,
+                                        opacity = latestOpacity
+                                    )
+                                    liveBuffer.clear()
+                                    activeTick++
+                                    latestOnComplete(completed)
+                                    primary.consume()
+                                }
                             }
                         }
                     }
-                }
-                .drawWithCache {
-                    val strokeStyle = Stroke(
-                        width = (latestWidthDp * density).coerceAtLeast(0.5f),
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round
-                    )
-                    onDrawBehind {
-                        @Suppress("UNUSED_VARIABLE")
-                        val tick = activeTick
-                        if (liveBuffer.size <= 0) return@onDrawBehind
-                        liveBuffer.fillPath(livePath)
-                        drawPath(
-                            path = livePath,
-                            color = latestColor.copy(alpha = (latestColor.alpha * latestOpacity).coerceIn(0f, 1f)),
-                            style = strokeStyle
+                    .drawWithCache {
+                        val strokeStyle = Stroke(
+                            width = (latestWidthDp * density).coerceAtLeast(0.5f),
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round
                         )
+                        onDrawBehind {
+                            @Suppress("UNUSED_VARIABLE")
+                            val tick = activeTick
+                            if (liveBuffer.size <= 0) return@onDrawBehind
+                            liveBuffer.fillPath(livePath)
+                            drawPath(
+                                path = livePath,
+                                color = latestColor.copy(alpha = (latestColor.alpha * latestOpacity).coerceIn(0f, 1f)),
+                                style = strokeStyle
+                            )
+                        }
                     }
-                }
-        )
+            )
+        }
 
         // Layer 4a: Ghost overlay sibling isolated on RenderThread via graphicsLayer.
         Box(

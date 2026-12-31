@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,11 +48,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import app.omkar.lockedin.data.db.MistakeDnaDao
+import app.omkar.lockedin.data.db.SyllabusNodeDao
 import app.omkar.lockedin.data.spatial.SpatialMemoryDatabase
 import app.omkar.lockedin.nativeui.spatial.Constellation2dEdgeKind
 import app.omkar.lockedin.nativeui.spatial.Constellation2dEngine
 import app.omkar.lockedin.nativeui.spatial.Constellation2dGraph
+import app.omkar.lockedin.nativeui.spatial.Constellation2dLoader
 import app.omkar.lockedin.nativeui.spatial.Constellation2dNode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import app.omkar.lockedin.nativeui.spatial.Constellation2dNodeKind
 import app.omkar.lockedin.nativeui.spatial.GhostOverlayCluster
 import app.omkar.lockedin.nativeui.spatial.GhostViewportQuery
@@ -64,8 +70,9 @@ import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 
-// Hoisted PathEffect (zero per-frame allocations inside draw blocks).
+// Hoisted PathEffects (zero per-frame allocations inside draw blocks).
 private val MISTAKE_DNA_DASH_EFFECT: PathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+private val DEEP_CLOSURE_DASH_EFFECT: PathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 7f), 0f)
 
 /**
  * v3.6.4 G1: Pure-Kotlin math helpers for Spatial Memory Ghost Overlay rendering.
@@ -233,18 +240,32 @@ internal fun GhostOverlayLayer(
 @Composable
 internal fun Constellation2dOverlayDialog(
     graph: Constellation2dGraph,
+    syllabusNodeDao: SyllabusNodeDao? = null,
+    mistakeDnaDao: MistakeDnaDao? = null,
     onOpenNote: ((String) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val palette = LocalLockedInPalette.current
+    var loadedGraph by remember(graph) { mutableStateOf(graph) }
+    LaunchedEffect(graph, syllabusNodeDao, mistakeDnaDao) {
+        if (graph.nodes.isEmpty() && (syllabusNodeDao != null || mistakeDnaDao != null)) {
+            loadedGraph = withContext(Dispatchers.IO) {
+                Constellation2dLoader.load(
+                    syllabusNodeDao = syllabusNodeDao,
+                    mistakeDnaDao = mistakeDnaDao
+                )
+            }
+        }
+    }
+    val activeGraph = loadedGraph
     var zoomScale by remember { mutableFloatStateOf(1f) }
     var panX by remember { mutableFloatStateOf(0f) }
     var panY by remember { mutableFloatStateOf(0f) }
     var showClosureEdges by remember { mutableStateOf(true) }
     var showMistakeEdges by remember { mutableStateOf(true) }
     var showNoteEdges by remember { mutableStateOf(true) }
-    var selectedNode by remember { mutableStateOf<Constellation2dNode?>(graph.nodes.firstOrNull()) }
-    val nodeMap = remember(graph) { graph.nodeById }
+    var selectedNode by remember(activeGraph) { mutableStateOf<Constellation2dNode?>(activeGraph.nodes.firstOrNull()) }
+    val nodeMap = remember(activeGraph) { activeGraph.nodeById }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -269,8 +290,9 @@ internal fun Constellation2dOverlayDialog(
                         fontWeight = FontWeight.Bold,
                         color = palette.textPrimary
                     )
+                    val deepLabel = if (activeGraph.deepClosureEdgeCount > 0) " · ${activeGraph.deepClosureEdgeCount} deep ancestry" else ""
                     Text(
-                        text = "${graph.nodes.size} nodes · ${graph.chapterCount} chapters · ${graph.edges.size} links (Closure + Mistake DNA)",
+                        text = "${activeGraph.nodes.size} nodes · ${activeGraph.chapterCount} chapters · ${activeGraph.edges.size} links$deepLabel (Closure + Mistake DNA)",
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.textSecondary
                     )
@@ -314,7 +336,7 @@ internal fun Constellation2dOverlayDialog(
                             panY = (panY + pan.y).coerceIn(-maxPanY, maxPanY)
                         }
                     }
-                    .pointerInput(graph, zoomScale, panX, panY) {
+                    .pointerInput(activeGraph, zoomScale, panX, panY) {
                         detectTapGestures(
                             onDoubleTap = {
                                 zoomScale = 1f
@@ -323,7 +345,7 @@ internal fun Constellation2dOverlayDialog(
                             },
                             onTap = { tap ->
                                 val hit = Constellation2dEngine.hitTestNode(
-                                    nodes = graph.nodes,
+                                    nodes = activeGraph.nodes,
                                     tapX = tap.x,
                                     tapY = tap.y,
                                     viewportWidth = size.width.toFloat(),
@@ -351,7 +373,7 @@ internal fun Constellation2dOverlayDialog(
                     val w = size.width
                     val h = size.height
 
-                    for (edge in graph.edges) {
+                    for (edge in activeGraph.edges) {
                         val drawIt = when (edge.kind) {
                             Constellation2dEdgeKind.CLOSURE -> showClosureEdges
                             Constellation2dEdgeKind.MISTAKE_DNA -> showMistakeEdges
@@ -360,8 +382,10 @@ internal fun Constellation2dOverlayDialog(
                         if (!drawIt) continue
                         val from = nodeMap[edge.fromId] ?: continue
                         val to = nodeMap[edge.toId] ?: continue
+                        val isDeepClosure = edge.kind == Constellation2dEdgeKind.CLOSURE && edge.depth > 1
                         val col = when (edge.kind) {
-                            Constellation2dEdgeKind.CLOSURE -> palette.primary.copy(alpha = 0.35f + 0.4f * edge.strength)
+                            Constellation2dEdgeKind.CLOSURE ->
+                                palette.primary.copy(alpha = if (isDeepClosure) 0.24f + 0.25f * edge.strength else 0.35f + 0.4f * edge.strength)
                             Constellation2dEdgeKind.MISTAKE_DNA -> CrimsonAlert.copy(alpha = 0.45f + 0.45f * edge.strength)
                             Constellation2dEdgeKind.NOTE_LINK -> EmeraldFocus.copy(alpha = 0.38f + 0.35f * edge.strength)
                         }
@@ -369,12 +393,20 @@ internal fun Constellation2dOverlayDialog(
                             color = col,
                             start = Offset(from.x * w, from.y * h),
                             end = Offset(to.x * w, to.y * h),
-                            strokeWidth = if (edge.kind == Constellation2dEdgeKind.MISTAKE_DNA) 2.5f else 1.8f,
-                            pathEffect = if (edge.kind == Constellation2dEdgeKind.MISTAKE_DNA) MISTAKE_DNA_DASH_EFFECT else null
+                            strokeWidth = when {
+                                edge.kind == Constellation2dEdgeKind.MISTAKE_DNA -> 2.5f
+                                isDeepClosure -> 1.4f
+                                else -> 1.8f
+                            },
+                            pathEffect = when {
+                                edge.kind == Constellation2dEdgeKind.MISTAKE_DNA -> MISTAKE_DNA_DASH_EFFECT
+                                isDeepClosure -> DEEP_CLOSURE_DASH_EFFECT
+                                else -> null
+                            }
                         )
                     }
 
-                    for (node in graph.nodes) {
+                    for (node in activeGraph.nodes) {
                         val center = Offset(node.x * w, node.y * h)
                         val nodeColor = when (node.kind) {
                             Constellation2dNodeKind.SYLLABUS_ROOT -> palette.primary
