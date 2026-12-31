@@ -1,3 +1,23 @@
+## [3.6.8] — 2026-12-31 (versionCode 403) — Performance & Reliability Mega-Patch
+
+- feat: added transactional `ResumableModelDownloader` (StatFs 64 MiB pre-flight, HTTP Range + `If-Range` ETag resume, streaming SHA-256 verification, atomic `Files.move` promotion, API 34+ UIDT `ModelDownloadJobService` / API 33 fallback routing), decoupled 4-layer `InkCanvasSurface` (pre-baked `BitmapShader` dot-grid, incremental `ImageBitmap` buffer with `<6 GB` DPR 2.0 cap, zero-boxing `HistoricalSampleBuffer` for `change.historical`, RenderThread `graphicsLayer` siblings), persistent Room SQLite FTS5 search (`NoteSearchFts5Database` via `BundledSQLiteDriver`) with strict SN-09 locked-note pre-match exclusion, and leaf-state `DockableActiveToolMenu` + `CanvasFocusChrome`. All 143 baseline screenshot goldens and ProGuard/R8 hard pins (`-dontoptimize`, `proguard-android.txt`, `android.enableR8.fullMode=false`) remain strictly untouched.
+- **G1 AI Download Reliability (`ResumableModelDownloader.kt`, `LocalAiModelStorage.kt`, `AndroidManifest.xml`)**:
+  - Added transactional state machine (`IDLE → PREFLIGHT → DOWNLOADING → VERIFYING → PROMOTING → READY` / `PAUSED` / `FAILED`) blocking inference until SHA-256 verification passes.
+  - Added `DownloadRoutingPolicy` (`StatFs` available bytes + 64 MiB safety margin pre-flight; API 34+ UIDT `JobInfo.Builder.setUserInitiated(true)` vs API ≤ 33 expedited foreground fallback).
+  - Updated `SenseiModelManager` to use atomic `Files.move(..., ATOMIC_MOVE, REPLACE_EXISTING)` promotion (with `AtomicMoveNotSupportedException` fallback).
+  - Declared `RUN_USER_INITIATED_JOBS` permission and `ModelDownloadJobService` (`BIND_JOB_SERVICE`) in `AndroidManifest.xml`.
+- **G2 Ink Engine Performance (`InkCanvasSurface.kt`)**:
+  - Added 4-layer `InkCanvasSurface`: Layer 1 pre-baked `BitmapShader` dot-grid tile, Layer 2 incremental `ImageBitmap` committed ink buffer with `<6 GB` RAM DPR cap (`2.0f`), Layer 3 isolated live stroke layer backed by primitive `HistoricalSampleBuffer` reading `change.historical` (180Hz/360Hz), Layer 4 sibling `graphicsLayer` ghost/palette layers.
+  - Zero viewport pan/scale reads inside outer `drawWithCache` builder blocks and zero `RenderEffect.createBlurEffect`.
+- **G3 Persistent Search & Lock Hygiene (`NoteSearchFts5Database.kt`)**:
+  - Added single canonical Room FTS5 database (`note_search_fts5.db` via `BundledSQLiteDriver`) indexing title, markdown, transcript, PDF text, confirmed HWR text, and tags with durable monotonic `index_version` in `search_index_meta`.
+  - Enforced strict SN-09 pre-match locked-note exclusion: locked plaintext never enters FTS5 (stores only `"Locked note"` with empty content columns).
+- **G4 Modern Spatial UX Polish (`DockableActiveToolMenu.kt`)**:
+  - Added 4-edge draggable `DockableActiveToolMenu` defaulting to `DockEdge.BOTTOM` with spring snapping and strictly leaf-scoped `remember` state (zero ViewModel hoisting).
+  - Added `CanvasFocusChrome` fading UI controls via `Modifier.graphicsLayer { alpha = ... }` without relayout mid-stroke.
+- **G5 Tests (`V368PerformanceReliabilityTest.kt`)**:
+  - Added tests covering HTTP Range + `If-Range` ETag resume, `StatFs` 64 MiB pre-flight, streaming SHA-256 verification, atomic promotion, UIDT/fallback routing, `HistoricalSampleBuffer` extraction, DPR capping, persistent Room FTS5 indexing + SN-09 pre-match exclusion, `DockableActiveToolMenu` snap math + Compose UI, and `CanvasFocusChrome`.
+
 ## [3.6.7] — 2026-12-31 (versionCode 402) — Constellation 2D Full Syllabus Fix & Feature Completeness Audit
 
 - fix: resolved Constellation 2D showing only PYQ/history chapters instead of all 99 imported Living Syllabus chapters, synced `syllabus_nodes` + `syllabus_closure` during Settings syllabus import, added full-chapter expansion toggle in Syllabus Pulse Dashboard, and added Compose UI + end-to-end integration tests covering all major features. All 143 baseline screenshot goldens and ProGuard/R8 hard pins (`-dontoptimize`, `proguard-android.txt`, `android.enableR8.fullMode=false`) remain strictly untouched.

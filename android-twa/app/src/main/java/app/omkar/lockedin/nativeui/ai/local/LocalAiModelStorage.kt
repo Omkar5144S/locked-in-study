@@ -642,12 +642,7 @@ class SenseiModelManager(
                 return@withContext failed
             }
 
-            if (targetFile.exists()) targetFile.delete()
-            val moved = partFile.renameTo(targetFile)
-            if (!moved) {
-                partFile.copyTo(targetFile, overwrite = true)
-                partFile.delete()
-            }
+            ResumableModelDownloader.promoteAtomically(partFile, targetFile)
             LocalAiModelStorage.partialMetaFile(targetFile).delete()
             LocalAiModelStorage.writeVerifiedMarker(targetFile, actualSha)
             val ready = SenseiModelStatus.Ready(
