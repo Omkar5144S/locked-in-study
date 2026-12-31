@@ -20,6 +20,7 @@ import app.omkar.lockedin.nativeui.data.PyqQuestion
 import app.omkar.lockedin.nativeui.ink.NoteSearchIndex
 import app.omkar.lockedin.nativeui.mistake.FailureMode
 import app.omkar.lockedin.nativeui.mistake.MistakeDnaPipeline
+import app.omkar.lockedin.nativeui.mistake.TripwireBlockReason
 import app.omkar.lockedin.nativeui.mistake.TripwireDecision
 import app.omkar.lockedin.nativeui.mistake.TripwireMicroChip
 import app.omkar.lockedin.nativeui.mistake.TripwireSessionTracker
@@ -266,7 +267,8 @@ class V367ConstellationAuditTest {
             shouldShow = true,
             failureMode = FailureMode.SIGN_FLIP,
             cueText = FailureMode.SIGN_FLIP.tripwireCue,
-            projectedScore = 0.85f
+            projectedScore = 0.85f,
+            reason = TripwireBlockReason.TRIGGERED
         )
         val downloading = SenseiModelStatus.Downloading(
             spec = LocalAiModelCatalog.GEMMA_3_1B,
