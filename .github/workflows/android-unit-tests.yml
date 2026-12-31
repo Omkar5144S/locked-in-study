@@ -27,7 +27,9 @@ jobs:
 
       - name: Run unit tests
         working-directory: android-twa
-        run: ./gradlew :app:testDebugUnitTest --no-daemon
+        env:
+          GRADLE_OPTS: "-Xmx4608m -XX:MaxMetaspaceSize=768m"
+        run: ./gradlew :app:testDebugUnitTest --no-daemon -Dorg.gradle.jvmargs="-Xmx4608m -XX:MaxMetaspaceSize=768m" -Dkotlin.compiler.execution.strategy=in-process
 
       - name: Upload test report
         if: always()
@@ -56,7 +58,9 @@ jobs:
 
       - name: Run lint
         working-directory: android-twa
-        run: ./gradlew :app:lintDebug --no-daemon
+        env:
+          GRADLE_OPTS: "-Xmx4608m -XX:MaxMetaspaceSize=768m"
+        run: ./gradlew :app:lintDebug --no-daemon -Dorg.gradle.jvmargs="-Xmx4608m -XX:MaxMetaspaceSize=768m" -Dkotlin.compiler.execution.strategy=in-process
 
       - name: Upload lint report
         if: always()
