@@ -17,6 +17,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.omkar.lockedin.data.db.AppDatabase
@@ -240,9 +241,9 @@ class V367ConstellationAuditTest {
             }
             composeRule.onNodeWithText("Syllabus Pulse").assertIsDisplayed()
             composeRule.onNodeWithText("Show all 99 chapters").assertIsDisplayed().performClick()
-            composeRule.onNodeWithText("Show top 10").assertIsDisplayed()
+            composeRule.onNodeWithText("Show top 10").performScrollTo().assertIsDisplayed()
             val lastChapterTitle = pulseState.nodes.last().title
-            composeRule.onNodeWithText(lastChapterTitle).assertExists()
+            composeRule.onNodeWithText(lastChapterTitle).performScrollTo().assertIsDisplayed()
 
             // Switch to Constellation 2D dialog and verify 99 chapters, filter chips, and Mistake DNA node.
             composeRule.runOnIdle { viewMode = 1 }
