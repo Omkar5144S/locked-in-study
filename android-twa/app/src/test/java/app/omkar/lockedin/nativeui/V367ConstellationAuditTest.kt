@@ -248,7 +248,8 @@ class V367ConstellationAuditTest {
             // Switch to Constellation 2D dialog and verify 99 chapters, filter chips, and Mistake DNA node.
             composeRule.runOnIdle { viewMode = 1 }
             composeRule.onNodeWithText("Constellation 2D").assertIsDisplayed()
-            composeRule.onNodeWithText("${graph.nodes.size} nodes · 99 chapters · ${graph.edges.size} links (Closure + Mistake DNA)")
+            val deepLabel = if (graph.deepClosureEdgeCount > 0) " · ${graph.deepClosureEdgeCount} deep ancestry" else ""
+            composeRule.onNodeWithText("${graph.nodes.size} nodes · 99 chapters · ${graph.edges.size} links$deepLabel (Closure + Mistake DNA)")
                 .assertIsDisplayed()
             composeRule.onNodeWithText("Syllabus").assertIsDisplayed().performClick()
             composeRule.onNodeWithText("Mistake DNA").assertIsDisplayed().performClick()

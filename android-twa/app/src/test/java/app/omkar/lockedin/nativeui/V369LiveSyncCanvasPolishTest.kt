@@ -205,7 +205,10 @@ class V369LiveSyncCanvasPolishTest {
         assertTrue("NotebookScreen must mount DockableActiveToolMenu(", notebookSrc.contains("DockableActiveToolMenu("))
         assertTrue("InkCanvasSurface must support handleInput", surfaceSrc.contains("handleInput: Boolean"))
         assertTrue("InkCanvasSurface must support onBakedStateChanged", surfaceSrc.contains("onBakedStateChanged:"))
-        assertFalse("InkCanvasSurface must not use RenderEffect.createBlurEffect", surfaceSrc.contains("RenderEffect.createBlurEffect"))
+        val surfaceCode = surfaceSrc
+            .replace(Regex("""/\*[\s\S]*?\*/"""), "")
+            .replace(Regex("""//.*"""), "")
+        assertFalse("InkCanvasSurface must not use RenderEffect.createBlurEffect", surfaceCode.contains("RenderEffect.createBlurEffect"))
     }
 
     // -------------------------------------------------------------------------
