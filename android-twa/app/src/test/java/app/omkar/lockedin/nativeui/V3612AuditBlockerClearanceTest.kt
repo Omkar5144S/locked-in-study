@@ -2,7 +2,8 @@ package app.omkar.lockedin.nativeui
 
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.graphics.ImageBitmap
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -215,8 +216,9 @@ class V3612AuditBlockerClearanceTest {
         assertEquals("", coverSpec.imageUri)
 
         // Cached cover must be evicted and never regenerated for locked notes.
-        DeckCoverCache.put("locked_deck_1:123", ImageBitmap(4, 4))
-        DeckCoverCache.put("open_deck_2:123", ImageBitmap(4, 4))
+        val sampleBmp = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).asImageBitmap()
+        DeckCoverCache.put("locked_deck_1:123", sampleBmp)
+        DeckCoverCache.put("open_deck_2:123", sampleBmp)
         assertNull(generateDeckCover(context, secretDeck))
         assertNull(DeckCoverCache.get("locked_deck_1:123"))
         assertNotNull(DeckCoverCache.get("open_deck_2:123"))

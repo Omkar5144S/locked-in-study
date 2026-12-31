@@ -32,8 +32,11 @@ jobs:
           GRADLE_OPTS: "-Xmx4608m -XX:MaxMetaspaceSize=768m"
         run: |
           set -o pipefail
-          ./gradlew :app:testDebugUnitTest --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx4608m -XX:MaxMetaspaceSize=768m" -Dkotlin.daemon.jvmargs="-Xmx4096m" --console=plain --info 2>&1 | tee "$RUNNER_TEMP/unit-tests.log" | grep -E "^> Task |Gradle Test Executor|PASSED|FAILED|SKIPPED|OutOfMemory|ERROR|FAILURE|BUILD |e: " || true
-          TEST_EXIT=${PIPESTATUS[0]}
+          set +e
+          ./gradlew :app:testDebugUnitTest --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx4608m -XX:MaxMetaspaceSize=768m" -Dkotlin.daemon.jvmargs="-Xmx4096m" --console=plain --info > "$RUNNER_TEMP/unit-tests.log" 2>&1
+          TEST_EXIT=$?
+          set -e
+          grep -E "^> Task |Gradle Test Executor|PASSED|FAILED|SKIPPED|OutOfMemory|ERROR|FAILURE|BUILD |e: " "$RUNNER_TEMP/unit-tests.log" || true
           if [ "$TEST_EXIT" -ne 0 ]; then
             echo "=== LAST 80 LINES ==="
             tail -n 80 "$RUNNER_TEMP/unit-tests.log"
