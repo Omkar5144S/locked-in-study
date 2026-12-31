@@ -25,6 +25,16 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -154,6 +164,7 @@ fun AiDoubtScreen(
     onClearHistory: () -> Unit,
     onOpenByokSettings: () -> Unit,
     onToggleSearchAllNotesOffline: (Boolean) -> Unit = {},
+    onOpenCitation: (String) -> Unit = {},
     focusInputTrigger: Int = 0,
     modifier: Modifier = Modifier
 ) {
@@ -990,13 +1001,50 @@ fun AiDoubtScreen(
                     )
 
                     if (active.answer.isBlank() && uiState.isLoading) {
-                        Text(
-                            text = "thinking...",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        AiTypingIndicator()
                     } else {
                         SenseiMarkdownText(markdown = active.answer)
+                    }
+
+                    if (active.citations.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "Sources from your notes",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = TextSecondary
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                active.citations.forEach { citation ->
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(50))
+                                            .background(LocalLockedInPalette.current.surface2)
+                                            .border(
+                                                1.dp,
+                                                LocalLockedInPalette.current.primaryBright.copy(alpha = 0.45f),
+                                                RoundedCornerShape(50)
+                                            )
+                                            .hapticClickable { onOpenCitation(citation.noteId) }
+                                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = "Source: ${citation.title}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Medium,
+                                            color = LocalLockedInPalette.current.primaryBright,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     if (doubtPracticeFor == active.id && doubtPractice.isNotEmpty()) {
@@ -1019,7 +1067,11 @@ fun AiDoubtScreen(
                     }
 
                     Text(
-                        text = "Answered via ${active.providerName} (${active.modelName})",
+                        text = if (active.fromCache) {
+                            "Served from local cache · ${active.providerName} (${active.modelName})"
+                        } else {
+                            "Answered via ${active.providerName} (${active.modelName})"
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = TextMuted
                     )
@@ -1128,6 +1180,51 @@ fun AiDoubtScreen(
             }
         )
     }
+    }
+}
+
+/**
+ * v3.6.11 G3: Animated 3-dot typing indicator rendered while waiting for the first streamed token.
+ * Uses GPU-composited `graphicsLayer { alpha }` transitions and respects [LocalReducedMotion].
+ */
+@Composable
+fun AiTypingIndicator(
+    modifier: Modifier = Modifier,
+    label: String = "Sensei is thinking"
+) {
+    val reducedMotion = LocalReducedMotion.current
+    val transition = if (reducedMotion) null else rememberInfiniteTransition(label = "ai_typing_dots")
+    val dotColor = LocalLockedInPalette.current.primaryBright
+    Row(
+        modifier = modifier.semantics { contentDescription = label },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            repeat(3) { idx ->
+                val alphaState = transition?.animateFloat(
+                    initialValue = 0.25f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 480, delayMillis = idx * 140, easing = LinearEasing),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "ai_typing_dot_$idx"
+                )
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .graphicsLayer { alpha = alphaState?.value ?: 0.85f }
+                        .clip(CircleShape)
+                        .background(dotColor)
+                )
+            }
+        }
     }
 }
 

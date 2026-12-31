@@ -41,6 +41,13 @@ object OfflineStudyEngine {
         val words: Int
     )
 
+    /** v3.6.11 G3: Clickable citation linking an AI tutor response back to a saved note. */
+    data class NoteCitation(
+        val noteId: String,
+        val title: String,
+        val snippet: String
+    )
+
     val STOP: Set<String> = (
         "a an the and or but if then else of to in on at by for with from as is are was were " +
             "be been being am do does did done have has had having will would shall should can " +
@@ -390,6 +397,27 @@ object OfflineStudyEngine {
             lines.add("- From **$title**: $cleaned")
         }
         return "Here's what your notes say about that:\n\n${lines.joinToString("\n")}\n\n$FOOTER_ASK"
+    }
+
+    /** v3.6.11 G3: Extracts unique clickable note citations matching [question]. */
+    fun retrieveNoteCitations(
+        question: String,
+        notes: List<Pair<String, String>>,
+        noteTitles: Map<String, String> = emptyMap(),
+        limit: Int = 4
+    ): List<NoteCitation> {
+        if (limit <= 0 || notes.isEmpty()) return emptyList()
+        val chunks = allNotesChunks(question, notes, limit = limit * 2)
+        val seenNoteIds = LinkedHashSet<String>()
+        val citations = ArrayList<NoteCitation>(limit)
+        for (chunk in chunks) {
+            if (citations.size >= limit) break
+            if (!seenNoteIds.add(chunk.noteId)) continue
+            val title = noteTitles[chunk.noteId]?.takeIf { it.isNotBlank() } ?: chunk.noteId
+            val snippet = stripMd(chunk.text).replace(WHITESPACE_REGEX, " ").trim().take(120)
+            citations.add(NoteCitation(noteId = chunk.noteId, title = title, snippet = snippet))
+        }
+        return citations
     }
 
     fun newCard(

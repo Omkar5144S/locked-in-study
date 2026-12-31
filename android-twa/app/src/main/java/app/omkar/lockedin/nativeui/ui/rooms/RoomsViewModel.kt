@@ -70,6 +70,8 @@ data class RoomsUiState(
     val joinFailureReason: String? = null,
     val statusBanner: String? = null,
     val isOfflineMode: Boolean = false,
+    val connectionState: RoomConnectionState = RoomConnectionState.CONNECTING,
+    val pendingStrokeCount: Int = 0,
     val isPermissionDenied: Boolean = false,
     val syncErrorReason: String? = null,
     val connectionDiagnostics: String = "Waiting for room sync…",
@@ -202,25 +204,32 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                     // so late joiners, offline peers, and network handoffs never drop strokes.
                     pendingSharedStrokes.removeAll { it.id == stamped.id }
                     pendingSharedStrokes.add(stamped)
+                    syncPendingStrokeCount()
                     if (!room.isOfflineFallback) {
                         scheduleSharedStrokeFlush(room.id, epoch)
-                    } else if (_uiState.value.statusBanner.isNullOrBlank()) {
+                    } else {
                         _uiState.update {
                             it.copy(
                                 isOfflineMode = true,
+                                connectionState = RoomConnectionState.OFFLINE,
+                                pendingStrokeCount = pendingSharedStrokes.size,
                                 statusBanner = "Single-user offline mode — ${pendingSharedStrokes.size} stroke(s) queued to sync"
                             )
                         }
                     }
                     if (sentP2p == 0 && !room.isOfflineFallback && _uiState.value.participants.size > 1) {
                         _uiState.update {
-                            it.copy(statusBanner = it.statusBanner ?: "Syncing strokes via cloud relay (P2P reconnecting)")
+                            it.copy(
+                                connectionState = RoomConnectionState.RECONNECTING,
+                                statusBanner = it.statusBanner ?: "Syncing strokes via cloud relay (P2P reconnecting)"
+                            )
                         }
                     }
                 }
             },
             onStrokeUndone = { removed ->
                 pendingSharedStrokes.removeAll { it.id == removed.id }
+                syncPendingStrokeCount()
                 deletedSharedStrokeIds.add(removed.id)
                 webRtcClient.sendDataChannelMessage(
                     WhiteboardModel.encode(WhiteboardEvent.Undo(removed.id))
@@ -244,6 +253,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                 if (room != null) {
                     pendingSharedStrokes.removeAll { it.id == stamped.id }
                     pendingSharedStrokes.add(stamped)
+                    syncPendingStrokeCount()
                     if (!room.isOfflineFallback) {
                         scheduleSharedStrokeFlush(room.id, epoch)
                     }
@@ -263,6 +273,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 } else {
                     pendingSharedStrokes.clear()
+                    syncPendingStrokeCount()
                 }
             },
             onLaserPulse = { pulse -> addLaserPulse(pulse) },
@@ -324,6 +335,32 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         webRtcClient.onDataChannelMessage = { remoteUid, message ->
             handleP2pDataChannelMessage(remoteUid, message)
         }
+        // v3.6.11 G1: Replay queued strokes deterministically when a peer DataChannel opens,
+        // and explicitly surface RECONNECTING state when channels close.
+        webRtcClient.onDataChannelStateChanged = { _, isOpen ->
+            val room = _uiState.value.activeRoom
+            if (room != null) {
+                if (isOpen) {
+                    replayPendingStrokesOverP2p()
+                    _uiState.update {
+                        it.copy(
+                            connectionState = if (it.isOfflineMode) RoomConnectionState.RECONNECTING else RoomConnectionState.CONNECTED,
+                            pendingStrokeCount = pendingSharedStrokes.size
+                        )
+                    }
+                    if (!room.isOfflineFallback && pendingSharedStrokes.isNotEmpty()) {
+                        scheduleSharedStrokeFlush(room.id, notebookVm?.whiteboardState?.value?.clearEpoch ?: 0)
+                    }
+                } else if (!webRtcClient.hasOpenDataChannel() && _uiState.value.participants.size > 1) {
+                    _uiState.update {
+                        it.copy(
+                            connectionState = if (it.isOfflineMode) RoomConnectionState.OFFLINE else RoomConnectionState.RECONNECTING,
+                            statusBanner = it.statusBanner ?: "Peer channel interrupted — strokes queued to replay"
+                        )
+                    }
+                }
+            }
+        }
         // R2 Step 4: ICE-exhausted peers leave the roster and Firestore, not just local state.
         webRtcClient.onPeerFailed = { peerId ->
             val room = _uiState.value.activeRoom
@@ -338,14 +375,53 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         refreshPodsState()
     }
 
+    private fun syncPendingStrokeCount() {
+        val count = pendingSharedStrokes.size
+        _uiState.update { if (it.pendingStrokeCount == count) it else it.copy(pendingStrokeCount = count) }
+    }
+
+    private fun replayPendingStrokesOverP2p() {
+        if (!webRtcClient.hasOpenDataChannel()) return
+        for (stroke in pendingSharedStrokes.toList()) {
+            webRtcClient.sendDataChannelMessage(WhiteboardModel.encode(WhiteboardEvent.Stroke(stroke)))
+        }
+    }
+
     private fun handleNetworkChange(newHandle: Long) {
         if (newHandle == lastNetworkHandle) return
         val previous = lastNetworkHandle
         lastNetworkHandle = newHandle
-        if (previous == -1L) return // first registration callback for the already-active network
         val room = _uiState.value.activeRoom ?: return
-        // R2 Step 4: WiFi <-> 4G switch — restart ICE immediately and reopen the stream.
+        if (newHandle == -1L) {
+            _uiState.update {
+                it.copy(
+                    isOfflineMode = true,
+                    connectionState = RoomConnectionState.OFFLINE,
+                    pendingStrokeCount = pendingSharedStrokes.size,
+                    statusBanner = if (pendingSharedStrokes.isNotEmpty()) {
+                        "Offline fallback — ${pendingSharedStrokes.size} stroke(s) queued to sync"
+                    } else {
+                        "Single-user offline mode — changes will sync on reconnect"
+                    }
+                )
+            }
+            return
+        }
+        if (previous == -1L) return // first registration callback for the already-active network
+        // R2 Step 4 / v3.6.11 G1: WiFi <-> 4G switch — surface RECONNECTING, restart ICE,
+        // replay queued strokes, and reopen the stream.
+        _uiState.update {
+            it.copy(
+                connectionState = RoomConnectionState.RECONNECTING,
+                statusBanner = if (pendingSharedStrokes.isNotEmpty()) {
+                    "Reconnecting — replaying ${pendingSharedStrokes.size} queued stroke(s)…"
+                } else {
+                    "Reconnecting room sync…"
+                }
+            )
+        }
         webRtcClient.restartIceForAllPeers()
+        replayPendingStrokesOverP2p()
         roomSyncJob?.cancel()
         startRoomLoops(room.id)
     }
@@ -706,7 +782,13 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         _roomRemainingSeconds.value = initialSeconds
         pendingSharedStrokes.clear()
         deletedSharedStrokeIds.clear()
-        _uiState.update { it.copy(activeEditors = emptyMap()) }
+        _uiState.update {
+            it.copy(
+                activeEditors = emptyMap(),
+                pendingStrokeCount = 0,
+                connectionState = if (room.isOfflineFallback) RoomConnectionState.OFFLINE else RoomConnectionState.CONNECTING
+            )
+        }
         notebookVm?.resetSharedStrokes()
         val ctx = getApplication<Application>()
         if (room.isPod) {
@@ -1140,6 +1222,18 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
             _roomRemainingSeconds.value = nextRemaining
         }
 
+        val nextPendingCount = pendingSharedStrokes.size
+        val peerReconnecting = webRtcClient.mediaState.value.peerConnectionStates.values.any {
+            it.startsWith("Reconnecting", ignoreCase = true)
+        }
+        val nextConnectionState = when {
+            nextOffline || (room.isOfflineFallback && remoteRoom == null) -> RoomConnectionState.OFFLINE
+            peerReconnecting -> RoomConnectionState.RECONNECTING
+            webRtcClient.hasOpenDataChannel() || (remoteRoom != null && roster.size > 1) -> RoomConnectionState.CONNECTED
+            remoteRoom != null -> RoomConnectionState.CONNECTING
+            else -> current.connectionState
+        }
+
         _uiState.update { latest ->
             if (latest.activeRoom?.id != roomId) return@update latest
             val blocked = latest.blockedUids
@@ -1164,6 +1258,8 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                 latest.podCheckIns == mergedCheckIns &&
                 latest.roomTimerRunning == nextRunning &&
                 latest.isOfflineMode == nextOffline &&
+                latest.connectionState == nextConnectionState &&
+                latest.pendingStrokeCount == nextPendingCount &&
                 latest.syncErrorReason == nextErr &&
                 latest.statusBanner == nextBanner &&
                 latest.peerActivities == prunedActivities &&
@@ -1180,6 +1276,8 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                     roomRemainingSeconds = nextRemaining,
                     roomTimerRunning = nextRunning,
                     isOfflineMode = nextOffline,
+                    connectionState = nextConnectionState,
+                    pendingStrokeCount = nextPendingCount,
                     syncErrorReason = nextErr,
                     statusBanner = nextBanner,
                     peerActivities = prunedActivities,
@@ -1223,6 +1321,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
         val ok = repository.upsertWhiteboardStrokesBatch(roomId, batch, epoch)
         if (ok) {
             pendingSharedStrokes.removeAll(batch.toSet())
+            syncPendingStrokeCount()
         }
     }
 
@@ -1689,6 +1788,7 @@ class RoomsViewModel(application: Application) : AndroidViewModel(application) {
                 flushPendingSharedStrokes(room.id, wbEpoch)
             } else {
                 pendingSharedStrokes.clear()
+                syncPendingStrokeCount()
             }
             repository.leaveRoom(room.id)
             activeRoomSessionId = null

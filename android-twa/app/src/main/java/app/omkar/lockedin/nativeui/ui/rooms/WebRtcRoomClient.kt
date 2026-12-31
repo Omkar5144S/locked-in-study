@@ -58,6 +58,52 @@ data class RoomMediaState(
     val videoStalled: Set<String> = emptySet()
 )
 
+/**
+ * v3.6.11 G1: Pure-JVM bounded outbound queue for WebRTC DataChannel whiteboard packets (`wb1|`).
+ * Ensures strokes drawn while a peer channel is CONNECTING or temporarily disconnected are
+ * queued, deduplicated by stroke ID (latest edit wins), and replayed in causal order on OPEN.
+ */
+class RoomDataChannelQueue(private val maxEntries: Int = 256) {
+    private val queue = ArrayDeque<String>()
+
+    @Synchronized
+    fun enqueue(packet: String): Boolean {
+        if (!packet.startsWith("wb1|")) return false
+        when {
+            packet.startsWith("wb1|c") -> queue.clear()
+            packet.startsWith("wb1|s|") -> {
+                val id = packet.split('|').getOrNull(2).orEmpty()
+                if (id.isNotBlank()) queue.removeAll { it.startsWith("wb1|s|$id|") }
+            }
+            packet.startsWith("wb1|u|") -> {
+                val id = packet.split('|').getOrNull(2).orEmpty()
+                if (id.isNotBlank()) queue.removeAll { it.startsWith("wb1|s|$id|") || it == packet }
+            }
+        }
+        while (queue.size >= maxEntries) {
+            queue.removeFirst()
+        }
+        queue.addLast(packet)
+        return true
+    }
+
+    @Synchronized
+    fun drain(): List<String> {
+        if (queue.isEmpty()) return emptyList()
+        val items = queue.toList()
+        queue.clear()
+        return items
+    }
+
+    @Synchronized
+    fun size(): Int = queue.size
+
+    @Synchronized
+    fun clear() {
+        queue.clear()
+    }
+}
+
 class WebRtcRoomClient(context: Context) {
 
     private data class PeerEntry(
@@ -99,6 +145,9 @@ class WebRtcRoomClient(context: Context) {
     private val _remoteVideoTracks = MutableStateFlow<Map<String, VideoTrack>>(emptyMap())
     val remoteVideoTracks: StateFlow<Map<String, VideoTrack>> = _remoteVideoTracks.asStateFlow()
     var onDataChannelMessage: ((remoteUid: String, message: String) -> Unit)? = null
+    /** v3.6.11 G1: invoked when a peer DataChannel transitions OPEN (true) or CLOSED/CLOSING (false). */
+    var onDataChannelStateChanged: ((remoteUid: String, isOpen: Boolean) -> Unit)? = null
+    private val outboundQueue = RoomDataChannelQueue()
     /** R2 Step 4: invoked when a peer exhausts ICE retries; the owner removes it remotely too. */
     var onPeerFailed: ((remoteUid: String) -> Unit)? = null
     private val activeSpeakers = MutableStateFlow<Map<String, Float>>(emptyMap())
@@ -478,7 +527,23 @@ class WebRtcRoomClient(context: Context) {
                 if (ok) sent++
             }
         }
+        if (sent == 0 && message.startsWith("wb1|")) {
+            outboundQueue.enqueue(message)
+        }
         return sent
+    }
+
+    fun pendingDataChannelQueueSize(): Int = outboundQueue.size()
+
+    fun replayDataChannelQueue(): Int {
+        if (!hasOpenDataChannel()) return 0
+        val packets = outboundQueue.drain()
+        var replayed = 0
+        for (pkt in packets) {
+            val sent = sendDataChannelMessage(pkt)
+            if (sent > 0) replayed++
+        }
+        return replayed
     }
 
     fun hasOpenDataChannel(): Boolean =
@@ -487,7 +552,18 @@ class WebRtcRoomClient(context: Context) {
     private fun attachDataChannelObserver(remoteUid: String, channel: DataChannel) {
         val observer = object : DataChannel.Observer {
             override fun onBufferedAmountChange(previousAmount: Long) = Unit
-            override fun onStateChange() = Unit
+            override fun onStateChange() {
+                when (channel.state()) {
+                    DataChannel.State.OPEN -> {
+                        replayDataChannelQueue()
+                        onDataChannelStateChanged?.invoke(remoteUid, true)
+                    }
+                    DataChannel.State.CLOSING, DataChannel.State.CLOSED -> {
+                        onDataChannelStateChanged?.invoke(remoteUid, false)
+                    }
+                    else -> Unit
+                }
+            }
             override fun onMessage(buffer: DataChannel.Buffer) {
                 if (buffer.binary) return
                 val data = buffer.data
@@ -886,6 +962,7 @@ class WebRtcRoomClient(context: Context) {
         peerConnection = null
         peerConnections.clear()
         rendererMirrors.clear()
+        outboundQueue.clear()
         _remoteVideoTracks.value = emptyMap()
         activeLocalUid = null
         eglBase = null

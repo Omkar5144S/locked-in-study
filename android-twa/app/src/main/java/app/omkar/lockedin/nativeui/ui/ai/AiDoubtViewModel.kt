@@ -21,6 +21,7 @@ import app.omkar.lockedin.nativeui.data.FlashcardItem
 import app.omkar.lockedin.nativeui.data.RevisionDeck
 import app.omkar.lockedin.nativeui.data.RevisionDeckStore
 import app.omkar.lockedin.nativeui.focus.MicroRetroRingBufferStore
+import app.omkar.lockedin.nativeui.study.OfflineStudyEngine
 import app.omkar.lockedin.nativeui.ui.home.FocusViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -45,8 +46,73 @@ data class DoubtHistoryEntry(
     val question: String,
     val answer: String,
     val providerName: String,
-    val modelName: String
+    val modelName: String,
+    /** v3.6.11 G3: Source note citations backing this response for click-to-jump grounding. */
+    val citations: List<OfflineStudyEngine.NoteCitation> = emptyList(),
+    val fromCache: Boolean = false
 )
+
+/**
+ * v3.6.11 G3: Pure-JVM throttler for progressive AI streaming deltas.
+ * Caps UI re-renders to at most once per [minIntervalMs] (default 60ms) while guaranteeing
+ * immediate first-token visibility and final flush on stream completion.
+ */
+class StreamDeltaThrottle(
+    private val minIntervalMs: Long = 60L,
+    private val nowMs: () -> Long = System::currentTimeMillis
+) {
+    private val buffer = StringBuilder()
+    private var lastEmitMs: Long = -1L
+
+    @Synchronized
+    fun onDelta(delta: String): String? {
+        buffer.append(delta)
+        val now = nowMs()
+        if (lastEmitMs < 0L || now - lastEmitMs >= minIntervalMs) {
+            lastEmitMs = now
+            return buffer.toString()
+        }
+        return null
+    }
+
+    @Synchronized
+    fun flush(): String = buffer.toString()
+}
+
+/**
+ * v3.6.11 G3: Pure-JVM LRU response cache for exact repeated AI tutor questions.
+ */
+class AiDoubtResponseCache(private val maxEntries: Int = 25) {
+    private val entries = LinkedHashMap<String, DoubtHistoryEntry>(16, 0.75f, true)
+
+    fun keyFor(subject: String, mode: TutorMode, prompt: String): String {
+        val normSubject = subject.trim().lowercase(Locale.US)
+        val normPrompt = prompt.trim().lowercase(Locale.US).replace(Regex("\\s+"), " ")
+        return "$normSubject|${mode.id}|$normPrompt"
+    }
+
+    @Synchronized
+    fun get(subject: String, mode: TutorMode, prompt: String): DoubtHistoryEntry? =
+        entries[keyFor(subject, mode, prompt)]
+
+    @Synchronized
+    fun put(subject: String, mode: TutorMode, prompt: String, entry: DoubtHistoryEntry) {
+        val key = keyFor(subject, mode, prompt)
+        entries[key] = entry
+        while (entries.size > maxEntries.coerceAtLeast(1)) {
+            val eldest = entries.entries.iterator().next().key
+            entries.remove(eldest)
+        }
+    }
+
+    @Synchronized
+    fun size(): Int = entries.size
+
+    @Synchronized
+    fun clear() {
+        entries.clear()
+    }
+}
 
 data class SampleSolvedDoubt(
     val id: String,
@@ -121,6 +187,10 @@ class AiDoubtViewModel(application: Application) : AndroidViewModel(application)
         private const val KEY_RESPONSE_CACHE = "response_cache_lru_json"
         private const val MAX_HISTORY = 40
         private const val MAX_CACHE_ENTRIES = 25
+        internal const val MAX_CONTEXT_TURNS = 5
+        internal const val STREAM_THROTTLE_MS = 60L
+        const val GENERAL_KNOWLEDGE_DISCLAIMER =
+            "\n\n*General knowledge disclaimer: No matching excerpt was found in your saved notes for this answer.*"
 
         /** R1: lightweight read-only doubt index for the global command palette. */
         fun recentDoubtQuestions(context: Context): List<Pair<String, String>> {
@@ -427,7 +497,7 @@ HAVING SUM(minutes) >= 120;
         val cached = lookupCachedEntry(state.selectedSubject, state.selectedMode, cleanQuestion)
         if (cached != null) {
             val now = System.currentTimeMillis()
-            val entry = cached.copy(id = "doubt_$now", timestampMs = now)
+            val entry = cached.copy(id = "doubt_$now", timestampMs = now, fromCache = true)
             val updatedHistory = (listOf(entry) + _uiState.value.history.filterNot { it.id == cached.id }).take(MAX_HISTORY)
             saveHistory(updatedHistory)
             _uiState.update {
@@ -447,7 +517,7 @@ HAVING SUM(minutes) >= 120;
         activeJob = viewModelScope.launch {
             val config = ByokVault.getConfigAsync(appContext)
             if (!config.isConfigured) {
-                // v3.5.6 G2: offline retrieval fallback (zero key, zero network)
+                // v3.5.6 G2 / v3.6.11 G3: offline extractive retrieval fallback with clickable citations
                 _uiState.update {
                     it.copy(
                         byokConfig = config,
@@ -456,13 +526,12 @@ HAVING SUM(minutes) >= 120;
                         statusMessage = "Searching notes offline…"
                     )
                 }
-                val answer = withContext(Dispatchers.IO) {
+                val (answer, citations) = withContext(Dispatchers.IO) {
                     val useAllNotes = state.searchAllNotesOffline || state.currentNoteSource.isNullOrBlank()
                     if (!useAllNotes) {
-                        app.omkar.lockedin.nativeui.study.OfflineStudyEngine.localAsk(
-                            question = cleanQuestion,
-                            source = state.currentNoteSource.orEmpty()
-                        )
+                        val src = state.currentNoteSource.orEmpty()
+                        val localAns = OfflineStudyEngine.localAsk(question = cleanQuestion, source = src)
+                        localAns to emptyList()
                     } else {
                         val decks = app.omkar.lockedin.nativeui.ui.rooms.NotesStorage.loadAllExistingDecks(
                             context = appContext,
@@ -481,23 +550,30 @@ HAVING SUM(minutes) >= 120;
                                 titles[deck.id] = deck.title.ifBlank { deck.folderName }
                             }
                         }
-                        if (state.searchAllNotesOffline) {
-                            app.omkar.lockedin.nativeui.study.OfflineStudyEngine.localAskAllNotes(
+                        val foundCitations = OfflineStudyEngine.retrieveNoteCitations(
+                            question = cleanQuestion,
+                            notes = notePairs,
+                            noteTitles = titles,
+                            limit = 4
+                        )
+                        val localAns = if (state.searchAllNotesOffline) {
+                            OfflineStudyEngine.localAskAllNotes(
                                 question = cleanQuestion,
                                 currentNoteSource = state.currentNoteSource,
                                 notes = notePairs,
                                 noteTitles = titles
                             )
                         } else if (notePairs.isEmpty()) {
-                            app.omkar.lockedin.nativeui.study.OfflineStudyEngine.MSG_ASK_EMPTY_SOURCE
+                            OfflineStudyEngine.MSG_ASK_EMPTY_SOURCE
                         } else {
-                            app.omkar.lockedin.nativeui.study.OfflineStudyEngine.localAskAllNotes(
+                            OfflineStudyEngine.localAskAllNotes(
                                 question = cleanQuestion,
                                 currentNoteSource = null,
                                 notes = notePairs,
                                 noteTitles = titles
                             )
                         }
+                        localAns to foundCitations
                     }
                 }
                 val now = System.currentTimeMillis()
@@ -510,8 +586,10 @@ HAVING SUM(minutes) >= 120;
                     question = cleanQuestion,
                     answer = answer,
                     providerName = "Offline",
-                    modelName = "extractive-v1"
+                    modelName = "extractive-v1",
+                    citations = citations
                 )
+                putCachedEntry(state.selectedSubject, state.selectedMode, cleanQuestion, entry)
                 val updatedHistory = (listOf(entry) + state.history).take(MAX_HISTORY)
                 saveHistory(updatedHistory)
                 _uiState.update {
@@ -571,20 +649,42 @@ HAVING SUM(minutes) >= 120;
                 )
                 // v3.4.1.9 G4: deepened offline live context wiring (chapters, due/overdue cards,
                 // 7d error tags, streak/today minutes, PYQ accuracy, latest 3 retros).
+                // v3.6.11 G3: Load matching note citations on IO for grounding & disclaimer policy.
+                val noteCitations = withContext(Dispatchers.IO) {
+                    val decks = runCatching {
+                        app.omkar.lockedin.nativeui.ui.rooms.NotesStorage.loadAllExistingDecks(
+                            context = appContext,
+                            hydrateAllPages = false
+                        )
+                    }.getOrDefault(emptyList())
+                    val pairs = ArrayList<Pair<String, String>>()
+                    val titles = HashMap<String, String>()
+                    for (deck in decks) {
+                        val combined = deck.pages.mapNotNull { page ->
+                            app.omkar.lockedin.nativeui.ui.notebook.NotebookEditorChromeLogic
+                                .extractNoteTextForSummary(page)
+                                .takeIf { it.isNotBlank() }
+                        }.joinToString("\n")
+                        if (combined.isNotBlank()) {
+                            pairs.add(deck.id to combined)
+                            titles[deck.id] = deck.title.ifBlank { deck.folderName }
+                        }
+                    }
+                    OfflineStudyEngine.retrieveNoteCitations(cleanQuestion, pairs, titles, limit = 4)
+                }
                 val contextBlock = withContext(Dispatchers.IO) {
                     SenseiContextAssembler.loadLiveBlock(appContext)
                 }
                 val systemPrompt = SenseiContextAssembler.appendToSystemPrompt(baseSystemPrompt, contextBlock)
-                // M7: pass last 3 prior Q/A pairs (6 messages) from the same subject as conversation memory.
+                // v3.6.11 G3: Keep last 5 prior Q/A turns (10 messages) for coherent follow-ups.
                 val priorTurns = state.history
                     .filter { it.subject.equals(state.selectedSubject, ignoreCase = true) }
-                    .take(3)
+                    .take(MAX_CONTEXT_TURNS)
                     .reversed()
                     .flatMap { listOf(ChatTurn("user", it.question), ChatTurn("model", it.answer)) }
 
                 val streamConfig = config.copy(model = tuning.effectiveModel)
-                val acc = StringBuilder()
-                var firstTokenSeen = false
+                val throttle = StreamDeltaThrottle(minIntervalMs = STREAM_THROTTLE_MS)
                 AiRestClient.streamFlow(
                     config = streamConfig,
                     systemPrompt = systemPrompt,
@@ -596,19 +696,31 @@ HAVING SUM(minutes) >= 120;
                         app.omkar.lockedin.nativeui.ai.SenseiRouter.taskHintForMode(state.selectedMode)
                     )
                 ).collect { delta ->
-                    if (!firstTokenSeen) firstTokenSeen = true
-                    acc.append(delta)
+                    val snapshot = throttle.onDelta(delta) ?: return@collect
                     _uiState.update { current ->
                         current.copy(
-                            activeEntry = draftEntry.copy(answer = acc.toString(), modelName = tuning.effectiveModel),
+                            activeEntry = draftEntry.copy(
+                                answer = snapshot,
+                                modelName = tuning.effectiveModel,
+                                citations = noteCitations
+                            ),
                             statusMessage = "Streaming via ${config.provider.shortName}..."
                         )
                     }
                 }
-                val finalAnswer = acc.toString().trim()
+                val rawFinal = throttle.flush().trim()
+                val finalAnswer = if (rawFinal.isNotEmpty() && noteCitations.isEmpty() && !rawFinal.contains("general knowledge", ignoreCase = true)) {
+                    rawFinal + GENERAL_KNOWLEDGE_DISCLAIMER
+                } else {
+                    rawFinal
+                }
                 if (finalAnswer.isNotEmpty()) {
                     EconomyAndPetStore.awardDoubtSolved(appContext)
-                    val finalEntry = draftEntry.copy(answer = finalAnswer, modelName = tuning.effectiveModel)
+                    val finalEntry = draftEntry.copy(
+                        answer = finalAnswer,
+                        modelName = tuning.effectiveModel,
+                        citations = noteCitations
+                    )
                     putCachedEntry(state.selectedSubject, state.selectedMode, cleanQuestion, finalEntry)
                     val updatedHistory = (listOf(finalEntry) + _uiState.value.history).take(MAX_HISTORY)
                     saveHistory(updatedHistory)
@@ -683,7 +795,8 @@ HAVING SUM(minutes) >= 120;
                         question = o.optString("question", ""),
                         answer = o.optString("answer", ""),
                         providerName = o.optString("providerName", AiProvider.GEMINI.shortName),
-                        modelName = o.optString("modelName", AiProvider.GEMINI.defaultModel)
+                        modelName = o.optString("modelName", AiProvider.GEMINI.defaultModel),
+                        citations = decodeCitations(o.optJSONArray("citations"))
                     )
                 )
             }
@@ -691,6 +804,34 @@ HAVING SUM(minutes) >= 120;
         } catch (_: Exception) {
             mutableListOf()
         }
+    }
+
+    private fun encodeCitations(citations: List<OfflineStudyEngine.NoteCitation>): JSONArray {
+        val arr = JSONArray()
+        for (c in citations) {
+            arr.put(
+                JSONObject().apply {
+                    put("noteId", c.noteId)
+                    put("title", c.title)
+                    put("snippet", c.snippet)
+                }
+            )
+        }
+        return arr
+    }
+
+    private fun decodeCitations(arr: JSONArray?): List<OfflineStudyEngine.NoteCitation> {
+        if (arr == null) return emptyList()
+        val out = mutableListOf<OfflineStudyEngine.NoteCitation>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val noteId = o.optString("noteId", "")
+            val title = o.optString("title", "")
+            if (noteId.isNotBlank() && title.isNotBlank()) {
+                out.add(OfflineStudyEngine.NoteCitation(noteId, title, o.optString("snippet", "")))
+            }
+        }
+        return out
     }
 
     private fun saveCacheList(entries: List<Pair<String, DoubtHistoryEntry>>) {
@@ -708,6 +849,7 @@ HAVING SUM(minutes) >= 120;
                     put("answer", e.answer)
                     put("providerName", e.providerName)
                     put("modelName", e.modelName)
+                    if (e.citations.isNotEmpty()) put("citations", encodeCitations(e.citations))
                 }
             )
         }
@@ -752,7 +894,8 @@ HAVING SUM(minutes) >= 120;
                         question = o.optString("question", ""),
                         answer = o.optString("answer", ""),
                         providerName = o.optString("providerName", AiProvider.GEMINI.shortName),
-                        modelName = o.optString("modelName", AiProvider.GEMINI.defaultModel)
+                        modelName = o.optString("modelName", AiProvider.GEMINI.defaultModel),
+                        citations = decodeCitations(o.optJSONArray("citations"))
                     )
                 )
             }
@@ -776,6 +919,7 @@ HAVING SUM(minutes) >= 120;
                     put("answer", e.answer)
                     put("providerName", e.providerName)
                     put("modelName", e.modelName)
+                    if (e.citations.isNotEmpty()) put("citations", encodeCitations(e.citations))
                 }
             )
         }

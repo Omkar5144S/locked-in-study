@@ -205,8 +205,101 @@ private suspend fun playPetChirp(context: Context) = withContext(Dispatchers.Def
 
 private const val MAX_VELOCITY = 2400f
 private const val GRAVITY_PX_S2 = 1650f
-private const val RESTITUTION = 0.62f
+private const val RESTITUTION = 0.70f
 private const val AIR_DRAG = 0.992f
+private const val FREE_ROAM_FRICTION = 0.96f
+
+/**
+ * v3.6.11 G2: Pure-JVM physics engine for Luna free-roam drag, momentum decay,
+ * 4-edge elastic bounce (coefficient of restitution ~0.70), and sinusoidal idle float.
+ */
+data class LunaPhysicsState(
+    val x: Float,
+    val y: Float,
+    val vx: Float,
+    val vy: Float,
+    val bouncedBottom: Boolean = false,
+    val bouncedEdge: Boolean = false
+)
+
+object LunaPhysicsEngine {
+    const val DEFAULT_RESTITUTION = RESTITUTION
+    const val DEFAULT_AIR_DRAG = AIR_DRAG
+    const val DEFAULT_FREE_ROAM_FRICTION = FREE_ROAM_FRICTION
+    const val DEFAULT_MAX_VELOCITY = MAX_VELOCITY
+    const val STOP_VELOCITY_EPS = 8f
+
+    fun step(
+        state: LunaPhysicsState,
+        dtSec: Float,
+        maxX: Float,
+        maxY: Float,
+        gravityPxS2: Float = 0f,
+        friction: Float = DEFAULT_FREE_ROAM_FRICTION,
+        restitution: Float = DEFAULT_RESTITUTION,
+        maxVelocity: Float = DEFAULT_MAX_VELOCITY
+    ): LunaPhysicsState {
+        val safeMaxX = maxX.coerceAtLeast(0f)
+        val safeMaxY = maxY.coerceAtLeast(0f)
+        val dt = dtSec.coerceIn(0.0005f, 0.033f)
+        val drag = friction.coerceIn(0.5f, 1f)
+        val e = restitution.coerceIn(0f, 1f)
+
+        var nextVx = (state.vx * drag).coerceIn(-maxVelocity, maxVelocity)
+        var nextVy = ((state.vy + gravityPxS2 * dt) * drag).coerceIn(-maxVelocity, maxVelocity)
+
+        var nextX = state.x + nextVx * dt
+        var nextY = state.y + nextVy * dt
+        var bouncedEdge = false
+        var bouncedBottom = false
+
+        if (nextX <= 0f) {
+            nextX = 0f
+            if (nextVx < 0f) {
+                nextVx = abs(nextVx) * e
+                bouncedEdge = true
+            }
+        } else if (nextX >= safeMaxX) {
+            nextX = safeMaxX
+            if (nextVx > 0f) {
+                nextVx = -abs(nextVx) * e
+                bouncedEdge = true
+            }
+        }
+
+        if (nextY <= 0f) {
+            nextY = 0f
+            if (nextVy < 0f) {
+                nextVy = abs(nextVy) * e
+                bouncedEdge = true
+            }
+        } else if (nextY >= safeMaxY) {
+            nextY = safeMaxY
+            if (nextVy > 0f) {
+                bouncedBottom = abs(nextVy) > 90f
+                nextVy = if (gravityPxS2 > 0f && abs(nextVy) <= 90f) 0f else -abs(nextVy) * e
+                if (gravityPxS2 > 0f) nextVx *= 0.90f
+                bouncedEdge = true
+            }
+        }
+
+        if (abs(nextVx) < STOP_VELOCITY_EPS) nextVx = 0f
+        if (abs(nextVy) < STOP_VELOCITY_EPS) nextVy = 0f
+
+        return LunaPhysicsState(
+            x = if (nextX.isFinite()) nextX.coerceIn(0f, safeMaxX) else 0f,
+            y = if (nextY.isFinite()) nextY.coerceIn(0f, safeMaxY) else safeMaxY,
+            vx = if (nextVx.isFinite()) nextVx.coerceIn(-maxVelocity, maxVelocity) else 0f,
+            vy = if (nextVy.isFinite()) nextVy.coerceIn(-maxVelocity, maxVelocity) else 0f,
+            bouncedBottom = bouncedBottom,
+            bouncedEdge = bouncedEdge
+        )
+    }
+
+    /** Pure sinusoidal idle breathing/float offset — zero per-frame procedural noise. */
+    fun idleFloatOffsetPx(phaseRad: Float, amplitudePx: Float = 4f): Float =
+        sin(phaseRad.toDouble()).toFloat() * amplitudePx
+}
 
 /** Squash spring: stiffness 180 with damping 16 ≈ damping ratio 0.6 (one soft overshoot). */
 private const val SQUASH_STIFFNESS = 180f
@@ -436,6 +529,11 @@ fun ArlunaCanvasPet(
     collapsible: Boolean = true,
     /** Optional slot-aware size override so callers never wrap the mascot in Modifier.size/clip/border. */
     slotSizeDp: Dp? = null,
+    /** v3.6.11 G2: When true, removes the 120dp corner boundary so Luna drags freely across the full screen. */
+    freeRoam: Boolean = false,
+    /** Optional initial inset from bottom-end when [freeRoam] is enabled. */
+    initialEndPaddingDp: Dp = 8.dp,
+    initialBottomPaddingDp: Dp = 0.dp,
     isPaused: Boolean = false,
     onDoubleTap: () -> Unit = {}
 ) {
@@ -571,7 +669,13 @@ fun ArlunaCanvasPet(
         return
     }
 
-    BoxWithConstraints(modifier = modifier.size(120.dp).zIndex(1f)) {
+    BoxWithConstraints(
+        modifier = if (freeRoam) {
+            modifier.fillMaxSize().zIndex(10f)
+        } else {
+            modifier.size(120.dp).zIndex(1f)
+        }
+    ) {
         val bounds = CompanionAnimationPolicy.petBounds(
             containerWidthPx = with(density) { maxWidth.toPx() },
             containerHeightPx = with(density) { maxHeight.toPx() },
@@ -582,12 +686,15 @@ fun ArlunaCanvasPet(
         val maxX = bounds.maxOffsetX
         val maxY = bounds.maxOffsetY
 
-        var posX by remember { mutableFloatStateOf((maxX - with(density) { 8.dp.toPx() }).coerceAtLeast(0f)) }
-        var posY by remember { mutableFloatStateOf(maxY) }
+        val initialEndPx = with(density) { initialEndPaddingDp.toPx() }
+        val initialBottomPx = with(density) { initialBottomPaddingDp.toPx() }
+        var posX by remember { mutableFloatStateOf((maxX - initialEndPx).coerceIn(0f, maxX)) }
+        var posY by remember { mutableFloatStateOf((maxY - initialBottomPx).coerceIn(0f, maxY)) }
         var velX by remember { mutableFloatStateOf(0f) }
         var velY by remember { mutableFloatStateOf(0f) }
         var isDragging by remember { mutableStateOf(false) }
         var lastMoveNanos by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+        val dragReleaseScale = remember { Animatable(1f) }
 
         // Squash/stretch: >0 compressed (wide + short) on impact, negative stretch on recoil.
         var squash by remember { mutableFloatStateOf(0f) }
@@ -739,55 +846,32 @@ fun ArlunaCanvasPet(
                 prevNanos = nowNanos
 
                 if (!isDragging) {
-                    val nextVy = ((velY + GRAVITY_PX_S2 * dt) * AIR_DRAG)
-                        .coerceIn(-MAX_VELOCITY, MAX_VELOCITY)
-                    val nextVx = (velX * AIR_DRAG)
-                        .coerceIn(-MAX_VELOCITY, MAX_VELOCITY)
+                    val stepped = LunaPhysicsEngine.step(
+                        state = LunaPhysicsState(posX, posY, velX, velY),
+                        dtSec = dt,
+                        maxX = maxX,
+                        maxY = maxY,
+                        gravityPxS2 = if (freeRoam) 0f else GRAVITY_PX_S2,
+                        friction = if (freeRoam) FREE_ROAM_FRICTION else AIR_DRAG,
+                        restitution = RESTITUTION,
+                        maxVelocity = MAX_VELOCITY
+                    )
+                    posX = stepped.x
+                    posY = stepped.y
+                    velX = stepped.vx
+                    velY = stepped.vy
 
-                    var nextX = posX + nextVx * dt
-                    var nextY = posY + nextVy * dt
-                    var finalVx = nextVx
-                    var finalVy = nextVy
-
-                    if (nextX <= 0f) {
-                        nextX = 0f
-                        finalVx = abs(nextVx) * RESTITUTION
-                    } else if (nextX >= maxX) {
-                        nextX = maxX
-                        finalVx = -abs(nextVx) * RESTITUTION
-                    }
-
-                    if (nextY <= 0f) {
-                        nextY = 0f
-                        finalVy = abs(nextVy) * RESTITUTION
-                    } else if (nextY >= maxY) {
-                        nextY = maxY
-                        finalVy = if (abs(nextVy) > 90f) -abs(nextVy) * RESTITUTION else 0f
-                        finalVx *= 0.90f
-                        if (abs(finalVx) < 8f) finalVx = 0f
-                    }
-
-                    // Landing impact → squash energy + dust puff (rate-limited to one puff per 120 ms)
-                    val landed = nextY >= maxY && abs(nextVy) > 220f
-                    if (landed) {
-                        val intensity = (abs(nextVy) / MAX_VELOCITY).coerceIn(0f, 1f)
+                    // Landing/edge impact -> squash energy + dust puff (rate-limited to one puff per 120 ms)
+                    if ((stepped.bouncedBottom || (freeRoam && stepped.bouncedEdge)) &&
+                        (abs(stepped.vy) > 120f || abs(stepped.vx) > 120f)
+                    ) {
+                        val speed = kotlin.math.hypot(stepped.vx, stepped.vy)
+                        val intensity = (speed / MAX_VELOCITY).coerceIn(0f, 1f)
                         squash = (squash + CompanionAnimationPolicy.impactSquash(intensity)).coerceIn(-0.35f, 0.5f)
                         if (nowMs - lastImpactMs > 120L) {
                             lastImpactMs = nowMs
                             if (intensity > 0.18f) spawnDust(intensity)
                         }
-                    }
-
-                    if (nextX.isFinite() && nextY.isFinite() &&
-                        finalVx.isFinite() && finalVy.isFinite()
-                    ) {
-                        posX = nextX.coerceIn(0f, maxX)
-                        posY = nextY.coerceIn(0f, maxY)
-                        velX = finalVx.coerceIn(-MAX_VELOCITY, MAX_VELOCITY)
-                        velY = finalVy.coerceIn(-MAX_VELOCITY, MAX_VELOCITY)
-                    } else {
-                        velX = 0f
-                        velY = 0f
                     }
                 }
 
@@ -1023,13 +1107,18 @@ fun ArlunaCanvasPet(
                 .offset { IntOffset(safeOffsetX, safeOffsetY) }
                 .size(mascotSizeDp)
                 .graphicsLayer {
-                    val bobWave = if (petMood == PetMood.IDLE && shouldAnimate) sin(bobPhase) else 0f
+                    val bobWave = if (petMood == PetMood.IDLE && shouldAnimate && !isDragging) sin(bobPhase) else 0f
                     val breathScale = if (shouldAnimate) 1.01f + 0.01f * sin(breathPhase) else 1f
                     translationX = bobWave * 2.5f
-                    translationY = bobWave * 2.dp.toPx()
+                    translationY = LunaPhysicsEngine.idleFloatOffsetPx(
+                        phaseRad = bobPhase,
+                        amplitudePx = if (petMood == PetMood.IDLE && shouldAnimate && !isDragging) 2.dp.toPx() else 0f
+                    )
                     rotationZ = focusTiltDeg
-                    scaleX = affectionScale.value * squashScaleX * breathScale * tapPressScale.value * celebrateHopScale.value
-                    scaleY = affectionScale.value * squashScaleY * breathScale * tapPressScale.value * celebrateHopScale.value
+                    val totalScaleX = affectionScale.value * squashScaleX * breathScale * tapPressScale.value * celebrateHopScale.value * dragReleaseScale.value
+                    val totalScaleY = affectionScale.value * squashScaleY * breathScale * tapPressScale.value * celebrateHopScale.value * dragReleaseScale.value
+                    scaleX = totalScaleX
+                    scaleY = totalScaleY
                     transformOrigin = TransformOrigin(0.5f, 0.92f)
                 }
                 .pointerInput(onDoubleTap) {
@@ -1049,14 +1138,41 @@ fun ArlunaCanvasPet(
                             velX = 0f
                             velY = 0f
                             lastMoveNanos = System.nanoTime()
+                            if (!reducedMotion) {
+                                coroutineScope.launch {
+                                    dragReleaseScale.animateTo(
+                                        1.08f,
+                                        animationSpec = spring(
+                                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                                            stiffness = Spring.StiffnessMedium
+                                        )
+                                    )
+                                }
+                            }
                         },
                         onDragEnd = {
                             isDragging = false
+                            if (!reducedMotion) {
+                                coroutineScope.launch {
+                                    dragReleaseScale.animateTo(
+                                        1f,
+                                        animationSpec = spring(
+                                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                                            stiffness = Spring.StiffnessMedium
+                                        )
+                                    )
+                                }
+                            }
                         },
                         onDragCancel = {
                             isDragging = false
                             velX = 0f
                             velY = 0f
+                            if (!reducedMotion) {
+                                coroutineScope.launch {
+                                    dragReleaseScale.snapTo(1f)
+                                }
+                            }
                         },
                         onDrag = { change, dragAmount ->
                             change.consume()

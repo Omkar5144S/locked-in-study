@@ -1614,6 +1614,10 @@ class NativeMainActivity : ComponentActivity() {
                                                 showSettings = true
                                             },
                                             onToggleSearchAllNotesOffline = aiDoubtViewModel::setSearchAllNotesOffline,
+                                            onOpenCitation = { noteId ->
+                                                notebookViewModel.openDeckAtBlock(noteId, 0, "")
+                                                currentDestination = LockedInDestination.Notes
+                                            },
                                             focusInputTrigger = focusAiInputTrigger,
                                             modifier = Modifier.weight(1f)
                                         )
@@ -1761,12 +1765,10 @@ class NativeMainActivity : ComponentActivity() {
                             equippedAccessories = economyState.equippedAccessories,
                             ceremonyTrigger = evolutionCeremonyTrigger,
                             sparkleTrigger = mascotSparkleTrigger,
-                            modifier = Modifier
-                                .align(androidx.compose.ui.Alignment.BottomEnd)
-                                .padding(
-                                    end = companionDockEnd,
-                                    bottom = maxOf(companionDockBottom, 100.dp)
-                                ),
+                            freeRoam = true,
+                            initialEndPaddingDp = companionDockEnd + 8.dp,
+                            initialBottomPaddingDp = maxOf(companionDockBottom, 100.dp),
+                            modifier = Modifier.fillMaxSize(),
                             onDoubleTap = { showStoreSheet = true }
                         )
                     }

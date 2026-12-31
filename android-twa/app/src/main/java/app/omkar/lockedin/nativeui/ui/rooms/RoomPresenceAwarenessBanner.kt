@@ -28,8 +28,19 @@ import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 
 /**
- * v3.6.9 G3: Explicit room presence awareness strip surfacing who is currently in the room,
- * who is actively editing the shared board, and when sync falls back to offline/single-user mode.
+ * v3.6.11 G1: Explicit 4-state room sync lifecycle surfaced in [RoomPresenceAwarenessBanner]
+ * so collaboration never silently falls back to single-user mode.
+ */
+enum class RoomConnectionState(val label: String) {
+    CONNECTING("Connecting"),
+    CONNECTED("Connected"),
+    RECONNECTING("Reconnecting"),
+    OFFLINE("Offline")
+}
+
+/**
+ * v3.6.9 G3 / v3.6.11 G1: Explicit room presence awareness strip surfacing connection state
+ * (`Connecting -> Connected -> Reconnecting -> Offline`), active editors, and queued strokes.
  */
 @Composable
 fun RoomPresenceAwarenessBanner(
@@ -37,23 +48,42 @@ fun RoomPresenceAwarenessBanner(
     activeEditorNames: List<String>,
     isOfflineFallback: Boolean,
     pendingStrokeCount: Int = 0,
+    connectionState: RoomConnectionState? = null,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
     val count = participantNames.size
-    val statusDotColor = when {
-        isOfflineFallback -> AmberStreak
-        activeEditorNames.isNotEmpty() -> EmeraldFocus
-        count > 1 -> EmeraldFocus
-        else -> palette.primaryBright
+    val effectiveState = connectionState ?: when {
+        isOfflineFallback -> RoomConnectionState.OFFLINE
+        count > 1 || activeEditorNames.isNotEmpty() -> RoomConnectionState.CONNECTED
+        else -> RoomConnectionState.CONNECTING
+    }
+    val isDegraded = effectiveState == RoomConnectionState.OFFLINE || effectiveState == RoomConnectionState.RECONNECTING
+    val statusDotColor = when (effectiveState) {
+        RoomConnectionState.OFFLINE -> AmberStreak
+        RoomConnectionState.RECONNECTING -> AmberStreak
+        RoomConnectionState.CONNECTED -> EmeraldFocus
+        RoomConnectionState.CONNECTING -> palette.primaryBright
+    }
+    val headlineText = when (effectiveState) {
+        RoomConnectionState.OFFLINE -> "Offline · Sync paused (local fallback)"
+        RoomConnectionState.RECONNECTING -> "Reconnecting · Syncing room…"
+        RoomConnectionState.CONNECTING -> "Connecting · $count in room"
+        RoomConnectionState.CONNECTED -> "$count active in room"
     }
     val summaryText = when {
-        isOfflineFallback && pendingStrokeCount > 0 ->
+        effectiveState == RoomConnectionState.OFFLINE && pendingStrokeCount > 0 ->
             "Offline fallback — $pendingStrokeCount stroke(s) queued to sync"
-        isOfflineFallback ->
+        effectiveState == RoomConnectionState.OFFLINE ->
             "Single-user offline mode — changes will not reach peers until reconnect"
+        effectiveState == RoomConnectionState.RECONNECTING && pendingStrokeCount > 0 ->
+            "Reconnecting — $pendingStrokeCount stroke(s) ready to replay"
+        effectiveState == RoomConnectionState.RECONNECTING ->
+            "Restoring live WebRTC connection…"
         activeEditorNames.isNotEmpty() ->
             "Editing now: ${activeEditorNames.take(3).joinToString(", ")}"
+        effectiveState == RoomConnectionState.CONNECTING ->
+            "Establishing peer connection · Waiting for peer to join"
         count <= 1 ->
             "1 in room · Waiting for peer to join"
         else ->
@@ -65,16 +95,16 @@ fun RoomPresenceAwarenessBanner(
             .fillMaxWidth()
             .clip(RoundedCornerShape(Dimens.radiusMd))
             .background(
-                if (isOfflineFallback) AmberStreak.copy(alpha = 0.14f)
+                if (isDegraded) AmberStreak.copy(alpha = 0.14f)
                 else palette.surface1
             )
             .border(
                 width = 1.dp,
-                color = if (isOfflineFallback) AmberStreak.copy(alpha = 0.55f) else palette.border,
+                color = if (isDegraded) AmberStreak.copy(alpha = 0.55f) else palette.border,
                 shape = RoundedCornerShape(Dimens.radiusMd)
             )
             .padding(horizontal = 12.dp, vertical = 8.dp)
-            .semantics { contentDescription = summaryText },
+            .semantics { contentDescription = "${effectiveState.label}: $summaryText" },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -86,10 +116,10 @@ fun RoomPresenceAwarenessBanner(
         )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = if (isOfflineFallback) "Sync paused (local fallback)" else "$count active in room",
+                text = headlineText,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = if (isOfflineFallback) AmberStreak else palette.textPrimary,
+                color = if (isDegraded) AmberStreak else palette.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -101,7 +131,23 @@ fun RoomPresenceAwarenessBanner(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        if (activeEditorNames.isNotEmpty() && !isOfflineFallback) {
+        if (pendingStrokeCount > 0 && effectiveState != RoomConnectionState.CONNECTED) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(AmberStreak.copy(alpha = 0.2f))
+                    .border(1.dp, AmberStreak.copy(alpha = 0.55f), RoundedCornerShape(50))
+                    .padding(horizontal = 7.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = "$pendingStrokeCount queued",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = AmberStreak,
+                    maxLines = 1
+                )
+            }
+        } else if (activeEditorNames.isNotEmpty() && !isDegraded) {
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))

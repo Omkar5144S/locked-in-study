@@ -160,7 +160,7 @@ object AiRestClient {
             genConfig.put("thinkingConfig", JSONObject().put("thinkingBudget", thinkingBudget))
         }
         val contents = JSONArray()
-        for (turn in history.takeLast(8)) {
+        for (turn in history.takeLast(10)) {
             val role = if (turn.role.equals("assistant", ignoreCase = true) || turn.role.equals("model", ignoreCase = true)) "model" else "user"
             contents.put(
                 JSONObject()
@@ -758,7 +758,7 @@ object AiRestClient {
             genConfig.put("thinkingConfig", JSONObject().put("thinkingBudget", thinkingBudget))
         }
         val contents = JSONArray()
-        for (turn in history.takeLast(8)) {
+        for (turn in history.takeLast(10)) {
             val role = if (turn.role.equals("assistant", ignoreCase = true) || turn.role.equals("model", ignoreCase = true)) "model" else "user"
             contents.put(JSONObject().put("role", role).put("parts", JSONArray().put(JSONObject().put("text", turn.content))))
         }
@@ -826,7 +826,7 @@ object AiRestClient {
         val endpoint = chatCompletionsUrl(provider, baseUrl)
         if (endpoint.isBlank()) error("Enter a valid Base URL first.")
         val messages = JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt))
-        for (turn in history.takeLast(8)) {
+        for (turn in history.takeLast(10)) {
             val role = if (turn.role.equals("model", ignoreCase = true) || turn.role.equals("assistant", ignoreCase = true)) "assistant" else "user"
             messages.put(JSONObject().put("role", role).put("content", turn.content))
         }

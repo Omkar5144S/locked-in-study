@@ -342,6 +342,13 @@ fun SenseiModelSettingsContent(
 
             is SenseiModelStatus.Downloading -> {
                 val pct = (status.progressFraction * 100f).toInt()
+                val animatedProgress by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = status.progressFraction.coerceIn(0f, 1f),
+                    animationSpec = androidx.compose.animation.core.spring(
+                        stiffness = androidx.compose.animation.core.Spring.StiffnessLow
+                    ),
+                    label = "sensei_download_progress"
+                )
                 Text(
                     text = "Downloading ${status.spec.displayName}… $pct%",
                     style = MaterialTheme.typography.bodySmall,
@@ -349,7 +356,7 @@ fun SenseiModelSettingsContent(
                     color = palette.textPrimary
                 )
                 LinearWavyProgressIndicator(
-                    progress = status.progressFraction,
+                    progress = { animatedProgress },
                     color = palette.primary,
                     trackColor = palette.surface2,
                     modifier = Modifier.fillMaxWidth()

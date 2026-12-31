@@ -474,10 +474,11 @@ internal fun ActiveRoomContent(
                     val hasConnectedP2p = !isOffline && mediaState.peerConnectionStates.values.any {
                         it.startsWith("Connected", ignoreCase = true)
                     }
-                    val badgeLabel = when {
-                        isOffline -> "Offline Fallback"
-                        hasConnectedP2p -> "Connected • P2P"
-                        else -> "Syncing"
+                    val badgeLabel = when (uiState.connectionState) {
+                        RoomConnectionState.OFFLINE -> "Offline Fallback"
+                        RoomConnectionState.RECONNECTING -> "Reconnecting…"
+                        RoomConnectionState.CONNECTED -> if (hasConnectedP2p) "Connected • P2P" else "Connected"
+                        RoomConnectionState.CONNECTING -> if (isOffline) "Offline Fallback" else "Connecting…"
                     }
                     val badgeTint = when {
                         isOffline -> AmberStreak
@@ -950,7 +951,9 @@ internal fun ActiveRoomContent(
                 RoomPresenceAwarenessBanner(
                     participantNames = dedupedParticipants.map { it.displayName.ifBlank { it.initials } },
                     activeEditorNames = activeEditorNames,
-                    isOfflineFallback = uiState.isOfflineMode || room.isOfflineFallback
+                    isOfflineFallback = uiState.isOfflineMode || room.isOfflineFallback,
+                    pendingStrokeCount = uiState.pendingStrokeCount,
+                    connectionState = uiState.connectionState
                 )
                 val ordered = remember(dedupedParticipants, pinnedPeer) {
                     if (pinnedPeer == null) dedupedParticipants else {

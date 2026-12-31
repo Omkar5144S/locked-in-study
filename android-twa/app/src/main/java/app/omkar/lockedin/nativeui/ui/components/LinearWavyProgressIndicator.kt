@@ -61,19 +61,20 @@ object DownloadTipCatalog {
 }
 
 /**
- * v3.6.10 G4: Expressive 120Hz wavy linear progress indicator (zero BOM alpha dependency)
- * suitable for 100MB+ local AI model downloads. Respects [LocalReducedMotion].
+ * v3.6.10 G4 / v3.6.11 G4: Expressive 120Hz wavy linear progress indicator (zero BOM alpha
+ * dependency) suitable for 100MB+ local AI model downloads. Accepts [progress] as a lambda so
+ * fast byte ticks are read solely inside the Canvas Draw phase, skipping recomposition.
+ * Respects [LocalReducedMotion].
  */
 @Composable
 fun LinearWavyProgressIndicator(
-    progress: Float,
+    progress: () -> Float,
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.primary,
     trackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
     wavelengthDp: Float = 24f,
     amplitudeDp: Float = 2.5f
 ) {
-    val clamped = progress.coerceIn(0f, 1f)
     val reducedMotion = LocalReducedMotion.current
     val phase = if (reducedMotion) {
         0f
@@ -91,14 +92,15 @@ fun LinearWavyProgressIndicator(
         animated
     }
     val wavePath = remember { Path() }
-    val pct = (clamped * 100f).toInt()
+    val semanticPct = (progress().coerceIn(0f, 1f) * 100f).toInt()
 
     Canvas(
         modifier = modifier
             .fillMaxWidth()
             .height(14.dp)
-            .semantics { contentDescription = "Model download progress $pct percent" }
+            .semantics { contentDescription = "Model download progress $semanticPct percent" }
     ) {
+        val clamped = progress().coerceIn(0f, 1f)
         val midY = size.height * 0.5f
         val strokePx = 4.dp.toPx()
         val fillEndX = size.width * clamped
@@ -134,6 +136,27 @@ fun LinearWavyProgressIndicator(
             )
         }
     }
+}
+
+/** Float convenience overload delegating to the draw-phase lambda overload. */
+@Composable
+fun LinearWavyProgressIndicator(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.primary,
+    trackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+    wavelengthDp: Float = 24f,
+    amplitudeDp: Float = 2.5f
+) {
+    val clamped = progress.coerceIn(0f, 1f)
+    LinearWavyProgressIndicator(
+        progress = { clamped },
+        modifier = modifier,
+        color = color,
+        trackColor = trackColor,
+        wavelengthDp = wavelengthDp,
+        amplitudeDp = amplitudeDp
+    )
 }
 
 /**
