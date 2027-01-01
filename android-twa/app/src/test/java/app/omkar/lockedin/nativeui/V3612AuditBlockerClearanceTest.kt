@@ -46,7 +46,7 @@ import javax.xml.parsers.DocumentBuilderFactory
  * - G1: Manifest least-privilege cleanup (no REQUEST_INSTALL_PACKAGES or SYSTEM_ALERT_WINDOW).
  * - G2: Tombstone GC default minReplicaAckCount=2 & dynamic scaling; Economy ledger mutationEpoch guard.
  * - G3: SharedTransitionLayout / sharedBounds wiring and locked-note artifact protection.
- * - G4: ABI splits (APK + bundle), versionCode 407, ProGuard pins intact.
+ * - G4: ABI splits (APK + bundle), versionCode 408, ProGuard pins intact.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w480dp-h1000dp-mdpi")
@@ -270,8 +270,8 @@ class V3612AuditBlockerClearanceTest {
     @Test
     fun g4BuildGradleConfiguresAbiSplitsVersionAndProguardPins() {
         val gradle = resolveRepoFile("build.gradle", "android-twa/app/build.gradle").readText()
-        assertTrue(gradle.contains("versionCode 407"))
-        assertTrue(gradle.contains("versionName \"3.6.12\""))
+        assertTrue(gradle.contains("versionCode 408"))
+        assertTrue(gradle.contains("versionName \"3.6.13\""))
         assertTrue(gradle.contains("include 'arm64-v8a', 'armeabi-v7a'"))
         assertTrue(gradle.contains("enableSplit true"))
         assertTrue(gradle.contains("getDefaultProguardFile('proguard-android.txt')"))
@@ -283,7 +283,7 @@ class V3612AuditBlockerClearanceTest {
         assertTrue(props.contains("android.enableR8.fullMode=false"))
 
         val changelog = resolveRepoFile("../../CHANGELOG.md", "CHANGELOG.md").readText()
-        assertTrue(changelog.contains("## [3.6.12]"))
+        assertTrue(changelog.contains("## [3.6.12]") && changelog.contains("## [3.6.13]"))
         assertTrue(
             changelog.contains("Release Candidate: Audit blocker clearance, manifest cleanup, and sync safety fixes.")
         )

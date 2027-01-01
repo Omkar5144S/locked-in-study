@@ -151,7 +151,7 @@ object NotesPowerStore {
 
     /** One entry per page with nonblank recognized text (hydrated or unhydrated). */
     fun entriesForDeckFromDeck(deck: NoteDeck): List<NoteSearchEntry> =
-        deck.pages.mapIndexedNotNull { index, page ->
+        if (deck.isLocked) emptyList() else deck.pages.mapIndexedNotNull { index, page ->
             val text = page.recognizedText
             if (text.isBlank()) return@mapIndexedNotNull null
             NoteSearchEntry(

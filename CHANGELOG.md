@@ -1,3 +1,34 @@
+# Changelog
+
+## v3.6.13 (2027-01-01)
+- Added privacy policy and terms of service documentation
+- Fixed account sync: two devices on same account now see identical progress
+- Added data disclosure screen in Settings
+- Improved empty states with actionable guidance
+- Removed REQUEST_INSTALL_PACKAGES and SYSTEM_ALERT_WINDOW permissions
+- Tombstone GC now requires 2 replica acknowledgments for safety
+- Economy ledger hydration protected with mutation epoch guard
+
+## [3.6.13] — 2027-01-01 (versionCode 408) — Final Release: Account Sync Fix, Privacy/Legal Compliance & Polish
+
+- **G1 Account Sync Convergence (`FirestoreSyncManager.kt`, `SyncRepository.kt`, `HlcSyncEngine.kt`)**:
+  - Fixed two-device same-account progress divergence: the normal delta sync now merges local + cloud records per field via `SyncConflictResolver.mergeRecordWithFieldLww` (`FieldLevelLwwResolver.mergeJsonObjects`) instead of whole-record LWW, pushing only when the merged record differs from cloud and applying locally only when it differs from local.
+  - Added deterministic tie-breaking on equal HLC values (including delete-wins tombstone tie semantics) so both replicas converge to identical JSON regardless of sync order.
+  - Local records are stamped with per-field HLCs on export (`FieldLevelLwwResolver.stampFields`), with persisted field value + HLC baselines (`HlcFieldMapStore.putAllValues`/`loadAllValues`) so unchanged fields keep their HLC and only local edits advance.
+  - `HlcSyncWatermarkStore.recordConfirmedWatermark` now records the active device watermark plus every observed remote replica watermark after each successful pull/push, merged monotonically. Tombstone GC keeps requiring `>= 2` replica acks; Economy/Pet hydration mutation epoch guard verified active.
+- **G2 Privacy & Legal Compliance (`privacy_policy.md`, `terms_of_service.md`, `DataDisclosureScreen.kt`, `LockedNoteAtRestCodec.kt`, `NotesStorage.kt`, `NotesPowerStore.kt`, `PrivacyPolicyScreen.kt`, `TermsScreen.kt`, `SettingsHub.kt`)**:
+  - Added comprehensive plain-language `privacy_policy.md` and `terms_of_service.md`; expanded in-app Privacy Policy and Terms content (local-first, optional sync, BYOK, locked notes, rights, liability).
+  - Added Settings → Privacy → Data & Storage (`DataDisclosureScreen`) with the exact disclosure: "Your notes are stored locally. If you enable account sync, data is encrypted and synced. You can export all data anytime." Also linked from Settings → About alongside Privacy Policy and Terms of Service.
+  - Locked notes are now sealed at rest with AES-256-GCM (`LockedNoteAtRestCodec` backed by Keystore-encrypted prefs); transcripts, audio paths, recognized text and page content never hit disk as plaintext, legacy snapshots are purged on lock, and search index entries skip locked decks. BYOK vault + locked-note at-rest key storage are excluded from Android backup/device transfer.
+- **G3 Polish & Accessibility (`StateComponents.kt`, `SenseiModelSettingsScreen.kt`)**:
+  - Added `ActionableEmptyState` cards and replaced generic local-model download/model-missing errors with actionable states (download paused → Retry/Resume action).
+  - Audited icon-only buttons for `contentDescription` (all `IconButton`s labeled; regression test enforced), verified WCAG AA contrast on all light and dark premium themes, and retained `SharedTransitionLayout`/`sharedBounds` Library → Editor morphing and non-destructive Focus Mode `graphicsLayer { alpha }` chrome fade.
+- **G4 Docs & APK Optimization (`README.md`, `CHANGELOG.md`, `android-twa/app/build.gradle`)**:
+  - Refreshed README features, installation, privacy, requirements and license sections; documented v3.6.13 changes. Verified per-ABI APK splits (`arm64-v8a`, `armeabi-v7a`, universal off) and App Bundle `enableSplit true`.
+- **G5 CI, Tests & Release (`V3613FinalReleaseTest.kt`, `V3612AuditBlockerClearanceTest.kt`, `build.gradle`)**:
+  - Added deterministic 50-trial two-device offline-edit convergence property test, field baseline persistence, watermark/tombstone GC >=2 ack, privacy/terms doc presence, Data Disclosure Compose screen, locked-note at-rest encryption, BYOK exclusions, accessibility/IconButton audit, WCAG AA and version/docs alignment tests.
+  - Bumped `versionCode` to `408`, `versionName` to `3.6.13`. All 143 baseline screenshot goldens and ProGuard/R8 pins (`-dontoptimize`, `proguard-android.txt`, `android.enableR8.fullMode=false`) remain untouched.
+
 ## [3.6.12] — 2026-12-31 (versionCode 407) — Release Candidate: Audit Blocker Clearance & Polish
 
 - Release Candidate: Audit blocker clearance, manifest cleanup, and sync safety fixes.

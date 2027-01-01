@@ -1,0 +1,110 @@
+{
+  "skills": {
+    "background-processes": {
+      "commit": "62844c0fe498f786ec8eb97b35f4abf96a27fa92",
+      "computedHash": "c00437843bf162aa2c2dd8a650e0ee62c6bcb560d6cdb2bbd6ec406cb1cc19bf",
+      "skillPath": "skills/background-processes/SKILL.md",
+      "source": "Alex72-py/termux-elite",
+      "sourceType": "github"
+    },
+    "git-credentials": {
+      "commit": "62844c0fe498f786ec8eb97b35f4abf96a27fa92",
+      "computedHash": "7b7ce62b8bdcb69a4209ab7059015c16a369e7830d6434d9c93e6d0d62434880",
+      "skillPath": "skills/git-credentials/SKILL.md",
+      "source": "Alex72-py/termux-elite",
+      "sourceType": "github"
+    },
+    "github-actions": {
+      "commit": "62844c0fe498f786ec8eb97b35f4abf96a27fa92",
+      "computedHash": "57ad3263757c845c84478abee4c12e406df785ce6ca43f131ea70f3ede45c9d2",
+      "skillPath": "skills/github-actions/SKILL.md",
+      "source": "Alex72-py/termux-elite",
+      "sourceType": "github"
+    },
+    "node-native-build": {
+      "commit": "62844c0fe498f786ec8eb97b35f4abf96a27fa92",
+      "computedHash": "4f74dc3563837f68264ce46fc0c7fa48cc4bc3120fe576a377365bb9a3392dfb",
+      "skillPath": "skills/node-native-build/SKILL.md",
+      "source": "Alex72-py/termux-elite",
+      "sourceType": "github"
+    },
+    "package-troubleshooting": {
+      "commit": "62844c0fe498f786ec8eb97b35f4abf96a27fa92",
+      "computedHash": "6250f2a2f19bafaa8854ea85b7658bbb1e2a722be8650d827993868b68bd9ba5",
+      "skillPath": "skills/package-troubleshooting/SKILL.md",
+      "source": "Alex72-py/termux-elite",
+      "sourceType": "github"
+    },
+    "proot-boundaries": {
+      "commit": "62844c0fe498f786ec8eb97b35f4abf96a27fa92",
+      "computedHash": "d1e1e36dea7eda43b208056388c11da90de9982e558e6acb14783e2dc6532053",
+      "skillPath": "skills/proot-boundaries/SKILL.md",
+      "source": "Alex72-py/termux-elite",
+      "sourceType": "github"
+    },
+    "python-native-build": {
+      "commit": "62844c0fe498f786ec8eb97b35f4abf96a27fa92",
+      "computedHash": "a1aadbde254562209a5325ddc8b936df2cd5b945baeedc1e661973a08bb9f608",
+      "skillPath": "skills/python-native-build/SKILL.md",
+      "source": "Alex72-py/termux-elite",
+      "sourceType": "github"
+    },
+    "storage-permissions": {
+      "commit": "62844c0fe498f786ec8eb97b35f4abf96a27fa92",
+      "computedHash": "ddcbb45db6cbbc7c24926ecb0801a224c5bdb1ee5eaee3c8151315993526c043",
+      "skillPath": "skills/storage-permissions/SKILL.md",
+      "source": "Alex72-py/termux-elite",
+      "sourceType": "github"
+    },
+    "termux-adb": {
+      "commit": "62844c0fe498f786ec8eb97b35f4abf96a27fa92",
+      "computedHash": "952dccb32ccd6b99cef5a848bd9cb50a946a862fa66f1913b23d085dde93ccaa",
+      "skillPath": "skills/termux-adb/SKILL.md",
+      "source": "Alex72-py/termux-elite",
+      "sourceType": "github"
+    },
+    "termux-api": {
+      "commit": "62844c0fe498f786ec8eb97b35f4abf96a27fa92",
+      "computedHash": "e0c2952fe92f8d70582a940c55c1bac4cf3ad108228c793fc6bcb485348eb416",
+      "skillPath": "skills/termux-api/SKILL.md",
+      "source": "Alex72-py/termux-elite",
+      "sourceType": "github"
+    },
+    "termux-backup": {
+      "commit": "62844c0fe498f786ec8eb97b35f4abf96a27fa92",
+      "computedHash": "2bead0ba4f06d2cbe0cf2ff7c0d4a4028308b901804974a7b936563f37f3e2e2",
+      "skillPath": "skills/termux-backup/SKILL.md",
+      "source": "Alex72-py/termux-elite",
+      "sourceType": "github"
+    },
+    "termux-environment": {
+      "commit": "62844c0fe498f786ec8eb97b35f4abf96a27fa92",
+      "computedHash": "34b8e922f19c9920f015fe1b379719867ca99bc8f1954dc42772c15f328871af",
+      "skillPath": "skills/termux-environment/SKILL.md",
+      "source": "Alex72-py/termux-elite",
+      "sourceType": "github"
+    },
+    "termux-network": {
+      "commit": "62844c0fe498f786ec8eb97b35f4abf96a27fa92",
+      "computedHash": "be0b7b37470bc9c0559b09eae04dc468ebff1ae42f07ced2dd3527e6629c3770",
+      "skillPath": "skills/termux-network/SKILL.md",
+      "source": "Alex72-py/termux-elite",
+      "sourceType": "github"
+    },
+    "termux-services": {
+      "commit": "62844c0fe498f786ec8eb97b35f4abf96a27fa92",
+      "computedHash": "db26d0585f97a79df277e58701eeadde5a6a39a1339d54d8e261af1a187d90be",
+      "skillPath": "skills/termux-services/SKILL.md",
+      "source": "Alex72-py/termux-elite",
+      "sourceType": "github"
+    },
+    "termux-sshd": {
+      "commit": "62844c0fe498f786ec8eb97b35f4abf96a27fa92",
+      "computedHash": "eab330db4da02a10fd41ea9674071947ce317f9bca73ceabb1d32bc5106affe5",
+      "skillPath": "skills/termux-sshd/SKILL.md",
+      "source": "Alex72-py/termux-elite",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

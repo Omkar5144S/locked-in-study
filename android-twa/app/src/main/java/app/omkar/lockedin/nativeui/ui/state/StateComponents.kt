@@ -182,3 +182,60 @@ fun ErrorState(
         }
     }
 }
+
+
+/**
+ * v3.6.13 G3: Actionable empty/error card. Always pairs a plain-language explanation with a
+ * concrete next action so errors never dead-end the user (for example download paused -> Resume).
+ */
+@Composable
+fun ActionableEmptyState(
+    title: String,
+    body: String,
+    actionLabel: String,
+    onAction: () -> Unit,
+    modifier: Modifier = Modifier,
+    isError: Boolean = false
+) {
+    val palette = LocalLockedInPalette.current
+    val view = LocalView.current
+    val cardBg = (if (isError) palette.error else palette.primary).copy(alpha = 0.10f)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(cardBg)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            color = palette.textPrimary,
+            textAlign = TextAlign.Start
+        )
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.textSecondary,
+            textAlign = TextAlign.Start
+        )
+        Spacer(Modifier.height(2.dp))
+        val interaction = remember { MutableInteractionSource() }
+        Button(
+            onClick = {
+                Haptics.select(view)
+                onAction()
+            },
+            interactionSource = interaction,
+            modifier = Modifier.pressScale(interaction),
+            shape = RoundedCornerShape(10.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = palette.primary,
+                contentColor = palette.textPrimary
+            )
+        ) {
+            Text(text = actionLabel, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}

@@ -1017,6 +1017,10 @@ object FirestoreSyncManager {
                     }
                     rawCloudPayload
                 }
+                val observedReplicaHlcs = mergeReplicaWatermarks(
+                    collectReplicaWatermarks(cloudPayload),
+                    collectReplicaWatermarks(localPayload)
+                )
                 val colCursors = download.colCursors
                 val colServerCursors = download.colServerCursors
                 val colSchemaVersions = download.colSchemaVersions
@@ -1034,7 +1038,8 @@ object FirestoreSyncManager {
                                 ctx, now, runResult,
                                 colCursors = emptyMap(),
                                 colSchemaVersions = colSchemaVersions,
-                                colServerCursors = emptyMap()
+                                colServerCursors = emptyMap(),
+                                confirmedReplicaHlcs = observedReplicaHlcs
                             )
                             SyncDiagnostics.formatStatus(runResult)
                         }
@@ -1054,12 +1059,12 @@ object FirestoreSyncManager {
                             applyMergedPayload(ctx, merged)
                             val written = pushPayloadBatched(db, uid, merged, now)
                             val runResult = SyncRunResult(attempted = written, succeeded = written, failed = 0, finishedAtMs = now)
-                            markSyncComplete(ctx, now, runResult, colCursors, colSchemaVersions, colServerCursors)
+                            markSyncComplete(ctx, now, runResult, colCursors, colSchemaVersions, colServerCursors, observedReplicaHlcs)
                             SyncDiagnostics.formatStatus(runResult)
                         }
                         FirestoreConflictEngine.InitialMigrationDecision.NO_OP_BOTH_EMPTY -> {
                             val runResult = SyncRunResult(attempted = 0, succeeded = 0, failed = 0, finishedAtMs = now)
-                            markSyncComplete(ctx, now, runResult, colCursors, colSchemaVersions, colServerCursors)
+                            markSyncComplete(ctx, now, runResult, colCursors, colSchemaVersions, colServerCursors, observedReplicaHlcs)
                             SyncDiagnostics.formatStatus(runResult)
                         }
                     }
@@ -1067,6 +1072,10 @@ object FirestoreSyncManager {
                     val lastSyncedMap = loadLastSyncedServerMsMap(ctx)
                     val toPush = linkedMapOf<String, List<SyncEntityRecord>>()
                     val toPull = linkedMapOf<String, List<SyncEntityRecord>>()
+                    val persistedFieldHlcs = app.omkar.lockedin.nativeui.sync.HlcFieldMapStore.loadAll(ctx)
+                    val preMergeFieldHlcs = persistedFieldHlcs.toMutableMap()
+                    val updatedFieldHlcs = linkedMapOf<String, Map<String, String>>()
+                    val updatedFieldValues = linkedMapOf<String, Map<String, String>>()
 
                     val allBuckets = (localPayload.data.keys + cloudPayload.data.keys).toSet()
                     for (bucket in allBuckets) {
@@ -1079,10 +1088,44 @@ object FirestoreSyncManager {
                         val pullList = mutableListOf<SyncEntityRecord>()
                         for (id in allIds) {
                             val key = recordSyncKey(collection, id)
+                            val localRec = localById[id]
+                            val cloudRec = cloudById[id]
+                            // v3.6.13 G1: field-level HLC merge whenever both replicas have the record.
+                            if (localRec != null && cloudRec != null) {
+                                val recordKey = app.omkar.lockedin.nativeui.sync.HlcFieldMapStore.recordKey(bucket, id)
+                                val hlcMerged = SyncConflictResolver.mergeRecordWithFieldLww(
+                                    bucket = bucket,
+                                    localRec = localRec,
+                                    cloudRec = cloudRec,
+                                    externalLocalFieldHlcs = persistedFieldHlcs[recordKey].orEmpty()
+                                )
+                                if (hlcMerged != null) {
+                                    val (mergedRec, fieldHlcs) = hlcMerged
+                                    updatedFieldHlcs[recordKey] = fieldHlcs
+                                    updatedFieldValues[recordKey] = runCatching {
+                                        app.omkar.lockedin.nativeui.sync.FieldLevelLwwResolver
+                                            .extractFieldValues(JSONObject(mergedRec.payloadJson))
+                                    }.getOrDefault(emptyMap())
+                                    val mergedText = mergedRec.payloadJson
+                                    if (!canonicalPayloadEquals(mergedText, localRec.payloadJson)) {
+                                        pullList.add(mergedRec)
+                                        val stamp = maxOf(
+                                            mergedRec.updatedAtMs,
+                                            cloudServerMsById[id] ?: 0L,
+                                            lastSyncedMap[key] ?: 0L
+                                        )
+                                        if (stamp > 0L) lastSyncedMap[key] = stamp
+                                    }
+                                    if (!canonicalPayloadEquals(mergedText, cloudRec.payloadJson)) {
+                                        pushList.add(mergedRec)
+                                    }
+                                    continue
+                                }
+                            }
                             val (action, chosen) = FirestoreConflictEngine.resolveRecordDirtyAware(
                                 collection = collection,
-                                local = localById[id],
-                                cloud = cloudById[id],
+                                local = localRec,
+                                cloud = cloudRec,
                                 localLastSyncedServerMs = lastSyncedMap[key] ?: 0L,
                                 cloudServerMs = cloudServerMsById[id] ?: 0L
                             )
@@ -1099,26 +1142,42 @@ object FirestoreSyncManager {
                         if (pushList.isNotEmpty()) toPush[bucket] = pushList
                         if (pullList.isNotEmpty()) toPull[bucket] = pullList
                     }
+                    if (updatedFieldHlcs.isNotEmpty()) {
+                        app.omkar.lockedin.nativeui.sync.HlcFieldMapStore.putAll(ctx, updatedFieldHlcs)
+                        app.omkar.lockedin.nativeui.sync.HlcFieldMapStore.putAllValues(ctx, updatedFieldValues)
+                        persistedFieldHlcs.putAll(updatedFieldHlcs)
+                    }
 
                     val lastSyncMs = prefs(ctx).getLong(KEY_LAST_SYNC_MS, 0L)
                     val mergeCloudPrefs = effectiveCloudPrefsForMerge(cloudPayload.prefs, localModifiedMs, lastSyncMs)
                     val mergedPullCollections = linkedSetOf<String>()
                     if (toPull.isNotEmpty() || mergeCloudPrefs.isNotEmpty()) {
-                        // Hotfix 5a.5.5 (Rec #2) + Patch 5b (Rec #1): pass only toPull records & guard dirty prefs.
-                        val pullOnlyCloud = FirestoreConflictEngine.buildPullOnlyPayload(cloudPayload, toPull)
-                            .copy(prefs = mergeCloudPrefs)
-                        val persistedFieldHlcs = app.omkar.lockedin.nativeui.sync.HlcFieldMapStore.loadAll(ctx)
-                        val updatedFieldHlcs = linkedMapOf<String, Map<String, String>>()
+                        // Hotfix 5a.5.5 (Rec #2) + Patch 5b (Rec #1): pass only merged/pulled records & guard dirty prefs.
+                        val pullOnlyCloud = cloudPayload.copy(data = toPull, prefs = mergeCloudPrefs)
+                        val mergeFieldHlcs = linkedMapOf<String, Map<String, String>>()
                         val merged = SyncConflictResolver.merge(
                             local = localPayload,
                             cloud = pullOnlyCloud,
                             nowMs = now,
-                            localFieldHlcMaps = persistedFieldHlcs,
+                            localFieldHlcMaps = preMergeFieldHlcs,
                             onMergedFieldHlcs = { bucket, id, map ->
-                                updatedFieldHlcs[app.omkar.lockedin.nativeui.sync.HlcFieldMapStore.recordKey(bucket, id)] = map
+                                mergeFieldHlcs[app.omkar.lockedin.nativeui.sync.HlcFieldMapStore.recordKey(bucket, id)] = map
                             }
                         )
-                        app.omkar.lockedin.nativeui.sync.HlcFieldMapStore.putAll(ctx, updatedFieldHlcs)
+                        if (mergeFieldHlcs.isNotEmpty()) {
+                            app.omkar.lockedin.nativeui.sync.HlcFieldMapStore.putAll(ctx, mergeFieldHlcs)
+                            val mergeValues = linkedMapOf<String, Map<String, String>>()
+                            merged.data.forEach { (b, recs) ->
+                                recs.forEach { rec ->
+                                    val rk = app.omkar.lockedin.nativeui.sync.HlcFieldMapStore.recordKey(b, rec.id)
+                                    mergeValues[rk] = runCatching {
+                                        app.omkar.lockedin.nativeui.sync.FieldLevelLwwResolver
+                                            .extractFieldValues(JSONObject(rec.payloadJson))
+                                    }.getOrDefault(emptyMap())
+                                }
+                            }
+                            app.omkar.lockedin.nativeui.sync.HlcFieldMapStore.putAllValues(ctx, mergeValues)
+                        }
                         applyMergedPayload(ctx, merged)
                         toPull.keys.forEach { bucket ->
                             mergedPullCollections.add(FirestoreDocCodec.bucketToCollection(bucket))
@@ -1165,7 +1224,7 @@ object FirestoreSyncManager {
                     // whose delta query returned and merged snapshots into local storage.
                     val safePullCursors = FirestoreDeltaFilter.filterPullCursorsForMergedCollections(colCursors, mergedPullCollections)
                     val safePullServerCursors = FirestoreDeltaFilter.filterPullCursorsForMergedCollections(colServerCursors, mergedPullCollections)
-                    markSyncComplete(ctx, now, runResult, safePullCursors, colSchemaVersions, safePullServerCursors)
+                    markSyncComplete(ctx, now, runResult, safePullCursors, colSchemaVersions, safePullServerCursors, observedReplicaHlcs)
                     SyncDiagnostics.formatStatus(runResult)
                 }
                 consecutiveFailures = 0
@@ -1240,13 +1299,76 @@ object FirestoreSyncManager {
         }
     }
 
+    internal fun canonicalPayloadEquals(a: String, b: String): Boolean = runCatching {
+        canonicalJsonValue(JSONObject(a)) == canonicalJsonValue(JSONObject(b))
+    }.getOrDefault(a == b)
+
+    private fun canonicalJsonValue(value: Any?): String = when (value) {
+        null, JSONObject.NULL -> "null"
+        is JSONObject -> {
+            val keys = value.keys().asSequence()
+                .filter { it != app.omkar.lockedin.nativeui.sync.FieldLevelLwwResolver.KEY_FIELD_HLCS &&
+                    it != app.omkar.lockedin.nativeui.sync.FieldLevelLwwResolver.KEY_UPDATED_AT_HLC &&
+                    it != "updatedAtMs" }
+                .sorted().toList()
+            keys.joinToString(prefix = "{", postfix = "}") { k ->
+                JSONObject.quote(k) + ":" + canonicalJsonValue(value.opt(k))
+            }
+        }
+        is org.json.JSONArray -> (0 until value.length()).joinToString(prefix = "[", postfix = "]") { i ->
+            canonicalJsonValue(value.opt(i))
+        }
+        else -> value.toString()
+    }
+
+    internal fun collectReplicaWatermarks(payload: SyncPayload): Map<String, String> {
+        val out = linkedMapOf<String, String>()
+        fun observe(rawHlc: String?) {
+            val parsed = app.omkar.lockedin.nativeui.sync.HlcTimestamp.parse(rawHlc) ?: return
+            val hlc = parsed.toHlcString()
+            val existing = out[parsed.nodeId]
+            if (existing == null ||
+                app.omkar.lockedin.nativeui.sync.HlcTimestamp.compareStrings(hlc, existing) > 0
+            ) {
+                out[parsed.nodeId] = hlc
+            }
+        }
+        for (recs in payload.data.values) {
+            for (rec in recs) {
+                val json = runCatching { JSONObject(rec.payloadJson) }.getOrNull() ?: continue
+                observe(json.optString(app.omkar.lockedin.nativeui.sync.FieldLevelLwwResolver.KEY_UPDATED_AT_HLC, ""))
+                val fieldHlcs = app.omkar.lockedin.nativeui.sync.FieldLevelLwwResolver.extractFieldHlcs(json)
+                for (hlc in fieldHlcs.values) observe(hlc)
+            }
+        }
+        return out
+    }
+
+    internal fun mergeReplicaWatermarks(
+        first: Map<String, String>,
+        second: Map<String, String>
+    ): Map<String, String> {
+        val out = linkedMapOf<String, String>()
+        out.putAll(first)
+        for ((nodeId, hlc) in second) {
+            val existing = out[nodeId]
+            if (existing == null ||
+                app.omkar.lockedin.nativeui.sync.HlcTimestamp.compareStrings(hlc, existing) > 0
+            ) {
+                out[nodeId] = hlc
+            }
+        }
+        return out
+    }
+
     private fun markSyncComplete(
         context: Context,
         nowMs: Long,
         result: SyncRunResult = SyncRunResult(finishedAtMs = nowMs),
         colCursors: Map<String, Long> = emptyMap(),
         colSchemaVersions: Map<String, Int> = emptyMap(),
-        colServerCursors: Map<String, Long> = emptyMap()
+        colServerCursors: Map<String, Long> = emptyMap(),
+        confirmedReplicaHlcs: Map<String, String> = emptyMap()
     ) {
         SyncDiagnostics.record(context, result)
         prefs(context).edit {
@@ -1277,12 +1399,31 @@ object FirestoreSyncManager {
             message = SyncDiagnostics.formatStatus(result),
             conflict = null
         )
-        // v3.6.6 G3: Record confirmed HLC watermark after every verified sync pull/push.
+        // v3.6.6 G3 + v3.6.13 G1: Record confirmed HLC watermarks for the active device and
+        // every remote replica whose writes were pulled/merged during this successful sync.
         if (result.failed == 0 && nowMs > 0L) {
             runCatching {
                 val nodeId = app.omkar.lockedin.nativeui.sync.HlcNodeIdProvider.getOrCreate(context)
-                val hlc = app.omkar.lockedin.nativeui.sync.HlcTimestamp(nowMs, 0, nodeId).toHlcString()
-                app.omkar.lockedin.nativeui.sync.HlcSyncWatermarkStore.recordConfirmedWatermark(context, nodeId, hlc)
+                var maxHlc = app.omkar.lockedin.nativeui.sync.HlcTimestamp(nowMs, 0, nodeId).toHlcString()
+                for ((replicaId, hlc) in confirmedReplicaHlcs) {
+                    if (hlc.isNotBlank()) {
+                        if (app.omkar.lockedin.nativeui.sync.HlcTimestamp.compareStrings(hlc, maxHlc) > 0) {
+                            maxHlc = hlc
+                        }
+                        app.omkar.lockedin.nativeui.sync.HlcSyncWatermarkStore
+                            .recordConfirmedWatermark(context, replicaId, hlc)
+                    }
+                }
+                val localParsed = app.omkar.lockedin.nativeui.sync.HlcTimestamp.parse(maxHlc)
+                val localWatermark = if (localParsed != null) {
+                    app.omkar.lockedin.nativeui.sync.HlcTimestamp(
+                        maxOf(localParsed.physicalMs, nowMs),
+                        if (localParsed.physicalMs >= nowMs) localParsed.counter else 0,
+                        nodeId
+                    ).toHlcString()
+                } else maxHlc
+                app.omkar.lockedin.nativeui.sync.HlcSyncWatermarkStore
+                    .recordConfirmedWatermark(context, nodeId, localWatermark)
             }
         }
     }
@@ -1591,11 +1732,63 @@ object FirestoreSyncManager {
             )
             roomData[FirestoreDocCodec.COLLECTION_ECONOMY] = listOf(rec)
         }
+        val nodeId = app.omkar.lockedin.nativeui.sync.HlcNodeIdProvider.getOrCreate(context)
+        val storedFieldHlcs = app.omkar.lockedin.nativeui.sync.HlcFieldMapStore.loadAll(context)
+        val storedFieldValues = app.omkar.lockedin.nativeui.sync.HlcFieldMapStore.loadAllValues(context)
+        val maxStoredHlc = storedFieldHlcs.values.flatMap { it.values }.maxOrNull()
+        val clock = app.omkar.lockedin.nativeui.sync.HybridLogicalClock(nodeId).apply {
+            seedFrom(maxStoredHlc)
+        }
+        val stampedHlcs = linkedMapOf<String, Map<String, String>>()
+        val stampedValues = linkedMapOf<String, Map<String, String>>()
+        val stampedData = roomData.mapValues { (bucket, records) ->
+            records.map { rec ->
+                val json = runCatching { JSONObject(rec.payloadJson) }.getOrNull()
+                if (json == null) {
+                    rec
+                } else {
+                    val recordKey = app.omkar.lockedin.nativeui.sync.HlcFieldMapStore.recordKey(bucket, rec.id)
+                    val fallbackHlc = app.omkar.lockedin.nativeui.sync.HlcTimestamp(
+                        rec.updatedAtMs.coerceAtLeast(0L), 0, nodeId
+                    ).toHlcString()
+                    val (fieldHlcs, fieldValues) =
+                        app.omkar.lockedin.nativeui.sync.FieldLevelLwwResolver.stampFields(
+                            currentJson = json,
+                            previousValues = storedFieldValues[recordKey].orEmpty(),
+                            previousFieldHlcs = storedFieldHlcs[recordKey].orEmpty(),
+                            clock = clock,
+                            fallbackHlc = fallbackHlc
+                        )
+                    if (fieldHlcs.isNotEmpty()) {
+                        json.put(
+                            app.omkar.lockedin.nativeui.sync.FieldLevelLwwResolver.KEY_FIELD_HLCS,
+                            app.omkar.lockedin.nativeui.sync.FieldLevelLwwResolver.encodeFieldHlcs(fieldHlcs)
+                        )
+                        val winningHlc = fieldHlcs.values.maxOrNull().orEmpty()
+                        if (winningHlc.isNotBlank()) {
+                            json.put(
+                                app.omkar.lockedin.nativeui.sync.FieldLevelLwwResolver.KEY_UPDATED_AT_HLC,
+                                winningHlc
+                            )
+                        }
+                        stampedHlcs[recordKey] = fieldHlcs
+                        stampedValues[recordKey] = fieldValues
+                        rec.copy(payloadJson = json.toString())
+                    } else {
+                        rec
+                    }
+                }
+            }
+        }
+        if (stampedHlcs.isNotEmpty()) {
+            app.omkar.lockedin.nativeui.sync.HlcFieldMapStore.putAll(context, stampedHlcs)
+            app.omkar.lockedin.nativeui.sync.HlcFieldMapStore.putAllValues(context, stampedValues)
+        }
         return SyncPayload(
             version = SyncSerializer.SCHEMA_VERSION,
             exportedAtMs = updatedAtMs,
             updatedAtMs = updatedAtMs,
-            data = roomData,
+            data = stampedData,
             prefs = syncablePrefs
         )
     }

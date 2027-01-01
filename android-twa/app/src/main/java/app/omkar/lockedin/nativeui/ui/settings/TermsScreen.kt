@@ -47,12 +47,19 @@ fun TermsContent(modifier: Modifier = Modifier) {
             color = TextPrimary
         )
 
-        TermsBullet("The app is free and provided as-is.")
-        TermsBullet("Your notes belong to you.")
-        TermsBullet("Do not use rooms to harass or share illegal content.")
+        TermsBullet("The app is free and provided as-is, without warranties of any kind.")
+        TermsBullet("Your notes, recordings and study data belong to you.")
+        TermsBullet("You are responsible for content you create, sync or share.")
+        TermsBullet("Do not use rooms to harass, spam or share illegal content.")
         TermsBullet("Study rooms are peer-to-peer; we do not record them.")
-        TermsBullet("Content from YouTube belongs to its creators.")
+        TermsBullet("AI output may be inaccurate — verify formulas and solutions.")
+        TermsBullet("BYOK keys stay encrypted on-device and are never uploaded to us.")
+        TermsBullet("Locked notes are encrypted at rest; we cannot recover a lost passphrase.")
+        TermsBullet("Sync is optional; keep backups of important data.")
+        TermsBullet("Content from YouTube belongs to its creators under Google's terms.")
+        TermsBullet("We are not liable for indirect or consequential damages, including data loss.")
         TermsBullet("No warranty is given on exam outcomes.")
+        TermsBullet("See the full Privacy Policy in Settings -> About -> Privacy Policy.")
 
         Spacer(modifier = Modifier.height(12.dp))
 

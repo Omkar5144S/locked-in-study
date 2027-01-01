@@ -1,6 +1,7 @@
 package app.omkar.lockedin.nativeui.sync
 
 import android.content.Context
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 import java.util.UUID
@@ -335,8 +336,14 @@ object FieldLevelLwwResolver {
                 rField == null -> false
                 cmp < 0 -> true
                 cmp > 0 -> false
-                key == FIELD_DELETED_AT_HLC -> lField.value == null && rField.value != null
-                else -> false
+                key == FIELD_DELETED_AT_HLC -> when {
+                    // Deterministic delete-wins tie-break when both share an exact tombstone HLC.
+                    lField.value == null && rField.value != null -> false
+                    lField.value != null && rField.value == null -> true
+                    else -> valueKey(rField.value) > valueKey(lField.value)
+                }
+                // Deterministic convergence on equal HLCs (e.g. legacy fallback timestamps).
+                else -> valueKey(rField.value) > valueKey(lField.value)
             }
             val winner = if (winnerIsRemote) rField!! else lField!!
             if (winner.value == null) {
@@ -368,6 +375,57 @@ object FieldLevelLwwResolver {
     private fun jsonValue(obj: JSONObject, key: String): Any? {
         val raw = obj.opt(key)
         return if (raw === JSONObject.NULL) null else raw
+    }
+
+    private fun valueKey(value: Any?): String = when (value) {
+        null, JSONObject.NULL -> "\u0000NULL"
+        is JSONObject, is JSONArray -> value.toString()
+        else -> value.toString()
+    }
+
+    /**
+     * v3.6.13 G1: Stamps per-field HLCs onto a local record JSON payload.
+     * - Unchanged fields keep their previous HLC (zero false conflicts).
+     * - Changed/new fields receive a fresh HLC from [clock].
+     * - First observation of a legacy field uses a deterministic HLC derived from [updatedAtMs].
+     */
+    fun stampFields(
+        currentJson: JSONObject,
+        previousValues: Map<String, String>,
+        previousFieldHlcs: Map<String, String>,
+        clock: HybridLogicalClock?,
+        fallbackHlc: String
+    ): Pair<Map<String, String>, Map<String, String>> {
+        val newHlcs = linkedMapOf<String, String>()
+        val newValues = linkedMapOf<String, String>()
+        val keys = currentJson.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            if (key == KEY_FIELD_HLCS || key == KEY_UPDATED_AT_HLC || key == "updatedAtMs") continue
+            val value = valueKey(jsonValue(currentJson, key))
+            newValues[key] = value
+            val prevValue = previousValues[key]
+            val prevHlc = previousFieldHlcs[key]
+            val hlc = when {
+                prevHlc != null && prevValue == value -> prevHlc
+                prevHlc != null -> clock?.now()?.toHlcString() ?: fallbackHlc
+                else -> fallbackHlc
+            }
+            if (hlc.isNotBlank()) newHlcs[key] = hlc
+        }
+        return newHlcs to newValues
+    }
+
+    /** v3.6.13 G1: Extracts the canonical value map for a record payload (excluding sync metadata). */
+    fun extractFieldValues(obj: JSONObject): Map<String, String> {
+        val out = linkedMapOf<String, String>()
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            if (key == KEY_FIELD_HLCS || key == KEY_UPDATED_AT_HLC || key == "updatedAtMs") continue
+            out[key] = valueKey(jsonValue(obj, key))
+        }
+        return out
     }
 
     const val KEY_FIELD_HLCS = "fieldHlcs"
@@ -403,6 +461,7 @@ object FieldLevelLwwResolver {
 object HlcFieldMapStore {
     private const val PREFS_NAME = "lockedin_hlc_sync"
     private const val KEY_FIELD_HLC_MAPS = "record_field_hlc_maps_json"
+    private const val KEY_FIELD_VALUE_MAPS = "record_field_value_maps_json"
     internal const val MAX_RECORDS = 5_000
 
     fun recordKey(bucket: String, id: String): String = "$bucket|$id"
@@ -434,6 +493,51 @@ object HlcFieldMapStore {
 
     fun get(context: Context, bucket: String, id: String): Map<String, String> =
         loadAll(context)[recordKey(bucket, id)].orEmpty()
+
+    /** v3.6.13 G1: Loads last-stamped field values used to detect per-field local edits. */
+    fun loadAllValues(context: Context): MutableMap<String, Map<String, String>> {
+        val raw = context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_FIELD_VALUE_MAPS, null)
+            ?: return mutableMapOf()
+        return runCatching {
+            val root = JSONObject(raw)
+            val result = linkedMapOf<String, Map<String, String>>()
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val rk = keys.next()
+                val obj = root.optJSONObject(rk) ?: continue
+                val valueMap = linkedMapOf<String, String>()
+                val fk = obj.keys()
+                while (fk.hasNext()) {
+                    val f = fk.next()
+                    valueMap[f] = obj.optString(f, "")
+                }
+                if (valueMap.isNotEmpty()) result[rk] = valueMap
+            }
+            result
+        }.getOrDefault(mutableMapOf())
+    }
+
+    /** v3.6.13 G1: Persists last-stamped field values alongside their HLC maps. */
+    fun putAllValues(context: Context, updates: Map<String, Map<String, String>>) {
+        if (updates.isEmpty()) return
+        val existing = loadAllValues(context)
+        for ((k, v) in updates) {
+            if (v.isNotEmpty()) existing[k] = v
+        }
+        val root = JSONObject()
+        for ((k, valueMap) in existing) {
+            val obj = JSONObject()
+            for ((f, v) in valueMap) obj.put(f, v)
+            root.put(k, obj)
+        }
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_FIELD_VALUE_MAPS, root.toString())
+            .apply()
+    }
 
     fun putAll(context: Context, updates: Map<String, Map<String, String>>) {
         if (updates.isEmpty()) return

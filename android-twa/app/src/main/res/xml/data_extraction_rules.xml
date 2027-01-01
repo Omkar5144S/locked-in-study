@@ -2,6 +2,8 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="lockedin_byok_encrypted_vault.xml" />
+        <exclude domain="sharedpref" path="lockedin_note_lock_at_rest_v1.xml" />
+        <exclude domain="sharedpref" path="lockedin_note_lock_at_rest_v1_fallback.xml" />
         <exclude domain="sharedpref" path="lockedin_byok_fallback_vault.xml" />
         <exclude domain="sharedpref" path="lockedin_presence_encrypted_prefs.xml" />
         <exclude domain="sharedpref" path="lockedin_presence_prefs.xml" />

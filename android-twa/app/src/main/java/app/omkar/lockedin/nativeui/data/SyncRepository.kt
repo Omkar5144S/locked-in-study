@@ -353,13 +353,23 @@ object SyncConflictResolver {
             putAll(externalCloudFieldHlcs)
             putAll(app.omkar.lockedin.nativeui.sync.FieldLevelLwwResolver.extractFieldHlcs(cloudJson))
         }
-        val localFallbackHlc = localJson.optString(app.omkar.lockedin.nativeui.sync.FieldLevelLwwResolver.KEY_UPDATED_AT_HLC, "")
-        val cloudFallbackHlc = cloudJson.optString(app.omkar.lockedin.nativeui.sync.FieldLevelLwwResolver.KEY_UPDATED_AT_HLC, "")
-
+        val localRawFallback = localJson.optString(app.omkar.lockedin.nativeui.sync.FieldLevelLwwResolver.KEY_UPDATED_AT_HLC, "")
+        val cloudRawFallback = cloudJson.optString(app.omkar.lockedin.nativeui.sync.FieldLevelLwwResolver.KEY_UPDATED_AT_HLC, "")
         val hasAnyHlc = localHlcs.isNotEmpty() || cloudHlcs.isNotEmpty() ||
-            app.omkar.lockedin.nativeui.sync.HlcTimestamp.parse(localFallbackHlc) != null ||
-            app.omkar.lockedin.nativeui.sync.HlcTimestamp.parse(cloudFallbackHlc) != null
+            app.omkar.lockedin.nativeui.sync.HlcTimestamp.parse(localRawFallback) != null ||
+            app.omkar.lockedin.nativeui.sync.HlcTimestamp.parse(cloudRawFallback) != null
         if (!hasAnyHlc) return null
+        // Legacy records paired with HLC-stamped records get a deterministic fallback from updatedAtMs.
+        val localFallbackHlc = if (app.omkar.lockedin.nativeui.sync.HlcTimestamp.parse(localRawFallback) != null) {
+            localRawFallback
+        } else if (localRec.updatedAtMs > 0L) {
+            app.omkar.lockedin.nativeui.sync.HlcTimestamp(localRec.updatedAtMs, 0, "legacy00").toHlcString()
+        } else ""
+        val cloudFallbackHlc = if (app.omkar.lockedin.nativeui.sync.HlcTimestamp.parse(cloudRawFallback) != null) {
+            cloudRawFallback
+        } else if (cloudRec.updatedAtMs > 0L) {
+            app.omkar.lockedin.nativeui.sync.HlcTimestamp(cloudRec.updatedAtMs, 0, "legacy00").toHlcString()
+        } else ""
 
         // Strip nested metadata map so it isn't compared as a scalar field value.
         val localData = JSONObject(localJson.toString()).apply {

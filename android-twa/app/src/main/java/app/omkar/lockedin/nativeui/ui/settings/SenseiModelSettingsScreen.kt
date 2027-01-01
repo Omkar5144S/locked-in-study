@@ -327,17 +327,12 @@ fun SenseiModelSettingsContent(
         // State-specific UI & Progress Bar
         when (status) {
             is SenseiModelStatus.ModelMissing -> {
-                Text(
-                    text = "Sensei local weights are not installed yet. Cloud BYOK still works, and on-device inference stays locked until the model finishes downloading and passes SHA-256 verification.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.textSecondary
+                app.omkar.lockedin.nativeui.ui.state.ActionableEmptyState(
+                    title = "Local model not installed",
+                    body = "Sensei local weights are not installed yet. Cloud BYOK still works, and on-device inference stays locked until the model finishes downloading and passes SHA-256 verification.",
+                    actionLabel = "Download ${status.spec.displayName}",
+                    onAction = onStartDownload
                 )
-                Button(
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = onStartDownload
-                ) {
-                    Text("Download ${status.spec.displayName}")
-                }
             }
 
             is SenseiModelStatus.Downloading -> {
@@ -373,33 +368,15 @@ fun SenseiModelSettingsContent(
             }
 
             is SenseiModelStatus.DownloadFailed -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(Dimens.radiusSm))
-                        .background(CrimsonAlert.copy(alpha = 0.12f))
-                        .border(1.dp, CrimsonAlert.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusSm))
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = "Download failed — local inference disabled",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = CrimsonAlert
-                    )
-                    Text(
-                        text = status.reason,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.textPrimary
-                    )
-                }
-                Button(
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = onRetryDownload
-                ) {
-                    Text("Retry Download")
-                }
+                app.omkar.lockedin.nativeui.ui.state.ActionableEmptyState(
+                    title = "Download paused — local inference disabled",
+                    body = status.reason.ifBlank {
+                        "The model file is incomplete. Resume the download to continue from where it stopped."
+                    },
+                    actionLabel = "Retry Download",
+                    onAction = onRetryDownload,
+                    isError = true
+                )
             }
 
             is SenseiModelStatus.Ready -> {

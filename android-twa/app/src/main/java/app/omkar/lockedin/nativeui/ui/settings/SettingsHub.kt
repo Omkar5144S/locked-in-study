@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
@@ -147,6 +148,7 @@ fun SettingsHub(
     var showWhatsNewDialog by remember { mutableStateOf(false) }
     var showPrivacyPolicy by remember { mutableStateOf(false) }
     var showTermsOfUse by remember { mutableStateOf(false) }
+    var showDataDisclosure by remember { mutableStateOf(false) }
     var showMusicShortcuts by remember { mutableStateOf(false) }
     var performanceMode by remember {
         mutableStateOf(app.omkar.lockedin.nativeui.ui.theme.PerformanceMode.get(context))
@@ -551,6 +553,16 @@ fun SettingsHub(
                 SettingsRow("Diagnostics", "Version, account, SHA-1, crash log share", Icons.Rounded.BugReport, onClick = { showDiagnosticsDialog = true })
             }
 
+            // v3.6.13 G2: PRIVACY
+            SettingsSectionHeader("Privacy", palette)
+            SettingsGroupCard(palette) {
+                SettingsRow("Data & Storage", "What stays local vs what syncs", Icons.Rounded.Lock, onClick = { showDataDisclosure = true })
+                SettingsRowDivider(palette)
+                SettingsRow("Privacy Policy", "How your data is stored and used", Icons.Rounded.Shield, onClick = { showPrivacyPolicy = true })
+                SettingsRowDivider(palette)
+                SettingsRow("Terms of Service", "Rules for using LOCKED-IN Study", Icons.Rounded.Book, onClick = { showTermsOfUse = true })
+            }
+
             // U2: ABOUT
             val updateCheckedAt = if (updateState.lastResultMs > 0L) updateState.lastResultMs else updateState.lastCheckMs
             val latestVersion = updateState.latestVersion
@@ -845,6 +857,9 @@ fun SettingsHub(
     }
     if (showTermsOfUse) {
         TermsScreen(onBack = { showTermsOfUse = false })
+    }
+    if (showDataDisclosure) {
+        DataDisclosureScreen(onBack = { showDataDisclosure = false })
     }
 }
 
@@ -1608,6 +1623,7 @@ fun AboutSheet(
     var showDiagnosticsDialog by remember { mutableStateOf(false) }
     var showPrivacyPolicy by remember { mutableStateOf(false) }
     var showTermsOfUse by remember { mutableStateOf(false) }
+    var showDataDisclosure by remember { mutableStateOf(false) }
     GlassModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -1734,6 +1750,14 @@ fun AboutSheet(
             }
 
             SettingsCard(
+                title = "Data & Storage",
+                summary = "Local storage vs optional synced data",
+                icon = Icons.Rounded.Lock,
+                onClick = { showDataDisclosure = true },
+                palette = palette
+            )
+
+            SettingsCard(
                 title = stringResource(R.string.privacy_title),
                 summary = stringResource(R.string.settings_privacy_subtitle),
                 icon = Icons.Rounded.Shield,
@@ -1765,6 +1789,10 @@ fun AboutSheet(
 
     if (showTermsOfUse) {
         TermsScreen(onBack = { showTermsOfUse = false })
+    }
+
+    if (showDataDisclosure) {
+        DataDisclosureScreen(onBack = { showDataDisclosure = false })
     }
 
     if (showDiagnosticsDialog) {

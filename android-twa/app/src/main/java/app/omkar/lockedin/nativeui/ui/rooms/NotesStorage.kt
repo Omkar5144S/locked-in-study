@@ -14,6 +14,7 @@ import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
+import app.omkar.lockedin.nativeui.security.LockedNoteAtRestCodec
 import app.omkar.lockedin.nativeui.ui.math.MathExpressionEvaluator
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -357,6 +358,16 @@ object NotesStorage {
     private fun safeFileName(raw: String): String =
         raw.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "default" }
 
+    /** v3.6.13 G2: Reads deck archive, transparently decrypting locked-note envelopes at rest. */
+    private fun readDeckText(context: Context, file: File): String {
+        val raw = readGzipText(file)
+        return if (LockedNoteAtRestCodec.isLockedEnvelope(raw)) {
+            LockedNoteAtRestCodec.open(context, raw)
+        } else {
+            raw
+        }
+    }
+
     fun loadFolders(context: Context): List<String> {
         val dir = notebooksDir(context)
         val metaFile = File(dir, FOLDERS_META)
@@ -398,7 +409,7 @@ object NotesStorage {
                 .orEmpty()
             // R2 Step 2: trashed decks don't count toward the shelf.
             val liveFiles = files.filter { file ->
-                runCatching { deserializeDeckActivePageOnly(readGzipText(file)) }.getOrNull()?.isTrashed != true
+                runCatching { deserializeDeckActivePageOnly(readDeckText(context, file)) }.getOrNull()?.isTrashed != true
             }
             val count = if (liveFiles.isEmpty()) 1 else liveFiles.size
             val lastEdited = liveFiles.maxOfOrNull { it.lastModified() } ?: 0L
@@ -444,7 +455,7 @@ object NotesStorage {
             ?.sortedByDescending { it.lastModified() }
             .orEmpty()
         val loaded = files.mapNotNull { file ->
-            runCatching { deserializeDeckActivePageOnly(readGzipText(file)) }.getOrNull()
+            runCatching { deserializeDeckActivePageOnly(readDeckText(context, file)) }.getOrNull()
                 ?.copy(fileSizeBytes = file.length())
         }
         if (loaded.isNotEmpty()) {
@@ -485,7 +496,7 @@ object NotesStorage {
         val files = dir.listFiles { f -> f.isFile && f.name.startsWith(prefix) && f.name.endsWith(".json.gz") }
             .orEmpty()
         val loaded = files.mapNotNull { file ->
-            runCatching { deserializeDeckActivePageOnly(readGzipText(file)) }.getOrNull()
+            runCatching { deserializeDeckActivePageOnly(readDeckText(context, file)) }.getOrNull()
                 ?.copy(fileSizeBytes = file.length())
         }
         val nowMs = System.currentTimeMillis()
@@ -499,11 +510,25 @@ object NotesStorage {
         val file = File(dir, "${safeFileName(deck.folderName)}__${safeFileName(deck.id)}.json.gz")
         val updated = deck.copy(updatedAtMs = System.currentTimeMillis())
         val json = serializeDeck(updated).toString()
+        // v3.6.13 G2: locked decks are encrypted at rest before touching disk.
+        val diskJson = if (updated.isLocked) {
+            LockedNoteAtRestCodec.seal(context, updated.id, json)
+        } else {
+            json
+        }
         // Atomic gzip swap happens first; the R3 hooks below run only against
         // the committed file so they can never corrupt the notebook write.
-        writeGzipText(file, json)
+        writeGzipText(file, diskJson)
         runCatching { NotesPowerStore.updateIndexForDeck(context, updated) }
-        runCatching { NotesPowerStore.snapshotDeck(context, updated, json) }
+        if (updated.isLocked) {
+            // Purge any legacy plaintext version snapshots for newly-locked notes.
+            runCatching {
+                val versionsDir = File(context.filesDir, "versions/${safeFileName(updated.id)}")
+                if (versionsDir.exists()) versionsDir.deleteRecursively()
+            }
+        } else {
+            runCatching { NotesPowerStore.snapshotDeck(context, updated, json) }
+        }
         runCatching { onDeckSavedForSearch?.invoke(updated) }
     }
 
@@ -529,7 +554,7 @@ object NotesStorage {
         val nowMs = System.currentTimeMillis()
         return files.mapNotNull { file ->
             runCatching {
-                val raw = readGzipText(file)
+                val raw = readDeckText(context, file)
                 val deck = if (hydrateAllPages) deserializeDeck(raw) else deserializeDeckMetadataOnly(raw)
                 deck?.takeIf { !it.isTrashed && !isTrashExpired(it, nowMs) }
             }.getOrNull()
@@ -578,7 +603,7 @@ object NotesStorage {
         val referenced = HashSet<String>()
         dir.listFiles { f -> f.isFile && f.name.endsWith(".json.gz") && f.name != FOLDERS_META }
             ?.forEach { deckFile ->
-                runCatching { deserializeDeck(readGzipText(deckFile)) }.getOrNull()?.pages?.forEach { page ->
+                runCatching { deserializeDeck(readDeckText(context, deckFile)) }.getOrNull()?.pages?.forEach { page ->
                     page.strokes.forEach { stroke ->
                         if (stroke.imageUri.isNotBlank()) {
                             referenced.add(stroke.imageUri)

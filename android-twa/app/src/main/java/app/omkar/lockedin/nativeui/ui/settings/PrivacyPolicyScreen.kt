@@ -47,25 +47,37 @@ fun PrivacyPolicyContent(modifier: Modifier = Modifier) {
             color = TextPrimary
         )
 
+        LegalSection("Plain-language summary")
+        LegalBullet("LOCKED-IN is local-first: notes, study history, recordings and preferences are stored on your device first.")
+        LegalBullet("No account is required for core study features. Sync is optional, encrypted in transit, and limited to your own Firebase account.")
+        LegalBullet("You can export your data anytime and delete your data or account from Settings.")
+        LegalBullet("We never sell your data or use it for advertising.")
+
         LegalSection("What we collect")
-        LegalBullet("Firebase uid and display name")
+        LegalBullet("Firebase uid and display name (only if you sign in)")
         LegalBullet("Study minutes and daily focus goal")
         LegalBullet("Streak information")
-        LegalBullet("Cloud backup data, if enabled")
+        LegalBullet("Cloud sync/backup data, only if enabled")
         LegalBullet("Weekly review rating and optional comment")
 
         LegalSection("How we use your data")
-        LegalBullet("Sync your study logs across your devices")
+        LegalBullet("Sync your study logs across your devices (per-field HLC merge)")
         LegalBullet("Generate AI explanations and suggestions you request")
         LegalBullet("Show progress, streak and analytics views")
         LegalBullet("Fix crashes and improve performance")
         LegalBullet("Never sold; never used for advertising")
 
         LegalSection("What stays on your device")
-        LegalBullet("Your notes and notebooks")
-        LegalBullet("Audio recordings you create")
+        LegalBullet("Your notes and notebooks (locked notes encrypt sensitive artifacts at rest)")
+        LegalBullet("Audio recordings, transcripts, recognized text and audio paths")
         LegalBullet("Photos you attach")
-        LegalBullet("Your preference settings")
+        LegalBullet("Your preference settings and BYOK API keys (encrypted, never in exports/logs/backups)")
+
+        LegalSection("Your rights and choices")
+        LegalBullet("Access and export your data from Settings -> Backup & Data")
+        LegalBullet("Disable sync or sign out at any time in Settings -> Account")
+        LegalBullet("Delete your account and synced data in Settings -> Account")
+        LegalBullet("Clear all local data from Settings -> Data & Storage")
 
         LegalSection("Camera and microphone")
         LegalBullet("Rooms feature only; never recorded")
@@ -116,7 +128,7 @@ fun PrivacyPolicyContent(modifier: Modifier = Modifier) {
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = "Last updated: December 21, 2026",
+            text = "Last updated: January 1, 2027",
             style = MaterialTheme.typography.labelSmall,
             color = TextMuted
         )
