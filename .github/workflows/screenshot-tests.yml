@@ -52,13 +52,13 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           RECORD_GOLDENS: ${{ inputs.record }}
-          GRADLE_OPTS: "-Xmx4608m -XX:MaxMetaspaceSize=768m"
+          GRADLE_OPTS: "-Xmx6g -XX:MaxMetaspaceSize=1g"
         run: |
           TASK="verifyRoborazziDebug"
           if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$RECORD_GOLDENS" = "true" ]; then
             TASK="recordRoborazziDebug"
           fi
-          set -o pipefail && ./gradlew ":app:${TASK}" -PincludeScreenshots=true -PscreenshotsOnly=true --no-daemon -Dorg.gradle.jvmargs="-Xmx4608m -XX:MaxMetaspaceSize=768m" -Dkotlin.compiler.execution.strategy=in-process --console=plain --info 2>&1 | tee "$RUNNER_TEMP/roborazzi.log" | tail -n 120
+          set -o pipefail && ./gradlew ":app:${TASK}" -PincludeScreenshots=true -PscreenshotsOnly=true --no-daemon --max-workers=1 -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" --console=plain 2>&1 | tee "$RUNNER_TEMP/roborazzi.log" | tail -n 120
 
       - name: Upload screenshot goldens and diffs
         if: always()
