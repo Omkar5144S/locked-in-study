@@ -975,6 +975,13 @@ internal fun ProNotebookStudio(
     var lassoSelectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showLassoMistakePicker by remember { mutableStateOf(false) }
     var showLassoCardDialog by remember { mutableStateOf(false) }
+    val studyAidVm = remember { StudyAidViewModel() }
+    val studyAidState by studyAidVm.uiState.collectAsStateWithLifecycle()
+    var showStudyAidSheet by remember { mutableStateOf(false) }
+    var studyAidSourceText by remember { mutableStateOf("") }
+    DisposableEffect(studyAidVm) {
+        onDispose { studyAidVm.clear() }
+    }
     var showDiagramBrowser by remember { mutableStateOf(false) }
     val diagramCtx = androidx.compose.ui.platform.LocalContext.current
     val diagramKey = "${uiState.activeDeck?.id ?: "board"}_p${uiState.activeDeck?.safePageIndex ?: 0}"
@@ -5844,6 +5851,45 @@ internal fun ProNotebookStudio(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
+                                .background(LocalLockedInPalette.current.primary.copy(alpha = 0.22f))
+                                .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.7f), RoundedCornerShape(50))
+                                .hapticClickable {
+                                    val targets = wbState.personalStrokes.filter { it.id in lassoSelectedIds }
+                                    val inlineText = targets
+                                        .mapNotNull { it.text.trim().takeIf(String::isNotBlank) }
+                                        .joinToString(" ")
+                                    if (inlineText.isNotBlank()) {
+                                        studyAidSourceText = inlineText
+                                        showStudyAidSheet = true
+                                        studyAidVm.askAi(inlineText)
+                                    } else {
+                                        studyAidSourceText = LassoCardLogic.fallbackFrontText(targets.size)
+                                        showStudyAidSheet = true
+                                        DigitalInkAndShapeHelper.recognizeInkWithMetadata(
+                                            strokes = targets,
+                                            canvasWidthPx = canvasSize.width.toFloat().coerceAtLeast(1f),
+                                            canvasHeightPx = canvasSize.height.toFloat().coerceAtLeast(1f),
+                                            onStatus = { },
+                                            onRecognized = { recognized, _, _ ->
+                                                val text = recognized.trim().ifBlank { studyAidSourceText }
+                                                studyAidSourceText = text
+                                                studyAidVm.askAi(text)
+                                            }
+                                        )
+                                    }
+                                }
+                                .padding(horizontal = Dimens.space2, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.notebook_ask_ai),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = LocalLockedInPalette.current.primaryBright,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
                                 .background(LocalLockedInPalette.current.primaryDim.copy(alpha = 0.25f))
                                 .border(1.dp, LocalLockedInPalette.current.primaryBright.copy(alpha = 0.7f), RoundedCornerShape(50))
                                 .hapticClickable { showDiagramBrowser = true }
@@ -6125,6 +6171,64 @@ internal fun ProNotebookStudio(
                     dismissButton = {
                         TextButton(onClick = { showLassoCardDialog = false }) { Text("Cancel") }
                     }
+                )
+            }
+
+            StudyAidFloatingActionButton(
+                visible = lassoSelectedIds.isNotEmpty() && !showStudyAidSheet,
+                onClick = {
+                    val targets = wbState.personalStrokes.filter { it.id in lassoSelectedIds }
+                    val inlineText = targets
+                        .mapNotNull { it.text.trim().takeIf(String::isNotBlank) }
+                        .joinToString(" ")
+                    if (inlineText.isNotBlank()) {
+                        studyAidSourceText = inlineText
+                        showStudyAidSheet = true
+                        studyAidVm.askAi(inlineText)
+                    } else {
+                        studyAidSourceText = LassoCardLogic.fallbackFrontText(targets.size)
+                        showStudyAidSheet = true
+                        DigitalInkAndShapeHelper.recognizeInkWithMetadata(
+                            strokes = targets,
+                            canvasWidthPx = canvasSize.width.toFloat().coerceAtLeast(1f),
+                            canvasHeightPx = canvasSize.height.toFloat().coerceAtLeast(1f),
+                            onStatus = { },
+                            onRecognized = { recognized, _, _ ->
+                                val text = recognized.trim().ifBlank { studyAidSourceText }
+                                studyAidSourceText = text
+                                studyAidVm.askAi(text)
+                            }
+                        )
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = 88.dp)
+            )
+
+            if (showStudyAidSheet) {
+                NotebookStudyAidBottomSheet(
+                    uiState = studyAidState,
+                    initialSourceText = studyAidSourceText,
+                    onAskAi = { text, q -> studyAidVm.askAi(text, q) },
+                    onGenerateMcqs = { text -> studyAidVm.generateFlashcards(text, count = 3) },
+                    onSaveMcq = { item ->
+                        studyAidVm.saveMcqAsFlashcard(
+                            context = context,
+                            deckId = LassoCardLogic.LASSO_DECK_ID,
+                            deckTitle = LassoCardLogic.LASSO_DECK_TITLE,
+                            subject = uiState.selectedFolder.ifBlank { "General" },
+                            item = item
+                        ) { added ->
+                            if (added) loopSealRefreshTick++
+                            gestureToastText = if (added) {
+                                "Saved to ${LassoCardLogic.LASSO_DECK_TITLE}"
+                            } else {
+                                "Already saved as flashcard"
+                            }
+                        }
+                    },
+                    onDismiss = { showStudyAidSheet = false }
                 )
             }
 
@@ -8512,8 +8616,9 @@ internal fun ProNotebookStudio(
                                             fontWeight = FontWeight.SemiBold,
                                             color = palette.textPrimary
                                         )
-                                        if (!result.isLocked && result.snippet.isNotBlank()) {
-                                            val marked = app.omkar.lockedin.data.search.NoteSearchFts5Store.highlightSnippet(result.snippet, noteSearchQuery)
+                                        val displaySnippet = result.contextSnippet.ifBlank { result.snippet }
+                                        if (!result.isLocked && displaySnippet.isNotBlank()) {
+                                            val marked = app.omkar.lockedin.data.search.NoteSearchFts5Store.highlightSnippet(displaySnippet, noteSearchQuery)
                                             val annotated = buildAnnotatedString {
                                                 var cursor = 0
                                                 val markRegex = Regex("""<mark>(.*?)</mark>""")
@@ -8530,7 +8635,8 @@ internal fun ProNotebookStudio(
                                                 text = annotated,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = palette.textSecondary,
-                                                maxLines = 2
+                                                maxLines = 3,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }

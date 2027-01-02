@@ -1258,4 +1258,11 @@
   <string name="zen_mode_on">ज़ेन: चालू</string>
   <string name="zen_landscape_on">ज़ेन लैंडस्केप: चालू</string>
   <string name="zen_landscape">ज़ेन लैंडस्केप</string>
+  <string name="notebook_ask_ai">AI से पूछें</string>
+  <string name="notebook_study_aid_title">लोकल ब्रेन अध्ययन सहायक</string>
+  <string name="notebook_generate_mcqs">3 प्रश्न</string>
+  <string name="notebook_ask_doubt_hint">इस चयन के बारे में संदेह पूछें…</string>
+  <string name="notebook_save_card">कार्ड सहेजें</string>
+  <string name="notebook_saved_card">सहेजा गया</string>
+  <string name="notebook_local_offline_badge">100% लोकल</string>
 </resources>

@@ -1298,4 +1298,11 @@
   <string name="zen_mode_on">Zen: On</string>
   <string name="zen_landscape_on">Zen Landscape: On</string>
   <string name="zen_landscape">Zen Landscape</string>
+  <string name="notebook_ask_ai">Ask AI</string>
+  <string name="notebook_study_aid_title">Local Brain Study Aid</string>
+  <string name="notebook_generate_mcqs">3 MCQs</string>
+  <string name="notebook_ask_doubt_hint">Ask a doubt about this selection…</string>
+  <string name="notebook_save_card">Save Card</string>
+  <string name="notebook_saved_card">Saved</string>
+  <string name="notebook_local_offline_badge">100% Local</string>
 </resources>

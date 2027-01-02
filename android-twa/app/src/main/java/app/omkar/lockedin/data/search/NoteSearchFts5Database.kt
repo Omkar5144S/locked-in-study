@@ -370,7 +370,9 @@ class NoteSearchFts5Store(
                             continue
                         }
                         val title = if (isLocked) NoteSearchFts5Store.LOCKED_NOTE_LABEL else stmt.getText(3)
-                        val snippet = if (isLocked) "" else stmt.getText(4).take(80)
+                        val rawMarkdown = if (isLocked) "" else stmt.getText(4)
+                        val snippet = if (isLocked) "" else rawMarkdown.take(80)
+                        val contextSnippet = if (isLocked) "" else rawMarkdown.replace(Regex("""\s+"""), " ").trim().take(120)
                         results.add(
                             NoteSearchResult(
                                 pageId = stmt.getText(0),
@@ -380,7 +382,8 @@ class NoteSearchFts5Store(
                                 snippet = snippet,
                                 pageNumber = stmt.getLong(2).toInt() + 1,
                                 isLocked = isLocked,
-                                matchedField = if (isLocked) "locked" else "title"
+                                matchedField = if (isLocked) "locked" else "title",
+                                contextSnippet = contextSnippet
                             )
                         )
                     }
@@ -388,16 +391,16 @@ class NoteSearchFts5Store(
             } else {
                 val sql = if (deckIdFilter != null) {
                     "SELECT page_id, deck_id, page_index, title, " +
-                        "snippet(${NoteSearchFts5Database.FTS_TABLE}, 4, '<mark>', '</mark>', '…', 10), " +
-                        "is_locked, tags, transcript, pdf_text, hwr_text " +
+                        "snippet(${NoteSearchFts5Database.FTS_TABLE}, 4, '<mark>', '</mark>', '…', 20), " +
+                        "is_locked, tags, transcript, pdf_text, hwr_text, markdown " +
                         "FROM ${NoteSearchFts5Database.FTS_TABLE} " +
                         "WHERE ${NoteSearchFts5Database.FTS_TABLE} MATCH ? " +
                         "AND deck_id = ? AND updated_at_ms >= ? " +
                         "ORDER BY bm25(${NoteSearchFts5Database.FTS_TABLE}) ASC LIMIT ?"
                 } else {
                     "SELECT page_id, deck_id, page_index, title, " +
-                        "snippet(${NoteSearchFts5Database.FTS_TABLE}, 4, '<mark>', '</mark>', '…', 10), " +
-                        "is_locked, tags, transcript, pdf_text, hwr_text " +
+                        "snippet(${NoteSearchFts5Database.FTS_TABLE}, 4, '<mark>', '</mark>', '…', 20), " +
+                        "is_locked, tags, transcript, pdf_text, hwr_text, markdown " +
                         "FROM ${NoteSearchFts5Database.FTS_TABLE} " +
                         "WHERE ${NoteSearchFts5Database.FTS_TABLE} MATCH ? " +
                         "AND updated_at_ms >= ? " +
@@ -417,19 +420,35 @@ class NoteSearchFts5Store(
                         }
                         val title = if (isLocked) NoteSearchFts5Store.LOCKED_NOTE_LABEL else stmt.getText(3)
                         val snippet = if (isLocked) "" else stmt.getText(4)
+                        val transcriptText = if (isLocked) "" else stmt.getText(7)
+                        val pdfText = if (isLocked) "" else stmt.getText(8)
+                        val hwrText = if (isLocked) "" else stmt.getText(9)
+                        val markdownText = if (isLocked) "" else stmt.getText(10)
                         val qLower = trimmed.lowercase()
                         val matchedField = when {
                             isLocked -> "locked"
                             title.lowercase().contains(qLower) -> "title"
-                            snippet.lowercase().contains(qLower) -> "body"
-                            stmt.getText(7).lowercase().contains(qLower) -> "transcript"
-                            stmt.getText(8).lowercase().contains(qLower) -> "pdf"
-                            stmt.getText(9).lowercase().contains(qLower) -> "hwr"
+                            snippet.lowercase().contains(qLower) || markdownText.lowercase().contains(qLower) -> "body"
+                            transcriptText.lowercase().contains(qLower) -> "transcript"
+                            pdfText.lowercase().contains(qLower) -> "pdf"
+                            hwrText.lowercase().contains(qLower) -> "hwr"
                             rowTags.lowercase().contains(qLower) -> "tag"
                             else -> "fts5"
                         }
                         if (kindNorm != null && !matchedField.equals(kindNorm, ignoreCase = true)) {
                             continue
+                        }
+                        val contextSnippet = if (isLocked) {
+                            ""
+                        } else {
+                            val matchSource = when (matchedField) {
+                                "transcript" -> transcriptText
+                                "pdf" -> pdfText
+                                "hwr" -> hwrText
+                                else -> markdownText
+                            }
+                            extractContextSnippet(matchSource, trimmed, radiusChars = CONTEXT_SNIPPET_RADIUS_CHARS)
+                                .ifBlank { snippet }
                         }
                         results.add(
                             NoteSearchResult(
@@ -440,7 +459,8 @@ class NoteSearchFts5Store(
                                 snippet = snippet,
                                 pageNumber = stmt.getLong(2).toInt() + 1,
                                 isLocked = isLocked,
-                                matchedField = matchedField
+                                matchedField = matchedField,
+                                contextSnippet = contextSnippet
                             )
                         )
                     }
@@ -564,9 +584,72 @@ class NoteSearchFts5Store(
 
     companion object {
         const val LOCKED_NOTE_LABEL = "Locked note"
+        const val CONTEXT_SNIPPET_RADIUS_CHARS = 50
+        private val COLLAPSE_WS_REGEX = Regex("""\s+""")
         private const val INSERT_DOC_SQL = "INSERT INTO ${NoteSearchFts5Database.FTS_TABLE}(" +
             "page_id, deck_id, page_index, title, markdown, transcript, pdf_text, hwr_text, tags, updated_at_ms, is_locked" +
             ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+
+        /**
+         * v3.6.22: Extracts an edge-safe context window (~[radiusChars] chars before and after
+         * the match) with `<mark>...</mark>` highlighting. Safely handles matches at index 0,
+         * end of document, very short documents, and missing tokens.
+         */
+        fun extractContextSnippet(
+            source: String,
+            query: String,
+            radiusChars: Int = CONTEXT_SNIPPET_RADIUS_CHARS
+        ): String {
+            if (source.isBlank()) return ""
+            val normalized = source.replace(COLLAPSE_WS_REGEX, " ").trim()
+            if (normalized.isEmpty()) return ""
+            val safeRadius = radiusChars.coerceAtLeast(10)
+            val cleanQuery = query.trim()
+            if (cleanQuery.isEmpty()) {
+                val end = normalized.length.coerceAtMost(safeRadius * 2)
+                return if (end < normalized.length) "${normalized.substring(0, end).trimEnd()}…" else normalized
+            }
+
+            // Try full phrase first, then fall back to first matching alphanumeric token.
+            var matchStart = normalized.indexOf(cleanQuery, ignoreCase = true)
+            var matchLen = cleanQuery.length
+            if (matchStart < 0) {
+                val tokens = Regex("""[\p{L}\p{N}]+""").findAll(cleanQuery).map { it.value }.toList()
+                for (tok in tokens) {
+                    val idx = normalized.indexOf(tok, ignoreCase = true)
+                    if (idx >= 0) {
+                        matchStart = idx
+                        matchLen = tok.length
+                        break
+                    }
+                }
+            }
+            if (matchStart < 0) {
+                val end = normalized.length.coerceAtMost(safeRadius * 2)
+                return if (end < normalized.length) "${normalized.substring(0, end).trimEnd()}…" else normalized
+            }
+
+            val matchEnd = (matchStart + matchLen).coerceAtMost(normalized.length)
+            var start = (matchStart - safeRadius).coerceAtLeast(0)
+            var end = (matchEnd + safeRadius).coerceAtMost(normalized.length)
+
+            // Snap gently to whitespace boundaries without crossing match bounds.
+            if (start > 0) {
+                val ws = normalized.indexOf(' ', startIndex = start)
+                if (ws in start until matchStart) start = ws + 1
+            }
+            if (end < normalized.length) {
+                val ws = normalized.lastIndexOf(' ', startIndex = end)
+                if (ws in matchEnd until end) end = ws
+            }
+
+            val prefix = if (start > 0) "…" else ""
+            val suffix = if (end < normalized.length) "…" else ""
+            val before = normalized.substring(start, matchStart)
+            val hit = normalized.substring(matchStart, matchEnd)
+            val after = normalized.substring(matchEnd, end)
+            return "$prefix$before<mark>$hit</mark>$after$suffix"
+        }
 
         /** Wraps case-insensitive query hits inside `<mark>...</mark>` for UI highlighting. */
         fun highlightSnippet(snippet: String, query: String): String {

@@ -33,7 +33,8 @@ data class NoteSearchResult(
     val strokeIds: List<UUID> = emptyList(),
     val pageNumber: Int = pageIndex + 1,
     val isLocked: Boolean = false,
-    val matchedField: String = "title"
+    val matchedField: String = "title",
+    val contextSnippet: String = ""
 )
 
 data class NoteSearchFilters(

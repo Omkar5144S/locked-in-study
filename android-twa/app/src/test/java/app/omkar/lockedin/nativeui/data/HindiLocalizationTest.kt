@@ -274,4 +274,27 @@ class HindiLocalizationTest {
         assertTrue("Subject picker title must be localized", !tileSrc.contains("\"Study Subject & Chapter\""))
         assertTrue(tileSrc.contains("R.string.focus_subject_chapter_title"))
     }
+
+    @Test
+    fun localBrainStudyAidLabelsExistInEnglishAndHindiDevanagari() {
+        val appRoot = findAppRoot()
+        val enStrings = parseStringKeys(File(appRoot, "src/main/res/values/strings.xml"))
+        val hiStrings = parseStringKeys(File(appRoot, "src/main/res/values-hi/strings.xml"))
+        val devanagari = Regex("[\u0900-\u097F]")
+        val keys = listOf(
+            "notebook_ask_ai",
+            "notebook_study_aid_title",
+            "notebook_generate_mcqs",
+            "notebook_ask_doubt_hint",
+            "notebook_save_card",
+            "notebook_saved_card",
+            "notebook_local_offline_badge"
+        )
+        keys.forEach { key ->
+            assertTrue("Missing EN key: $key", enStrings[key].orEmpty().isNotBlank())
+            val hi = hiStrings[key].orEmpty()
+            assertTrue("Missing HI key: $key", hi.isNotBlank())
+            assertTrue("Expected Devanagari Hindi text for $key, got '$hi'", devanagari.containsMatchIn(hi))
+        }
+    }
 }

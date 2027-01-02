@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.6.22] — 2027-01-02 (versionCode 417) — The "Local Brain" Update: Smart FTS5 Context, Local AI Study Aids & Floating Ask AI
+
+- **Smart FTS5 Context (`NoteSearchFts5Database.kt`, `NoteSearchIndex.kt`, `NotebookScreen.kt`)**: Added edge-safe `NoteSearchFts5Store.extractContextSnippet` (~50 chars before/after match across `markdown`, `transcript`, `pdf_text`, and `hwr_text` with locked-note exclusion preserved), widened SQLite `snippet(..., 20)`, and rendered `contextSnippet` with `<mark>` bold `AnnotatedString` highlights (`maxLines = 3`).
+- **Local AI Flashcard/MCQ Generator (`StudyAidViewModel.kt`)**: Added strict Gemma 4 E2B JSON prompt builder, defensive `JSONObject` parser, and `StudyAidViewModel` wired to `LiteRtInferenceSession` on `Dispatchers.Default` with zero-dependency offline fallback via `OfflineStudyEngine` and `Dispatchers.IO` deck persistence.
+- **Floating "Ask AI" Doubt Resolver (`NotebookStudyAidSheet.kt`, `NotebookScreen.kt`, `strings.xml`, `values-hi/strings.xml`)**: Added non-destructive `graphicsLayer { alpha }` `StudyAidFloatingActionButton`, lasso bar `"Ask AI"` trigger, and `GlassModalBottomSheet` streaming `LazyColumn` with stable `key = { it.id }` and `contentType` items plus Hindi localization parity.
+
 ## [3.6.21] — 2027-01-02 (versionCode 416) — Focus UI Hardening, Midnight Date Fix & Hindi Localization Parity
 
 - Extracted `AIMentorCheckInCard`, `CircularTimerRing`, and leaf `TimerCenterText(colorState: State<Color>)` into top-level composables to shrink `FocusHomeScreen` bytecode and keep momentum color/glow and progress animations out of parent composable scopes.
