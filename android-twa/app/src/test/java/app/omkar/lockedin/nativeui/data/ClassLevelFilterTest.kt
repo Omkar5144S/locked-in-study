@@ -39,9 +39,9 @@ class ClassLevelFilterTest {
         assertEquals("11", ClassLevelFilter.inferClassFromTarget("Class 11 • JEE 2028"))
         assertEquals("12", ClassLevelFilter.inferClassFromTarget("Class 12"))
         assertEquals("12", ClassLevelFilter.inferClassFromTarget("Dropper"))
-        assertEquals("12", ClassLevelFilter.inferClassFromTarget("JEE 2027"))
-        assertEquals("11", ClassLevelFilter.inferClassFromTarget("JEE 2028"))
-        assertEquals("11", ClassLevelFilter.inferClassFromTarget("NEET 2028"))
+        assertEquals("12", ClassLevelFilter.inferClassFromTarget("JEE 2027", currentYear = 2026))
+        assertEquals("11", ClassLevelFilter.inferClassFromTarget("JEE 2028", currentYear = 2026))
+        assertEquals("11", ClassLevelFilter.inferClassFromTarget("NEET 2028", currentYear = 2026))
         assertEquals("11", ClassLevelFilter.inferClassFromTarget(""))
         assertEquals("11", ClassLevelFilter.inferClassFromTarget(null))
     }

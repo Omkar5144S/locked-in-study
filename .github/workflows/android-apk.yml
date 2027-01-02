@@ -57,6 +57,7 @@ jobs:
           TURN_URLS: ${{ secrets.TURN_URLS }}
           TURN_USERNAME: ${{ secrets.TURN_USERNAME }}
           TURN_PASSWORD: ${{ secrets.TURN_PASSWORD }}
+          GRADLE_OPTS: "-Xmx4608m -XX:MaxMetaspaceSize=768m"
         run: |
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           TEMP_KEYSTORE="$RUNNER_TEMP/lockedin-debug.jks"
@@ -76,7 +77,7 @@ jobs:
           cd android-twa
           echo "sdk.dir=$SDK_ROOT" > local.properties
           chmod +x gradlew
-          if ! ./gradlew assembleDebug --no-daemon --stacktrace -Dorg.gradle.jvmargs=-Xmx4g > gradle.log 2>&1; then
+          if ! ./gradlew assembleDebug --no-daemon --max-workers=2 --stacktrace -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx4608m -XX:MaxMetaspaceSize=768m" -Dkotlin.daemon.jvmargs="-Xmx4096m" > gradle.log 2>&1; then
             ERR_LINE=$(grep -E -A 4 'FAILURE:|What went wrong:|Execution failed|Exception|Error:' gradle.log | head -n 12 | tr '\n' ' ')
             echo "::error::Gradle failed: $ERR_LINE"
             cat gradle.log
