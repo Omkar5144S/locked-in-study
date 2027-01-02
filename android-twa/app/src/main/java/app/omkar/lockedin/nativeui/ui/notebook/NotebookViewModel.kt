@@ -194,10 +194,14 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private val fts5SkipNextSaveIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
     init {
         NotesStorage.onDeckSavedForSearch = { deck ->
-            viewModelScope.launch(Dispatchers.IO) {
-                runCatching { searchFts5Store.upsertDeck(deck) }
+            if (!fts5SkipNextSaveIds.remove(deck.id)) {
+                viewModelScope.launch(Dispatchers.IO) {
+                    runCatching { searchFts5Store.upsertDeck(deck) }
+                }
             }
         }
         NotesStorage.onDeckDeletedForSearch = { deckId ->
@@ -294,8 +298,10 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val deck = _state.value.activeDeck
         if (deck != null) {
             val updatedDeck = deck.copy(paperBackgroundArgb = colorArgb, updatedAtMs = System.currentTimeMillis())
-            NotesStorage.saveDeck(getApplication(), updatedDeck)
             _state.update { it.copy(activeDeck = updatedDeck) }
+            viewModelScope.launch(Dispatchers.IO) {
+                NotesStorage.saveDeck(getApplication(), updatedDeck)
+            }
         }
     }
 
@@ -311,8 +317,10 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val deck = _state.value.activeDeck
         if (deck != null) {
             val updatedDeck = deck.copy(defaultGridMode = gridMode, updatedAtMs = System.currentTimeMillis())
-            NotesStorage.saveDeck(getApplication(), updatedDeck)
             _state.update { it.copy(activeDeck = updatedDeck) }
+            viewModelScope.launch(Dispatchers.IO) {
+                NotesStorage.saveDeck(getApplication(), updatedDeck)
+            }
         }
     }
 
@@ -331,8 +339,10 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         if (page.template == templateName) return
         updatedPages[index] = page.copy(template = templateName, updatedAtMs = System.currentTimeMillis())
         val updatedDeck = deck.copy(pages = updatedPages, updatedAtMs = System.currentTimeMillis())
-        NotesStorage.saveDeck(getApplication(), updatedDeck)
         _state.update { it.copy(activeDeck = updatedDeck, savePulseCount = it.savePulseCount + 1) }
+        viewModelScope.launch(Dispatchers.IO) {
+            NotesStorage.saveDeck(getApplication(), updatedDeck)
+        }
     }
 
     /** v3.5.6 G3 + v3.5.42 G1 + v3.5.43 G1: persist per-notebook format and clamp viewport to target bounds. */
@@ -340,7 +350,9 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val deck = _state.value.activeDeck ?: return
         if (deck.canvasFormat == format) return
         val updatedDeck = deck.copy(canvasFormat = format, updatedAtMs = System.currentTimeMillis())
-        NotesStorage.saveDeck(getApplication(), updatedDeck)
+        viewModelScope.launch(Dispatchers.IO) {
+            NotesStorage.saveDeck(getApplication(), updatedDeck)
+        }
         val isInfinite = updatedDeck.isInfiniteCanvas
         _whiteboardState.update { wb ->
             val clamped = clampViewportForFormat(
@@ -484,9 +496,11 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val updatedPage = page.copy(extraBlocks = nextBlocks, updatedAtMs = System.currentTimeMillis())
         val updatedPages = deck.pages.toMutableList().also { it[idx] = updatedPage }
         val updatedDeck = deck.copy(pages = updatedPages, updatedAtMs = System.currentTimeMillis())
-        NotesStorage.saveDeck(getApplication(), updatedDeck)
         commandStack.markSaved()
         _state.update { it.copy(activeDeck = updatedDeck) }
+        viewModelScope.launch(Dispatchers.IO) {
+            NotesStorage.saveDeck(getApplication(), updatedDeck)
+        }
         return updatedPage
     }
 
@@ -1990,8 +2004,16 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
                 // Strip plaintext from FTS5 immediately on lock before disk persistence.
                 searchFts5Store.upsertDeck(updated)
             }
-            NotesStorage.saveDeck(ctx, updated)
-            searchFts5Store.upsertDeck(updated)
+            // Deduplicate: NotesStorage.saveDeck invokes onDeckSavedForSearch; skip that redundant write.
+            fts5SkipNextSaveIds.add(deckId)
+            try {
+                NotesStorage.saveDeck(ctx, updated)
+            } finally {
+                fts5SkipNextSaveIds.remove(deckId)
+            }
+            if (!locked) {
+                searchFts5Store.upsertDeck(updated)
+            }
             refreshFolderLibrary()
         }
     }
@@ -2276,13 +2298,15 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             currentPageIndex = newCurrent.coerceIn(0, mutable.lastIndex),
             updatedAtMs = System.currentTimeMillis()
         )
-        NotesStorage.saveDeck(getApplication(), updatedDeck)
         _state.update {
             it.copy(
                 activeDeck = updatedDeck,
                 inkStatusMessage = "Moved Page ${fromIndex + 1} → ${toIndex + 1}",
                 savePulseCount = it.savePulseCount + 1
             )
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            NotesStorage.saveDeck(getApplication(), updatedDeck)
         }
     }
 
@@ -2594,7 +2618,9 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         }
         val updated = deck.copy(pages = pages)
         _state.update { it.copy(activeDeck = updated) }
-        NotesStorage.saveDeck(getApplication(), updated)
+        viewModelScope.launch(Dispatchers.IO) {
+            NotesStorage.saveDeck(getApplication(), updated)
+        }
     }
 
     fun clearActivePageAudio() {
@@ -2605,7 +2631,9 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         }
         val updated = deck.copy(pages = pages)
         _state.update { it.copy(activeDeck = updated) }
-        NotesStorage.saveDeck(getApplication(), updated)
+        viewModelScope.launch(Dispatchers.IO) {
+            NotesStorage.saveDeck(getApplication(), updated)
+        }
     }
 
     /** R3 Step 6: version snapshots are written on every save; newest first. */
@@ -2620,7 +2648,9 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val raw = NotesPowerStore.readVersion(ctx, deck.id, versionId) ?: return false
         val restored = NotesPowerStore.restoreVersion(raw) ?: return false
         _state.update { it.copy(activeDeck = restored) }
-        NotesStorage.saveDeck(ctx, restored)
+        viewModelScope.launch(Dispatchers.IO) {
+            NotesStorage.saveDeck(ctx, restored)
+        }
         return true
     }
 

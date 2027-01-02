@@ -36,7 +36,9 @@ public class FocusMonitorService extends Service {
     public static final String ACTION_STOP = "app.omkar.lockedin.FOCUS_STOP";
 
     private static final String CHANNEL_ID = "lockedin_focus_channel";
+    private static final String NUDGE_CHANNEL_ID = "lockedin_nudge_channel";
     private static final int NOTIFICATION_ID = 1001;
+    private static final int NUDGE_NOTIFICATION_ID = 1004;
     private static final long POLL_INTERVAL_MS = 2000L;
     private static final long NUDGE_COOLDOWN_MS = 15000L;
     private static final long NOTIFICATION_REFRESH_MS = 60_000L;
@@ -175,8 +177,10 @@ public class FocusMonitorService extends Service {
         if (now - lastNudgeEpochMs < NUDGE_COOLDOWN_MS) return;
         lastNudgeEpochMs = now;
 
+        String appLabel = resolveAppLabel(pkg);
+        sendGentleDistractionNudgeNotification(appLabel, dailyLimitReached);
+
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)) {
-            String appLabel = resolveAppLabel(pkg);
             Intent overlay = new Intent(this, FocusOverlayActivity.class);
             overlay.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             overlay.putExtra(FocusOverlayActivity.EXTRA_DISTRACTING_PKG, pkg);
@@ -185,8 +189,39 @@ public class FocusMonitorService extends Service {
                 overlay.putExtra(FocusOverlayActivity.EXTRA_SHIELD_TITLE, appLabel + " daily limit reached");
                 overlay.putExtra(FocusOverlayActivity.EXTRA_SHIELD_BODY, "You reached the daily app limit set in the Usage tab.");
             }
-            startActivity(overlay);
+            try { startActivity(overlay); } catch (Exception ignored) {}
         }
+    }
+
+    private void sendGentleDistractionNudgeNotification(String appLabel, boolean dailyLimitReached) {
+        try {
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (nm == null) return;
+            ensureNotificationChannel();
+            Intent openApp = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("lockedin://focus?action=resume"), this, app.omkar.lockedin.nativeui.NativeMainActivity.class);
+            openApp.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                flags |= PendingIntent.FLAG_IMMUTABLE;
+            }
+            PendingIntent pi = PendingIntent.getActivity(this, 42, openApp, flags);
+            String title = dailyLimitReached ? appLabel + " daily limit reached" : "Gentle focus check-in";
+            String body = "You've been in " + appLabel + " for a while. Want to get back to focus?";
+            Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    ? new Notification.Builder(this, NUDGE_CHANNEL_ID)
+                    : new Notification.Builder(this);
+            Notification nudge = builder
+                    .setContentTitle(title)
+                    .setContentText(body)
+                    .setStyle(new Notification.BigTextStyle().bigText(body))
+                    .setSmallIcon(R.drawable.ic_notification_icon)
+                    .setContentIntent(pi)
+                    .setAutoCancel(true)
+                    .setOnlyAlertOnce(true)
+                    .setCategory(Notification.CATEGORY_REMINDER)
+                    .build();
+            nm.notify(NUDGE_NOTIFICATION_ID, nudge);
+        } catch (Exception ignored) {}
     }
 
     private String resolveAppLabel(String pkg) {
@@ -242,8 +277,17 @@ public class FocusMonitorService extends Service {
                     NotificationManager.IMPORTANCE_LOW
             );
             ch.setDescription("Keeps your gentle focus reminder active while studying.");
+            NotificationChannel nudgeCh = new NotificationChannel(
+                    NUDGE_CHANNEL_ID,
+                    "Focus Distraction Nudges",
+                    NotificationManager.IMPORTANCE_HIGH
+            );
+            nudgeCh.setDescription("Gentle reminders when you open a distracting app during focus.");
             NotificationManager nm = getSystemService(NotificationManager.class);
-            if (nm != null) nm.createNotificationChannel(ch);
+            if (nm != null) {
+                nm.createNotificationChannel(ch);
+                nm.createNotificationChannel(nudgeCh);
+            }
         }
     }
 

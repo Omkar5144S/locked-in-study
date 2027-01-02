@@ -3869,6 +3869,20 @@ internal fun ProNotebookStudio(
                     lastBakedCountRef = lastBakedCountRef
                 )
                 if (USE_INK_CANVAS_SURFACE_V2) {
+                    val inkViewportState = remember {
+                        app.omkar.lockedin.nativeui.ink.InkViewportState(
+                            initialPanX = wbState.panOffsetX,
+                            initialPanY = wbState.panOffsetY,
+                            initialScale = wbState.zoomScale
+                        )
+                    }
+                    LaunchedEffect(wbState.panOffsetX, wbState.panOffsetY, wbState.zoomScale) {
+                        inkViewportState.updateTransform(
+                            panX = wbState.panOffsetX,
+                            panY = wbState.panOffsetY,
+                            scale = wbState.zoomScale
+                        )
+                    }
                     val liveStrokeIds = remember(wbState.personalStrokes, lassoSelectedIds, activeSingleDragId) {
                         wbState.personalStrokes
                             .filter { it.shape == "freehand" && !it.isTape && it.id !in lassoSelectedIds && it.id != activeSingleDragId }
@@ -3887,9 +3901,7 @@ internal fun ProNotebookStudio(
                         },
                         handleInput = false,
                         drawBackgroundGrid = false,
-                        zoomScale = wbState.zoomScale,
-                        panOffsetX = wbState.panOffsetX,
-                        panOffsetY = wbState.panOffsetY,
+                        viewportState = inkViewportState,
                         strokeIds = liveStrokeIds,
                         onBakedStateChanged = { bakedIds, bakedCount, _ ->
                             lastBakedStrokeIdsRef.set(bakedIds)

@@ -25,12 +25,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -56,12 +58,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.audio.UiSoundPlayer
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
+import app.omkar.lockedin.nativeui.ui.theme.GlassModalBottomSheet
 import app.omkar.lockedin.nativeui.ui.theme.GeometricFocusOrb
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
 import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
@@ -242,6 +246,129 @@ fun FocusSubjectPickerDialog(
             }
         }
     )
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+fun QuickFocusSubjectSheet(
+    currentTag: String,
+    streamSubjects: List<String>,
+    focusMinutes: Int,
+    breakMinutes: Int,
+    breaksPerSessionLimit: Int,
+    onConfirmStart: (subject: String, focusMins: Int, breakMins: Int, breaksLimit: Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val palette = LocalLockedInPalette.current
+    val presets = remember(streamSubjects) {
+        (streamSubjects + listOf("Physics", "Chemistry", "Maths", "Biology", "Botany", "Zoology"))
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }
+    }
+    var selectedSubject by remember(currentTag) { mutableStateOf(currentTag) }
+    var customSubject by remember(currentTag) { mutableStateOf(if (presets.any { it.equals(currentTag, ignoreCase = true) }) "" else currentTag) }
+    var focusMinsDraft by remember(focusMinutes) { mutableStateOf(focusMinutes.coerceAtLeast(1).toString()) }
+    var breakMinsDraft by remember(breakMinutes) { mutableStateOf(breakMinutes.coerceAtLeast(1).toString()) }
+    var breaksLimitDraft by remember(breaksPerSessionLimit) { mutableStateOf(breaksPerSessionLimit.coerceAtLeast(0).toString()) }
+
+    GlassModalBottomSheet(
+        onDismissRequest = onDismiss
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = "What are you studying?",
+                style = MaterialTheme.typography.titleMedium,
+                color = palette.textPrimary,
+                fontWeight = FontWeight.Bold
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                presets.forEach { subject ->
+                    val selected = customSubject.isBlank() && selectedSubject.equals(subject, ignoreCase = true)
+                    FilterChip(
+                        selected = selected,
+                        onClick = {
+                            selectedSubject = subject
+                            customSubject = ""
+                        },
+                        label = { Text(subject, maxLines = 1) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = palette.primary,
+                            selectedLabelColor = TextPrimary
+                        )
+                    )
+                }
+            }
+            OutlinedTextField(
+                value = customSubject,
+                onValueChange = {
+                    customSubject = it.take(48)
+                    if (it.isNotBlank()) selectedSubject = it.trim()
+                },
+                label = { Text("Other / custom topic") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = focusMinsDraft,
+                    onValueChange = { v -> focusMinsDraft = v.filter(Char::isDigit).take(4) },
+                    label = { Text("Focus (m)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = breakMinsDraft,
+                    onValueChange = { v -> breakMinsDraft = v.filter(Char::isDigit).take(4) },
+                    label = { Text("Break (m)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = breaksLimitDraft,
+                    onValueChange = { v -> breaksLimitDraft = v.filter(Char::isDigit).take(3) },
+                    label = { Text("Breaks (0=∞)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+            ) {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.settings_cancel), color = palette.textSecondary)
+                }
+                Button(
+                    onClick = {
+                        val finalSubject = customSubject.trim().ifBlank { selectedSubject.trim() }.ifBlank { "General" }
+                        val finalFocus = FocusBreakPolicy.normalizeFocusMinutes(focusMinsDraft.toIntOrNull() ?: focusMinutes)
+                        val finalBreak = FocusBreakPolicy.normalizeBreakMinutes(breakMinsDraft.toIntOrNull() ?: breakMinutes)
+                        val finalLimit = FocusBreakPolicy.normalizeBreaksPerSession(breaksLimitDraft.toIntOrNull() ?: breaksPerSessionLimit)
+                        onConfirmStart(finalSubject, finalFocus, finalBreak, finalLimit)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
+                ) {
+                    Text("Start Focus", color = TextPrimary, fontWeight = FontWeight.Bold)
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
 }
 
 @Composable

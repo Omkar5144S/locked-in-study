@@ -132,6 +132,27 @@ enum class MomentumState(val label: String, val glowAlpha: Float) {
     OVERDRIVE("OVERDRIVE", 0.36f)
 }
 
+/**
+ * v3.6.20 G1: Pure-JVM dynamic Focus & Break policy with zero hardcoded upper caps.
+ */
+object FocusBreakPolicy {
+    fun normalizeFocusMinutes(minutes: Int): Int = minutes.coerceAtLeast(1)
+
+    fun normalizeBreakMinutes(minutes: Int): Int = minutes.coerceAtLeast(1)
+
+    /** `0` means unlimited breaks per session; positive values cap breaks per session. */
+    fun normalizeBreaksPerSession(limit: Int): Int = limit.coerceAtLeast(0)
+
+    fun canStartBreak(breaksUsed: Int, breaksLimit: Int): Boolean =
+        breaksLimit <= 0 || breaksUsed < breaksLimit
+
+    fun remainingBreaksLabel(breaksUsed: Int, breaksLimit: Int): String =
+        if (breaksLimit <= 0) "∞" else "${(breaksLimit - breaksUsed).coerceAtLeast(0)}/$breaksLimit"
+
+    fun formatLandscapeDateDay(epochMs: Long, locale: Locale = Locale.getDefault()): String =
+        SimpleDateFormat("EEE, MMM d", locale).format(Date(epochMs))
+}
+
 object FocusEngineLogic {
     const val COLUMN_WEIGHT_FOCUS = 0.32f
     const val COLUMN_WEIGHT_PLAN = 0.38f
@@ -224,6 +245,11 @@ data class FocusUiState(
     val isPowerBreak: Boolean = false,
     val powerBreakRemainingMs: Long = 10 * 60 * 1000L,
     val powerBreakDurationMinutes: Int = 10,
+    /** v3.6.20 G1: fully dynamic user-defined break duration (minutes, no upper cap). */
+    val customBreakMinutes: Int = 10,
+    /** v3.6.20 G1: breaks per session limit (0 = unlimited, no upper cap). */
+    val breaksPerSessionLimit: Int = 0,
+    val breaksUsedThisSession: Int = 0,
     val lastCompletedSubjectTag: String = "",
     val weeklyReport: WeeklyReport? = null,
     val showStreakRecoveryPrompt: Boolean = false,
@@ -284,6 +310,8 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         const val KEY_TODAY_MINUTES = "today_focus_minutes"
         const val KEY_TODAY_DATE = "today_date"
         const val KEY_CUSTOM_MINUTES = "custom_minutes"
+        const val KEY_CUSTOM_BREAK_MINUTES = "custom_break_minutes"
+        const val KEY_BREAKS_PER_SESSION_LIMIT = "breaks_per_session_limit"
         const val KEY_STRICT_MODE = "strict_focus_mode"
         const val KEY_STUDENT_INITIALS = "student_initials"
         const val KEY_STUDENT_NAME = "student_display_name"
@@ -480,6 +508,9 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
             phoneDownAccumulatedMs = phoneDownAccumulatedMs,
             powerBreakRemainingMs = state.powerBreakRemainingMs,
             powerBreakDurationMinutes = state.powerBreakDurationMinutes,
+            customBreakMinutes = state.customBreakMinutes,
+            breaksPerSessionLimit = state.breaksPerSessionLimit,
+            breaksUsedThisSession = state.breaksUsedThisSession,
             lastCompletedSubjectTag = state.lastCompletedSubjectTag,
             powerBreakAnchorElapsedMs = powerBreakAnchorElapsedMs,
             questionLapAccumulatedMs = questionLapAccumulatedMs,
@@ -669,7 +700,9 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
             prefs.edit { putString(KEY_TODAY_DATE, today); putInt(KEY_TODAY_MINUTES, 0) }
         }
 
-        val customMins = prefs.getInt(KEY_CUSTOM_MINUTES, 35).coerceIn(5, 180)
+        val customMins = FocusBreakPolicy.normalizeFocusMinutes(prefs.getInt(KEY_CUSTOM_MINUTES, 35))
+        val customBreakMins = FocusBreakPolicy.normalizeBreakMinutes(prefs.getInt(KEY_CUSTOM_BREAK_MINUTES, 10))
+        val breaksLimit = FocusBreakPolicy.normalizeBreaksPerSession(prefs.getInt(KEY_BREAKS_PER_SESSION_LIMIT, 0))
         val a11yEnabled = FocusAccessibilityService.isServiceEnabled(ctx)
         val strictPref = prefs.getBoolean(KEY_STRICT_MODE, false) && a11yEnabled
         val streak = app.omkar.lockedin.nativeui.data.StreakStateProvider.load(ctx, today = today).current
@@ -677,6 +710,10 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         var state = FocusUiState(
             mode = FocusMode.Pomodoro,
             customMinutes = customMins,
+            customBreakMinutes = customBreakMins,
+            powerBreakDurationMinutes = customBreakMins,
+            powerBreakRemainingMs = customBreakMins * 60_000L,
+            breaksPerSessionLimit = breaksLimit,
             totalDurationMs = 25 * 60 * 1000L,
             remainingMs = 25 * 60 * 1000L,
             subjectTag = prefs.getString(KEY_SUBJECT_TAG, "") ?: "",
@@ -751,6 +788,9 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                             isPowerBreak = true,
                             powerBreakRemainingMs = remaining,
                             powerBreakDurationMinutes = anchor.powerBreakDurationMinutes,
+                            customBreakMinutes = anchor.customBreakMinutes,
+                            breaksPerSessionLimit = anchor.breaksPerSessionLimit,
+                            breaksUsedThisSession = anchor.breaksUsedThisSession,
                             lastCompletedSubjectTag = anchor.lastCompletedSubjectTag,
                             subjectTag = anchor.subjectTag.ifBlank { base.subjectTag },
                             remainingMs = remaining,
@@ -933,7 +973,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
 
     fun adjustCustomMinutes(delta: Int) {
         if (_uiState.value.isRunning) return
-        val updated = (_uiState.value.customMinutes + delta).coerceIn(5, 180)
+        val updated = FocusBreakPolicy.normalizeFocusMinutes(_uiState.value.customMinutes + delta)
         prefs.edit { putInt(KEY_CUSTOM_MINUTES, updated) }
         val durationMs = updated * 60 * 1000L
         _uiState.update {
@@ -948,6 +988,45 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 it.copy(customMinutes = updated)
             }
         }
+    }
+
+    /** v3.6.20 G1: Sets an arbitrary custom focus duration in minutes with no upper cap. */
+    fun setCustomFocusMinutes(minutes: Int) {
+        if (_uiState.value.isRunning) return
+        val updated = FocusBreakPolicy.normalizeFocusMinutes(minutes)
+        prefs.edit { putInt(KEY_CUSTOM_MINUTES, updated) }
+        val durationMs = updated * 60_000L
+        _uiState.update {
+            it.copy(
+                mode = FocusMode.Custom,
+                customMinutes = updated,
+                totalDurationMs = durationMs,
+                remainingMs = durationMs,
+                elapsedMs = 0L,
+                isPaused = false,
+                sessionJustCompleted = false
+            )
+        }
+    }
+
+    /** v3.6.20 G1: Sets an arbitrary custom break duration in minutes with no upper cap. */
+    fun setCustomBreakMinutes(minutes: Int) {
+        val updated = FocusBreakPolicy.normalizeBreakMinutes(minutes)
+        prefs.edit { putInt(KEY_CUSTOM_BREAK_MINUTES, updated) }
+        _uiState.update {
+            it.copy(
+                customBreakMinutes = updated,
+                powerBreakDurationMinutes = if (it.isPowerBreak) it.powerBreakDurationMinutes else updated,
+                powerBreakRemainingMs = if (it.isPowerBreak) it.powerBreakRemainingMs else updated * 60_000L
+            )
+        }
+    }
+
+    /** v3.6.20 G1: Sets max breaks allowed per session (0 = unlimited, no upper cap). */
+    fun setBreaksPerSessionLimit(limit: Int) {
+        val updated = FocusBreakPolicy.normalizeBreaksPerSession(limit)
+        prefs.edit { putInt(KEY_BREAKS_PER_SESSION_LIMIT, updated) }
+        _uiState.update { it.copy(breaksPerSessionLimit = updated) }
     }
 
     fun adjustDurationMinutes(delta: Int) {
@@ -1078,10 +1157,11 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun startPowerBreak(minutes: Int = 10) {
+    fun startPowerBreak(minutes: Int = _uiState.value.customBreakMinutes) {
         val state = _uiState.value
         if (state.isRunning || state.isPowerBreak) return
-        val durationMinutes = if (minutes in setOf(5, 10, 15)) minutes else 10
+        if (!FocusBreakPolicy.canStartBreak(state.breaksUsedThisSession, state.breaksPerSessionLimit)) return
+        val durationMinutes = FocusBreakPolicy.normalizeBreakMinutes(minutes)
         val breakDurationMs = durationMinutes * 60_000L
         powerBreakAnchorElapsedMs = SystemClock.elapsedRealtime()
         powerBreakAnchorRemainingMs = breakDurationMs
@@ -1093,6 +1173,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 isPowerBreak = true,
                 powerBreakRemainingMs = breakDurationMs,
                 powerBreakDurationMinutes = durationMinutes,
+                breaksUsedThisSession = it.breaksUsedThisSession + 1,
                 lastCompletedSubjectTag = prevSubject,
                 sessionJustCompleted = false
             )
@@ -1445,6 +1526,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 strictDeadlineElapsedMs = 0L,
                 lastSessionReplay = replaySummary,
                 sessionId = "",
+                breaksUsedThisSession = 0,
                 showGraceResumePrompt = false
             )
         }

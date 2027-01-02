@@ -243,6 +243,9 @@ fun FocusHomeScreen(
     onStartPowerBreak: (Int) -> Unit = {},
     onResumeSameSubjectFromBreak: () -> Unit = {},
     onSkipPowerBreak: () -> Unit = {},
+    onSetCustomFocusMinutes: (Int) -> Unit = {},
+    onSetCustomBreakMinutes: (Int) -> Unit = {},
+    onSetBreaksPerSessionLimit: (Int) -> Unit = {},
     onEmergencyExitStrictSession: (String) -> Unit = {},
     onOpenNotebook: () -> Unit = {},
     onLaunchCbtMock: () -> Unit = {},
@@ -276,7 +279,8 @@ fun FocusHomeScreen(
     val notificationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
     ) { }
-    val startWithNotificationPermission: () -> Unit = {
+    var showQuickStartSheet by remember { mutableStateOf(false) }
+    val launchFocusWithPermission: () -> Unit = {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
             androidx.core.content.ContextCompat.checkSelfPermission(
                 context, android.Manifest.permission.POST_NOTIFICATIONS
@@ -285,6 +289,13 @@ fun FocusHomeScreen(
             notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
         onStartOrResume()
+    }
+    val startWithNotificationPermission: () -> Unit = {
+        if (!uiState.isRunning && !uiState.isPaused && !uiState.isPowerBreak) {
+            showQuickStartSheet = true
+        } else {
+            launchFocusWithPermission()
+        }
     }
     val onOpenMission: (DailyMissionEngine.Mission) -> Unit = { mission ->
         haptics.confirm()
@@ -663,7 +674,32 @@ fun FocusHomeScreen(
     }
     // v3.5.12 G3: requestedOrientation hook lifted to NativeMainActivity so the toggle applies globally.
 
+    if (showQuickStartSheet) {
+        QuickFocusSubjectSheet(
+            currentTag = uiState.subjectTag,
+            streamSubjects = uiState.streamSubjects,
+            focusMinutes = if (uiState.mode == FocusMode.Custom) {
+                uiState.customMinutes
+            } else {
+                ((uiState.totalDurationMs / 60_000L).toInt()).coerceAtLeast(1)
+            },
+            breakMinutes = uiState.customBreakMinutes,
+            breaksPerSessionLimit = uiState.breaksPerSessionLimit,
+            onConfirmStart = { subject, focusMins, breakMins, breaksLimit ->
+                onSubjectChange(subject)
+                onSetCustomFocusMinutes(focusMins)
+                onSetCustomBreakMinutes(breakMins)
+                onSetBreaksPerSessionLimit(breaksLimit)
+                showQuickStartSheet = false
+                launchFocusWithPermission()
+            },
+            onDismiss = { showQuickStartSheet = false }
+        )
+    }
     if (ZenLandscapePolicy.shouldShowLandscapeDashboard(isLandscape, screenWidthDp, zenLandscapeEnabled)) {
+        val currentDateLabel = remember {
+            FocusBreakPolicy.formatLandscapeDateDay(System.currentTimeMillis())
+        }
         Box(modifier = modifier.fillMaxSize()) {
             LandscapeDashboard(
                 uiState = uiState,
@@ -682,6 +718,7 @@ fun FocusHomeScreen(
                 onOpenStudyTab = onOpenStudyTab,
                 onContinueLecture = onContinueLecture,
                 onOpenUsage = onOpenUsage,
+                currentDateLabel = currentDateLabel,
                 modifier = Modifier.fillMaxSize()
             )
             Row(
@@ -1890,11 +1927,33 @@ fun FocusHomeScreen(
                             .padding(horizontal = Motion.SPACE_4, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val canBreak = FocusBreakPolicy.canStartBreak(uiState.breaksUsedThisSession, uiState.breaksPerSessionLimit)
+                        val breakQuota = FocusBreakPolicy.remainingBreaksLabel(uiState.breaksUsedThisSession, uiState.breaksPerSessionLimit)
                         Icon(Icons.Rounded.Coffee, contentDescription = stringResource(R.string.focus_cd_power_break), tint = EmeraldFocus, modifier = Modifier.size(15.dp))
-                        listOf(5, 10, 15).forEach { minutes ->
-                            TextButton(onClick = { onStartPowerBreak(minutes) }, contentPadding = PaddingValues(horizontal = Motion.SPACE_4, vertical = 2.dp)) {
-                                Text(stringResource(R.string.settings_duration_mins, minutes), style = MaterialTheme.typography.labelSmall, color = EmeraldFocus, fontWeight = FontWeight.SemiBold)
-                            }
+                        TextButton(
+                            onClick = { onStartPowerBreak(uiState.customBreakMinutes) },
+                            enabled = canBreak,
+                            contentPadding = PaddingValues(horizontal = Motion.SPACE_4, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "Break ${uiState.customBreakMinutes}m ($breakQuota)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (canBreak) EmeraldFocus else TextSecondary,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                        }
+                        TextButton(
+                            onClick = { showQuickStartSheet = true },
+                            contentPadding = PaddingValues(horizontal = Motion.SPACE_4, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "Set",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = EmeraldFocus,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
                         }
                     }
                 }

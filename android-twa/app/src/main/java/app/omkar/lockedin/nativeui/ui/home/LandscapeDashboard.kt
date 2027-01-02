@@ -72,6 +72,7 @@ fun LandscapeDashboard(
     onOpenStudyTab: () -> Unit,
     onContinueLecture: (String) -> Unit,
     onOpenUsage: () -> Unit,
+    currentDateLabel: String = "",
     modifier: Modifier = Modifier
 ) {
     val haptics = rememberLockedInHaptics()
@@ -84,14 +85,32 @@ fun LandscapeDashboard(
     val metrics = adaptiveLayoutMetrics(screenWidthDp)
     val gutter = if (isShortLandscape) (metrics.gutterDp * 0.7f).coerceAtLeast(6f).dp else metrics.gutterDp.dp
 
+    Box(modifier = modifier.fillMaxSize()) {
+        if (currentDateLabel.isNotBlank()) {
+            val palette = LocalLockedInPalette.current
+            Text(
+                text = currentDateLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.textSecondary,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .displayCutoutPadding()
+                    .padding(start = if (isShortLandscape) 10.dp else 14.dp, top = 6.dp)
+            )
+        }
     Row(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .displayCutoutPadding()
             .statusBarsPadding()
             .padding(
-                horizontal = if (isShortLandscape) 8.dp else 12.dp,
-                vertical = if (isShortLandscape) 4.dp else 8.dp
+                start = if (isShortLandscape) 8.dp else 12.dp,
+                end = if (isShortLandscape) 8.dp else 12.dp,
+                top = if (currentDateLabel.isNotBlank()) (if (isShortLandscape) 22.dp else 26.dp) else (if (isShortLandscape) 4.dp else 8.dp),
+                bottom = if (isShortLandscape) 4.dp else 8.dp
             ),
         horizontalArrangement = Arrangement.spacedBy(gutter)
     ) {
@@ -185,6 +204,7 @@ fun LandscapeDashboard(
                     .weight(0.6f)
             )
         }
+    }
     }
 }
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.6.20] — 2027-01-02 (versionCode 415) — Phase 3: "Regain-Style" Dynamic Focus Overhaul & Ink Final Polish
+
+- Phase 3: Dynamic Regain-style Focus mode with custom breaks and distraction nudges, ink recomposition leaks fixed, DB writes moved off-main.
+- **Dynamic Focus, Breaks & Distraction Nudge (`FocusViewModel.kt`, `FocusSessionStore.kt`, `FocusEngineTile.kt`, `FocusHomeScreen.kt`, `LandscapeDashboard.kt`, `FocusMonitorService.java`, `NativeMainActivity.kt`)**:
+  - Added pure-JVM `FocusBreakPolicy` with zero hardcoded upper caps for custom focus duration, custom break duration, and breaks-per-session limit (`0` = unlimited), persisted across process death via `FocusSessionStore.Anchor`.
+  - Added `QuickFocusSubjectSheet` (`"What are you studying?"`) with pre-loaded JEE/NEET subjects, custom topic input, and dynamic focus/break/limit fields launching on fresh focus start.
+  - Replaced hardcoded `5/10/15m` break chips with dynamic break pill displaying user duration and remaining break quota.
+  - Added gentle notification distraction nudge (`lockedin_nudge_channel`) in `FocusMonitorService`: `"You've been in [App] for a while. Want to get back to focus?"` — works even when overlay permission is disabled.
+  - Added optional `currentDateLabel` (`EEE, MMM d`) to `LandscapeDashboard` (default `""` to preserve pixel-identical golden baseline).
+- **Ink Recomposition & Off-Main DB Writes (`NotebookScreen.kt`, `NotebookViewModel.kt`)**:
+  - Passed `InkViewportState` directly to `InkCanvasSurface` (synced via `LaunchedEffect`) instead of raw `zoomScale`/`panOffsetX`/`panOffsetY` floats.
+  - Deduplicated redundant double `searchFts5Store.upsertDeck` in `setDeckLocked` via `fts5SkipNextSaveIds` coordinator while preserving pre-save plaintext stripping on lock.
+  - Moved all remaining main-thread `NotesStorage.saveDeck` calls (`setPaperBackgroundColor`, `setWhiteboardGridMode`, `setPageTemplateAt`, `setCanvasFormat`, `applyExtraBlocksMutation`, `moveNotePage`, `attachAudioToActivePage`, `clearActivePageAudio`, `restoreNoteVersion`) onto `Dispatchers.IO`.
+
 ## [3.6.19] — 2027-01-02 (versionCode 414) — Phase 2: Search Reliability, FTS5 Optimization & Ink Recomposition Audit
 
 - Phase 2: Search race condition fixed, FTS5 cold-start optimized, ink recomposition audited, and actionable empty states completed.
