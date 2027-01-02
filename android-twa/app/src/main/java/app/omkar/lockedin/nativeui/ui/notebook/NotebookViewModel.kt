@@ -76,7 +76,9 @@ data class NotebookUiState(
     val savePulseCount: Int = 0,
     /** v3.6.16 G2.1: true while an async cross-deck search jump loads & hydrates target deck. */
     val isDeckSwitching: Boolean = false,
-    val switchingDeckTitle: String? = null
+    val switchingDeckTitle: String? = null,
+    /** v3.6.19 G2: true only when background FTS5 cold-start indexing exceeds 500ms. */
+    val isSearchIndexing: Boolean = false
 )
 
 /**
@@ -1431,8 +1433,6 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             val decks = NotesStorage.loadDecksForFolder(ctx, folder)
             val trashed = NotesStorage.loadTrashedDecksForFolder(ctx, folder)
             val deck = decks.firstOrNull()?.let { NotesStorage.hydrateDeckPage(it, it.safePageIndex) }
-            decks.forEach { runCatching { searchFts5Store.upsertDeck(it) } }
-            deck?.let { runCatching { searchFts5Store.upsertDeck(it) } }
             val liveImageIds = buildSet {
                 decks.forEach { d -> d.pages.forEach { p -> p.extraBlocks.forEach { if (it is ExtraBlock.ImageBlock) add(it.id) } } }
                 deck?.pages?.forEach { p -> p.extraBlocks.forEach { if (it is ExtraBlock.ImageBlock) add(it.id) } }
@@ -1457,15 +1457,13 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
                     customColorSwatches = prefs.customColorSwatches
                 )
             }
-            // v3.6.6 G1: Defer non-critical folder roll-ups & background search index behind a
-            // 250 ms cold-start idle gate so mid-range MediaTek/Dimensity devices render fast.
+            // v3.6.6 G1 / v3.6.19 G2: Defer non-critical folder roll-ups & background FTS5 index
+            // behind a 250 ms cold-start idle gate so initial deck render never blocks on SQLite writes.
             viewModelScope.launch(Dispatchers.IO) {
                 kotlinx.coroutines.delay(app.omkar.lockedin.nativeui.ui.theme.PerformanceMode.COLD_START_IDLE_GATE_MS)
                 val summaries = NotesStorage.loadFolderSummaries(ctx)
                 _state.update { it.copy(folderSummaries = summaries) }
-                searchFts5Store.ensureAllFoldersIndexedLazy(
-                    deckLoader = { NotesStorage.loadAllExistingDecks(ctx, hydrateAllPages = false) }
-                )
+                launchLazyFts5Index(ctx)
             }
         }
     }
@@ -1515,14 +1513,6 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             val trashed = NotesStorage.loadTrashedDecksForFolder(ctx, folder)
             val summaries = NotesStorage.loadFolderSummaries(ctx)
             val deck = decks.firstOrNull()?.let { NotesStorage.hydrateDeckPage(it, it.safePageIndex) }
-            decks.forEach { runCatching { searchFts5Store.upsertDeck(it) } }
-            deck?.let { runCatching { searchFts5Store.upsertDeck(it) } }
-            // v3.4.1.6 G1: lazily index metadata/extraBlocks/OCR without hydrating strokes.
-            viewModelScope.launch(Dispatchers.IO) {
-                searchFts5Store.ensureAllFoldersIndexedLazy(
-                    deckLoader = { NotesStorage.loadAllExistingDecks(ctx, hydrateAllPages = false) }
-                )
-            }
             _state.update {
                 it.copy(
                     selectedFolder = folder,
@@ -1532,6 +1522,29 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
                     folderSummaries = summaries,
                     notesShelfLevel = NotesShelfLevel.NOTEBOOKS
                 )
+            }
+            // v3.4.1.6 G1 / v3.6.19 G2: lazily index metadata/extraBlocks/OCR off-main without blocking shelf switch.
+            launchLazyFts5Index(ctx)
+        }
+    }
+
+    /**
+     * v3.6.19 G2: Runs initial/lazy FTS5 indexing strictly on Dispatchers.IO and surfaces
+     * `isSearchIndexing = true` only if the background build takes longer than 500ms.
+     */
+    private fun launchLazyFts5Index(ctx: Application) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val indicatorJob = viewModelScope.launch(Dispatchers.Default) {
+                delay(500L)
+                _state.update { it.copy(isSearchIndexing = true) }
+            }
+            try {
+                searchFts5Store.ensureAllFoldersIndexedLazy(
+                    deckLoader = { NotesStorage.loadAllExistingDecks(ctx, hydrateAllPages = false) }
+                )
+            } finally {
+                indicatorJob.cancel()
+                _state.update { it.copy(isSearchIndexing = false) }
             }
         }
     }
@@ -1652,6 +1665,9 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun openNotebookDeck(deck: NoteDeck) {
+        deckJumpToken.incrementAndGet()
+        deckJumpJob?.cancel()
+        deckJumpJob = null
         commandStack.clear()
         val applyOpenedDeck: (NoteDeck) -> Unit = { hydrated ->
             val ctx = getApplication<Application>()
@@ -1666,7 +1682,9 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
                 if (predicted != app.omkar.lockedin.nativeui.ink.PageTemplate.BLANK) {
                     val updatedPage = active.copy(template = predicted.name, updatedAtMs = System.currentTimeMillis())
                     val updatedDeck = hydrated.copy(pages = listOf(updatedPage), updatedAtMs = System.currentTimeMillis())
-                    NotesStorage.saveDeck(ctx, updatedDeck)
+                    viewModelScope.launch(Dispatchers.IO) {
+                        NotesStorage.saveDeck(ctx, updatedDeck)
+                    }
                     updatedDeck
                 } else hydrated
             } else hydrated
@@ -1675,6 +1693,8 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
                     selectedFolder = finalDeck.folderName,
                     activeDeck = finalDeck,
                     notesShelfLevel = NotesShelfLevel.CANVAS,
+                    isDeckSwitching = false,
+                    switchingDeckTitle = null,
                     inkStatusMessage = null
                 )
             }
@@ -1848,7 +1868,9 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val wasActiveOpen = _state.value.activeDeck?.id in ids
         viewModelScope.launch(Dispatchers.IO) {
             targets.forEach { deck ->
-                NotesStorage.saveDeck(ctx, deck.copy(isTrashed = true, trashedAtMs = now))
+                val trashedDeck = deck.copy(isTrashed = true, trashedAtMs = now)
+                NotesStorage.saveDeck(ctx, trashedDeck)
+                searchFts5Store.removeDeck(deck.id)
             }
             val folder = _state.value.selectedFolder
             val decks = NotesStorage.loadDecksForFolder(ctx, folder)
@@ -1884,7 +1906,9 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val targets = _state.value.trashedDecks.filter { it.id in ids }
         viewModelScope.launch(Dispatchers.IO) {
             targets.forEach { deck ->
-                NotesStorage.saveDeck(ctx, deck.copy(isTrashed = false, trashedAtMs = 0L))
+                val restoredDeck = deck.copy(isTrashed = false, trashedAtMs = 0L)
+                NotesStorage.saveDeck(ctx, restoredDeck)
+                searchFts5Store.upsertDeck(restoredDeck)
             }
             refreshFolderLibrary()
             _state.update { it.copy(inkStatusMessage = "Restored ${targets.size} notebook(s)") }
@@ -1947,7 +1971,7 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    /** v3.6.3 G3 + v3.6.12 G3: Locks/unlocks a deck, evicts cached thumbnails, and purges plaintext from search index. */
+    /** v3.6.3 G3 + v3.6.12 G3 + v3.6.19 G2: Locks/unlocks a deck, evicts cached thumbnails, and immediately strips/reindexes FTS5 pre-match. */
     fun setDeckLocked(deckId: String, locked: Boolean) {
         val ctx = getApplication<Application>()
         val target = (_state.value.decks + _state.value.trashedDecks).firstOrNull { it.id == deckId } ?: return
@@ -1956,9 +1980,16 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
             DeckCoverCache.evictDeck(deckId)
         }
         _state.update { st ->
-            if (st.activeDeck?.id == deckId) st.copy(activeDeck = updated) else st
+            st.copy(
+                activeDeck = if (st.activeDeck?.id == deckId) updated else st.activeDeck,
+                decks = st.decks.map { if (it.id == deckId) updated else it }
+            )
         }
         viewModelScope.launch(Dispatchers.IO) {
+            if (locked) {
+                // Strip plaintext from FTS5 immediately on lock before disk persistence.
+                searchFts5Store.upsertDeck(updated)
+            }
             NotesStorage.saveDeck(ctx, updated)
             searchFts5Store.upsertDeck(updated)
             refreshFolderLibrary()
@@ -2011,19 +2042,22 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         _state.update { it.copy(pinnedFormulaText = formulaText?.trim()?.takeIf(String::isNotBlank)) }
     }
 
-    /** v3.5.4 G1: Rename the currently active notebook deck in place and persist it. */
+    /** v3.5.4 G1 + v3.6.19 G2: Rename the currently active notebook deck in place and reindex FTS5 off-main. */
     fun renameActiveDeck(newTitle: String) {
         val clean = newTitle.trim()
         if (clean.isEmpty()) return
         val deck = _state.value.activeDeck ?: return
         val ctx = getApplication<Application>()
         val updated = deck.copy(title = clean, updatedAtMs = System.currentTimeMillis())
-        NotesStorage.saveDeck(ctx, updated)
         _state.update { st ->
             st.copy(
                 activeDeck = updated,
                 decks = st.decks.map { if (it.id == updated.id) updated else it }
             )
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            NotesStorage.saveDeck(ctx, updated)
+            searchFts5Store.upsertDeck(updated)
         }
     }
 

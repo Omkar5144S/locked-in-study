@@ -1,5 +1,22 @@
 # Changelog
 
+## [3.6.19] — 2027-01-02 (versionCode 414) — Phase 2: Search Reliability, FTS5 Optimization & Ink Recomposition Audit
+
+- Phase 2: Search race condition fixed, FTS5 cold-start optimized, ink recomposition audited, and actionable empty states completed.
+- **Cross-Deck Search Jump Safety (`NotebookScreen.kt`, `NotebookViewModel.kt`)**:
+  - Added state-aware `pendingSearchDeckJump` + `LaunchedEffect(uiState.activeDeck?.id, pendingSearchDeckJump)` guard so fallback `onJumpToPage` never executes until the target deck ID matches the active deck ID.
+  - Cancelled in-flight cross-deck `deckJumpJob` and bumped `deckJumpToken` inside `openNotebookDeck(...)` so manual deck switches cannot be overwritten by stale search jumps.
+- **FTS5 Cold-Start & Mutation Freshness (`NoteSearchFts5Database.kt`, `NotebookViewModel.kt`, `NotebookScreen.kt`)**:
+  - Exposed `isIndexing: StateFlow<Boolean>` on `NoteSearchFts5Store` with background thread priority (restored in `finally`) on `Dispatchers.IO`.
+  - Removed pre-state synchronous `upsertDeck` loops from `loadNotebooksState` and `openFolderInShelf`, emitting deck state immediately and surfacing a subtle `"Indexing notes..."` indicator only when indexing exceeds 500ms.
+  - Hardened immediate off-main incremental FTS5 updates across `setDeckLocked` (pre-match plaintext stripped before disk save, `decks` updated synchronously), `trashDecks`, `restoreDecks`, and `renameActiveDeck`.
+- **4-Layer Ink Enforcement & LazyList Audit (`NotebookScreen.kt`, `NotesPowerUi.kt`)**:
+  - Gated the legacy `InkRenderer` fallback behind `BuildConfig.DEBUG` while keeping `USE_INK_CANVAS_SURFACE_V2 = true` as the absolute default.
+  - Verified zero fast-changing state reads inside outer `drawWithCache` blocks in `InkCanvasSurface.kt` and `HierarchyBrowserList.kt` key/contentType/remember compliance.
+  - Added missing `key`, `contentType`, and `remember(...)` callback memoization across all remaining notebook `LazyColumn` and `LazyVerticalGrid` blocks.
+- **Actionable Empty States (`AiDoubtScreen.kt`, `NotebookScreen.kt`, `NotesPowerUi.kt`)**:
+  - Checked local model readiness off-main in `AiDoubtScreen` (`LocalAiModelCatalog.ALL_TIERS`) and framed the no-key/no-local-model `ActionableEmptyState` positively: `"Offline engine ready. Add an API key or download a local model to unlock cloud summaries."`
+
 ## [3.6.18] — 2027-01-02 (versionCode 413) — Stability Hotfix: Updater Crash, AI Download URLs, Syllabus/Constellation & Catalog
 
 - v3.6.18: Stability hotfix for updater crash, verified AI model download URLs, dynamic syllabus-backed Constellation, bundled YouTube/PYQ catalog, and 4-layer ink benchmark scaffolding.

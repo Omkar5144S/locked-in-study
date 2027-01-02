@@ -751,6 +751,18 @@ internal fun ProNotebookStudio(
     var noteSearchQuery by remember { mutableStateOf("") }
     var noteSearchResults by remember { mutableStateOf<List<app.omkar.lockedin.nativeui.ink.NoteSearchResult>>(emptyList()) }
     var noteSearchIndexVersion by remember { mutableStateOf(0L) }
+    // v3.6.19 G1: Explicit state-aware cross-deck jump guard — onJumpToPage NEVER fires
+    // until uiState.activeDeck?.id matches pendingSearchDeckJump.deckId.
+    var pendingSearchDeckJump by remember { mutableStateOf<DeckJumpCoordinator.DeckJumpTarget?>(null) }
+    LaunchedEffect(uiState.activeDeck?.id, pendingSearchDeckJump) {
+        val target = pendingSearchDeckJump ?: return@LaunchedEffect
+        val activeDeck = uiState.activeDeck ?: return@LaunchedEffect
+        if (activeDeck.id == target.deckId) {
+            val safePage = DeckJumpCoordinator.resolveSafePageIndex(target.pageIndex, activeDeck.pages.size)
+            pendingSearchDeckJump = null
+            onJumpToPage(safePage)
+        }
+    }
     LaunchedEffect(showNoteSearchDialog, noteSearchQuery, noteSearchCurrentOnly, uiState.activeDeck?.id) {
         if (showNoteSearchDialog) {
             if (noteSearchQuery.isNotBlank()) delay(200L)
@@ -3849,8 +3861,8 @@ internal fun ProNotebookStudio(
                     )
                 }
 
-                // Layer 1b: v3.6.9 G2 — Live cutover to decoupled 4-layer InkCanvasSurface
-                // (legacy InkRenderer retained behind USE_INK_CANVAS_SURFACE_V2 flag for instant rollback).
+                // Layer 1b: v3.6.9 G2 / v3.6.19 G3 — Decoupled 4-layer InkCanvasSurface enforced as default.
+                // Legacy InkRenderer is strictly gated behind BuildConfig.DEBUG and never runs in release builds.
                 PendingHandoffCleanupEffect(
                     pendingHandoffStrokes = pendingHandoffStrokes,
                     lastBakedStrokeIdsRef = lastBakedStrokeIdsRef,
@@ -3890,7 +3902,7 @@ internal fun ProNotebookStudio(
                         },
                         modifier = Modifier.fillMaxSize()
                     )
-                } else {
+                } else if (app.omkar.lockedin.BuildConfig.DEBUG) {
                     InkRenderer(
                         strokes = inkRendererStrokes,
                         penStyle = inkEnginePenStyle,
@@ -5320,7 +5332,11 @@ internal fun ProNotebookStudio(
                             modifier = Modifier.fillMaxWidth().weight(1f),
                             verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
                         ) {
-                            items(taggedItems, key = { it.id }) { item ->
+                            items(
+                                items = taggedItems,
+                                key = { it.id },
+                                contentType = { "tagged_item" }
+                            ) { item ->
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -7038,6 +7054,7 @@ internal fun ProNotebookStudio(
                                 if (attachedVm != null) {
                                     attachedVm.openNotebookDeckAtPage(deckId, pageIndex)
                                 } else {
+                                    pendingSearchDeckJump = DeckJumpCoordinator.DeckJumpTarget(deckId, pageIndex)
                                     onOpenDeckAtPage(deckId, pageIndex)
                                 }
                             },
@@ -7214,7 +7231,11 @@ internal fun ProNotebookStudio(
                             horizontalArrangement = Arrangement.spacedBy(Dimens.space3),
                             verticalArrangement = Arrangement.spacedBy(Dimens.space3)
                         ) {
-                            gridItemsIndexed(visibleDecks, key = { _, d -> d.id }) { index, itemDeck ->
+                            gridItemsIndexed(
+                                items = visibleDecks,
+                                key = { _, d -> d.id },
+                                contentType = { _, d -> if (d.isLocked) "locked_deck" else "deck" }
+                            ) { index, itemDeck ->
                                 val accent = Color(itemDeck.coverAccentArgb)
                                 val isSelected = itemDeck.id in librarySelectedIds
                                 var cardSizePx by remember(itemDeck.id) { mutableStateOf(IntSize(1, 1)) }
@@ -7740,10 +7761,20 @@ internal fun ProNotebookStudio(
                                         .padding(nbSpacing.xs),
                                     verticalArrangement = Arrangement.spacedBy(nbSpacing.xs)
                                 ) {
-                                    items(activeDeckPages.size) { idx ->
+                                    items(
+                                        count = activeDeckPages.size,
+                                        key = { idx -> activeDeckPages[idx].pageId },
+                                        contentType = { "page_thumb" }
+                                    ) { idx ->
                                         val pg = activeDeckPages[idx]
                                         val isCurrent = idx == activePageIdx
                                         val itemShape = RoundedCornerShape(nbRadius.s)
+                                        val onSelectPage = remember(pg.pageId, idx) {
+                                            {
+                                                runCatching { app.omkar.lockedin.nativeui.haptics.Haptics.select(railView) }
+                                                onJumpToPage(idx)
+                                            }
+                                        }
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -7755,10 +7786,7 @@ internal fun ProNotebookStudio(
                                                     color = if (isCurrent) nbRoles.primary else nbRoles.outline,
                                                     shape = itemShape
                                                 )
-                                                .hapticClickable(enabled = toolbarInteractive) {
-                                                    runCatching { app.omkar.lockedin.nativeui.haptics.Haptics.select(railView) }
-                                                    onJumpToPage(idx)
-                                                }
+                                                .hapticClickable(enabled = toolbarInteractive, onClick = onSelectPage)
                                                 .padding(nbSpacing.xs)
                                         ) {
                                             Column(
@@ -8393,6 +8421,26 @@ internal fun ProNotebookStudio(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (uiState.isSearchIndexing) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.semantics {
+                                liveRegion = LiveRegionMode.Polite
+                            }
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "Indexing notes...",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textSecondary
+                            )
+                        }
+                    }
                     if (filteredResults.isEmpty()) {
                         val hasActiveQueryOrFilter = noteSearchQuery.isNotBlank() || searchKindFilter != null || searchTagFilter != null
                         ActionableEmptyState(
@@ -8423,6 +8471,7 @@ internal fun ProNotebookStudio(
                                         if (attachedVm != null) {
                                             attachedVm.openNotebookDeckAtPage(result.deckId, result.pageIndex)
                                         } else {
+                                            pendingSearchDeckJump = DeckJumpCoordinator.DeckJumpTarget(result.deckId, result.pageIndex)
                                             onOpenDeckAtPage(result.deckId, result.pageIndex)
                                         }
                                     },
@@ -9528,7 +9577,11 @@ internal fun ProNotebookStudio(
                     horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_8),
                     verticalArrangement = Arrangement.spacedBy(Motion.SPACE_8)
                 ) {
-                    gridItemsIndexed(deck.pages, key = { _, p -> p.pageId }) { idx, page ->
+                    gridItemsIndexed(
+                        items = deck.pages,
+                        key = { _, p -> p.pageId },
+                        contentType = { _, _ -> "page_grid_tile" }
+                    ) { idx, page ->
                         val isCurrent = idx == deck.safePageIndex
                         Column(
                             modifier = Modifier
@@ -10109,7 +10162,11 @@ internal fun DocumentShelfFoldersContent(
                     }
                 }
             }
-            gridItemsIndexed(summaries, key = { _, s -> s.name }) { idx, summary ->
+            gridItemsIndexed(
+                items = summaries,
+                key = { _, s -> s.name },
+                contentType = { _, _ -> "folder_card" }
+            ) { idx, summary ->
                 val folderAccent = when (summary.name) {
                     "Physics" -> LockedInColors.Sky400
                     "Chemistry" -> LockedInColors.Purple500

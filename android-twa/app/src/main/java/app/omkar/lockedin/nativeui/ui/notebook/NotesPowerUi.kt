@@ -180,8 +180,15 @@ fun NotesSearchPanel(
         )
         Spacer(Modifier.height(8.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(Dimens.space2)) {
-            items(hits, key = { "${it.deckId}:${it.pageId}" }) { hit ->
-                val deck = decks.firstOrNull { it.id == hit.deckId }
+            items(
+                items = hits,
+                key = { "${it.deckId}:${it.pageId}" },
+                contentType = { "search_hit" }
+            ) { hit ->
+                val deck = remember(decks, hit.deckId) { decks.firstOrNull { it.id == hit.deckId } }
+                val onHitClick = remember(hit.deckId, hit.pageIndex) {
+                    { onOpenHit(hit.deckId, hit.pageIndex) }
+                }
                 val annotated = buildAnnotatedString {
                     append(hit.snippet)
                     NotesPowerStore.findMatch(hit.snippet, query)?.let { (start, end) ->
@@ -197,7 +204,7 @@ fun NotesSearchPanel(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(palette.surface)
-                        .clickable(role = Role.Button) { onOpenHit(hit.deckId, hit.pageIndex) }
+                        .clickable(role = Role.Button, onClick = onHitClick)
                         .padding(Dimens.space2),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -491,7 +498,11 @@ fun NotesVersionHistoryPanel(
         Text(stringResource(R.string.notes_version_history_subtitle), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
         Spacer(Modifier.height(8.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(versions, key = { it.id }) { version ->
+            items(
+                items = versions,
+                key = { it.id },
+                contentType = { "version_item" }
+            ) { version ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

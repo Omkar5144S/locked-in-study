@@ -27,6 +27,9 @@ import app.omkar.lockedin.nativeui.ui.notebook.TagFilterLogic
 import app.omkar.lockedin.nativeui.ui.rooms.NoteDeck
 import app.omkar.lockedin.nativeui.ui.rooms.NotePage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -199,6 +202,8 @@ class NoteSearchFts5Store(
 ) {
     private val allFoldersIndexed = AtomicBoolean(false)
     private val lazyIndexInProgress = AtomicBoolean(false)
+    private val _isIndexing = MutableStateFlow(false)
+    val isIndexing: StateFlow<Boolean> = _isIndexing.asStateFlow()
 
     /** Reads the durable monotonic `indexVersion` stored in `search_index_meta`. */
     suspend fun currentIndexVersion(): Long = withContext(Dispatchers.IO) {
@@ -219,6 +224,13 @@ class NoteSearchFts5Store(
     ): Boolean = withContext(Dispatchers.IO) {
         if (allFoldersIndexed.get()) return@withContext false
         if (!lazyIndexInProgress.compareAndSet(false, true)) return@withContext false
+        _isIndexing.value = true
+        val previousPriority = runCatching {
+            android.os.Process.getThreadPriority(android.os.Process.myTid())
+        }.getOrNull()
+        runCatching {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+        }
         try {
             val decks = deckLoader()
             val existingVersion = db.metaDao().getMeta()?.indexVersion ?: 0L
@@ -245,6 +257,10 @@ class NoteSearchFts5Store(
         } catch (_: Throwable) {
             false
         } finally {
+            if (previousPriority != null) {
+                runCatching { android.os.Process.setThreadPriority(previousPriority) }
+            }
+            _isIndexing.value = false
             lazyIndexInProgress.set(false)
         }
     }

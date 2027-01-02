@@ -85,8 +85,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import app.omkar.lockedin.nativeui.ai.local.LocalAiModelCatalog
+import app.omkar.lockedin.nativeui.ai.local.LocalAiModelStorage
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -381,11 +386,24 @@ fun AiDoubtScreen(
         )
     }
 
-    if (!uiState.byokConfig.isConfigured) {
+    val isLocalModelReady by produceState(initialValue = false, context) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                LocalAiModelCatalog.ALL_TIERS.any { spec ->
+                    val status = LocalAiModelStorage.inspectWithPartial(
+                        LocalAiModelStorage.modelFile(context, spec),
+                        spec
+                    )
+                    LocalAiModelStorage.canStartInference(status)
+                }
+            }.getOrDefault(false)
+        }
+    }
+    if (!uiState.byokConfig.isConfigured && !isLocalModelReady) {
         item {
             ActionableEmptyState(
                 title = "Offline engine ready — no AI key needed",
-                body = "Search your saved notes and try sample doubts offline right now. Add a free Gemini BYOK key anytime for live cloud answers — keys stay encrypted on-device in ByokVault.",
+                body = "Offline engine ready. Add an API key or download a local model to unlock cloud summaries.",
                 actionLabel = stringResource(R.string.ai_setup_key),
                 onAction = onOpenByokSettings
             )
