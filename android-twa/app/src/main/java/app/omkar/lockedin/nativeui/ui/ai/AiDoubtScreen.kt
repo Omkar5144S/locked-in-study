@@ -218,6 +218,19 @@ fun AiDoubtScreen(
     var doubtPractice by remember { mutableStateOf<List<PracticeQuestion>>(emptyList()) }
     var doubtPracticeFor by remember { mutableStateOf("") }
     val masteryScope = rememberCoroutineScope()
+    val isLocalModelReady by produceState(initialValue = false, context) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                LocalAiModelCatalog.ALL_TIERS.any { spec ->
+                    val status = LocalAiModelStorage.inspectWithPartial(
+                        LocalAiModelStorage.modelFile(context, spec),
+                        spec
+                    )
+                    LocalAiModelStorage.canStartInference(status)
+                }
+            }.getOrDefault(false)
+        }
+    }
 
     fun saveDraftsToMasteryDeck(drafts: List<FlashcardDraft>) {
         val byId = LinkedHashMap<String, FlashcardItem>()
@@ -386,19 +399,6 @@ fun AiDoubtScreen(
         )
     }
 
-    val isLocalModelReady by produceState(initialValue = false, context) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                LocalAiModelCatalog.ALL_TIERS.any { spec ->
-                    val status = LocalAiModelStorage.inspectWithPartial(
-                        LocalAiModelStorage.modelFile(context, spec),
-                        spec
-                    )
-                    LocalAiModelStorage.canStartInference(status)
-                }
-            }.getOrDefault(false)
-        }
-    }
     if (!uiState.byokConfig.isConfigured && !isLocalModelReady) {
         item {
             ActionableEmptyState(
