@@ -25,13 +25,22 @@ data class LocalModelSpec(
     val diskSizeBytes: Long,
     val estimatedResidentRamBytes: Long,
     val tierLabel: String = "Small",
-    val languages: String = "EN · HI · Multilingual"
-)
+    val languages: String = "EN · HI · Multilingual",
+    val downloadUrl: String? = null,
+    val expectedSha256: String? = null
+) {
+    val isDownloadable: Boolean
+        get() = !downloadUrl.isNullOrBlank() &&
+            (downloadUrl.startsWith("https://") || downloadUrl.startsWith("http://"))
+}
 
 /**
  * Catalog and RAM/thermal-gated selector for on-device Sensei models (Small / Medium / Large).
+ * Only official, non-gated public LiteRT-LM URLs verified HTTP 200/206 with LFS SHA-256 are wired;
+ * gated tiers stay null and render "Coming soon" instead of failing with HTTP 401.
  */
 object LocalAiModelCatalog {
+    // litert-community/Gemma3-1B-IT is gated (HTTP 401 without HF token); marked Coming soon.
     val GEMMA_3_1B = LocalModelSpec(
         id = "gemma-3-1b-w4-afp16",
         displayName = "Gemma 3 1B",
@@ -40,9 +49,12 @@ object LocalAiModelCatalog {
         diskSizeBytes = 770_000_000L, // ~0.77 GB on disk
         estimatedResidentRamBytes = 1_100_000_000L,
         tierLabel = "Small",
-        languages = "EN · HI · Fast"
+        languages = "EN · HI · Fast",
+        downloadUrl = null,
+        expectedSha256 = null
     )
 
+    // No official non-gated Gemma 3 2B .litertlm artifact available; marked Coming soon.
     val GEMMA_3_2B_MEDIUM = LocalModelSpec(
         id = "gemma-3-2b-w4-balanced",
         displayName = "Gemma 3 2B Balanced",
@@ -51,18 +63,24 @@ object LocalAiModelCatalog {
         diskSizeBytes = 1_450_000_000L, // ~1.45 GB on disk
         estimatedResidentRamBytes = 1_900_000_000L,
         tierLabel = "Medium",
-        languages = "EN · HI · Multilingual"
+        languages = "EN · HI · Multilingual",
+        downloadUrl = null,
+        expectedSha256 = null
     )
 
+    // Verified HTTP 200/206 non-gated official LiteRT-LM artifact (2027-01-02).
+    // LFS SHA-256 from https://huggingface.co/api/models/litert-community/gemma-4-E2B-it-litert-lm?blobs=true
     val GEMMA_4_E2B = LocalModelSpec(
         id = "gemma-4-e2b-local",
         displayName = "Gemma 4 E2B",
         tier = DeviceAiTier.TIER_2_GEMMA_4_E2B,
         quantization = "INT4",
-        diskSizeBytes = 2_590_000_000L, // ~2.59 GB on disk
+        diskSizeBytes = 2_481_831_936L, // exact Content-Length (~2.31 GiB)
         estimatedResidentRamBytes = 2_860_000_000L, // ~2.86 GB resident on Mali GPU
         tierLabel = "Large",
-        languages = "EN · HI · Full Multilingual"
+        languages = "EN · HI · Full Multilingual",
+        downloadUrl = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm",
+        expectedSha256 = "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415"
     )
 
     /** Ordered Small -> Medium -> Large tiers for the Sensei model picker UI. */

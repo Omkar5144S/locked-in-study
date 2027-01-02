@@ -1,5 +1,26 @@
 # Changelog
 
+## [3.6.18] — 2027-01-02 (versionCode 413) — Stability Hotfix: Updater Crash, AI Download URLs, Syllabus/Constellation & Catalog
+
+- v3.6.18: Stability hotfix for updater crash, verified AI model download URLs, dynamic syllabus-backed Constellation, bundled YouTube/PYQ catalog, and 4-layer ink benchmark scaffolding.
+- **In-App Updater Crash Fix (`AndroidManifest.xml`, `StreamingApkUpdater.java`, `GitHubReleaseUpdater.java`, `UpdateAvailabilityStore.kt`, `SettingsHub.kt`, `NativeMainActivity.kt`)**:
+  - Re-declared `android.permission.REQUEST_INSTALL_PACKAGES` for in-app APK self-update only (fixes `SecurityException` in `canRequestPackageInstalls()`).
+  - Guarded all `canRequestPackageInstalls()` calls with `try/catch`, wired `ActivityResultContracts.StartActivityForResult` to re-check permission and immediately launch the cached APK installer via `FileProvider` + `ACTION_VIEW` on grant, and persisted granted/declined state to eliminate re-prompt loops.
+  - Upgraded update download progress bars in `AppUpdatesDialog` and `AboutSheet` to the existing `LinearWavyProgressIndicator`.
+- **Sensei Local AI Download URLs (`LocalAiModelManager.kt`, `LocalAiModelStorage.kt`, `ResumableModelDownloader.kt`, `SenseiModelSettingsScreen.kt`)**:
+  - Wired verified official non-gated Hugging Face artifact for `Gemma 4 E2B` (`litert-community/gemma-4-E2B-it-litert-lm`, `2,481,831,936` bytes, HTTP 200/206 verified, LFS SHA-256 `3bbd6af6...`).
+  - Added explicit cross-host redirect handling (`301/302/303/307/308`) in `ResumableModelDownloader` preserving `Range` and `If-Range` headers.
+  - Marked gated/unavailable tiers (`Gemma 3 1B`, `Gemma 3 2B Balanced`) as `"Coming soon"` instead of showing a misleading `"Download Failed"` loop, and defaulted the dialog to the downloadable tier.
+- **Dynamic Syllabus-Backed Constellation (`ConstellationEngine.kt`, `ConstellationScreen.kt`)**:
+  - Seeded all imported syllabus chapters and subjects directly from `SyllabusChapterDao` / `SyllabusSubjectDao` (single source of truth; no hardcoded caps), preserving true Class 11/12 tagging (e.g., Aldehydes/Ketones & Integration in Class 12) and displaying class badges on chapter rows.
+  - Defaulted `showAllClasses = true` in `ConstellationScreen` so the full imported syllabus (e.g., 99/99 chapters) renders immediately.
+- **YouTube Study Catalog (`assets/youtube-catalog.json`, `YouTubeStudyCatalog.kt`, `YouTubeStudyScreen.kt`)**:
+  - Bundled `data/youtube-catalog.json` (37 curated channels, 367 videos including 60 PYQ videos) into Android assets with corrupt-cache fallback.
+  - Added `"PYQ"` filter chip and data-driven horizontal `"Study Channels"` strip in `YouTubeStudyScreen`.
+- **Ink Fast-Path & Benchmark (`InkCanvasBenchmark.kt`)**:
+  - Confirmed `USE_INK_CANVAS_SURFACE_V2 = true` (4-layer `InkCanvasSurface`) is the active default render path in `NotebookScreen.kt`.
+  - Added `InkCanvasBenchmark` Macrobenchmark/Perfetto `FrameTimingMetric` scenario exercising sustained pan/zoom drags on the notebook canvas.
+
 ## [3.6.17] — 2027-01-02 (versionCode 412) — Account Sync Convergence, Privacy UI & CI Hardening
 
 - v3.6.17: Account sync convergence fix, privacy UI integration, CI retry hardening, and accessibility cleanup.

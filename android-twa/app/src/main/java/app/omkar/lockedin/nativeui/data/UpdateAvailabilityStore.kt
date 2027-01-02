@@ -21,6 +21,40 @@ object UpdateAvailabilityStore {
     const val KEY_LAST_RESULT_MS = "last_update_result_ms"
     const val DISMISS_PREFIX = "update_banner_dismissed_"
     const val LATER_UNTIL_PREFIX = "update_later_until_"
+    const val KEY_UNKNOWN_SOURCES_GRANTED = "unknown_sources_granted"
+    const val KEY_UNKNOWN_SOURCES_DECLINED_SESSION = "unknown_sources_declined_session"
+    const val KEY_PENDING_APK_URL = "pending_install_apk_url"
+
+    @Volatile
+    private var unknownSourcesDeclinedThisProcess: Boolean = false
+
+    fun recordUnknownSourcesResult(context: Context, granted: Boolean) {
+        unknownSourcesDeclinedThisProcess = !granted
+        prefs(context).edit {
+            putBoolean(KEY_UNKNOWN_SOURCES_GRANTED, granted)
+            putBoolean(KEY_UNKNOWN_SOURCES_DECLINED_SESSION, !granted)
+        }
+    }
+
+    fun wasUnknownSourcesGranted(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_UNKNOWN_SOURCES_GRANTED, false)
+
+    fun isUnknownSourcesDeclinedInSession(context: Context): Boolean =
+        unknownSourcesDeclinedThisProcess
+
+    fun clearUnknownSourcesDeclinedForRetry(context: Context) {
+        unknownSourcesDeclinedThisProcess = false
+        prefs(context).edit { putBoolean(KEY_UNKNOWN_SOURCES_DECLINED_SESSION, false) }
+    }
+
+    fun setPendingApkUrl(context: Context, apkUrl: String?) {
+        prefs(context).edit {
+            if (apkUrl.isNullOrBlank()) remove(KEY_PENDING_APK_URL) else putString(KEY_PENDING_APK_URL, apkUrl.trim())
+        }
+    }
+
+    fun getPendingApkUrl(context: Context): String? =
+        prefs(context).getString(KEY_PENDING_APK_URL, null)?.takeIf { it.isNotBlank() }
 
     data class State(
         val latestVersion: String? = null,

@@ -426,18 +426,46 @@ class ResumableModelDownloader(
         var activeTotalBytes = spec.diskSizeBytes
         try {
             val ifRangeValidator = DownloadRoutingPolicy.resolveIfRangeValidator(savedEtag, savedLastModified)
-            conn = (URL(trimmedUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 15_000
-                readTimeout = 30_000
-                instanceFollowRedirects = true
-                if (resumeOffset > 0L) {
-                    setRequestProperty("Range", "bytes=$resumeOffset-")
-                    if (!ifRangeValidator.isNullOrBlank()) {
-                        setRequestProperty("If-Range", ifRangeValidator)
+            // Follow cross-host redirects explicitly (e.g. huggingface.co -> cdn-lfs.hf.co) so
+            // Range and If-Range headers are preserved on every hop.
+            var hopUrl = trimmedUrl
+            var hopCount = 0
+            var code: Int
+            while (true) {
+                val hopConn = (URL(hopUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15_000
+                    readTimeout = 30_000
+                    instanceFollowRedirects = false
+                    if (resumeOffset > 0L) {
+                        setRequestProperty("Range", "bytes=$resumeOffset-")
+                        if (!ifRangeValidator.isNullOrBlank()) {
+                            setRequestProperty("If-Range", ifRangeValidator)
+                        }
                     }
                 }
+                val hopCode = hopConn.responseCode
+                if (hopCode == 301 || hopCode == 302 || hopCode == 303 || hopCode == 307 || hopCode == 308) {
+                    val location = hopConn.getHeaderField("Location")?.trim()
+                    hopConn.disconnect()
+                    if (location.isNullOrEmpty() || ++hopCount > 6) {
+                        return fail(
+                            transport = transport,
+                            bytesDownloaded = if (partFile.exists()) partFile.length() else 0L,
+                            totalBytes = spec.diskSizeBytes,
+                            etag = activeEtag,
+                            lastModified = activeLastModified,
+                            reason = "Redirect failed while downloading ${spec.displayName}.",
+                            oemGuidance = oemGuidance,
+                            onStateChanged = onStateChanged
+                        )
+                    }
+                    hopUrl = URL(URL(hopUrl), location).toString()
+                    continue
+                }
+                conn = hopConn
+                code = hopCode
+                break
             }
-            val code = conn.responseCode
             val responseEtag = conn.getHeaderField("ETag")?.trim()?.takeIf { it.isNotEmpty() }
             val responseLastModified = conn.getHeaderField("Last-Modified")?.trim()?.takeIf { it.isNotEmpty() }
             val isPartial = code == HttpURLConnection.HTTP_PARTIAL && resumeOffset > 0L

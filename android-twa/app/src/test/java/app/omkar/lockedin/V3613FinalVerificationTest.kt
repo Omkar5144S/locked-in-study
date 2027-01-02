@@ -48,9 +48,10 @@ class V3613FinalVerificationTest {
     }
 
     @Test
-    fun `manifest permissions are absent`() {
+    fun `manifest permissions are scoped to least privilege`() {
         val content = File(repositoryRoot(), "android-twa/app/src/main/AndroidManifest.xml").readText()
-        assertFalse(Regex("<uses-permission[^>]+android:name=\\\"android.permission.REQUEST_INSTALL_PACKAGES\\\"").containsMatchIn(content))
+        // v3.6.18 G1: REQUEST_INSTALL_PACKAGES is intentionally declared for self-update only.
+        assertTrue(Regex("<uses-permission[^>]+android:name=\\\"android.permission.REQUEST_INSTALL_PACKAGES\\\"").containsMatchIn(content))
         assertFalse(Regex("<uses-permission[^>]+android:name=\\\"android.permission.SYSTEM_ALERT_WINDOW\\\"").containsMatchIn(content))
     }
 }

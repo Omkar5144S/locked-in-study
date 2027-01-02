@@ -88,7 +88,13 @@ fun SenseiModelSettingsDialog(
             thermalHeadroom = capabilities.thermalHeadroom
         )
     }
-    var selectedSpec by remember(recommendedSpec) { mutableStateOf(recommendedSpec) }
+    var selectedSpec by remember(recommendedSpec) {
+        mutableStateOf(
+            recommendedSpec.takeIf { it.isDownloadable || !modelDownloadUrl.isNullOrBlank() }
+                ?: LocalAiModelCatalog.ALL_TIERS.firstOrNull { it.isDownloadable }
+                ?: recommendedSpec
+        )
+    }
     val oemGuidance = remember(context) {
         ResumableModelDownloader.checkBackgroundRestrictionGuidance(context)
     }
@@ -139,6 +145,7 @@ fun SenseiModelSettingsDialog(
                     }
                 },
                 selfTestResult = testResult,
+                hasExplicitUrlOverride = !modelDownloadUrl.isNullOrBlank(),
                 onTestModel = {
                     scope.launch {
                         testResult = manager.testModel()
@@ -182,6 +189,7 @@ fun SenseiModelSettingsContent(
     recommendedSpecId: String? = null,
     onSelectSpec: (LocalModelSpec) -> Unit = {},
     selfTestResult: SenseiSelfTestResult? = null,
+    hasExplicitUrlOverride: Boolean = false,
     onTestModel: () -> Unit = {},
     oemBackgroundGuidance: String? = null,
     onOpenBatterySettings: (() -> Unit)? = null
@@ -304,7 +312,14 @@ fun SenseiModelSettingsContent(
                                     fontWeight = FontWeight.Bold,
                                     color = cs.onSurface
                                 )
-                                if (isRecommended) {
+                                if (!spec.isDownloadable && !hasExplicitUrlOverride) {
+                                    Text(
+                                        text = "Coming soon",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = cs.onSurfaceVariant,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                } else if (isRecommended) {
                                     Text(
                                         text = "Recommended for your device",
                                         style = MaterialTheme.typography.labelSmall,
@@ -378,12 +393,36 @@ fun SenseiModelSettingsContent(
         // State-specific UI & Expressive Lambda-Deferred Progress
         when (status) {
             is SenseiModelStatus.ModelMissing -> {
-                ActionableEmptyState(
-                    title = "Local model not installed",
-                    body = "Sensei local weights are not installed yet. Cloud BYOK still works, and on-device inference stays locked until the model finishes downloading and passes SHA-256 verification.",
-                    actionLabel = "Download ${status.spec.displayName}",
-                    onAction = onStartDownload
-                )
+                if (!status.spec.isDownloadable && !hasExplicitUrlOverride) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(Dimens.radiusSm))
+                            .background(cs.surfaceContainerHigh)
+                            .border(1.dp, cs.outlineVariant, RoundedCornerShape(Dimens.radiusSm))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "Coming soon",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = cs.onSurface
+                        )
+                        Text(
+                            text = "${status.spec.displayName} direct public weights are not yet available without a Hugging Face token. Select Gemma 4 E2B to download immediately, or use Cloud BYOK.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    ActionableEmptyState(
+                        title = "Local model not installed",
+                        body = "Sensei local weights are not installed yet. Cloud BYOK still works, and on-device inference stays locked until the model finishes downloading and passes SHA-256 verification.",
+                        actionLabel = "Download ${status.spec.displayName}",
+                        onAction = onStartDownload
+                    )
+                }
             }
 
             is SenseiModelStatus.Queued -> {

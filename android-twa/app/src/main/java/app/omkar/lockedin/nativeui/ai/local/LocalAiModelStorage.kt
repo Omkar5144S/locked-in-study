@@ -554,11 +554,14 @@ class SenseiModelManager(
     ): SenseiModelStatus {
         val trimmed = explicitUrl?.trim().orEmpty()
         if (trimmed.isNotEmpty()) {
-            return downloadFromUrl(trimmed, explicitSha256)
+            return downloadFromUrl(trimmed, explicitSha256 ?: spec.expectedSha256)
         }
         val entry = fetchManifestEntry(manifestUrl)
-            ?: return downloadFromUrl(null, explicitSha256)
-        return downloadFromUrl(entry.downloadUrl, explicitSha256 ?: entry.sha256)
+        if (entry != null) {
+            return downloadFromUrl(entry.downloadUrl, explicitSha256 ?: entry.sha256 ?: spec.expectedSha256)
+        }
+        val catalogUrl = spec.downloadUrl?.trim()?.takeIf { it.isNotEmpty() }
+        return downloadFromUrl(catalogUrl, explicitSha256 ?: spec.expectedSha256)
     }
 
     /**

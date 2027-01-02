@@ -144,6 +144,11 @@ object YouTubeStudyLogic {
     ): List<StudyVideo> = when {
         category.equals("All", ignoreCase = true) || category.isBlank() -> videos
         category.equals("Continue", ignoreCase = true) -> videos.filter { progressProvider(it.id) > 0f }
+        category.equals("PYQ", ignoreCase = true) -> videos.filter {
+            it.title.contains("pyq", ignoreCase = true) ||
+                it.chapter.contains("pyq", ignoreCase = true) ||
+                it.title.contains("previous year", ignoreCase = true)
+        }
         else -> videos.filter { it.subject.equals(category, ignoreCase = true) }
     }
 
@@ -208,8 +213,13 @@ class YouTubeStudyCatalogStore(private val context: Context) {
     fun loadBundled(): YouTubeCatalog {
         val bundled = context.assets.open("youtube-catalog.json").bufferedReader().use { it.readText() }
         val cached = prefs.getString(KEY_JSON, null)
-        val json = cached ?: bundled
-        return YouTubeStudyLogic.parse(json)
+        if (!cached.isNullOrBlank()) {
+            val parsedCached = runCatching { YouTubeStudyLogic.parse(cached) }.getOrNull()
+            if (parsedCached != null && parsedCached.channels.isNotEmpty() && parsedCached.videos.isNotEmpty()) {
+                return parsedCached
+            }
+        }
+        return YouTubeStudyLogic.parse(bundled)
     }
 
     suspend fun refreshIfDue(url: String): YouTubeCatalog? = withContext(Dispatchers.IO) {

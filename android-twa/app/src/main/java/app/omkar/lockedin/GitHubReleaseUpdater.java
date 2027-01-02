@@ -204,13 +204,20 @@ public final class GitHubReleaseUpdater {
             final WebView webView
     ) {
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                    && !activity.getPackageManager().canRequestPackageInstalls()) {
-                Toast.makeText(activity, "Allow LOCKED-IN to install app updates, then tap Update Now again.", Toast.LENGTH_LONG).show();
-                Intent perm = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:" + activity.getPackageName()));
-                activity.startActivity(perm);
-                return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                boolean canInstall = false;
+                try {
+                    canInstall = activity.getPackageManager().canRequestPackageInstalls();
+                } catch (Throwable ignored) {
+                    canInstall = false;
+                }
+                if (!canInstall) {
+                    Toast.makeText(activity, "Allow LOCKED-IN to install app updates, then tap Update Now again.", Toast.LENGTH_LONG).show();
+                    Intent perm = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + activity.getPackageName()));
+                    activity.startActivity(perm);
+                    return;
+                }
             }
 
             final String fileName = "locked-in-v" + version + ".apk";

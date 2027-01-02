@@ -83,8 +83,9 @@ class V3612AuditBlockerClearanceTest {
                 if (name != null) add(name)
             }
         }
-        assertFalse(
-            "REQUEST_INSTALL_PACKAGES must be removed from AndroidManifest.xml",
+        // v3.6.18 G1: REQUEST_INSTALL_PACKAGES re-declared for legitimate in-app APK self-update only.
+        assertTrue(
+            "REQUEST_INSTALL_PACKAGES must be declared in AndroidManifest.xml for in-app self-update",
             declaredPermissions.contains("android.permission.REQUEST_INSTALL_PACKAGES")
         )
         assertFalse(
@@ -270,8 +271,8 @@ class V3612AuditBlockerClearanceTest {
     @Test
     fun g4BuildGradleConfiguresAbiSplitsVersionAndProguardPins() {
         val gradle = resolveRepoFile("build.gradle", "android-twa/app/build.gradle").readText()
-        assertTrue(gradle.contains("versionCode 412"))
-        assertTrue(gradle.contains("versionName \"3.6.17\""))
+        assertTrue(gradle.contains("versionCode 413"))
+        assertTrue(gradle.contains("versionName \"3.6.18\""))
         assertTrue(gradle.contains("include 'arm64-v8a', 'armeabi-v7a'"))
         assertTrue(gradle.contains("enableSplit true"))
         assertTrue(gradle.contains("getDefaultProguardFile('proguard-android.txt')"))

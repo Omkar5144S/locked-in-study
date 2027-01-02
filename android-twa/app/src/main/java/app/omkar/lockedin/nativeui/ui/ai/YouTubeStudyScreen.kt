@@ -149,6 +149,7 @@ fun YouTubeStudyScreen(
     var reloadKey by remember { mutableIntStateOf(0) }
 
     var selectedCategory by remember { mutableStateOf("All") }
+    var selectedChannelId by remember { mutableStateOf<String?>(null) }
     var searchExpanded by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var selectedVideo by remember { mutableStateOf<StudyVideo?>(null) }
@@ -189,12 +190,22 @@ fun YouTubeStudyScreen(
         YouTubeStudyLogic.filterUnclassified(catalog.videos, showUnclassified = false)
     }
     val subjects = remember(visibleVideos) { YouTubeStudyLogic.subjects(visibleVideos) }
-    val chips = remember(subjects) { listOf("All", "Continue") + subjects }
+    val chips = remember(subjects) { listOf("All", "PYQ", "Continue") + subjects }
+    val visibleChannels = remember(catalog.channels, selectedCategory) {
+        when {
+            selectedCategory.equals("All", true) ||
+                selectedCategory.equals("PYQ", true) ||
+                selectedCategory.equals("Continue", true) -> catalog.channels
+            else -> catalog.channels.filter { it.subject.equals(selectedCategory, ignoreCase = true) }
+        }
+    }
 
-    val categoryFiltered = remember(visibleVideos, selectedCategory, progressVersion) {
-        YouTubeStudyLogic.filterByCategory(visibleVideos, selectedCategory) { id ->
+    val categoryFiltered = remember(visibleVideos, selectedCategory, selectedChannelId, progressVersion) {
+        val byCat = YouTubeStudyLogic.filterByCategory(visibleVideos, selectedCategory) { id ->
             YouTubeStudyLogic.progress(prefs, id)
         }
+        val chId = selectedChannelId
+        if (chId.isNullOrBlank()) byCat else byCat.filter { it.channelId == chId }
     }
     val searchedVideos = remember(categoryFiltered, query) {
         YouTubeStudyLogic.search(categoryFiltered, query)
@@ -316,7 +327,10 @@ fun YouTubeStudyScreen(
                             color = if (isSelected) palette.primary else palette.border,
                             shape = RoundedCornerShape(50)
                         )
-                        .hapticClickable { selectedCategory = chip }
+                        .hapticClickable {
+                            selectedCategory = chip
+                            selectedChannelId = null
+                        }
                         .padding(horizontal = 14.dp, vertical = 7.dp)
                 ) {
                     Text(
@@ -326,6 +340,43 @@ fun YouTubeStudyScreen(
                         color = if (isSelected) Color.White else palette.textSecondary,
                         maxLines = 1
                     )
+                }
+            }
+        }
+
+        // Curated study channels strip (data-driven from assets/youtube-catalog.json)
+        if (visibleChannels.isNotEmpty() && !searchExpanded) {
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                contentPadding = PaddingValues(horizontal = Dimens.space4),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(visibleChannels, key = { "ch_${it.id}" }) { channel ->
+                    val chSelected = selectedChannelId == channel.id
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(Dimens.radiusSm))
+                            .background(if (chSelected) palette.primaryDim else palette.surface1)
+                            .border(
+                                width = 1.dp,
+                                color = if (chSelected) palette.primaryBright else palette.border,
+                                shape = RoundedCornerShape(Dimens.radiusSm)
+                            )
+                            .hapticClickable {
+                                selectedChannelId = if (chSelected) null else channel.id
+                            }
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = "${channel.name} · ${channel.subject}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (chSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (chSelected) palette.textPrimary else palette.textSecondary,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }

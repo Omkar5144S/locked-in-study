@@ -229,6 +229,26 @@ class NativeMainActivity : ComponentActivity() {
         app.omkar.lockedin.nativeui.habits.HabitNotificationScheduler.catchUpMissed(this)
     }
 
+    private var unknownSourcesCallback: ((Boolean) -> Unit)? = null
+    private val unknownSourcesLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        val granted = StreamingApkUpdater.canInstallPackages(this)
+        app.omkar.lockedin.nativeui.data.UpdateAvailabilityStore.recordUnknownSourcesResult(this, granted)
+        val cb = unknownSourcesCallback
+        unknownSourcesCallback = null
+        if (granted) {
+            val cachedApk = StreamingApkUpdater.getLastDownloadedApk(this)
+            if (cachedApk != null) {
+                StreamingApkUpdater.launchApkInstaller(this, cachedApk, null)
+            } else {
+                cb?.invoke(true)
+            }
+        } else {
+            cb?.invoke(false)
+        }
+    }
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLanguageManager.wrapContext(newBase))
     }
@@ -2226,6 +2246,7 @@ class NativeMainActivity : ComponentActivity() {
                     }
 
                     val startInAppApkInstall: (String) -> Unit = { url ->
+                        app.omkar.lockedin.nativeui.data.UpdateAvailabilityStore.setPendingApkUrl(this@NativeMainActivity, url)
                         updateStatus = "Downloading update… 0%"
                         updateProgress = 0
                         StreamingApkUpdater.downloadAndInstall(
@@ -2256,7 +2277,12 @@ class NativeMainActivity : ComponentActivity() {
                                     runOnUiThread {
                                         updateProgress = null
                                         updateStatus = getString(R.string.updater_unknown_sources_title)
-                                        showUnknownSourcesDialog = true
+                                        // Prevent re-prompt loops when user already declined this session.
+                                        if (!app.omkar.lockedin.nativeui.data.UpdateAvailabilityStore.isUnknownSourcesDeclinedInSession(this@NativeMainActivity)) {
+                                            showUnknownSourcesDialog = true
+                                        } else {
+                                            updateStatus = "Install permission declined — enable 'Install unknown apps' in Settings to install."
+                                        }
                                     }
                                 }
 
@@ -2298,15 +2324,42 @@ class NativeMainActivity : ComponentActivity() {
                             confirmButton = {
                                 androidx.compose.material3.TextButton(onClick = {
                                     showUnknownSourcesDialog = false
+                                    app.omkar.lockedin.nativeui.data.UpdateAvailabilityStore.clearUnknownSourcesDeclinedForRetry(this@NativeMainActivity)
+                                    val pendingUrl = app.omkar.lockedin.nativeui.data.UpdateAvailabilityStore.getPendingApkUrl(this@NativeMainActivity)
+                                        ?: availableApkUrl
+                                    unknownSourcesCallback = { granted ->
+                                        runOnUiThread {
+                                            if (granted) {
+                                                updateStatus = "Permission granted. Launching installer…"
+                                                if (!pendingUrl.isNullOrBlank()) {
+                                                    startInAppApkInstall(pendingUrl)
+                                                }
+                                            } else {
+                                                updateStatus = "Install permission declined — enable 'Install unknown apps' in Settings to install."
+                                            }
+                                        }
+                                    }
                                     runCatching {
-                                        startActivity(StreamingApkUpdater.buildUnknownAppSourcesIntent(this@NativeMainActivity))
+                                        unknownSourcesLauncher.launch(
+                                            StreamingApkUpdater.buildUnknownAppSourcesIntent(this@NativeMainActivity)
+                                                .apply { flags = 0 }
+                                        )
+                                    }.onFailure {
+                                        unknownSourcesCallback = null
+                                        runCatching {
+                                            startActivity(StreamingApkUpdater.buildUnknownAppSourcesIntent(this@NativeMainActivity))
+                                        }
                                     }
                                 }) {
                                     androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.updater_open_settings))
                                 }
                             },
                             dismissButton = {
-                                androidx.compose.material3.TextButton(onClick = { showUnknownSourcesDialog = false }) {
+                                androidx.compose.material3.TextButton(onClick = {
+                                    showUnknownSourcesDialog = false
+                                    app.omkar.lockedin.nativeui.data.UpdateAvailabilityStore.recordUnknownSourcesResult(this@NativeMainActivity, false)
+                                    updateStatus = "Install cancelled. Tap Update Now whenever you're ready."
+                                }) {
                                     androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.updater_cancel))
                                 }
                             }
@@ -2435,6 +2488,8 @@ class NativeMainActivity : ComponentActivity() {
                                 }
                             },
                             onInstallApk = startInAppApkInstall,
+                            updateStatus = updateStatus,
+                            updateProgress = updateProgress,
                             onDismiss = { showSettingsHub = false }
                         )
                     } else if (showSettings) {

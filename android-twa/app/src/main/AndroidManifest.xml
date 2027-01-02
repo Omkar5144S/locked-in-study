@@ -30,10 +30,12 @@
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
-    <!-- SN-04 / least-privilege (v3.6.12 G1): REQUEST_INSTALL_PACKAGES removed.
-         In-app APK updater (StreamingApkUpdater, GitHubReleaseUpdater, SettingsHub) checks
-         PackageManager.canRequestPackageInstalls() at runtime (returns false when absent) and
-         gracefully falls back to opening the GitHub Release page in the browser. -->
+    <!-- v3.6.18 G1 (P0 hotfix): REQUEST_INSTALL_PACKAGES re-declared for in-app APK self-update only.
+         The v3.6.12 SN-04 audit mis-flagged this legitimate updater permission; removing it caused
+         SecurityException crashes in PackageManager.canRequestPackageInstalls().
+         Runtime checks in StreamingApkUpdater, GitHubReleaseUpdater, and SettingsHub remain
+         try/catch-guarded and scoped to this app's downloaded FileProvider APK. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.READ_CALENDAR"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>

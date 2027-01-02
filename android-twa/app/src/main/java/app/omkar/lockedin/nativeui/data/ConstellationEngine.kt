@@ -28,7 +28,8 @@ data class ConstellationChapterNode(
     val glowIntensity: Float,
     val x: Float,
     val y: Float,
-    val concepts: List<ConstellationConceptNode>
+    val concepts: List<ConstellationConceptNode>,
+    val classLevel: String = "both"
 )
 
 data class ConstellationSubjectNode(
@@ -98,18 +99,52 @@ object ConstellationEngine {
         statsById: Map<String, PyqAttemptStat>,
         mistakes: List<FlaggedMistakeEntry> = emptyList(),
         cards: List<FlashcardItem> = emptyList(),
-        nowMs: Long = 0L
+        nowMs: Long = 0L,
+        syllabusChapters: List<app.omkar.lockedin.data.db.SyllabusChapterEntity> = emptyList(),
+        syllabusSubjects: List<app.omkar.lockedin.data.db.SyllabusSubjectEntity> = emptyList()
     ): ConstellationGraph {
-        if (questions.isEmpty() && mistakes.isEmpty() && cards.isEmpty()) {
+        if (questions.isEmpty() && mistakes.isEmpty() && cards.isEmpty() && syllabusChapters.isEmpty()) {
             return ConstellationGraph(emptyList(), 0, 0, emptyList())
         }
 
-        // Group PYQ questions by (Subject, Chapter)
+        // Single source of truth: seed EVERY imported syllabus chapter (no hardcoded caps).
+        val subjectNameById = syllabusSubjects.associate { it.id to it.name.trim().ifBlank { it.id } }
         val chapterQuestions = LinkedHashMap<Pair<String, String>, MutableList<PyqQuestion>>()
+        val chapterClassByKey = HashMap<Pair<String, String>, String>()
+        val normalizedSeedKey = HashMap<Pair<String, String>, Pair<String, String>>()
+
+        syllabusChapters.forEach { ch ->
+            val subj = subjectNameById[ch.subjectId]
+                ?: ch.subjectId.replaceFirstChar { it.uppercase() }.ifBlank { "General" }
+            val chapName = ch.name.trim().ifBlank { ch.id }
+            val key = subj to chapName
+            chapterQuestions.getOrPut(key) { mutableListOf() }
+            val resolvedClass = ch.classLevel.trim().takeIf { it == "11" || it == "12" || it == "both" }
+                ?: app.omkar.lockedin.data.ChapterClassCatalog.classLevelForId(ch.id)
+                    .takeIf { it == "11" || it == "12" || it == "both" }
+                ?: app.omkar.lockedin.data.ChapterClassCatalog.classLevelForName(subj, chapName)
+            chapterClassByKey[key] = resolvedClass
+            normalizedSeedKey[subj.lowercase() to app.omkar.lockedin.data.ChapterClassCatalog.normChapter(chapName)] = key
+            normalizedSeedKey[subj.lowercase() to app.omkar.lockedin.data.ChapterClassCatalog.normChapter(ch.id)] = key
+        }
+
+        fun resolveCanonicalKey(rawSubj: String, rawChap: String): Pair<String, String> {
+            val subj = rawSubj.trim().ifBlank { "General" }
+            val chap = rawChap.trim().ifBlank { "General" }
+            val normKey = subj.lowercase() to app.omkar.lockedin.data.ChapterClassCatalog.normChapter(chap)
+            normalizedSeedKey[normKey]?.let { return it }
+            chapterQuestions.keys.firstOrNull { (s, c) -> s.equals(subj, true) && c.equals(chap, true) }?.let { return it }
+            return subj to chap
+        }
+
+        // Group PYQ questions by (Subject, Chapter), mapping onto imported syllabus nodes first.
         questions.forEach { q ->
-            val subj = q.subject.trim().ifBlank { "General" }
-            val chap = q.chapter.trim().ifBlank { "General" }
-            chapterQuestions.getOrPut(subj to chap) { mutableListOf() }.add(q)
+            val key = resolveCanonicalKey(q.subject, q.chapter)
+            chapterQuestions.getOrPut(key) { mutableListOf() }.add(q)
+            chapterClassByKey.putIfAbsent(
+                key,
+                app.omkar.lockedin.data.ChapterClassCatalog.classLevelForName(key.first, key.second)
+            )
         }
 
         // Index mistakes by (Subject, matching chapter prefix or General)
@@ -242,7 +277,9 @@ object ConstellationEngine {
                     glowIntensity = glow,
                     x = cx,
                     y = cy,
-                    concepts = conceptNodes
+                    concepts = conceptNodes,
+                    classLevel = chapterClassByKey[key]
+                        ?: app.omkar.lockedin.data.ChapterClassCatalog.classLevelForName(subject, chapter)
                 )
             }
 

@@ -108,11 +108,26 @@ public final class StreamingApkUpdater {
     }
 
     public static boolean canInstallPackages(Context context) {
+        if (context == null) return false;
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true;
         try {
             return context.getPackageManager().canRequestPackageInstalls();
-        } catch (Exception e) {
+        } catch (Throwable e) {
             return false;
+        }
+    }
+
+    /** Returns the most recently downloaded update APK on disk, or null if absent/empty. */
+    public static File getLastDownloadedApk(Context context) {
+        if (context == null) return null;
+        try {
+            File downloadsDir = context.getApplicationContext()
+                    .getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            if (downloadsDir == null) return null;
+            File apkFile = new File(downloadsDir, "lockedin-update.apk");
+            return (apkFile.exists() && apkFile.isFile() && apkFile.length() > 0L) ? apkFile : null;
+        } catch (Throwable e) {
+            return null;
         }
     }
 
@@ -493,10 +508,14 @@ public final class StreamingApkUpdater {
         });
     }
 
-    private static void launchApkInstaller(Context context, File apkFile, DownloadCallback callback) {
+    public static boolean launchApkInstaller(Context context, File apkFile, DownloadCallback callback) {
+        if (context == null || apkFile == null || !apkFile.exists()) {
+            if (callback != null) callback.onError("Downloaded update APK not found.");
+            return false;
+        }
         if (!canInstallPackages(context)) {
-            callback.onPermissionRequired();
-            return;
+            if (callback != null) callback.onPermissionRequired();
+            return false;
         }
         try {
             Uri apkUri = FileProvider.getUriForFile(
@@ -508,13 +527,17 @@ public final class StreamingApkUpdater {
             install.setDataAndType(apkUri, "application/vnd.android.package-archive");
             install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(install);
+            return true;
         } catch (Exception e) {
             String msg = e.getMessage() != null ? e.getMessage() : "";
-            if (isSignatureMismatchError(msg)) {
-                callback.onSignatureMismatch(RELEASES_WEB_LATEST_URL);
-            } else {
-                callback.onError("Could not launch the APK installer: " + msg);
+            if (callback != null) {
+                if (isSignatureMismatchError(msg)) {
+                    callback.onSignatureMismatch(RELEASES_WEB_LATEST_URL);
+                } else {
+                    callback.onError("Could not launch the APK installer: " + msg);
+                }
             }
+            return false;
         }
     }
 

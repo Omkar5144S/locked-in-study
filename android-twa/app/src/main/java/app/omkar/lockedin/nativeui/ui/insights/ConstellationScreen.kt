@@ -126,9 +126,8 @@ fun ConstellationScreen(
     var isLoading by remember { mutableStateOf(true) }
     var graph by remember { mutableStateOf(ConstellationGraph(emptyList(), 0, 0, emptyList())) }
     var selectedSubjectFilter by remember { mutableStateOf("All") }
-    var showAllClasses by remember {
-        mutableStateOf(app.omkar.lockedin.nativeui.data.ClassLevelFilter.showAllClasses(context))
-    }
+    // Default to showing ALL imported chapters (e.g., 99/99) so Constellation matches syllabus import.
+    var showAllClasses by remember { mutableStateOf(true) }
     var listViewMode by remember { mutableStateOf(false) }
     var selectedNode by remember { mutableStateOf<ConstellationChapterNode?>(null) }
     var zoomScale by remember { mutableFloatStateOf(1f) }
@@ -143,10 +142,27 @@ fun ConstellationScreen(
         val built = withContext(Dispatchers.IO) {
             val baseConfig = app.omkar.lockedin.nativeui.data.ClassLevelFilter.readConfig(context)
             val classConfig = baseConfig.copy(showAllClasses = showAllClasses)
-            val questions = app.omkar.lockedin.nativeui.data.ClassLevelFilter.filterQuestions(
-                runCatching { PyqBankStore.loadBundled(context) }.getOrDefault(emptyList()),
+            // Single source of truth: read imported syllabus chapters & subjects directly from Room DAO.
+            val db = runCatching {
+                (context.applicationContext as app.omkar.lockedin.Application).getContainer().database
+            }.getOrNull()
+            val allSyllabusSubjects = runCatching { db?.syllabusSubjectDao()?.getAll().orEmpty() }.getOrDefault(emptyList())
+            val allSyllabusChapters = runCatching { db?.syllabusChapterDao()?.getAll().orEmpty() }.getOrDefault(emptyList())
+            val visibleSyllabusChapters = app.omkar.lockedin.nativeui.data.ClassLevelFilter.filterChapters(
+                allSyllabusChapters,
                 classConfig
             )
+            val rawQuestions = runCatching { PyqBankStore.loadBundled(context) }.getOrDefault(emptyList())
+            val questions = if (allSyllabusChapters.isEmpty()) {
+                app.omkar.lockedin.nativeui.data.ClassLevelFilter.filterQuestions(rawQuestions, classConfig)
+            } else {
+                rawQuestions.filter { q ->
+                    visibleSyllabusChapters.any { ch ->
+                        app.omkar.lockedin.data.ChapterClassCatalog.normChapter(ch.name) ==
+                            app.omkar.lockedin.data.ChapterClassCatalog.normChapter(q.chapter)
+                    }
+                }
+            }
             val stats = PyqBankStore.getStats(context)
             val mistakes = runCatching { StudyHistoryStore.getAllFlaggedMistakes(context).mistakes }.getOrDefault(emptyList())
             val cards = runCatching { RevisionDeckStore.loadAllDecks(context).flatMap { it.cards } }.getOrDefault(emptyList())
@@ -155,7 +171,9 @@ fun ConstellationScreen(
                 statsById = stats,
                 mistakes = mistakes,
                 cards = cards,
-                nowMs = System.currentTimeMillis()
+                nowMs = System.currentTimeMillis(),
+                syllabusChapters = visibleSyllabusChapters,
+                syllabusSubjects = allSyllabusSubjects
             )
         }
         graph = built
@@ -685,7 +703,12 @@ fun ConstellationScreen(
                         )
                         Text(
                             text = buildString {
-                                append("${chap.subject} • ${chap.totalQuestions} PYQs")
+                                val classLabel = when (chap.classLevel) {
+                                    "11" -> "Class 11"
+                                    "12" -> "Class 12"
+                                    else -> "Class 11 & 12"
+                                }
+                                append("${chap.subject} • $classLabel • ${chap.totalQuestions} PYQs")
                                 if (chap.unresolvedMistakes > 0) {
                                     append(" • ${chap.unresolvedMistakes} ${if (chap.unresolvedMistakes == 1) "mistake" else "mistakes"}")
                                 }

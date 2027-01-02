@@ -132,6 +132,8 @@ fun SettingsHub(
     strictModeEnabled: Boolean = false,
     onToggleStrictMode: (Boolean) -> Unit = {},
     onInstallApk: ((String) -> Unit)? = null,
+    updateStatus: String = "",
+    updateProgress: Int? = null,
     onDismiss: () -> Unit = {},
 ) {
     val palette = LocalLockedInPalette.current
@@ -796,6 +798,8 @@ fun SettingsHub(
         AppUpdatesDialog(
             state = updateState,
             installedVersion = installedVersion,
+            updateStatus = updateStatus,
+            updateProgress = updateProgress,
             onStateChanged = { updateState = it },
             onInstallApk = onInstallApk,
             onDismiss = { showAppUpdatesDialog = false }
@@ -878,6 +882,8 @@ fun SettingsHub(
 private fun AppUpdatesDialog(
     state: UpdateAvailabilityStore.State,
     installedVersion: String,
+    updateStatus: String = "",
+    updateProgress: Int? = null,
     onStateChanged: (UpdateAvailabilityStore.State) -> Unit,
     onInstallApk: ((String) -> Unit)? = null,
     onDismiss: () -> Unit
@@ -905,6 +911,21 @@ private fun AppUpdatesDialog(
                 if (checking) {
                     Text("Checking for updates…", style = MaterialTheme.typography.labelSmall)
                 }
+                if (updateStatus.isNotBlank()) {
+                    Text(
+                        text = updateStatus,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (updateProgress != null) {
+                    app.omkar.lockedin.nativeui.ui.components.LinearWavyProgressIndicator(
+                        progress = { updateProgress.coerceIn(0, 100) / 100f },
+                        color = EmeraldFocus,
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         },
         confirmButton = {
@@ -925,11 +946,8 @@ private fun AppUpdatesDialog(
                 if (available) {
                     val latestVer = state.latestVersion.orEmpty()
                     TextButton(onClick = {
-                        val canInstall = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                            context.packageManager.canRequestPackageInstalls()
-                        } else {
-                            true
-                        }
+                        val canInstall = app.omkar.lockedin.StreamingApkUpdater.canInstallPackages(context)
+                        UpdateAvailabilityStore.recordUnknownSourcesResult(context, canInstall)
                         val action = UpdateAvailabilityLogic.resolveDownloadAction(
                             apkUrl = state.apkUrl,
                             canRequestPackageInstalls = canInstall
@@ -1692,14 +1710,11 @@ fun AboutSheet(
                         )
                     }
                     if (updateProgress != null) {
-                        LinearProgressIndicator(
+                        app.omkar.lockedin.nativeui.ui.components.LinearWavyProgressIndicator(
                             progress = { updateProgress.coerceIn(0, 100) / 100f },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(50)),
                             color = EmeraldFocus,
-                            trackColor = palette.surface
+                            trackColor = palette.surface,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                     Button(
