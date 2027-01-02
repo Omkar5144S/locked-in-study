@@ -142,9 +142,11 @@ class V3618StabilityHotfixTest {
 
     @Test
     fun g4YoutubeCatalogBundledWithRealChannelsAndPyqVideos() {
+        val gradle = resolveRepoFile("build.gradle", "android-twa/app/build.gradle").readText()
+        assertTrue("build.gradle must bundle ../../data assets", gradle.contains("../../data"))
         val asset = resolveRepoFile(
-            "src/main/assets/youtube-catalog.json",
-            "android-twa/app/src/main/assets/youtube-catalog.json"
+            "../../data/youtube-catalog.json",
+            "data/youtube-catalog.json"
         )
         assertTrue(asset.exists())
         val catalog = YouTubeStudyLogic.parse(asset.readText())
