@@ -688,6 +688,7 @@ internal fun CompactEditorTopBar(
     onInkToText: () -> Unit,
     onOpenPaperGrid: () -> Unit,
     onClearPage: () -> Unit,
+    chromeEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
@@ -695,6 +696,12 @@ internal fun CompactEditorTopBar(
     val reducedMotion = LocalReducedMotion.current
     var titleMenuExpanded by remember { mutableStateOf(false) }
     var overflowExpanded by remember { mutableStateOf(false) }
+    LaunchedEffect(chromeEnabled) {
+        if (!chromeEnabled) {
+            titleMenuExpanded = false
+            overflowExpanded = false
+        }
+    }
     var savePulseActive by remember { mutableStateOf(false) }
     LaunchedEffect(savePulseCount) {
         if (savePulseCount > 0 && !reducedMotion) {
@@ -721,7 +728,7 @@ internal fun CompactEditorTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        IconButton(onClick = onBack, modifier = Modifier.size(34.dp)) {
+        IconButton(onClick = onBack, enabled = chromeEnabled, modifier = Modifier.size(34.dp)) {
             Icon(
                 Icons.AutoMirrored.Rounded.ArrowBack,
                 contentDescription = "Back to Shelf",
@@ -736,7 +743,7 @@ internal fun CompactEditorTopBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusXs))
-                    .hapticClickable { titleMenuExpanded = true }
+                    .hapticClickable(enabled = chromeEnabled) { titleMenuExpanded = true }
                     .padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -823,7 +830,7 @@ internal fun CompactEditorTopBar(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(EmeraldFocus.copy(alpha = 0.16f))
-                    .clickable(enabled = showResetZoom, onClick = onResetZoom)
+                    .clickable(enabled = chromeEnabled && showResetZoom, onClick = onResetZoom)
                     .padding(horizontal = 6.dp, vertical = 3.dp)
             ) {
                 Text(
@@ -848,7 +855,7 @@ internal fun CompactEditorTopBar(
                     modifier = Modifier
                         .size(22.dp)
                         .clip(CircleShape)
-                        .clickable(enabled = pageNum > 1) {
+                        .clickable(enabled = chromeEnabled && pageNum > 1) {
                             Haptics.select(view)
                             onPrevPage()
                         },
@@ -870,14 +877,14 @@ internal fun CompactEditorTopBar(
                     softWrap = false,
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .hapticClickable { onOpenPageGrid() }
+                        .hapticClickable(enabled = chromeEnabled) { onOpenPageGrid() }
                         .padding(horizontal = 4.dp)
                 )
                 Box(
                     modifier = Modifier
                         .size(22.dp)
                         .clip(CircleShape)
-                        .clickable(enabled = pageNum < pageCount) {
+                        .clickable(enabled = chromeEnabled && pageNum < pageCount) {
                             Haptics.select(view)
                             onNextPage()
                         },
@@ -900,7 +907,7 @@ internal fun CompactEditorTopBar(
                 .size(30.dp)
                 .clip(CircleShape)
                 .combinedClickable(
-                    enabled = canUndo,
+                    enabled = chromeEnabled && canUndo,
                     onClick = {
                         Haptics.select(view)
                         onUndo()
@@ -923,7 +930,7 @@ internal fun CompactEditorTopBar(
                 Haptics.select(view)
                 onRedo()
             },
-            enabled = canRedo,
+            enabled = chromeEnabled && canRedo,
             modifier = Modifier.size(30.dp)
         ) {
             Icon(
@@ -941,6 +948,7 @@ internal fun CompactEditorTopBar(
                     Haptics.select(view)
                     overflowExpanded = true
                 },
+                enabled = chromeEnabled,
                 modifier = Modifier.size(30.dp)
             ) {
                 Icon(
@@ -1606,6 +1614,7 @@ internal fun UnifiedEditorToolDock(
     onInsertDiagram: () -> Unit,
     onInsertPlot: () -> Unit,
     onInsertMindMap: () -> Unit,
+    chromeEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
@@ -1687,6 +1696,7 @@ internal fun UnifiedEditorToolDock(
                 icon = Icons.Rounded.Create,
                 active = activeTool == WhiteboardTool.PEN,
                 swatchColor = if (activeTool == WhiteboardTool.PEN) Color(selectedColorArgb) else null,
+                enabled = chromeEnabled,
                 onClick = {
                     val nextFlyout = NotebookEditorChromeLogic.toggleDockToolFlyout(activeTool, EditorDockTool.PEN, activeFlyout)
                     if (activeTool != WhiteboardTool.PEN) onSelectTool(WhiteboardTool.PEN)
@@ -1699,6 +1709,7 @@ internal fun UnifiedEditorToolDock(
                 icon = null,
                 active = activeTool == WhiteboardTool.HIGHLIGHTER,
                 swatchColor = if (activeTool == WhiteboardTool.HIGHLIGHTER) Color(selectedColorArgb) else null,
+                enabled = chromeEnabled,
                 onClick = {
                     val nextFlyout = NotebookEditorChromeLogic.toggleDockToolFlyout(activeTool, EditorDockTool.HIGHLIGHTER, activeFlyout)
                     if (activeTool != WhiteboardTool.HIGHLIGHTER) onSelectTool(WhiteboardTool.HIGHLIGHTER)
@@ -1711,6 +1722,7 @@ internal fun UnifiedEditorToolDock(
                 icon = null,
                 active = activeTool == WhiteboardTool.ERASER,
                 accentColor = CrimsonAlert,
+                enabled = chromeEnabled,
                 onClick = {
                     val nextFlyout = NotebookEditorChromeLogic.toggleDockToolFlyout(activeTool, EditorDockTool.ERASER, activeFlyout)
                     if (activeTool != WhiteboardTool.ERASER) onSelectTool(WhiteboardTool.ERASER)
@@ -1722,6 +1734,7 @@ internal fun UnifiedEditorToolDock(
                 glyph = "◯",
                 icon = null,
                 active = activeTool == WhiteboardTool.LASSO,
+                enabled = chromeEnabled,
                 onClick = {
                     onSelectTool(WhiteboardTool.LASSO)
                     onSetFlyout(EditorFlyout.NONE)
@@ -1732,6 +1745,7 @@ internal fun UnifiedEditorToolDock(
                 glyph = null,
                 icon = Icons.Rounded.Add,
                 active = isShapeActive || activeFlyout == EditorFlyout.INSERT || activeFlyout == EditorFlyout.SHAPES,
+                enabled = chromeEnabled,
                 onClick = {
                     onSetFlyout(NotebookEditorChromeLogic.toggleDockToolFlyout(activeTool, EditorDockTool.INSERT, activeFlyout))
                 }
@@ -1752,6 +1766,7 @@ internal fun UnifiedLandscapeToolRail(
     activeFlyout: EditorFlyout,
     onSetFlyout: (EditorFlyout) -> Unit,
     onSelectTool: (WhiteboardTool) -> Unit,
+    chromeEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
@@ -1779,6 +1794,7 @@ internal fun UnifiedLandscapeToolRail(
             active = activeTool == WhiteboardTool.PEN,
             swatchColor = if (activeTool == WhiteboardTool.PEN) Color(selectedColorArgb) else null,
             minTouchTarget = 44.dp,
+            enabled = chromeEnabled,
             onClickHaptic = { runCatching { haptics.snap() } },
             onClick = {
                 val nextFlyout = NotebookEditorChromeLogic.toggleDockToolFlyout(activeTool, EditorDockTool.PEN, activeFlyout)
@@ -1793,6 +1809,7 @@ internal fun UnifiedLandscapeToolRail(
             active = activeTool == WhiteboardTool.HIGHLIGHTER,
             swatchColor = if (activeTool == WhiteboardTool.HIGHLIGHTER) Color(selectedColorArgb) else null,
             minTouchTarget = 44.dp,
+            enabled = chromeEnabled,
             onClickHaptic = { runCatching { haptics.snap() } },
             onClick = {
                 val nextFlyout = NotebookEditorChromeLogic.toggleDockToolFlyout(activeTool, EditorDockTool.HIGHLIGHTER, activeFlyout)
@@ -1807,6 +1824,7 @@ internal fun UnifiedLandscapeToolRail(
             active = activeTool == WhiteboardTool.ERASER,
             accentColor = CrimsonAlert,
             minTouchTarget = 44.dp,
+            enabled = chromeEnabled,
             onClickHaptic = { runCatching { haptics.snap() } },
             onClick = {
                 val nextFlyout = NotebookEditorChromeLogic.toggleDockToolFlyout(activeTool, EditorDockTool.ERASER, activeFlyout)
@@ -1820,6 +1838,7 @@ internal fun UnifiedLandscapeToolRail(
             icon = null,
             active = activeTool == WhiteboardTool.LASSO,
             minTouchTarget = 44.dp,
+            enabled = chromeEnabled,
             onClickHaptic = { runCatching { haptics.snap() } },
             onClick = {
                 onSelectTool(WhiteboardTool.LASSO)
@@ -1832,6 +1851,7 @@ internal fun UnifiedLandscapeToolRail(
             icon = Icons.Rounded.Add,
             active = activeFlyout == EditorFlyout.INSERT,
             minTouchTarget = 44.dp,
+            enabled = chromeEnabled,
             onClickHaptic = { runCatching { haptics.snap() } },
             onClick = {
                 onSetFlyout(NotebookEditorChromeLogic.toggleDockToolFlyout(activeTool, EditorDockTool.INSERT, activeFlyout))
@@ -1938,6 +1958,7 @@ private fun DockIconButton(
     accentColor: Color? = null,
     swatchColor: Color? = null,
     minTouchTarget: Dp = 42.dp,
+    enabled: Boolean = true,
     onClickHaptic: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
@@ -1986,6 +2007,7 @@ private fun DockIconButton(
                 shape = btnShape
             )
             .clickable(
+                enabled = enabled,
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = {
@@ -2051,6 +2073,7 @@ internal fun CollapsibleFormulaCapsule(
     onToggleExpanded: () -> Unit,
     onCollapse: () -> Unit,
     onEdit: () -> Unit,
+    chromeEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalLockedInPalette.current
@@ -2071,7 +2094,7 @@ internal fun CollapsibleFormulaCapsule(
                 .clip(RoundedCornerShape(50))
                 .background(palette.surface.copy(alpha = 0.90f))
                 .border(1.dp, palette.border, RoundedCornerShape(50))
-                .hapticClickable { onToggleExpanded() }
+                .hapticClickable(enabled = chromeEnabled) { onToggleExpanded() }
                 .padding(horizontal = 10.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -2101,7 +2124,7 @@ internal fun CollapsibleFormulaCapsule(
                 softWrap = false,
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .hapticClickable { onEdit() }
+                    .hapticClickable(enabled = chromeEnabled) { onEdit() }
                     .padding(horizontal = 4.dp, vertical = 1.dp)
             )
             Icon(
@@ -2130,7 +2153,7 @@ internal fun CollapsibleFormulaCapsule(
                             .clip(RoundedCornerShape(50))
                             .background(SlateElevated)
                             .border(1.dp, palette.border, RoundedCornerShape(50))
-                            .hapticClickable { onEdit() }
+                            .hapticClickable(enabled = chromeEnabled) { onEdit() }
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(

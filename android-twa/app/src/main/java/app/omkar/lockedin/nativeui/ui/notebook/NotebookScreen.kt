@@ -68,8 +68,10 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.animateContentSize
@@ -174,6 +176,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -295,6 +298,7 @@ import app.omkar.lockedin.nativeui.ui.theme.ergonomicFocusAndHoverRing
 import app.omkar.lockedin.nativeui.ui.theme.matteL1
 import app.omkar.lockedin.nativeui.ui.theme.paperTexture
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -6841,6 +6845,7 @@ internal fun ProNotebookStudio(
                         uiState.folders.map { SubjectFolderSummary(it, 1, 0L) }
                     }
                 }
+                var isResumeCardVisible by remember(resumeDeck?.id) { mutableStateOf(false) }
                 DocumentShelfFoldersContent(
                     isLandscape = isLandscape,
                     resumeDeck = resumeDeck,
@@ -6858,12 +6863,21 @@ internal fun ProNotebookStudio(
                     },
                     onOpenFolder = onOpenFolderInShelf,
                     resumeCardModifier = if (resumeDeck != null) {
-                        Modifier.sharedBounds(
-                            sharedContentState = rememberSharedContentState(key = "note_card_${resumeDeck.id}"),
-                            animatedVisibilityScope = this@AnimatedContent,
-                            enter = fadeIn(),
-                            exit = fadeOut()
-                        )
+                        Modifier
+                            .onVisibilityChanged { isVisible -> isResumeCardVisible = isVisible }
+                            .then(
+                                if (isResumeCardVisible) {
+                                    Modifier.sharedBounds(
+                                        sharedContentState = rememberSharedContentState(key = "note_card_${resumeDeck.id}"),
+                                        animatedVisibilityScope = this@AnimatedContent,
+                                        enter = fadeIn(),
+                                        exit = fadeOut(),
+                                        resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds()
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            )
                     } else {
                         Modifier
                     }
@@ -7217,13 +7231,22 @@ internal fun ProNotebookStudio(
                                     }
                                 }
                                 val displayDeckTitle = LockedNoteArtifactPolicy.displayTitle(itemDeck)
+                                var isCardVisible by remember(itemDeck.id) { mutableStateOf(false) }
                                 LockedInCard(
                                     modifier = Modifier
-                                        .sharedBounds(
-                                            sharedContentState = rememberSharedContentState(key = "note_card_${itemDeck.id}"),
-                                            animatedVisibilityScope = this@AnimatedContent,
-                                            enter = fadeIn(),
-                                            exit = fadeOut()
+                                        .onVisibilityChanged { isVisible -> isCardVisible = isVisible }
+                                        .then(
+                                            if (isCardVisible) {
+                                                Modifier.sharedBounds(
+                                                    sharedContentState = rememberSharedContentState(key = "note_card_${itemDeck.id}"),
+                                                    animatedVisibilityScope = this@AnimatedContent,
+                                                    enter = fadeIn(),
+                                                    exit = fadeOut(),
+                                                    resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds()
+                                                )
+                                            } else {
+                                                Modifier
+                                            }
                                         )
                                         .onSizeChanged { cardSizePx = it }
                                         .offset { IntOffset(dragOffset.x.roundToInt(), dragOffset.y.roundToInt()) }
@@ -7495,42 +7518,94 @@ internal fun ProNotebookStudio(
                                     sharedContentState = rememberSharedContentState(key = "note_card_${powerDeck.id}"),
                                     animatedVisibilityScope = this@AnimatedContent,
                                     enter = fadeIn(),
-                                    exit = fadeOut()
+                                    exit = fadeOut(),
+                                    resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds()
                                 )
                             } else {
                                 Modifier
                             }
                         )
                 ) {
-                if (isImmersiveFullscreen) {
-                    Column(modifier = Modifier.fillMaxSize().background(stageBgColor)) {
-                        canvasComposable(Modifier.fillMaxWidth().weight(1f))
-                        AnimatedVisibility(
-                            visible = showTabletOnlyTools && zoomWindowEnabled && !zoomWindowMinimized,
-                            enter = fadeIn(spring(stiffness = Spring.StiffnessMedium)) + expandVertically(spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)),
-                            exit = fadeOut(spring(stiffness = Spring.StiffnessMedium)) + shrinkVertically(spring(stiffness = Spring.StiffnessMedium))
-                        ) {
-                            zoomDockComposable(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .fillMaxHeight(0.28f)
-                                    .padding(horizontal = Dimens.space2, vertical = Motion.SPACE_4)
-                            )
-                        }
+                val focusModeReducedMotion = LocalReducedMotion.current
+                val toolbarAlpha by animateFloatAsState(
+                    targetValue = SpatialGpuPolicy.focusModeTargetAlpha(
+                        isFocusMode = isImmersiveFullscreen,
+                        dimmedAlpha = 0f
+                    ),
+                    animationSpec = Motion.respectReducedMotion(
+                        spring(stiffness = Spring.StiffnessMediumLow),
+                        focusModeReducedMotion
+                    ),
+                    label = "notebook_focus_toolbar_alpha"
+                )
+                val toolbarInteractive = SpatialGpuPolicy.isChromeInteractive(toolbarAlpha)
+                val hideToolbarA11y = SpatialGpuPolicy.shouldHideChromeFromAccessibility(toolbarAlpha)
+                val isHighTierGpu = rememberIsHighTierGpu()
+                LaunchedEffect(isImmersiveFullscreen) {
+                    if (isImmersiveFullscreen) {
+                        activeDockFlyout = EditorFlyout.NONE
+                        formulaStripExpanded = false
+                        showSizeSliderPopover = false
                     }
-                } else if (isLandscape) {
-                    // v3.5.12 G1: Unified Landscape Studio Mode reusing CompactEditorTopBar +
-                    // UnifiedLandscapeToolRail (5 tools, 44dp touch targets, snap haptic) + shared flyout wing.
-                    Column(
+                }
+                if (isLandscape) {
+                    // v3.5.12 G1 + v3.6.15 G2: Unified Landscape Studio Mode with non-destructive Focus Mode.
+                    // Canvas stays mounted at full size; Top Bar & Tool Rail fade via graphicsLayer alpha.
+                    Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(palette.bg)
-                            .displayCutoutPadding()
-                            .padding(horizontal = Dimens.space2, vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
+                            .background(if (isImmersiveFullscreen) stageBgColor else palette.bg)
                     ) {
-                        CompactEditorTopBar(
-                            title = uiState.activeDeck?.title ?: uiState.selectedFolder,
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(if (isImmersiveFullscreen) Modifier else Modifier.displayCutoutPadding())
+                        ) {
+                            canvasComposable(Modifier.fillMaxSize())
+                            if (activeDockFlyout != EditorFlyout.NONE && toolbarInteractive) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null
+                                        ) { activeDockFlyout = EditorFlyout.NONE }
+                                )
+                            }
+                            AnimatedVisibility(
+                                visible = showTabletOnlyTools && zoomWindowEnabled && !zoomWindowMinimized,
+                                enter = fadeIn(spring(stiffness = Spring.StiffnessMedium)) + expandVertically(spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)),
+                                exit = fadeOut(spring(stiffness = Spring.StiffnessMedium)) + shrinkVertically(spring(stiffness = Spring.StiffnessMedium)),
+                                modifier = Modifier.align(Alignment.BottomCenter)
+                            ) {
+                                zoomDockComposable(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .fillMaxHeight(0.28f)
+                                        .padding(horizontal = Dimens.space2, vertical = Motion.SPACE_4)
+                                )
+                            }
+                        }
+                        CompositionLocalProvider(
+                            LocalFocusChromeInteractive provides toolbarInteractive,
+                            LocalIsHighTierGpu provides isHighTierGpu
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .displayCutoutPadding()
+                                    .padding(horizontal = Dimens.space2, vertical = 4.dp)
+                                    .graphicsLayer { alpha = toolbarAlpha }
+                                    .semantics {
+                                        if (hideToolbarA11y) {
+                                            hideFromAccessibility()
+                                        }
+                                    },
+                                verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
+                            ) {
+                                CompactEditorTopBar(
+                                    chromeEnabled = toolbarInteractive,
+                                    title = uiState.activeDeck?.title ?: uiState.selectedFolder,
                             pageNum = pageNum,
                             pageCount = pageCount,
                             isInfiniteBoard = isInfiniteBoard,
@@ -7640,7 +7715,8 @@ internal fun ProNotebookStudio(
                                 selectedColorArgb = wbState.selectedColorArgb,
                                 activeFlyout = activeDockFlyout,
                                 onSetFlyout = { activeDockFlyout = it },
-                                onSelectTool = onSelectTool
+                                onSelectTool = onSelectTool,
+                                chromeEnabled = toolbarInteractive
                             )
 
                             // v3.4.1.8 G4: Landscape 2-pane page thumbnail rail (Medium/Expanded >=600dp).
@@ -7679,7 +7755,7 @@ internal fun ProNotebookStudio(
                                                     color = if (isCurrent) nbRoles.primary else nbRoles.outline,
                                                     shape = itemShape
                                                 )
-                                                .hapticClickable {
+                                                .hapticClickable(enabled = toolbarInteractive) {
                                                     runCatching { app.omkar.lockedin.nativeui.haptics.Haptics.select(railView) }
                                                     onJumpToPage(idx)
                                                 }
@@ -7714,7 +7790,7 @@ internal fun ProNotebookStudio(
                                                 .clip(addShape)
                                                 .background(nbRoles.surface)
                                                 .border(1.dp, nbRoles.outline, addShape)
-                                                .hapticClickable {
+                                                .hapticClickable(enabled = toolbarInteractive) {
                                                     runCatching { app.omkar.lockedin.nativeui.haptics.Haptics.select(railView) }
                                                     onInsertPageAfter(activePageIdx)
                                                 },
@@ -7732,29 +7808,6 @@ internal fun ProNotebookStudio(
                             }
 
                             Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                                Column(
-                                    modifier = Modifier.fillMaxSize(),
-                                    verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
-                                ) {
-                                    canvasComposable(Modifier.weight(1f).fillMaxWidth())
-                                    AnimatedVisibility(
-                                        visible = showTabletOnlyTools && zoomWindowEnabled && !zoomWindowMinimized,
-                                        enter = fadeIn() + expandVertically(),
-                                        exit = fadeOut() + shrinkVertically()
-                                    ) {
-                                        zoomDockComposable(Modifier.fillMaxWidth().fillMaxHeight(0.28f))
-                                    }
-                                }
-                                if (activeDockFlyout != EditorFlyout.NONE) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .clickable(
-                                                interactionSource = remember { MutableInteractionSource() },
-                                                indication = null
-                                            ) { activeDockFlyout = EditorFlyout.NONE }
-                                    )
-                                }
                                 EditorToolFlyoutWing(
                                     activeTool = wbState.tool,
                                     penStyle = wbState.penStyle,
@@ -7802,6 +7855,8 @@ internal fun ProNotebookStudio(
                             }
                         }
                     }
+                    }
+                    }
                 } else {
         val defaultFormula = when (uiState.selectedFolder) {
             "Physics" -> "τ = Iα • L = Iω • KE_rot = ½Iω² • g = 9.8 m/s²"
@@ -7811,16 +7866,89 @@ internal fun ProNotebookStudio(
         }
         val stripText = uiState.pinnedFormulaText ?: defaultFormula
 
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(palette.bg)
-                .padding(horizontal = Motion.SPACE_4, vertical = Dimens.space1),
-            verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
+                .background(if (isImmersiveFullscreen) stageBgColor else palette.bg)
         ) {
-            // G1.2 — Single compact ~48dp editor top bar (replaces global topbar + stacked page nav card + power bar)
-            CompactEditorTopBar(
-                title = uiState.activeDeck?.title ?: uiState.selectedFolder,
+            // Canvas stays mounted at full size across Focus Mode toggles (zero relayout).
+            canvasComposable(Modifier.fillMaxSize())
+            if (USE_DOCKABLE_TOOL_MENU) {
+                // v3.6.10 G4 + v3.6.15 G2: Non-destructive Focus Mode fades chrome via graphicsLayer alpha
+                // (zero relayout jank on 60Hz Vivo Y33s; leaf-scoped state).
+                CanvasFocusChrome(
+                    isStrokeActive = isImmersiveFullscreen || activeSingleDragId != null,
+                    dimmedAlpha = if (isImmersiveFullscreen) 0f else 0.08f,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    val quickToolsInteractive = LocalFocusChromeInteractive.current
+                    DockableActiveToolMenu(
+                        modifier = Modifier.fillMaxSize(),
+                        initialEdge = DockEdge.BOTTOM,
+                        isHighTierGpu = isHighTierGpu
+                    ) {
+                        val quickTools = listOf(
+                            WhiteboardTool.PEN to "Pen",
+                            WhiteboardTool.HIGHLIGHTER to "Hi",
+                            WhiteboardTool.TAPE to "Tape",
+                            WhiteboardTool.LASSO to "Sel",
+                            WhiteboardTool.ERASER to "Era"
+                        )
+                        quickTools.forEach { (tool, label) ->
+                            val selected = wbState.tool == tool
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (selected) palette.primaryDim else palette.surface1,
+                                border = BorderStroke(1.dp, if (selected) palette.primaryBright else palette.border),
+                                modifier = Modifier.clickable(enabled = quickToolsInteractive) { onSelectTool(tool) }
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) palette.primaryBright else palette.textSecondary,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            if ((formulaStripExpanded || activeDockFlyout != EditorFlyout.NONE) && toolbarInteractive) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) {
+                            formulaStripExpanded = false
+                            activeDockFlyout = EditorFlyout.NONE
+                        }
+                )
+            }
+            CompositionLocalProvider(
+                LocalFocusChromeInteractive provides toolbarInteractive,
+                LocalIsHighTierGpu provides isHighTierGpu
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .padding(horizontal = Motion.SPACE_4, vertical = Dimens.space1)
+                        .graphicsLayer { alpha = toolbarAlpha }
+                        .semantics {
+                            if (hideToolbarA11y) {
+                                hideFromAccessibility()
+                            }
+                        },
+                    verticalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
+                ) {
+                    // G1.2 — Single compact ~48dp editor top bar (replaces global topbar + stacked page nav card + power bar)
+                    CompactEditorTopBar(
+                        chromeEnabled = toolbarInteractive,
+                        title = uiState.activeDeck?.title ?: uiState.selectedFolder,
                 pageNum = pageNum,
                 pageCount = pageCount,
                 isInfiniteBoard = isInfiniteBoard,
@@ -7913,6 +8041,7 @@ internal fun ProNotebookStudio(
 
             // G1.3 — Unified icon-first tool dock with flyouts above dock (Palm Guard & Dot Grid moved out of permanent row)
             UnifiedEditorToolDock(
+                chromeEnabled = toolbarInteractive,
                 activeTool = wbState.tool,
                 penStyle = wbState.penStyle,
                 eraserMode = wbState.eraserMode,
@@ -7971,63 +8100,11 @@ internal fun ProNotebookStudio(
                 expanded = formulaStripExpanded,
                 onToggleExpanded = { formulaStripExpanded = !formulaStripExpanded },
                 onCollapse = { formulaStripExpanded = false },
-                onEdit = { showEditPinnedFormulaDialog = true }
+                onEdit = { showEditPinnedFormulaDialog = true },
+                chromeEnabled = toolbarInteractive
             )
-
-            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                canvasComposable(Modifier.fillMaxSize())
-                if (USE_DOCKABLE_TOOL_MENU) {
-                    // v3.6.10 G4: Non-destructive Focus Mode fades chrome via graphicsLayer alpha
-                    // (zero relayout jank on 60Hz Vivo Y33s; leaf-scoped state).
-                    CanvasFocusChrome(
-                        isStrokeActive = activeSingleDragId != null,
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        DockableActiveToolMenu(
-                            modifier = Modifier.fillMaxSize(),
-                            initialEdge = DockEdge.BOTTOM
-                        ) {
-                            val quickTools = listOf(
-                                WhiteboardTool.PEN to "Pen",
-                                WhiteboardTool.HIGHLIGHTER to "Hi",
-                                WhiteboardTool.TAPE to "Tape",
-                                WhiteboardTool.LASSO to "Sel",
-                                WhiteboardTool.ERASER to "Era"
-                            )
-                            quickTools.forEach { (tool, label) ->
-                                val selected = wbState.tool == tool
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = if (selected) palette.primaryDim else palette.surface1,
-                                    border = BorderStroke(1.dp, if (selected) palette.primaryBright else palette.border),
-                                    modifier = Modifier.clickable { onSelectTool(tool) }
-                                ) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) palette.primaryBright else palette.textSecondary,
-                                        maxLines = 1,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
                 }
-                if (formulaStripExpanded || activeDockFlyout != EditorFlyout.NONE) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) {
-                                formulaStripExpanded = false
-                                activeDockFlyout = EditorFlyout.NONE
-                            }
-                    )
-                }
+            }
 
                 // 1-tap "Rough Sheet" Slide-Over Drawer (ephemeral scratchpad overlay)
                 androidx.compose.animation.AnimatedVisibility(
@@ -8163,11 +8240,11 @@ internal fun ProNotebookStudio(
                         }
                     }
                 }
-            }
             AnimatedVisibility(
                 visible = showTabletOnlyTools && zoomWindowEnabled && !zoomWindowMinimized,
                 enter = fadeIn(spring(stiffness = Spring.StiffnessMedium)) + expandVertically(spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)),
-                exit = fadeOut(spring(stiffness = Spring.StiffnessMedium)) + shrinkVertically(spring(stiffness = Spring.StiffnessMedium))
+                exit = fadeOut(spring(stiffness = Spring.StiffnessMedium)) + shrinkVertically(spring(stiffness = Spring.StiffnessMedium)),
+                modifier = Modifier.align(Alignment.BottomCenter)
             ) {
                 zoomDockComposable(Modifier.fillMaxWidth().fillMaxHeight(0.28f))
             }

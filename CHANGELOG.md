@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.6.15] — 2027-01-02 (versionCode 410) — Phase 3: Spatial UX, Fluid Motion & Non-Destructive Focus
+
+- Phase 3: Spatial UX & Motion — SharedTransitionLayout morphs, non-destructive Focus Mode, and physics-based 4-edge tool dock.
+- **Library → Note Editor Morph (`NotebookScreen.kt`, `SpatialMotionPolicy.kt`)**:
+  - Updated `SharedTransitionLayout` note card and editor `sharedBounds` transitions to use `SharedTransitionScope.ResizeMode.scaleToBounds()`.
+  - Added a Compose UI 1.7.6-compatible `Modifier.onVisibilityChanged` viewport guard with `isAttached` checks and `DisposableEffect` cleanup so off-screen library cards do not instantiate or observe `sharedBounds` during fast flings.
+- **Non-Destructive Focus Mode (`NotebookScreen.kt`, `NotebookEditorChrome.kt`, `DockableActiveToolMenu.kt`)**:
+  - Kept `CompactEditorTopBar`, `UnifiedEditorToolDock`, and `UnifiedLandscapeToolRail` mounted across Focus Mode toggles instead of removing them from the Compose tree, eliminating canvas remount and relayout jank on 60Hz devices (Vivo Y33s).
+  - Faded editor chrome via `Modifier.graphicsLayer { alpha = toolbarAlpha }`, disabled button interactions when alpha reaches `0f` (`chromeEnabled = toolbarInteractive`, `LocalFocusChromeInteractive`), and hid hidden chrome from accessibility via `Modifier.semantics { hideFromAccessibility() }` (compatibility bridge to `invisibleToUser()` on Compose UI 1.7.6).
+- **4-Edge Physics Tool Dock & GPU-Tier Backdrop (`DockableActiveToolMenu.kt`, `SpatialMotionPolicy.kt`)**:
+  - Upgraded `DockableActiveToolMenu` to `Animatable` + `spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)` reading offsets strictly inside `Modifier.offset { IntOffset(...) }` with non-State `FloatArray` drag accumulation to bypass Composition during drags.
+  - Gated translucent `surfaceContainerHigh.copy(alpha = 0.82f)` backdrops behind static per-process `SpatialGpuPolicy.isHighTierGpu`, falling back to crisp `alpha = 0.95f` pills on mid-range GPUs (Realme 15x, Vivo Y33s) to protect the 6.94 ms frame budget.
+
 ## [3.6.14] — 2027-01-02 (versionCode 409) — Phase 2: Bulletproof AI Model Downloads & Expressive Progress
 
 - Phase 2: Bulletproof resumable AI model downloads with SHA-256 verification, UIDT/WorkManager routing, and expressive progress UI.

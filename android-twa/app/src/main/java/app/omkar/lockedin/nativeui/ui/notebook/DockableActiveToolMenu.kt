@@ -1,6 +1,7 @@
 package app.omkar.lockedin.nativeui.ui.notebook
 
 import androidx.annotation.Keep
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -19,11 +20,14 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +44,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.LocalLockedInPalette
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
@@ -94,32 +100,22 @@ object DockableToolMenuMath {
 fun DockableActiveToolMenu(
     modifier: Modifier = Modifier,
     initialEdge: DockEdge = DockEdge.BOTTOM,
+    isHighTierGpu: Boolean = rememberIsHighTierGpu(),
     onEdgeSnapped: ((DockEdge) -> Unit)? = null,
     content: @Composable RowScope.() -> Unit
 ) {
     val palette = LocalLockedInPalette.current
+    val interactive = LocalFocusChromeInteractive.current
+    val latestInteractive by rememberUpdatedState(interactive)
+    val scope = rememberCoroutineScope()
     var dockedEdge by remember(initialEdge) { mutableStateOf(initialEdge) }
-    var dragOffsetX by remember { mutableFloatStateOf(0f) }
-    var dragOffsetY by remember { mutableFloatStateOf(0f) }
     var isDragging by remember { mutableStateOf(false) }
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
-
-    val animatedOffsetX by animateFloatAsState(
-        targetValue = if (isDragging) dragOffsetX else 0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "dock_offset_x"
-    )
-    val animatedOffsetY by animateFloatAsState(
-        targetValue = if (isDragging) dragOffsetY else 0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "dock_offset_y"
-    )
+    val dragAccum = remember { FloatArray(2) }
+    val offsetXAnim = remember { Animatable(0f) }
+    val offsetYAnim = remember { Animatable(0f) }
+    val activeSnapJobs = remember { arrayOfNulls<Job>(2) }
+    val backdropAlpha = SpatialGpuPolicy.dockBackdropAlpha(isHighTierGpu)
 
     val alignment = when (dockedEdge) {
         DockEdge.BOTTOM -> Alignment.BottomCenter
@@ -138,8 +134,8 @@ fun DockableActiveToolMenu(
             .align(alignment)
             .offset {
                 IntOffset(
-                    x = animatedOffsetX.roundToInt(),
-                    y = animatedOffsetY.roundToInt()
+                    x = offsetXAnim.value.roundToInt(),
+                    y = offsetYAnim.value.roundToInt()
                 )
             }
             .graphicsLayer {
@@ -148,48 +144,82 @@ fun DockableActiveToolMenu(
                 shadowElevation = if (isDragging) 12f else 4f
             }
             .clip(RoundedCornerShape(Dimens.radiusLg))
-            .background(palette.surface.copy(alpha = 0.94f))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = backdropAlpha))
             .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusLg))
             .semantics { contentDescription = "Dockable tool menu docked ${dockedEdge.name.lowercase()}" }
             .pointerInput(containerSize, dockedEdge) {
+                var dragStartedInteractive = false
                 detectDragGestures(
                     onDragStart = {
-                        isDragging = true
+                        dragStartedInteractive = latestInteractive
+                        if (dragStartedInteractive) {
+                            activeSnapJobs[0]?.cancel()
+                            activeSnapJobs[1]?.cancel()
+                            isDragging = true
+                            dragAccum[0] = offsetXAnim.value
+                            dragAccum[1] = offsetYAnim.value
+                        }
                     },
                     onDragCancel = {
-                        isDragging = false
-                        dragOffsetX = 0f
-                        dragOffsetY = 0f
+                        if (dragStartedInteractive) {
+                            dragStartedInteractive = false
+                            isDragging = false
+                            dragAccum[0] = 0f
+                            dragAccum[1] = 0f
+                            val snapSpec = spring<Float>(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium
+                            )
+                            activeSnapJobs[0] = scope.launch { offsetXAnim.animateTo(0f, animationSpec = snapSpec) }
+                            activeSnapJobs[1] = scope.launch { offsetYAnim.animateTo(0f, animationSpec = snapSpec) }
+                        }
                     },
                     onDragEnd = {
-                        val w = containerSize.width.toFloat().coerceAtLeast(1f)
-                        val h = containerSize.height.toFloat().coerceAtLeast(1f)
-                        val anchorX = when (dockedEdge) {
-                            DockEdge.LEFT -> w * 0.1f
-                            DockEdge.RIGHT -> w * 0.9f
-                            else -> w * 0.5f
+                        if (dragStartedInteractive) {
+                            dragStartedInteractive = false
+                            val w = containerSize.width.toFloat().coerceAtLeast(1f)
+                            val h = containerSize.height.toFloat().coerceAtLeast(1f)
+                            val anchorX = when (dockedEdge) {
+                                DockEdge.LEFT -> w * 0.1f
+                                DockEdge.RIGHT -> w * 0.9f
+                                else -> w * 0.5f
+                            }
+                            val anchorY = when (dockedEdge) {
+                                DockEdge.TOP -> h * 0.1f
+                                DockEdge.BOTTOM -> h * 0.9f
+                                else -> h * 0.5f
+                            }
+                            val next = DockableToolMenuMath.nearestEdge(
+                                x = anchorX + dragAccum[0],
+                                y = anchorY + dragAccum[1],
+                                containerWidth = w,
+                                containerHeight = h
+                            )
+                            dockedEdge = next
+                            dragAccum[0] = 0f
+                            dragAccum[1] = 0f
+                            isDragging = false
+                            val snapSpec = spring<Float>(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium
+                            )
+                            activeSnapJobs[0] = scope.launch { offsetXAnim.animateTo(0f, animationSpec = snapSpec) }
+                            activeSnapJobs[1] = scope.launch { offsetYAnim.animateTo(0f, animationSpec = snapSpec) }
+                            onEdgeSnapped?.invoke(next)
                         }
-                        val anchorY = when (dockedEdge) {
-                            DockEdge.TOP -> h * 0.1f
-                            DockEdge.BOTTOM -> h * 0.9f
-                            else -> h * 0.5f
-                        }
-                        val next = DockableToolMenuMath.nearestEdge(
-                            x = anchorX + dragOffsetX,
-                            y = anchorY + dragOffsetY,
-                            containerWidth = w,
-                            containerHeight = h
-                        )
-                        dockedEdge = next
-                        dragOffsetX = 0f
-                        dragOffsetY = 0f
-                        isDragging = false
-                        onEdgeSnapped?.invoke(next)
                     },
                     onDrag = { change, dragAmount ->
-                        change.consume()
-                        dragOffsetX += dragAmount.x
-                        dragOffsetY += dragAmount.y
+                        if (dragStartedInteractive) {
+                            change.consume()
+                            dragAccum[0] += dragAmount.x
+                            dragAccum[1] += dragAmount.y
+                            val nextX = dragAccum[0]
+                            val nextY = dragAccum[1]
+                            scope.launch {
+                                offsetXAnim.snapTo(nextX)
+                                offsetYAnim.snapTo(nextY)
+                            }
+                        }
                     }
                 )
             }
@@ -255,10 +285,20 @@ fun CanvasFocusChrome(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "canvas_focus_chrome_alpha"
     )
+    val interactive = SpatialGpuPolicy.isChromeInteractive(alpha)
+    val hideA11y = SpatialGpuPolicy.shouldHideChromeFromAccessibility(alpha)
     Box(
         modifier = modifier
             .graphicsLayer { this.alpha = alpha }
-            .semantics { contentDescription = "Canvas focus chrome" },
-        content = content
-    )
+            .semantics {
+                contentDescription = "Canvas focus chrome"
+                if (hideA11y) {
+                    hideFromAccessibility()
+                }
+            }
+    ) {
+        CompositionLocalProvider(LocalFocusChromeInteractive provides interactive) {
+            content()
+        }
+    }
 }
