@@ -1990,81 +1990,12 @@ fun FocusHomeScreen(
             }
         }
 
-        // Strict Focus Mode Card (wired to FocusAccessibilityService)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .tactileStaggeredEntrance(0)
-                .tactilePressResistance()
-                .clip(RoundedCornerShape(Dimens.radiusMd))
-                .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
-                .border(
-                    width = 1.dp,
-                    color = if (uiState.strictModeEnabled) EmeraldFocus.copy(alpha = 0.55f) else SlateBorder,
-                    shape = RoundedCornerShape(Dimens.radiusMd)
-                )
-                .padding(horizontal = Dimens.space4, vertical = Motion.SPACE_12),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(if (uiState.strictModeEnabled) EmeraldDim else app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryDim.copy(alpha = 0.5f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Shield,
-                        contentDescription = null, // decorative
-                        tint = if (uiState.strictModeEnabled) EmeraldFocus else app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = stringResource(R.string.focus_strict_mode_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = TextPrimary
-                    )
-                    Text(
-                        text = if (uiState.accessibilityEnabled) {
-                            if (uiState.strictModeEnabled) {
-                                stringResource(R.string.focus_strict_active_desc)
-                            } else {
-                                stringResource(R.string.focus_strict_optional_desc)
-                            }
-                        } else {
-                            stringResource(R.string.focus_strict_setup_desc)
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (uiState.accessibilityEnabled) TextSecondary else app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright
-                    )
-                }
-            }
-            Switch(
-                checked = uiState.strictModeEnabled,
-                onCheckedChange = { enabled ->
-                    if (enabled) haptics.toggleOn() else haptics.toggleOff()
-                    if (enabled && !uiState.accessibilityEnabled) {
-                        showPermissionsSheet = true
-                    } else {
-                        onToggleStrictMode(enabled)
-                    }
-                },
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = ObsidianBg,
-                    checkedTrackColor = EmeraldFocus,
-                    uncheckedThumbColor = TextSecondary,
-                    uncheckedTrackColor = SlateElevated
-                )
-            )
-        }
+        // Strict Focus Mode Card (extracted to keep FocusHomeScreen well under 64KB JVM limit)
+        FocusStrictModeCard(
+            uiState = uiState,
+            onToggleStrictMode = onToggleStrictMode,
+            onOpenPermissionsSheet = { showPermissionsSheet = true }
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -2081,105 +2012,13 @@ fun FocusHomeScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Study Companion & Store Card
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .tactileStaggeredEntrance(2)
-                .tactilePressResistance()
-                .clip(RoundedCornerShape(Dimens.radiusMd))
-                .background(palette.surface)
-                .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
-                .padding(horizontal = Dimens.space4, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(Dimens.space2)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = Dimens.space2),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    StudyPetPreview(
-                        petId = economyState.activePet,
-                        petMood = economyState.petMood,
-                        petLevel = economyState.petLevel,
-                        isStandby = uiState.isPhoneDownActive,
-                        equippedAccessories = economyState.equippedAccessories,
-                        modifier = Modifier.size(38.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(
-                                R.string.focus_companion_title,
-                                economyState.effectivePetName,
-                                economyState.petLevel,
-                                economyState.petEvolutionTier.title
-                            ),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = TextPrimary,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = if (economyState.isAdminUnlimited) {
-                                stringResource(R.string.focus_companion_mood_unlimited, economyState.petMood.label)
-                            } else {
-                                stringResource(R.string.focus_companion_mood, economyState.petMood.label, economyState.coins)
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextSecondary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)) {
-                    OutlinedButton(
-                        onClick = onFeedOrCheerPet,
-                        shape = RoundedCornerShape(Dimens.radiusSm),
-                        contentPadding = PaddingValues(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null, // decorative
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(stringResource(R.string.focus_cheer), style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
-                    }
-                    OutlinedButton(
-                        onClick = onOpenStore,
-                        shape = RoundedCornerShape(Dimens.radiusSm),
-                        contentPadding = PaddingValues(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Storefront,
-                            contentDescription = null, // decorative
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(stringResource(R.string.focus_store), style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
-                    }
-                }
-            }
-            LinearProgressIndicator(
-                progress = { economyState.petLevelProgress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(50)),
-                color = palette.primaryBright,
-                trackColor = palette.elevated
-            )
-        }
+        // Study Companion & Store Card (extracted to keep FocusHomeScreen well under 64KB JVM limit)
+        FocusStudyCompanionCard(
+            economyState = economyState,
+            isPhoneDownActive = uiState.isPhoneDownActive,
+            onFeedOrCheerPet = onFeedOrCheerPet,
+            onOpenStore = onOpenStore
+        )
 
         uiState.weeklyReport?.let { report ->
             Spacer(modifier = Modifier.height(12.dp))
@@ -3885,6 +3724,197 @@ private fun Modifier.semanticButton(
         if (description != null) contentDescription = description
     }
     .clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
+
+@Composable
+private fun FocusStrictModeCard(
+    uiState: FocusUiState,
+    onToggleStrictMode: (Boolean) -> Unit,
+    onOpenPermissionsSheet: () -> Unit
+) {
+    val haptics = rememberLockedInHaptics()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .tactileStaggeredEntrance(0)
+            .tactilePressResistance()
+            .clip(RoundedCornerShape(Dimens.radiusMd))
+            .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
+            .border(
+                width = 1.dp,
+                color = if (uiState.strictModeEnabled) EmeraldFocus.copy(alpha = 0.55f) else SlateBorder,
+                shape = RoundedCornerShape(Dimens.radiusMd)
+            )
+            .padding(horizontal = Dimens.space4, vertical = Motion.SPACE_12),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.weight(1f)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(if (uiState.strictModeEnabled) EmeraldDim else app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryDim.copy(alpha = 0.5f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Shield,
+                    contentDescription = null, // decorative
+                    tint = if (uiState.strictModeEnabled) EmeraldFocus else app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = stringResource(R.string.focus_strict_mode_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextPrimary
+                )
+                Text(
+                    text = if (uiState.accessibilityEnabled) {
+                        if (uiState.strictModeEnabled) {
+                            stringResource(R.string.focus_strict_active_desc)
+                        } else {
+                            stringResource(R.string.focus_strict_optional_desc)
+                        }
+                    } else {
+                        stringResource(R.string.focus_strict_setup_desc)
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (uiState.accessibilityEnabled) TextSecondary else app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright
+                )
+            }
+        }
+        Switch(
+            checked = uiState.strictModeEnabled,
+            onCheckedChange = { enabled ->
+                if (enabled) haptics.toggleOn() else haptics.toggleOff()
+                if (enabled && !uiState.accessibilityEnabled) {
+                    onOpenPermissionsSheet()
+                } else {
+                    onToggleStrictMode(enabled)
+                }
+            },
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = ObsidianBg,
+                checkedTrackColor = EmeraldFocus,
+                uncheckedThumbColor = TextSecondary,
+                uncheckedTrackColor = SlateElevated
+            )
+        )
+    }
+}
+
+@Composable
+private fun FocusStudyCompanionCard(
+    economyState: EconomyState,
+    isPhoneDownActive: Boolean,
+    onFeedOrCheerPet: () -> Unit,
+    onOpenStore: () -> Unit
+) {
+    val palette = LocalLockedInPalette.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .tactileStaggeredEntrance(2)
+            .tactilePressResistance()
+            .clip(RoundedCornerShape(Dimens.radiusMd))
+            .background(palette.surface)
+            .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
+            .padding(horizontal = Dimens.space4, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(Dimens.space2)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = Dimens.space2),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StudyPetPreview(
+                    petId = economyState.activePet,
+                    petMood = economyState.petMood,
+                    petLevel = economyState.petLevel,
+                    isStandby = isPhoneDownActive,
+                    equippedAccessories = economyState.equippedAccessories,
+                    modifier = Modifier.size(38.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(
+                            R.string.focus_companion_title,
+                            economyState.effectivePetName,
+                            economyState.petLevel,
+                            economyState.petEvolutionTier.title
+                        ),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = if (economyState.isAdminUnlimited) {
+                            stringResource(R.string.focus_companion_mood_unlimited, economyState.petMood.label)
+                        } else {
+                            stringResource(R.string.focus_companion_mood, economyState.petMood.label, economyState.coins)
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)) {
+                OutlinedButton(
+                    onClick = onFeedOrCheerPet,
+                    shape = RoundedCornerShape(Dimens.radiusSm),
+                    contentPadding = PaddingValues(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null, // decorative
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(stringResource(R.string.focus_cheer), style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
+                }
+                OutlinedButton(
+                    onClick = onOpenStore,
+                    shape = RoundedCornerShape(Dimens.radiusSm),
+                    contentPadding = PaddingValues(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Storefront,
+                        contentDescription = null, // decorative
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(stringResource(R.string.focus_store), style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
+                }
+            }
+        }
+        LinearProgressIndicator(
+            progress = { economyState.petLevelProgress },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(5.dp)
+                .clip(RoundedCornerShape(50)),
+            color = palette.primaryBright,
+            trackColor = palette.elevated
+        )
+    }
+}
 
 @Composable
 private fun FocusLectureCheckpointPill(
