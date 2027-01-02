@@ -25,6 +25,33 @@ jobs:
         with:
           cache-read-only: false
 
+      - name: Resolve dependencies (with retry)
+        working-directory: android-twa
+        timeout-minutes: 10
+        env:
+          GRADLE_OPTS: "-Xmx4608m -XX:MaxMetaspaceSize=768m"
+        run: |
+          set -o pipefail
+          MAX_ATTEMPTS=3
+          for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
+            echo "Dependency resolution attempt ${attempt}/${MAX_ATTEMPTS}..."
+            set +e
+            ./gradlew :app:dependencies --configuration debugUnitTestRuntimeClasspath --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4608m -XX:MaxMetaspaceSize=768m" --console=plain > "$RUNNER_TEMP/deps-unit.log" 2>&1
+            DEPS_EXIT=$?
+            set -e
+            if [ "$DEPS_EXIT" -eq 0 ]; then
+              echo "Dependencies resolved cleanly on attempt ${attempt}."
+              exit 0
+            fi
+            tail -n 30 "$RUNNER_TEMP/deps-unit.log" || true
+            if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
+              BACKOFF=$((attempt * 15))
+              echo "Transient dependency resolution failure (e.g. HTTP 429 on nativeruntime-dist-compat); retrying in ${BACKOFF}s..."
+              sleep "$BACKOFF"
+            fi
+          done
+          exit 1
+
       - name: Run unit tests
         working-directory: android-twa
         timeout-minutes: 15
@@ -32,16 +59,27 @@ jobs:
           GRADLE_OPTS: "-Xmx4608m -XX:MaxMetaspaceSize=768m"
         run: |
           set -o pipefail
-          set +e
-          ./gradlew :app:testDebugUnitTest --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx4608m -XX:MaxMetaspaceSize=768m" -Dkotlin.daemon.jvmargs="-Xmx4096m" --console=plain --info > "$RUNNER_TEMP/unit-tests.log" 2>&1
-          TEST_EXIT=$?
-          set -e
-          grep -E "^> Task |Gradle Test Executor|PASSED|FAILED|SKIPPED|OutOfMemory|ERROR|FAILURE|BUILD |e: " "$RUNNER_TEMP/unit-tests.log" || true
-          if [ "$TEST_EXIT" -ne 0 ]; then
+          MAX_ATTEMPTS=3
+          for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
+            set +e
+            ./gradlew :app:testDebugUnitTest --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx4608m -XX:MaxMetaspaceSize=768m" -Dkotlin.daemon.jvmargs="-Xmx4096m" --console=plain --info > "$RUNNER_TEMP/unit-tests.log" 2>&1
+            TEST_EXIT=$?
+            set -e
+            grep -E "^> Task |Gradle Test Executor|PASSED|FAILED|SKIPPED|OutOfMemory|ERROR|FAILURE|BUILD |e: " "$RUNNER_TEMP/unit-tests.log" || true
+            if [ "$TEST_EXIT" -eq 0 ]; then
+              exit 0
+            fi
+            if [ "$attempt" -lt "$MAX_ATTEMPTS" ] && grep -qE "429|Too Many Requests|nativeruntime-dist-compat|Could not (GET|HEAD|resolve)|Connection reset|Read timed out|HTTP/1\.1 50[234]" "$RUNNER_TEMP/unit-tests.log"; then
+              BACKOFF=$((attempt * 20))
+              echo "Transient Maven/network failure on attempt ${attempt}/${MAX_ATTEMPTS}; retrying in ${BACKOFF}s..."
+              sleep "$BACKOFF"
+              continue
+            fi
             echo "=== LAST 80 LINES ==="
             tail -n 80 "$RUNNER_TEMP/unit-tests.log"
-          fi
-          exit "$TEST_EXIT"
+            exit "$TEST_EXIT"
+          done
+          exit 1
 
       - name: Upload test report
         if: always()
@@ -68,11 +106,58 @@ jobs:
         with:
           cache-read-only: false
 
+      - name: Resolve lint dependencies (with retry)
+        working-directory: android-twa
+        timeout-minutes: 10
+        env:
+          GRADLE_OPTS: "-Xmx4608m -XX:MaxMetaspaceSize=768m"
+        run: |
+          set -o pipefail
+          MAX_ATTEMPTS=3
+          for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
+            echo "Lint dependency resolution attempt ${attempt}/${MAX_ATTEMPTS}..."
+            set +e
+            ./gradlew :app:dependencies --configuration debugRuntimeClasspath --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4608m -XX:MaxMetaspaceSize=768m" --console=plain > "$RUNNER_TEMP/deps-lint.log" 2>&1
+            DEPS_EXIT=$?
+            set -e
+            if [ "$DEPS_EXIT" -eq 0 ]; then
+              echo "Lint dependencies resolved cleanly on attempt ${attempt}."
+              exit 0
+            fi
+            tail -n 30 "$RUNNER_TEMP/deps-lint.log" || true
+            if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
+              BACKOFF=$((attempt * 15))
+              echo "Transient dependency resolution failure; retrying in ${BACKOFF}s..."
+              sleep "$BACKOFF"
+            fi
+          done
+          exit 1
+
       - name: Run lint
         working-directory: android-twa
         env:
           GRADLE_OPTS: "-Xmx4608m -XX:MaxMetaspaceSize=768m"
-        run: ./gradlew :app:lintDebug --no-daemon -Dorg.gradle.jvmargs="-Xmx4608m -XX:MaxMetaspaceSize=768m" -Dkotlin.compiler.execution.strategy=in-process
+        run: |
+          set -o pipefail
+          MAX_ATTEMPTS=3
+          for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
+            set +e
+            ./gradlew :app:lintDebug --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4608m -XX:MaxMetaspaceSize=768m" -Dkotlin.compiler.execution.strategy=in-process --console=plain > "$RUNNER_TEMP/lint.log" 2>&1
+            LINT_EXIT=$?
+            set -e
+            tail -n 40 "$RUNNER_TEMP/lint.log" || true
+            if [ "$LINT_EXIT" -eq 0 ]; then
+              exit 0
+            fi
+            if [ "$attempt" -lt "$MAX_ATTEMPTS" ] && grep -qE "429|Too Many Requests|nativeruntime-dist-compat|Could not (GET|HEAD|resolve)|Connection reset|Read timed out|HTTP/1\.1 50[234]" "$RUNNER_TEMP/lint.log"; then
+              BACKOFF=$((attempt * 20))
+              echo "Transient Maven/network failure on lint attempt ${attempt}/${MAX_ATTEMPTS}; retrying in ${BACKOFF}s..."
+              sleep "$BACKOFF"
+              continue
+            fi
+            exit "$LINT_EXIT"
+          done
+          exit 1
 
       - name: Upload lint report
         if: always()

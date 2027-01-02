@@ -1,6 +1,10 @@
 package app.omkar.lockedin.nativeui.ui.profile
 
-import app.omkar.lockedin.nativeui.haptics.hapticClickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import app.omkar.lockedin.nativeui.ui.state.NumberTicker
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
@@ -392,7 +396,14 @@ fun ProfileSheet(
                         StatCard(
                             modifier = Modifier
                                 .weight(1f)
-                                .hapticClickable { showAchievementsSheet = true },
+                                .semantics {
+                                    role = Role.Button
+                                    contentDescription = "View badges and achievements"
+                                }
+                                .clickable(role = Role.Button, onClickLabel = "View badges") {
+                                    runCatching { Haptics.select(view) }
+                                    showAchievementsSheet = true
+                                },
                             icon = app.omkar.lockedin.nativeui.ui.theme.IconKey.STREAK.toImageVector(),
                             iconTint = palette.accent,
                             badgeBg = palette.accent.copy(alpha = 0.16f),
@@ -426,7 +437,11 @@ fun ProfileSheet(
                     .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(MaterialTheme.colorScheme.surfaceContainer)
                     .border(1.dp, palette.border.copy(alpha = 0.2f), RoundedCornerShape(Dimens.radiusMd))
-                    .hapticClickable {
+                    .semantics {
+                        role = Role.Button
+                        stateDescription = if (themePickerExpanded) "Expanded" else "Collapsed"
+                    }
+                    .clickable(role = Role.Button, onClickLabel = "Toggle theme picker") {
                         Haptics.select(view)
                         themePickerExpanded = !themePickerExpanded
                     }
@@ -497,7 +512,14 @@ fun ProfileSheet(
                                 .clip(RoundedCornerShape(Dimens.radiusSm))
                                 .background(if (selected) palette.primary else palette.surface2)
                                 .border(1.dp, if (selected) palette.primary else palette.border, RoundedCornerShape(Dimens.radiusSm))
-                                .hapticClickable { EconomyAndPetStore.purchaseOrSelectTheme(context, themeId) }
+                                .semantics {
+                                    role = Role.Button
+                                    stateDescription = if (selected) "Selected" else "Not selected"
+                                }
+                                .clickable(role = Role.Button) {
+                                    runCatching { Haptics.select(view) }
+                                    EconomyAndPetStore.purchaseOrSelectTheme(context, themeId)
+                                }
                                 .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_8)
                         ) {
                             Text(
@@ -518,7 +540,11 @@ fun ProfileSheet(
                     .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(palette.surface1)
                     .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
-                    .hapticClickable {
+                    .semantics {
+                        role = Role.Button
+                        stateDescription = if (editExpanded) "Expanded" else "Collapsed"
+                    }
+                    .clickable(role = Role.Button, onClickLabel = "Toggle profile editor") {
                         Haptics.select(view)
                         editExpanded = !editExpanded
                     }
@@ -647,7 +673,12 @@ fun ProfileSheet(
                                 if (selected) EmeraldFocus else SlateBorder,
                                 RoundedCornerShape(50)
                             )
-                            .hapticClickable {
+                            .semantics {
+                                role = Role.Button
+                                stateDescription = if (selected) "Selected" else "Not selected"
+                            }
+                            .clickable(role = Role.Button) {
+                                runCatching { Haptics.select(view) }
                                 selectedStreamId = stream.id
                                 if (stream.targetPresets.isNotEmpty()) {
                                     examTarget = stream.targetPresets.first()
@@ -674,7 +705,14 @@ fun ProfileSheet(
                             if (isCustomSelected) EmeraldFocus else SlateBorder,
                             RoundedCornerShape(50)
                         )
-                        .hapticClickable { selectedStreamId = AcademicStreamId.CUSTOM.id }
+                        .semantics {
+                            role = Role.Button
+                            stateDescription = if (isCustomSelected) "Selected" else "Not selected"
+                        }
+                        .clickable(role = Role.Button) {
+                            runCatching { Haptics.select(view) }
+                            selectedStreamId = AcademicStreamId.CUSTOM.id
+                        }
                         .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_4)
                 ) {
                     Text(
@@ -734,7 +772,14 @@ fun ProfileSheet(
                                     if (selected) LocalLockedInPalette.current.primaryBright else SlateBorder,
                                     RoundedCornerShape(50)
                                 )
-                                .hapticClickable { selectedClassLevel = value }
+                                .semantics {
+                                    role = Role.Button
+                                    stateDescription = if (selected) "Selected" else "Not selected"
+                                }
+                                .clickable(role = Role.Button) {
+                                    runCatching { Haptics.select(view) }
+                                    selectedClassLevel = value
+                                }
                                 .padding(vertical = 8.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -791,7 +836,14 @@ fun ProfileSheet(
                                 if (selected) palette.primaryBright else palette.border,
                                 RoundedCornerShape(50)
                             )
-                            .hapticClickable { examTarget = preset }
+                            .semantics {
+                                role = Role.Button
+                                stateDescription = if (selected) "Selected" else "Not selected"
+                            }
+                            .clickable(role = Role.Button) {
+                                runCatching { Haptics.select(view) }
+                                examTarget = preset
+                            }
                             .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_4)
                     ) {
                         Text(
@@ -815,7 +867,14 @@ fun ProfileSheet(
                     .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(EmeraldDim.copy(alpha = 0.25f))
                     .border(1.dp, EmeraldFocus.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusMd))
-                    .hapticClickable { showAccountBackupSheet = true }
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = "Open account backup and sync"
+                    }
+                    .clickable(role = Role.Button, onClickLabel = "Open account backup") {
+                        runCatching { Haptics.select(view) }
+                        showAccountBackupSheet = true
+                    }
                     .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_8),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_8)
@@ -865,7 +924,12 @@ fun ProfileSheet(
                         .clip(RoundedCornerShape(Dimens.radiusMd))
                         .background(palette.surface2)
                         .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusMd))
-                        .hapticClickable {
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = "Sign out to guest mode"
+                        }
+                        .clickable(role = Role.Button, onClickLabel = "Sign out") {
+                            runCatching { Haptics.select(view) }
                             AccountMigrationManager.signOutToGuest(context)
                             signedInEmail = ""
                             justSignedOutLabel = true
@@ -951,7 +1015,12 @@ fun ProfileSheet(
                                     if (selected) LocalLockedInPalette.current.primaryBright else SlateBorder,
                                     RoundedCornerShape(Dimens.radiusSm)
                                 )
-                                .hapticClickable {
+                                .semantics {
+                                    role = Role.Button
+                                    stateDescription = if (selected) "Selected" else "Not selected"
+                                }
+                                .clickable(role = Role.Button) {
+                                    runCatching { Haptics.select(view) }
                                     EconomyAndPetStore.purchaseOrSelectTheme(context, themeId)
                                 }
                                 .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_8)

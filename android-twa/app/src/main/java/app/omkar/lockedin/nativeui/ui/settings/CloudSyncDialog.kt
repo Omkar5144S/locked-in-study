@@ -28,15 +28,38 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.omkar.lockedin.nativeui.data.AccountMigrationManager
 import app.omkar.lockedin.nativeui.data.DriveSyncStatusKind
+import app.omkar.lockedin.nativeui.data.DriveSyncUiState
 import app.omkar.lockedin.nativeui.data.FirestoreSyncManager
 import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
 import app.omkar.lockedin.nativeui.ui.theme.LockedInPalette
 import kotlinx.coroutines.launch
+
+/**
+ * Human-readable badge distinguishing local-only persistence from cloud convergence.
+ */
+object CloudSyncStatusCopy {
+    fun badgeLabel(state: DriveSyncUiState): String {
+        val hasPending = state.localModifiedAtMs > state.lastSyncAtMs && state.localModifiedAtMs > 0L
+        return when {
+            state.kind == DriveSyncStatusKind.SYNCING -> "Syncing..."
+            state.kind == DriveSyncStatusKind.NOT_SIGNED_IN -> "Saved Locally · Sign in to sync"
+            state.kind == DriveSyncStatusKind.OFFLINE -> "Offline · Saved Locally"
+            state.kind == DriveSyncStatusKind.ERROR -> "Sync paused · Saved Locally"
+            hasPending -> "Pending... · Saved Locally"
+            state.kind == DriveSyncStatusKind.SYNCED && state.lastSyncAtMs > 0L -> "Synced to Cloud"
+            else -> "Saved Locally"
+        }
+    }
+}
 
 @Composable
 fun CloudSyncDialog(
@@ -112,6 +135,21 @@ fun CloudSyncDialog(
         title = { Text("Cloud Sync (Firestore)", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val badge = CloudSyncStatusCopy.badgeLabel(state)
+                Text(
+                    text = badge,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = when (state.kind) {
+                        DriveSyncStatusKind.SYNCED -> palette.primary
+                        DriveSyncStatusKind.ERROR -> CrimsonAlert
+                        else -> palette.textPrimary
+                    },
+                    modifier = Modifier.semantics {
+                        liveRegion = LiveRegionMode.Polite
+                        stateDescription = badge
+                    }
+                )
                 Text(
                     text = state.message,
                     style = MaterialTheme.typography.titleSmall,
@@ -122,10 +160,17 @@ fun CloudSyncDialog(
                     }
                 )
                 Text(
-                    text = "Last sync: ${FirestoreSyncManager.formatRelativeAgo(state.lastSyncAtMs)}",
+                    text = "Last Synced: ${FirestoreSyncManager.formatRelativeAgo(state.lastSyncAtMs)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.textSecondary
                 )
+                if (state.kind == DriveSyncStatusKind.NOT_SIGNED_IN || state.firebaseAuthUid.isBlank()) {
+                    Text(
+                        text = "Single-user local mode active: changes are saved locally only until you sign in.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = CrimsonAlert
+                    )
+                }
                 if (state.signedInEmail.isNotBlank()) {
                     Text(
                         text = "Signed in as ${state.signedInEmail}",

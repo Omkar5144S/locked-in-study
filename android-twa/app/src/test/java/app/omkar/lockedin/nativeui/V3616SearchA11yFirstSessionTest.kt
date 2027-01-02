@@ -316,8 +316,8 @@ class V3616SearchA11yFirstSessionTest {
     @Test
     fun g6VersionChangelogAndProguardPinsAligned() {
         val gradle = resolveRepoFile("build.gradle", "android-twa/app/build.gradle").readText()
-        assertTrue(gradle.contains("versionCode 411"))
-        assertTrue(gradle.contains("versionName \"3.6.16\""))
+        assertTrue(gradle.contains("versionCode 412"))
+        assertTrue(gradle.contains("versionName \"3.6.17\""))
         assertTrue(gradle.contains("getDefaultProguardFile('proguard-android.txt')"))
 
         val proguard = resolveRepoFile("proguard-rules.pro", "android-twa/app/proguard-rules.pro").readText()

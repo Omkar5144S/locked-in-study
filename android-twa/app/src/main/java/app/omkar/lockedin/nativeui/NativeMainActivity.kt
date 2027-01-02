@@ -2345,6 +2345,11 @@ class NativeMainActivity : ComponentActivity() {
                             availableVersionLabel = availableVersionLabel,
                             onCheckUpdates = checkForUpdatesAction,
                             onInstallAvailableUpdate = installAvailableUpdateAction,
+                            onOpenData = {
+                                showAboutSheet = false
+                                settingsSheetTitleRes = R.string.card_data
+                                showSettings = true
+                            },
                             onDismiss = { showAboutSheet = false }
                         )
                     }

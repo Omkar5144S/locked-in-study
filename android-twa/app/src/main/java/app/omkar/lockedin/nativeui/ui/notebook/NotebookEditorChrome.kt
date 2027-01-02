@@ -135,7 +135,11 @@ import app.omkar.lockedin.nativeui.ui.theme.SlateElevated
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
 import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.matteL1
-import app.omkar.lockedin.nativeui.haptics.hapticClickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -743,7 +747,11 @@ internal fun CompactEditorTopBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(Dimens.radiusXs))
-                    .hapticClickable(enabled = chromeEnabled) { titleMenuExpanded = true }
+                    .semantics {
+                        role = Role.Button
+                        stateDescription = if (titleMenuExpanded) "Expanded" else "Collapsed"
+                    }
+                    .clickable(enabled = chromeEnabled, role = Role.Button, onClickLabel = "Open notebook menu") { titleMenuExpanded = true }
                     .padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -877,7 +885,11 @@ internal fun CompactEditorTopBar(
                     softWrap = false,
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .hapticClickable(enabled = chromeEnabled) { onOpenPageGrid() }
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = "Open page grid"
+                        }
+                        .clickable(enabled = chromeEnabled, role = Role.Button, onClickLabel = "Open page grid") { onOpenPageGrid() }
                         .padding(horizontal = 4.dp)
                 )
                 Box(
@@ -1208,7 +1220,12 @@ internal fun EditorToolFlyoutContent(
                                         if (selected) palette.primaryBright else Color.White.copy(alpha = 0.25f),
                                         CircleShape
                                     )
-                                    .hapticClickable { onSelectColor(argb) }
+                                    .semantics {
+                                        role = Role.Button
+                                        contentDescription = "Pen color swatch"
+                                        stateDescription = if (selected) "Selected" else "Not selected"
+                                    }
+                                    .clickable(role = Role.Button) { onSelectColor(argb) }
                             )
                         }
                         Box(
@@ -1217,7 +1234,11 @@ internal fun EditorToolFlyoutContent(
                                 .clip(CircleShape)
                                 .background(SlateElevated)
                                 .border(1.dp, palette.primaryBright.copy(alpha = 0.7f), CircleShape)
-                                .hapticClickable { onOpenCustomColor() },
+                                .semantics {
+                                    role = Role.Button
+                                    contentDescription = "Choose custom color"
+                                }
+                                .clickable(role = Role.Button, onClickLabel = "Custom color") { onOpenCustomColor() },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Rounded.Palette, contentDescription = "Custom color", tint = palette.primaryBright, modifier = Modifier.size(13.dp))
@@ -1234,7 +1255,11 @@ internal fun EditorToolFlyoutContent(
                                     .clip(RoundedCornerShape(50))
                                     .background(SlateElevated)
                                     .border(1.dp, palette.border, RoundedCornerShape(50))
-                                    .hapticClickable { penStyleDropdownOpen = true }
+                                    .semantics {
+                                        role = Role.Button
+                                        stateDescription = if (penStyleDropdownOpen) "Expanded" else "Collapsed"
+                                    }
+                                    .clickable(role = Role.Button, onClickLabel = "Choose pen style") { penStyleDropdownOpen = true }
                                     .padding(horizontal = 8.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -1346,7 +1371,12 @@ internal fun EditorToolFlyoutContent(
                                 .clip(CircleShape)
                                 .background(Color(argb).copy(alpha = 0.72f))
                                 .border(if (selected) 2.5.dp else 1.dp, if (selected) palette.primaryBright else Color.White.copy(alpha = 0.25f), CircleShape)
-                                .hapticClickable { onSelectColor(argb) }
+                                .semantics {
+                                    role = Role.Button
+                                    contentDescription = "Highlighter color swatch"
+                                    stateDescription = if (selected) "Selected" else "Not selected"
+                                }
+                                .clickable(role = Role.Button) { onSelectColor(argb) }
                         )
                     }
                     Spacer(Modifier.width(4.dp))
@@ -1395,7 +1425,11 @@ internal fun EditorToolFlyoutContent(
                                 .clip(RoundedCornerShape(50))
                                 .background(if (selected) CrimsonAlert.copy(alpha = 0.22f) else SlateElevated)
                                 .border(1.dp, if (selected) CrimsonAlert else SlateBorder, RoundedCornerShape(50))
-                                .hapticClickable { onSelectEraserMode(mode) }
+                                .semantics {
+                                    role = Role.Button
+                                    stateDescription = if (selected) "Selected" else "Not selected"
+                                }
+                                .clickable(role = Role.Button) { onSelectEraserMode(mode) }
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             Text(
@@ -1468,7 +1502,11 @@ internal fun EditorToolFlyoutContent(
                                         .clip(RoundedCornerShape(Dimens.radiusXs))
                                         .background(if (selected) palette.primaryDim else SlateElevated)
                                         .border(1.dp, if (selected) palette.primaryBright else SlateBorder, RoundedCornerShape(Dimens.radiusXs))
-                                        .hapticClickable {
+                                        .semantics {
+                                            role = Role.Button
+                                            stateDescription = if (selected) "Selected" else "Not selected"
+                                        }
+                                        .clickable(role = Role.Button) {
                                             onSelectTool(tool)
                                             onSetFlyout(EditorFlyout.NONE)
                                         }
@@ -1549,7 +1587,8 @@ internal fun EditorToolFlyoutContent(
                                         .clip(RoundedCornerShape(Dimens.radiusXs))
                                         .background(SlateElevated)
                                         .border(1.dp, SlateBorder, RoundedCornerShape(Dimens.radiusXs))
-                                        .hapticClickable { action() }
+                                        .semantics { role = Role.Button }
+                                        .clickable(role = Role.Button) { action() }
                                         .padding(vertical = 7.dp, horizontal = 4.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -2094,7 +2133,11 @@ internal fun CollapsibleFormulaCapsule(
                 .clip(RoundedCornerShape(50))
                 .background(palette.surface.copy(alpha = 0.90f))
                 .border(1.dp, palette.border, RoundedCornerShape(50))
-                .hapticClickable(enabled = chromeEnabled) { onToggleExpanded() }
+                .semantics {
+                    role = Role.Button
+                    stateDescription = if (expanded) "Expanded" else "Collapsed"
+                }
+                .clickable(enabled = chromeEnabled, role = Role.Button, onClickLabel = "Toggle formulas") { onToggleExpanded() }
                 .padding(horizontal = 10.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -2124,7 +2167,8 @@ internal fun CollapsibleFormulaCapsule(
                 softWrap = false,
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .hapticClickable(enabled = chromeEnabled) { onEdit() }
+                    .semantics { role = Role.Button }
+                    .clickable(enabled = chromeEnabled, role = Role.Button, onClickLabel = "Edit formulas") { onEdit() }
                     .padding(horizontal = 4.dp, vertical = 1.dp)
             )
             Icon(
@@ -2153,7 +2197,8 @@ internal fun CollapsibleFormulaCapsule(
                             .clip(RoundedCornerShape(50))
                             .background(SlateElevated)
                             .border(1.dp, palette.border, RoundedCornerShape(50))
-                            .hapticClickable(enabled = chromeEnabled) { onEdit() }
+                            .semantics { role = Role.Button }
+                            .clickable(enabled = chromeEnabled, role = Role.Button, onClickLabel = "Edit formula chip") { onEdit() }
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(
@@ -2219,7 +2264,12 @@ internal fun FloatingStudyCapsuleBar(
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.hapticClickable { onToggleLectureTimer() }
+            modifier = Modifier
+                .semantics {
+                    role = Role.Button
+                    stateDescription = if (lectureRunning) "Running" else "Paused"
+                }
+                .clickable(role = Role.Button, onClickLabel = "Toggle lecture timer") { onToggleLectureTimer() }
         )
         listOf(
             Triple("Formula", "∑", formulaCount),
@@ -2231,7 +2281,12 @@ internal fun FloatingStudyCapsuleBar(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(if (selected) palette.primary else SlateElevated)
-                    .hapticClickable { onSelectCategory(cat) }
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = cat
+                        stateDescription = if (selected) "Selected" else "Not selected"
+                    }
+                    .clickable(role = Role.Button) { onSelectCategory(cat) }
                     .padding(horizontal = 7.dp, vertical = 3.dp)
             ) {
                 Text(
@@ -2251,7 +2306,12 @@ internal fun FloatingStudyCapsuleBar(
                     .clip(RoundedCornerShape(50))
                     .background(palette.primary.copy(alpha = 0.18f))
                     .border(1.dp, palette.primaryBright.copy(alpha = 0.45f), RoundedCornerShape(50))
-                    .hapticClickable { studyMenuOpen = true }
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = "Open study menu"
+                        stateDescription = if (studyMenuOpen) "Expanded" else "Collapsed"
+                    }
+                    .clickable(role = Role.Button, onClickLabel = "Open study menu") { studyMenuOpen = true }
                     .padding(horizontal = 8.dp, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -2395,7 +2455,9 @@ internal fun ConversionFeedbackChip(
                     style = MaterialTheme.typography.labelMedium,
                     color = palette.primaryBright,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.hapticClickable {
+                    modifier = Modifier
+                        .semantics { role = Role.Button }
+                        .clickable(role = Role.Button, onClickLabel = "Undo shape conversion") {
                         onUndo()
                         onDismiss()
                     }
@@ -2406,7 +2468,12 @@ internal fun ConversionFeedbackChip(
                         style = MaterialTheme.typography.labelMedium,
                         color = AmberStreak,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.hapticClickable { changeMenuExpanded = true }
+                        modifier = Modifier
+                            .semantics {
+                                role = Role.Button
+                                stateDescription = if (changeMenuExpanded) "Expanded" else "Collapsed"
+                            }
+                            .clickable(role = Role.Button, onClickLabel = "Change converted shape") { changeMenuExpanded = true }
                     )
                     DropdownMenu(
                         expanded = changeMenuExpanded,
@@ -2488,7 +2555,11 @@ internal fun SingleStrokeActionCapsule(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(SlateElevated)
-                    .hapticClickable { shapeMenuOpen = true }
+                    .semantics {
+                        role = Role.Button
+                        stateDescription = if (shapeMenuOpen) "Expanded" else "Collapsed"
+                    }
+                    .clickable(role = Role.Button, onClickLabel = "Change shape type") { shapeMenuOpen = true }
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             )
             DropdownMenu(
@@ -2516,7 +2587,12 @@ internal fun SingleStrokeActionCapsule(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(SlateElevated)
-                    .hapticClickable { colorMenuOpen = true }
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = "Change stroke color"
+                        stateDescription = if (colorMenuOpen) "Expanded" else "Collapsed"
+                    }
+                    .clickable(role = Role.Button, onClickLabel = "Change color") { colorMenuOpen = true }
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -2550,7 +2626,12 @@ internal fun SingleStrokeActionCapsule(
                                     if (argb == currentColorArgb) palette.primaryBright else palette.border,
                                     CircleShape
                                 )
-                                .hapticClickable {
+                                .semantics {
+                                    role = Role.Button
+                                    contentDescription = "Stroke color swatch"
+                                    stateDescription = if (argb == currentColorArgb) "Selected" else "Not selected"
+                                }
+                                .clickable(role = Role.Button) {
                                     colorMenuOpen = false
                                     onChangeColor(argb)
                                 }
@@ -2567,7 +2648,8 @@ internal fun SingleStrokeActionCapsule(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
                 .background(EmeraldFocus.copy(alpha = 0.14f))
-                .hapticClickable { onLinkFlashcard() }
+                .semantics { role = Role.Button }
+                .clickable(role = Role.Button, onClickLabel = "Link flashcard") { onLinkFlashcard() }
                 .padding(horizontal = 8.dp, vertical = 4.dp)
         )
         Icon(
@@ -2577,7 +2659,11 @@ internal fun SingleStrokeActionCapsule(
             modifier = Modifier
                 .size(20.dp)
                 .clip(CircleShape)
-                .hapticClickable { onDuplicate() }
+                .semantics {
+                    role = Role.Button
+                    contentDescription = "Duplicate"
+                }
+                .clickable(role = Role.Button, onClickLabel = "Duplicate") { onDuplicate() }
                 .padding(2.dp)
         )
         Icon(
@@ -2587,7 +2673,11 @@ internal fun SingleStrokeActionCapsule(
             modifier = Modifier
                 .size(20.dp)
                 .clip(CircleShape)
-                .hapticClickable { onDelete() }
+                .semantics {
+                    role = Role.Button
+                    contentDescription = "Delete"
+                }
+                .clickable(role = Role.Button, onClickLabel = "Delete") { onDelete() }
                 .padding(2.dp)
         )
         Icon(
@@ -2597,7 +2687,11 @@ internal fun SingleStrokeActionCapsule(
             modifier = Modifier
                 .size(20.dp)
                 .clip(CircleShape)
-                .hapticClickable { onDone() }
+                .semantics {
+                    role = Role.Button
+                    contentDescription = "Done"
+                }
+                .clickable(role = Role.Button, onClickLabel = "Done") { onDone() }
                 .padding(2.dp)
         )
     }

@@ -12,7 +12,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -33,6 +35,12 @@ fun PrivacyPolicyScreen(onBack: () -> Unit) {
 
 @Composable
 fun PrivacyPolicyContent(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val assetLines = remember(context) {
+        runCatching {
+            context.assets.open("privacy_policy.md").bufferedReader().use { it.readLines() }
+        }.getOrNull()
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -46,6 +54,20 @@ fun PrivacyPolicyContent(modifier: Modifier = Modifier) {
             fontWeight = FontWeight.Bold,
             color = TextPrimary
         )
+
+        if (!assetLines.isNullOrEmpty()) {
+            assetLines.forEach { rawLine ->
+                val line = rawLine.trim()
+                when {
+                    line.isEmpty() || line.startsWith("# ") || line == "---" -> Unit
+                    line.startsWith("## ") -> LegalSection(line.removePrefix("## ").trim())
+                    line.startsWith("### ") -> LegalSection(line.removePrefix("### ").trim())
+                    line.startsWith("- ") -> LegalBullet(line.removePrefix("- ").replace("**", "").trim())
+                    else -> LegalBullet(line.replace("**", "").trim())
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        } else {
 
         LegalSection("Plain-language summary")
         LegalBullet("LOCKED-IN is local-first: notes, study history, recordings and preferences are stored on your device first.")
@@ -134,6 +156,7 @@ fun PrivacyPolicyContent(modifier: Modifier = Modifier) {
         )
 
         Spacer(modifier = Modifier.height(16.dp))
+        }
     }
 }
 

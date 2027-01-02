@@ -8,15 +8,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 import app.omkar.lockedin.nativeui.ui.theme.GlassModalBottomSheet
 import app.omkar.lockedin.nativeui.ui.theme.TextMuted
@@ -24,13 +25,14 @@ import app.omkar.lockedin.nativeui.ui.theme.TextPrimary
 import app.omkar.lockedin.nativeui.ui.theme.TextSecondary
 
 /**
- * v3.6.13 G2: Settings -> Privacy -> Data & Storage disclosure.
+ * v3.6.13 G2 + v3.6.17 G2: Settings -> Privacy -> Data & Storage disclosure.
  * Explains local-first storage, optional encrypted sync, exports, and BYOK key handling.
  */
 object DataDisclosureCopy {
     const val SUMMARY =
         "Your notes are stored locally. If you enable account sync, data is encrypted and synced. You can export all data anytime."
     const val TITLE = "Data & Storage"
+    const val EXPORT_ALL_BUTTON = "Export All Data"
     const val LOCAL_HEADING = "Stored on this device"
     const val LOCAL_BODY =
         "Notes, notebooks, recordings, transcripts, study history, preferences, and locked-note artifacts are stored on this device first."
@@ -50,14 +52,20 @@ object DataDisclosureCopy {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DataDisclosureScreen(onBack: () -> Unit) {
+fun DataDisclosureScreen(
+    onBack: () -> Unit,
+    onExportAllData: () -> Unit = {}
+) {
     GlassModalBottomSheet(onDismissRequest = onBack) {
-        DataDisclosureContent()
+        DataDisclosureContent(onExportAllData = onExportAllData)
     }
 }
 
 @Composable
-fun DataDisclosureContent(modifier: Modifier = Modifier) {
+fun DataDisclosureContent(
+    modifier: Modifier = Modifier,
+    onExportAllData: () -> Unit = {}
+) {
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -77,6 +85,16 @@ fun DataDisclosureContent(modifier: Modifier = Modifier) {
             fontWeight = FontWeight.SemiBold,
             color = TextPrimary
         )
+        Button(
+            onClick = onExportAllData,
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics {
+                    contentDescription = "Export all local study data and backups"
+                }
+        ) {
+            Text(DataDisclosureCopy.EXPORT_ALL_BUTTON)
+        }
         DisclosureRow(DataDisclosureCopy.LOCAL_HEADING, DataDisclosureCopy.LOCAL_BODY)
         DisclosureRow(DataDisclosureCopy.SYNC_HEADING, DataDisclosureCopy.SYNC_BODY)
         DisclosureRow(DataDisclosureCopy.EXPORT_HEADING, DataDisclosureCopy.EXPORT_BODY)

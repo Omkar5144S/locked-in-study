@@ -1,6 +1,10 @@
 package app.omkar.lockedin.nativeui.ui.home
 
-import app.omkar.lockedin.nativeui.haptics.hapticClickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 
 import android.content.Context
 import androidx.compose.foundation.background
@@ -615,7 +619,8 @@ fun TodayCommandCenter(
                     .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(SlateElevated)
                     .border(1.dp, SlateBorder.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusMd))
-                    .hapticClickable {
+                    .semantics { role = Role.Button }
+                    .clickable(role = Role.Button, onClickLabel = "Start warmup questions") {
                         onOpenMission(
                             DailyMissionEngine.Mission(
                                 id = "warmup_pyq_3",
@@ -732,7 +737,8 @@ fun TodayCommandCenter(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(Dimens.radiusSm))
                 .background(SlateElevated)
-                .hapticClickable { showBodyDetailSheet = true }
+                .semantics { role = Role.Button }
+                .clickable(role = Role.Button, onClickLabel = "Open wellness details") { showBodyDetailSheet = true }
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
@@ -770,7 +776,8 @@ fun TodayCommandCenter(
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .hapticClickable { showBodyCheckInSheet = true }
+                        .semantics { role = Role.Button }
+                        .clickable(role = Role.Button, onClickLabel = "Open body check-in") { showBodyCheckInSheet = true }
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
@@ -846,7 +853,8 @@ fun TodayCommandCenter(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .hapticClickable { onOpenRevisitChapter(suggestion.subject, suggestion.chapter) }
+                            .semantics { role = Role.Button }
+                            .clickable(role = Role.Button, onClickLabel = "Revisit chapter") { onOpenRevisitChapter(suggestion.subject, suggestion.chapter) }
                             .padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -912,7 +920,8 @@ fun TodayCommandCenter(
                         color = AmberStreak,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
-                            .hapticClickable { onDrillPattern(pattern.subject, pattern.chapter) }
+                            .semantics { role = Role.Button }
+                            .clickable(role = Role.Button, onClickLabel = "Drill error pattern") { onDrillPattern(pattern.subject, pattern.chapter) }
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
@@ -965,7 +974,8 @@ fun TodayCommandCenter(
                         color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
-                            .hapticClickable { onStartBacklogChapter(weakest.subject, weakest.chapter) }
+                            .semantics { role = Role.Button }
+                            .clickable(role = Role.Button, onClickLabel = "Start backlog chapter") { onStartBacklogChapter(weakest.subject, weakest.chapter) }
                             .padding(horizontal = 4.dp, vertical = 4.dp)
                     )
                 }
@@ -1040,7 +1050,11 @@ fun TodayCommandCenter(
                     color = palette.primary,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
-                        .hapticClickable {
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = "Share streak"
+                        }
+                        .clickable(role = Role.Button, onClickLabel = "Share streak") {
                             val shareText = app.omkar.lockedin.nativeui.data.ShareInRouter.streakShareText(today.streakDays)
                             val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                                 type = "text/plain"
@@ -1063,7 +1077,8 @@ fun TodayCommandCenter(
                     .clip(cardShape)
                     .background(SlateElevated.copy(alpha = 0.7f))
                     .border(1.dp, SlateBorder, cardShape)
-                    .hapticClickable {
+                    .semantics { role = Role.Button }
+                    .clickable(role = Role.Button, onClickLabel = "Drill weakest chapter") {
                         val firstWeak = today.weakChapterStats.first()
                         onDrillPattern(firstWeak.subject, firstWeak.chapter)
                     }
@@ -1145,7 +1160,8 @@ fun TodayCommandCenter(
                                 .clip(cardShape)
                                 .background(SlateBorder.copy(alpha = 0.14f))
                                 .momentumPress(reducedMotion = reducedMotion)
-                                .hapticClickable { onOpenMission(mission) }
+                                .semantics { role = Role.Button }
+                                .clickable(role = Role.Button, onClickLabel = "Open mission") { onOpenMission(mission) }
                                 .padding(10.dp)
                         ) {
                             Row(
@@ -1197,7 +1213,8 @@ fun TodayCommandCenter(
                                         color = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier
-                                            .hapticClickable { onExplainChapter(weakStat.subject, weakStat.chapter) }
+                                            .semantics { role = Role.Button }
+                                            .clickable(role = Role.Button, onClickLabel = "Explain chapter") { onExplainChapter(weakStat.subject, weakStat.chapter) }
                                             .padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
@@ -1342,7 +1359,11 @@ private fun DailyQuestsCompactStrip(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .hapticClickable { questsExpanded = !questsExpanded }
+            .semantics {
+                role = Role.Button
+                stateDescription = if (questsExpanded) "Expanded" else "Collapsed"
+            }
+            .clickable(role = Role.Button, onClickLabel = "Toggle daily quests") { questsExpanded = !questsExpanded }
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -1546,7 +1567,11 @@ private fun ConceptOfTheDayCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = TextMuted,
                 modifier = Modifier
-                    .hapticClickable {
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = "Dismiss concept of the day"
+                    }
+                    .clickable(role = Role.Button, onClickLabel = "Dismiss") {
                         prefs.edit().putBoolean(conceptDayDismissKey(dateKey), true).apply()
                         dismissed = true
                     }
@@ -1620,7 +1645,8 @@ fun TodayMissionsStrip(
                         .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(SlateBorder.copy(alpha = 0.16f))
                         .momentumPress(reducedMotion = reducedMotion)
-                        .hapticClickable { onOpenMission(mission) }
+                        .semantics { role = Role.Button }
+                        .clickable(role = Role.Button, onClickLabel = "Open mission") { onOpenMission(mission) }
                         .padding(6.dp)
                 ) {
                     Text(

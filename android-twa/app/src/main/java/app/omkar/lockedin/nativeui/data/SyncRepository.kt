@@ -63,6 +63,7 @@ data class DriveSyncUiState(
     val kind: DriveSyncStatusKind = DriveSyncStatusKind.NOT_SIGNED_IN,
     val autoSyncEnabled: Boolean = true,
     val lastSyncAtMs: Long = 0L,
+    val localModifiedAtMs: Long = 0L,
     val pendingQueueSize: Int = 0,
     val signedInEmail: String = "",
     val firebaseAuthUid: String = "",

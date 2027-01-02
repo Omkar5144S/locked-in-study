@@ -1,6 +1,11 @@
 package app.omkar.lockedin.nativeui.ui.rooms
 
-import app.omkar.lockedin.nativeui.haptics.hapticClickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import app.omkar.lockedin.nativeui.haptics.Haptics
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTypography
 
@@ -520,7 +525,12 @@ internal fun ActiveRoomContent(
                             .clip(RoundedCornerShape(50))
                             .background(SlateElevated)
                             .border(1.dp, LocalLockedInPalette.current.primary.copy(alpha = 0.45f), RoundedCornerShape(50))
-                            .hapticClickable {
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = "Copy room code ${room.code}"
+                            }
+                            .clickable(role = Role.Button, onClickLabel = "Copy room code") {
+                                runCatching { Haptics.select(hostView) }
                                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                                 cm?.setPrimaryClip(ClipData.newPlainText("LOCKED-IN Room Code", room.code))
                                 Toast.makeText(context, "Room code copied: ${room.code}", Toast.LENGTH_SHORT).show()
@@ -629,7 +639,12 @@ internal fun ActiveRoomContent(
                                 .clip(RoundedCornerShape(50))
                                 .background(if (activePreset) AmberDim.copy(alpha = 0.35f) else SlateElevated)
                                 .border(1.dp, if (activePreset) AmberStreak else SlateBorder, RoundedCornerShape(50))
-                                .hapticClickable {
+                                .semantics {
+                                    role = Role.Button
+                                    stateDescription = if (activePreset) "Selected" else "Not selected"
+                                }
+                                .clickable(role = Role.Button) {
+                                    runCatching { Haptics.select(hostView) }
                                     if (preset == "Custom") customMinutes.toIntOrNull()?.let(onResetCustomTimer)
                                     else onSetPreset(preset)
                                 }
@@ -655,7 +670,14 @@ internal fun ActiveRoomContent(
                                 .clip(RoundedCornerShape(50))
                                 .background(if (activeIntent) EmeraldDim.copy(alpha = 0.4f) else SlateElevated)
                                 .border(1.dp, if (activeIntent) EmeraldFocus else SlateBorder, RoundedCornerShape(50))
-                                .hapticClickable { onSetIntent(intent) }
+                                .semantics {
+                                    role = Role.Button
+                                    stateDescription = if (activeIntent) "Selected" else "Not selected"
+                                }
+                                .clickable(role = Role.Button) {
+                                    runCatching { Haptics.select(hostView) }
+                                    onSetIntent(intent)
+                                }
                                 .padding(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Text(
@@ -814,7 +836,14 @@ internal fun ActiveRoomContent(
                             .clip(RoundedCornerShape(Dimens.radiusSm))
                             .background(if (uiState.deskDimEnabled) LocalLockedInPalette.current.primaryDim.copy(alpha = 0.4f) else SlateElevated)
                             .border(1.dp, if (uiState.deskDimEnabled) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
-                            .hapticClickable { onSetDeskDim(!uiState.deskDimEnabled) }
+                            .semantics {
+                                role = Role.Button
+                                stateDescription = if (uiState.deskDimEnabled) "On" else "Off"
+                            }
+                            .clickable(role = Role.Button, onClickLabel = "Toggle desk dim") {
+                                runCatching { Haptics.select(hostView) }
+                                onSetDeskDim(!uiState.deskDimEnabled)
+                            }
                             .padding(horizontal = Dimens.space2, vertical = 7.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
@@ -854,7 +883,14 @@ internal fun ActiveRoomContent(
                             .clip(RoundedCornerShape(Dimens.radiusSm))
                             .background(if (noiseDrawerExpanded) EmeraldDim.copy(alpha = 0.35f) else SlateElevated)
                             .border(1.dp, if (noiseDrawerExpanded) EmeraldFocus else SlateBorder, RoundedCornerShape(Dimens.radiusSm))
-                            .hapticClickable { noiseDrawerExpanded = !noiseDrawerExpanded }
+                            .semantics {
+                                role = Role.Button
+                                stateDescription = if (noiseDrawerExpanded) "Expanded" else "Collapsed"
+                            }
+                            .clickable(role = Role.Button, onClickLabel = "Toggle sound drawer") {
+                                runCatching { Haptics.select(hostView) }
+                                noiseDrawerExpanded = !noiseDrawerExpanded
+                            }
                             .padding(horizontal = Dimens.space2, vertical = 7.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
@@ -1010,7 +1046,11 @@ internal fun ActiveRoomContent(
                         .clip(RoundedCornerShape(50))
                         .background(EmeraldDim.copy(alpha = 0.4f))
                         .border(1.dp, EmeraldFocus.copy(alpha = 0.65f), RoundedCornerShape(50))
-                        .hapticClickable { onSaveRoomSession(0, room.subject, sessionGoal) }
+                        .semantics { role = Role.Button }
+                        .clickable(role = Role.Button, onClickLabel = "Save room session") {
+                            runCatching { Haptics.select(hostView) }
+                            onSaveRoomSession(0, room.subject, sessionGoal)
+                        }
                         .padding(horizontal = 14.dp, vertical = 7.dp)
                 ) {
                     Text(
@@ -1232,7 +1272,13 @@ internal fun ActiveRoomContent(
                                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                                 color = LocalLockedInPalette.current.primaryBright,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.hapticClickable {
+                                modifier = Modifier
+                                    .semantics {
+                                        role = Role.Button
+                                        contentDescription = "Copy room code ${room.code}"
+                                    }
+                                    .clickable(role = Role.Button, onClickLabel = "Copy room code") {
+                                    runCatching { Haptics.select(hostView) }
                                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                                     cm?.setPrimaryClip(ClipData.newPlainText("LOCKED-IN Room Code", room.code))
                                     Toast.makeText(context, "Room code copied: ${room.code}", Toast.LENGTH_SHORT).show()
@@ -1308,7 +1354,14 @@ internal fun ActiveRoomContent(
                                 .clip(RoundedCornerShape(50))
                                 .background(if (selected) LocalLockedInPalette.current.primaryDim else SlateElevated)
                                 .border(1.dp, if (selected) LocalLockedInPalette.current.primaryBright else SlateBorder, RoundedCornerShape(50))
-                                .hapticClickable { activeRoomTab = idx }
+                                .semantics {
+                                    role = Role.Tab
+                                    stateDescription = if (selected) "Selected" else "Not selected"
+                                }
+                                .clickable(role = Role.Tab) {
+                                    runCatching { Haptics.select(hostView) }
+                                    activeRoomTab = idx
+                                }
                                 .padding(horizontal = Dimens.space2, vertical = 7.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -1675,7 +1728,11 @@ private fun ParticipantCard(
                                     .clip(RoundedCornerShape(50))
                                     .background(SlateElevated)
                                     .border(1.dp, SlateBorder, RoundedCornerShape(50))
-                                    .hapticClickable { onSendSilentCheer(emoji) }
+                                    .semantics {
+                                        role = Role.Button
+                                        contentDescription = "Send silent cheer $emoji"
+                                    }
+                                    .clickable(role = Role.Button, onClickLabel = "Send silent cheer") { onSendSilentCheer(emoji) }
                                     .padding(horizontal = 8.dp, vertical = 4.dp),
                                 contentAlignment = Alignment.Center
                             ) {

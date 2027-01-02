@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.6.17] — 2027-01-02 (versionCode 412) — Account Sync Convergence, Privacy UI & CI Hardening
+
+- v3.6.17: Account sync convergence fix, privacy UI integration, CI retry hardening, and accessibility cleanup.
+- **Account Sync Convergence & Status Visibility (`FirestoreSyncManager.kt`, `SyncRepository.kt`, `CloudSyncDialog.kt`)**:
+  - Guaranteed `HlcSyncWatermarkStore.recordConfirmedWatermark(...)` runs after every successful pull+merge, every successful push, and `forceRedownloadFromCloud(...)` (even when a subsequent push fails mid-handoff).
+  - Wired `FieldLevelLwwResolver.mergeJsonObjects(...)` explicitly into `FirestoreSyncManager.mergePulledRecordWithFieldLww(...)` on the pull path, persisted field-value baselines on initial migration and newly pulled records, and seeded the HLC clock from both field maps and replica watermarks.
+  - Added pure `resolveSyncStatusDisplay(...)` and `CloudSyncStatusCopy.badgeLabel(...)` distinguishing `"Saved Locally"`, `"Pending... · Saved Locally"`, `"Offline · Saved Locally"`, `"Syncing..."`, `"Synced to Cloud"`, and `"Last Synced: [time]"`, plus explicit local-mode notice when signed out.
+- **Privacy & Legal UI (`DataDisclosureScreen.kt`, `PrivacyPolicyScreen.kt`, `TermsScreen.kt`, `SettingsHub.kt`, `NativeMainActivity.kt`)**:
+  - Wired `"Export All Data"` button inside `DataDisclosureContent` directly to Backup & Data from both `SettingsHub` and `AboutSheet`.
+  - Loaded `assets/privacy_policy.md` and `assets/terms_of_service.md` in `PrivacyPolicyScreen` and `TermsScreen` with scrollable section/bullet rendering and graceful offline fallback.
+  - Aligned `Settings → About` label to `"Terms of Service"`.
+- **CI Retry Hardening & Accessibility (`android-unit-tests.yml`, `FocusHomeScreen.kt`, `TodayCommandCenter.kt`, `ProfileSheet.kt`, `NotebookEditorChrome.kt`, `RoomsActiveRoom.kt`)**:
+  - Added dependency resolution steps with exponential-backoff retry (3 attempts, `--max-workers=2`) and transient Maven HTTP 429 retry loops to `unit-tests` and `lint` jobs in `.github/workflows/android-unit-tests.yml`.
+  - Replaced all remaining `hapticClickable` targets across `FocusHomeScreen`, `TodayCommandCenter`, `ProfileSheet`, `NotebookEditorChrome`, and `RoomsActiveRoom` with semantic `Modifier.clickable` + `semantics { role = ... }` and TalkBack `contentDescription` / `stateDescription` annotations.
+
 ## [3.6.16] — 2027-01-02 (versionCode 411) — Phase 4: Search Scale, Accessibility & First-Session Polish
 
 - Phase 4: Search scale, accessibility task completion, and first-session friction reduction.

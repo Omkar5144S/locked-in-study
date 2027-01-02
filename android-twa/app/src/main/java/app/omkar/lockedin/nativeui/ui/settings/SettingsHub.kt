@@ -586,7 +586,7 @@ fun SettingsHub(
                 SettingsRowDivider(palette)
                 SettingsRow("Privacy Policy", "How your data is stored and used", Icons.Rounded.Shield, onClick = { showPrivacyPolicy = true })
                 SettingsRowDivider(palette)
-                SettingsRow("Terms of Use", "Terms for using LOCKED-IN Study", Icons.Rounded.Book, onClick = { showTermsOfUse = true })
+                SettingsRow("Terms of Service", "Terms for using LOCKED-IN Study", Icons.Rounded.Book, onClick = { showTermsOfUse = true })
                 SettingsRowDivider(palette)
                 SettingsRow("Contact", "omkarpatel082010@gmail.com", Icons.Rounded.Person, onClick = {
                     runCatching {
@@ -863,7 +863,13 @@ fun SettingsHub(
         TermsScreen(onBack = { showTermsOfUse = false })
     }
     if (showDataDisclosure) {
-        DataDisclosureScreen(onBack = { showDataDisclosure = false })
+        DataDisclosureScreen(
+            onBack = { showDataDisclosure = false },
+            onExportAllData = {
+                showDataDisclosure = false
+                onOpenData()
+            }
+        )
     }
 }
 
@@ -1627,6 +1633,7 @@ fun AboutSheet(
     availableVersionLabel: String?,
     onCheckUpdates: () -> Unit,
     onInstallAvailableUpdate: () -> Unit,
+    onOpenData: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val palette = LocalLockedInPalette.current
@@ -1803,7 +1810,13 @@ fun AboutSheet(
     }
 
     if (showDataDisclosure) {
-        DataDisclosureScreen(onBack = { showDataDisclosure = false })
+        DataDisclosureScreen(
+            onBack = { showDataDisclosure = false },
+            onExportAllData = {
+                showDataDisclosure = false
+                onOpenData()
+            }
+        )
     }
 
     if (showDiagnosticsDialog) {
