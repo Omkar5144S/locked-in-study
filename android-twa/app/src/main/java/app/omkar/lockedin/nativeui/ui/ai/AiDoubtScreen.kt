@@ -4,6 +4,7 @@ import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import androidx.compose.ui.res.stringResource
 import app.omkar.lockedin.R
 import app.omkar.lockedin.nativeui.ui.theme.LockedInEmptyState
+import app.omkar.lockedin.nativeui.ui.state.ActionableEmptyState
 import app.omkar.lockedin.nativeui.ui.theme.LockedInTypography
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
 
@@ -32,8 +33,11 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.foundation.selection.toggleable
 import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -379,69 +383,12 @@ fun AiDoubtScreen(
 
     if (!uiState.byokConfig.isConfigured) {
         item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(Dimens.radiusMd))
-                    .background(AmberDim.copy(alpha = 0.22f))
-                    .border(1.dp, AmberStreak.copy(alpha = 0.45f), RoundedCornerShape(Dimens.radiusMd))
-                    .padding(Dimens.space3),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(16.dp), tint = AmberStreak) // decorative
-                    Text(
-                        text = "3-Step Free Gemini Key Setup (BYOK)",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = AmberStreak,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "1. Open Google AI Studio (free tier, no card needed).",
-                        style = MaterialTheme.typography.bodySmall.tabular(),
-                        color = TextPrimary
-                    )
-                    Text(
-                        text = "2. Tap \"Create API key\" and copy your AIza... key.",
-                        style = MaterialTheme.typography.bodySmall.tabular(),
-                        color = TextSecondary
-                    )
-                    Text(
-                        text = "3. Paste below — keys stay encrypted on-device in ByokVault.",
-                        style = MaterialTheme.typography.bodySmall.tabular(),
-                        color = TextSecondary
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { runCatching { uriHandler.openUri("https://aistudio.google.com/apikey") } },
-                        shape = RoundedCornerShape(Dimens.radiusSm),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp), tint = AmberStreak) // decorative
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(stringResource(R.string.ai_get_free_key), color = TextPrimary, maxLines = 1, softWrap = false)
-                    }
-                    Button(
-                        onClick = onOpenByokSettings,
-                        shape = RoundedCornerShape(Dimens.radiusSm),
-                        colors = ButtonDefaults.buttonColors(containerColor = LocalLockedInPalette.current.primary, contentColor = TextPrimary),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(14.dp), tint = TextPrimary) // decorative
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(stringResource(R.string.ai_setup_key), maxLines = 1, softWrap = false)
-                    }
-                }
-            }
+            ActionableEmptyState(
+                title = "Offline engine ready — no AI key needed",
+                body = "Search your saved notes and try sample doubts offline right now. Add a free Gemini BYOK key anytime for live cloud answers — keys stay encrypted on-device in ByokVault.",
+                actionLabel = stringResource(R.string.ai_setup_key),
+                onAction = onOpenByokSettings
+            )
         }
 
         item {
@@ -728,7 +675,14 @@ fun AiDoubtScreen(
                                     if (allNotesOn) LocalLockedInPalette.current.primaryBright else SlateBorder,
                                     RoundedCornerShape(50)
                                 )
-                                .hapticClickable { onToggleSearchAllNotesOffline(!allNotesOn) }
+                                .toggleable(
+                                    value = allNotesOn,
+                                    role = Role.Checkbox,
+                                    onValueChange = { onToggleSearchAllNotesOffline(it) }
+                                )
+                                .semantics {
+                                    stateDescription = if (allNotesOn) "On" else "Off"
+                                }
                                 .padding(horizontal = 10.dp, vertical = 5.dp)
                         ) {
                             Text(
@@ -948,7 +902,13 @@ fun AiDoubtScreen(
                                     val source = "${active.question}\n\n${active.answer}"
                                     MasteryRepository.practiceQuestions(context, source)
                                         .onSuccess { qs -> doubtPractice = qs; doubtPracticeFor = active.id }
-                                        .onFailure { Toast.makeText(context, it.message ?: "Practice failed", Toast.LENGTH_LONG).show() }
+                                        .onFailure {
+                                            Toast.makeText(
+                                                context,
+                                                it.message ?: "Could not generate practice questions right now. Check your connection or try offline notes.",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        }
                                     MasteryRepository.makeFlashcards(context, source)
                                         .onSuccess { drafts -> saveDraftsToMasteryDeck(drafts) }
                                         .onFailure { /* practice questions already surfaced any setup problem */ }
@@ -1083,9 +1043,14 @@ fun AiDoubtScreen(
         // Doubt History
         if (uiState.history.isEmpty()) {
             item {
-                LockedInEmptyState(
-                    icon = Icons.Rounded.History,
-                    message = "No doubts yet. Ask your first question above and it will appear here."
+                ActionableEmptyState(
+                    title = "No doubts saved yet",
+                    body = "Ask a question above or explore an offline sample doubt. Your saved answers appear here for revision.",
+                    actionLabel = if (!uiState.byokConfig.isConfigured) "Try offline search" else "Ask a doubt",
+                    onAction = {
+                        if (!uiState.byokConfig.isConfigured) onToggleSearchAllNotesOffline(true)
+                        else onQuestionChange(uiState.questionInput)
+                    }
                 )
             }
         }

@@ -12,6 +12,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Transactor
 import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import androidx.sqlite.SQLiteConnection
@@ -21,6 +22,7 @@ import androidx.sqlite.execSQL
 import app.omkar.lockedin.nativeui.ink.ExtraBlock
 import app.omkar.lockedin.nativeui.ink.NoteSearchFilters
 import app.omkar.lockedin.nativeui.ink.NoteSearchResult
+import app.omkar.lockedin.nativeui.ui.notebook.Fts5IncrementalDiff
 import app.omkar.lockedin.nativeui.ui.notebook.TagFilterLogic
 import app.omkar.lockedin.nativeui.ui.rooms.NoteDeck
 import app.omkar.lockedin.nativeui.ui.rooms.NotePage
@@ -207,6 +209,8 @@ class NoteSearchFts5Store(
 
     /**
      * Lazily indexes all decks once on `Dispatchers.IO` using durable Room FTS5.
+     * On warm starts with existing rows, performs an incremental diff sync instead of a full
+     * table wipe/rebuild so 1,000+ note libraries stay instantaneous.
      * Enforces SN-09 locked-note pre-match exclusion on every row.
      */
     suspend fun ensureAllFoldersIndexedLazy(
@@ -217,7 +221,25 @@ class NoteSearchFts5Store(
         if (!lazyIndexInProgress.compareAndSet(false, true)) return@withContext false
         try {
             val decks = deckLoader()
-            rebuildAll(decks, nowMs)
+            val existingVersion = db.metaDao().getMeta()?.indexVersion ?: 0L
+            val existingStamps = if (existingVersion > 0L) readDeckUpdatedStamps() else emptyMap()
+            if (existingStamps.isEmpty()) {
+                rebuildAll(decks, nowMs)
+            } else {
+                val liveDecks = decks.filterNot { it.isTrashed }
+                val plan = Fts5IncrementalDiff.computePlan(
+                    existingDeckMaxUpdatedMs = existingStamps,
+                    currentDecks = liveDecks.map { deck ->
+                        val maxPageMs = deck.pages.maxOfOrNull { it.updatedAtMs } ?: 0L
+                        deck.id to maxOf(deck.updatedAtMs, maxPageMs)
+                    }
+                )
+                if (!plan.isNoOp) {
+                    val toUpsert = liveDecks.filter { it.id in plan.upsertDeckIds }
+                    applyIncrementalBatchInternal(toUpsert, plan.removeDeckIds)
+                    bumpVersionInternal(nowMs)
+                }
+            }
             allFoldersIndexed.set(true)
             true
         } catch (_: Throwable) {
@@ -232,22 +254,13 @@ class NoteSearchFts5Store(
         runCatching { db.close() }
     }
 
-    /** Incrementally replaces all indexed pages belonging to [deck] and bumps `indexVersion`. */
+    /** Incrementally replaces all indexed pages belonging to [deck] in one transaction and bumps `indexVersion`. */
     suspend fun upsertDeck(deck: NoteDeck, nowMs: Long = System.currentTimeMillis()): Long =
         withContext(Dispatchers.IO) {
-            removeDeckInternal(deck.id)
-            if (!deck.isTrashed) {
-                deck.pages.forEachIndexed { idx, page ->
-                    val doc = Fts5NoteDoc.fromPage(
-                        deckId = deck.id,
-                        deckTitle = deck.title,
-                        pageIndex = idx,
-                        page = page,
-                        isLocked = deck.isLocked,
-                        tags = deck.tags
-                    )
-                    insertDocInternal(doc)
-                }
+            if (deck.isTrashed) {
+                removeDeckInternal(deck.id)
+            } else {
+                applyIncrementalBatchInternal(listOf(deck), emptySet())
             }
             bumpVersionInternal(nowMs)
         }
@@ -259,26 +272,30 @@ class NoteSearchFts5Store(
             bumpVersionInternal(nowMs)
         }
 
-    /** Full canonical rebuild replacing the single FTS5 table atomically and bumping `indexVersion`. */
+    /** Full canonical rebuild replacing the single FTS5 table in one atomic transaction and bumping `indexVersion`. */
     suspend fun rebuildAll(decks: List<NoteDeck>, nowMs: Long = System.currentTimeMillis()): Long =
         withContext(Dispatchers.IO) {
             db.useWriterConnection { conn ->
-                conn.usePrepared("DELETE FROM ${NoteSearchFts5Database.FTS_TABLE}") { stmt ->
-                    stmt.step()
-                }
-            }
-            for (deck in decks) {
-                if (deck.isTrashed) continue
-                deck.pages.forEachIndexed { idx, page ->
-                    val doc = Fts5NoteDoc.fromPage(
-                        deckId = deck.id,
-                        deckTitle = deck.title,
-                        pageIndex = idx,
-                        page = page,
-                        isLocked = deck.isLocked,
-                        tags = deck.tags
-                    )
-                    insertDocInternal(doc)
+                conn.withTransaction(Transactor.SQLiteTransactionType.IMMEDIATE) {
+                    usePrepared("DELETE FROM ${NoteSearchFts5Database.FTS_TABLE}") { stmt ->
+                        stmt.step()
+                    }
+                    usePrepared(INSERT_DOC_SQL) { stmt ->
+                        for (deck in decks) {
+                            if (deck.isTrashed) continue
+                            deck.pages.forEachIndexed { idx, page ->
+                                val doc = Fts5NoteDoc.fromPage(
+                                    deckId = deck.id,
+                                    deckTitle = deck.title,
+                                    pageIndex = idx,
+                                    page = page,
+                                    isLocked = deck.isLocked,
+                                    tags = deck.tags
+                                )
+                                bindAndStepDoc(stmt, doc)
+                            }
+                        }
+                    }
                 }
             }
             bumpVersionInternal(nowMs)
@@ -443,27 +460,75 @@ class NoteSearchFts5Store(
         }
     }
 
-    private suspend fun insertDocInternal(doc: Fts5NoteDoc) {
-        val sql = "INSERT INTO ${NoteSearchFts5Database.FTS_TABLE}(" +
-            "page_id, deck_id, page_index, title, markdown, transcript, pdf_text, hwr_text, tags, updated_at_ms, is_locked" +
-            ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    private suspend fun readDeckUpdatedStamps(): Map<String, Long> =
+        db.useReaderConnection { conn ->
+            val out = HashMap<String, Long>()
+            conn.usePrepared(
+                "SELECT deck_id, MAX(updated_at_ms) FROM ${NoteSearchFts5Database.FTS_TABLE} GROUP BY deck_id"
+            ) { stmt ->
+                while (stmt.step()) {
+                    out[stmt.getText(0)] = stmt.getLong(1)
+                }
+            }
+            out
+        }
+
+    private suspend fun applyIncrementalBatchInternal(
+        decksToUpsert: List<NoteDeck>,
+        deckIdsToRemove: Set<String>
+    ) {
+        if (decksToUpsert.isEmpty() && deckIdsToRemove.isEmpty()) return
         db.useWriterConnection { conn ->
-            conn.usePrepared(sql) { stmt ->
-                stmt.bindText(1, doc.pageId)
-                stmt.bindText(2, doc.deckId)
-                stmt.bindLong(3, doc.pageIndex.toLong())
-                // Double-enforce SN-09 exclusion even if caller constructed Fts5NoteDoc manually.
-                stmt.bindText(4, if (doc.isLocked) NoteSearchFts5Store.LOCKED_NOTE_LABEL else doc.title)
-                stmt.bindText(5, if (doc.isLocked) "" else doc.markdown)
-                stmt.bindText(6, if (doc.isLocked) "" else doc.transcript)
-                stmt.bindText(7, if (doc.isLocked) "" else doc.pdfText)
-                stmt.bindText(8, if (doc.isLocked) "" else doc.hwrText)
-                stmt.bindText(9, if (doc.isLocked) "" else doc.tags)
-                stmt.bindLong(10, doc.updatedAtMs)
-                stmt.bindText(11, if (doc.isLocked) "1" else "0")
-                stmt.step()
+            conn.withTransaction(Transactor.SQLiteTransactionType.IMMEDIATE) {
+                usePrepared("DELETE FROM ${NoteSearchFts5Database.FTS_TABLE} WHERE deck_id = ?") { deleteStmt ->
+                    for (deckId in deckIdsToRemove) {
+                        deleteStmt.reset()
+                        deleteStmt.bindText(1, deckId)
+                        deleteStmt.step()
+                    }
+                    for (deck in decksToUpsert) {
+                        deleteStmt.reset()
+                        deleteStmt.bindText(1, deck.id)
+                        deleteStmt.step()
+                    }
+                }
+                if (decksToUpsert.isNotEmpty()) {
+                    usePrepared(INSERT_DOC_SQL) { insertStmt ->
+                        for (deck in decksToUpsert) {
+                            if (deck.isTrashed) continue
+                            deck.pages.forEachIndexed { idx, page ->
+                                val doc = Fts5NoteDoc.fromPage(
+                                    deckId = deck.id,
+                                    deckTitle = deck.title,
+                                    pageIndex = idx,
+                                    page = page,
+                                    isLocked = deck.isLocked,
+                                    tags = deck.tags
+                                )
+                                bindAndStepDoc(insertStmt, doc)
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
+
+    private fun bindAndStepDoc(stmt: androidx.sqlite.SQLiteStatement, doc: Fts5NoteDoc) {
+        stmt.reset()
+        stmt.bindText(1, doc.pageId)
+        stmt.bindText(2, doc.deckId)
+        stmt.bindLong(3, doc.pageIndex.toLong())
+        // Double-enforce SN-09 exclusion even if caller constructed Fts5NoteDoc manually.
+        stmt.bindText(4, if (doc.isLocked) LOCKED_NOTE_LABEL else doc.title)
+        stmt.bindText(5, if (doc.isLocked) "" else doc.markdown)
+        stmt.bindText(6, if (doc.isLocked) "" else doc.transcript)
+        stmt.bindText(7, if (doc.isLocked) "" else doc.pdfText)
+        stmt.bindText(8, if (doc.isLocked) "" else doc.hwrText)
+        stmt.bindText(9, if (doc.isLocked) "" else doc.tags)
+        stmt.bindLong(10, doc.updatedAtMs)
+        stmt.bindText(11, if (doc.isLocked) "1" else "0")
+        stmt.step()
     }
 
     private suspend fun removeDeckInternal(deckId: String) {
@@ -483,6 +548,9 @@ class NoteSearchFts5Store(
 
     companion object {
         const val LOCKED_NOTE_LABEL = "Locked note"
+        private const val INSERT_DOC_SQL = "INSERT INTO ${NoteSearchFts5Database.FTS_TABLE}(" +
+            "page_id, deck_id, page_index, title, markdown, transcript, pdf_text, hwr_text, tags, updated_at_ms, is_locked" +
+            ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 
         /** Wraps case-insensitive query hits inside `<mark>...</mark>` for UI highlighting. */
         fun highlightSnippet(snippet: String, query: String): String {

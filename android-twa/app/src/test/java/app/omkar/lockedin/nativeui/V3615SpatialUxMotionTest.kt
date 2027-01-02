@@ -167,8 +167,8 @@ class V3615SpatialUxMotionTest {
     @Test
     fun g5VersionChangelogAndProguardPinsAligned() {
         val gradle = resolveRepoFile("build.gradle", "android-twa/app/build.gradle").readText()
-        assertTrue(gradle.contains("versionCode 410"))
-        assertTrue(gradle.contains("versionName \"3.6.15\""))
+        assertTrue(gradle.contains("versionCode 411"))
+        assertTrue(gradle.contains("versionName \"3.6.16\""))
         assertTrue(gradle.contains("getDefaultProguardFile('proguard-android.txt')"))
 
         val proguard = resolveRepoFile("proguard-rules.pro", "android-twa/app/proguard-rules.pro").readText()

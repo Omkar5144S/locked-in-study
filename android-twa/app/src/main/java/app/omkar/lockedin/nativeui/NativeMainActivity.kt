@@ -460,10 +460,42 @@ class NativeMainActivity : ComponentActivity() {
                 if (showOnboardingPager) {
                     app.omkar.lockedin.nativeui.ui.onboarding.OnboardingPagerScreen(
                         controller = onboardingController,
-                        onDone = { showOnboardingPager = false },
+                        streamlined = true,
+                        onDone = {
+                            FirstWinOnboardingStore.save(
+                                this@NativeMainActivity,
+                                streamId = onboardingController.state.exam,
+                                examYear = "2027",
+                                examDate = "",
+                                subjects = emptyList()
+                            )
+                            showOnboardingPager = false
+                        },
                         onStartFirstSession = {
+                            FirstWinOnboardingStore.save(
+                                this@NativeMainActivity,
+                                streamId = onboardingController.state.exam,
+                                examYear = "2027",
+                                examDate = "",
+                                subjects = emptyList()
+                            )
                             showOnboardingPager = false
                             currentDestination = LockedInDestination.Focus
+                        },
+                        onOpenSampleNote = {
+                            FirstWinOnboardingStore.save(
+                                this@NativeMainActivity,
+                                streamId = onboardingController.state.exam,
+                                examYear = "2027",
+                                examDate = "",
+                                subjects = emptyList()
+                            )
+                            showOnboardingPager = false
+                            currentDestination = LockedInDestination.Notes
+                            notebookViewModel.openNotebookDeckAtPage(
+                                app.omkar.lockedin.nativeui.ui.notebook.StarterSampleNoteFactory.STARTER_DECK_ID,
+                                0
+                            )
                         }
                     )
                     return@CompositionLocalProvider
@@ -1496,6 +1528,9 @@ class NativeMainActivity : ComponentActivity() {
                                     onFlagLassoMistake = notebookViewModel::flagLassoSelectionAsMistake,
                                     onOpenFolderInShelf = notebookViewModel::openFolderInShelf,
                                     onOpenNotebookDeck = notebookViewModel::openNotebookDeck,
+                                    onOpenDeckAtPage = { deckId, pageIdx ->
+                                        notebookViewModel.openNotebookDeckAtPage(deckId, pageIdx)
+                                    },
                                     onNavigateBackInShelf = notebookViewModel::navigateBackInShelf,
                                     onCreateCustomNotebook = notebookViewModel::createCustomNotebook,
                                     onUpdateNotebookPreferences = notebookViewModel::updateNotebookPreferences,
@@ -1515,6 +1550,15 @@ class NativeMainActivity : ComponentActivity() {
                                 }
                                 LockedInDestination.Study -> {
                                 val aiState by aiDoubtViewModel.uiState.collectAsStateWithLifecycle()
+                                val studyPrefs = remember {
+                                    getSharedPreferences(
+                                        app.omkar.lockedin.nativeui.ui.onboarding.OnboardingFlagStore.PREFS_NAME,
+                                        Context.MODE_PRIVATE
+                                    )
+                                }
+                                var showAiStudioSpotlight by rememberSaveable {
+                                    mutableStateOf(!studyPrefs.getBoolean("ai_studio_spotlight_seen_v1", false))
+                                }
                                 var studySubTab by rememberSaveable { mutableStateOf("ai") }
                                 LaunchedEffect(openPyqDailyTrigger) {
                                     if (openPyqDailyTrigger > 0) {
@@ -1526,6 +1570,7 @@ class NativeMainActivity : ComponentActivity() {
                                     studySubTab = targetSubTab
                                     pendingStudySubTab = null
                                 }
+                                Box(modifier = Modifier.fillMaxSize()) {
                                 Column(modifier = Modifier.fillMaxSize()) {
                                     StudySegmentedControl(
                                         selectedTab = studySubTab,
@@ -1622,6 +1667,18 @@ class NativeMainActivity : ComponentActivity() {
                                             modifier = Modifier.weight(1f)
                                         )
                                     }
+                                }
+                                if (showAiStudioSpotlight && studySubTab == "ai") {
+                                    app.omkar.lockedin.nativeui.ui.components.ThemeAwareSpotlightOverlay(
+                                        title = "Offline AI Studio",
+                                        body = "Try offline sample doubts now — no API key required. Add a free Gemini key or download a local model anytime when you are ready.",
+                                        ctaLabel = "Explore AI Studio",
+                                        onDismiss = {
+                                            studyPrefs.edit().putBoolean("ai_studio_spotlight_seen_v1", true).apply()
+                                            showAiStudioSpotlight = false
+                                        }
+                                    )
+                                }
                                 }
                                 }
                             }

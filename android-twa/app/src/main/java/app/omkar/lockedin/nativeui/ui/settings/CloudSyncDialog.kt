@@ -89,7 +89,13 @@ fun CloudSyncDialog(
                         showConfirmRedownload = false
                         scope.launch {
                             val res = FirestoreSyncManager.forceRedownloadFromCloud(context)
-                            Toast.makeText(context, res.getOrElse { it.message ?: "Download failed" }, Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                context,
+                                res.getOrElse {
+                                    it.message ?: "Could not refresh cloud backup. Your local notes are safe — check your connection and try again."
+                                },
+                                Toast.LENGTH_LONG
+                            ).show()
                         }
                     }
                 ) { Text("Redownload") }

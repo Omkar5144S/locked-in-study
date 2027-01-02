@@ -533,14 +533,42 @@ object NotesStorage {
     }
 
     /**
-     * v3.6.9 G1: Optional search-index callbacks wired by [NotebookViewModel] to durable
-     * Room FTS5 (`NoteSearchFts5Store`) so `NotesStorage` never writes to the deprecated RAM index.
+     * v3.6.9 G1 / v3.6.16 G2.2: Optional search-index callbacks wired by [NotebookViewModel]
+     * to durable Room FTS5 (`NoteSearchFts5Store`) so `NotesStorage` never writes to the
+     * deprecated RAM index.
      */
     @Volatile
     var onDeckSavedForSearch: ((NoteDeck) -> Unit)? = null
 
     @Volatile
+    var onDeckDeletedForSearch: ((String) -> Unit)? = null
+
+    @Volatile
     var onNotebooksClearedForSearch: (() -> Unit)? = null
+
+    /**
+     * v3.6.16 G4.1: Pre-seeds a single sample study note once on fresh install (Notion starter
+     * pattern) so the library, editor, and search never open completely empty.
+     */
+    fun seedStarterNoteIfFirstLaunch(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(app.omkar.lockedin.nativeui.ui.notebook.StarterSampleNoteFactory.PREF_KEY_SAMPLE_SEEDED, false)) {
+            return false
+        }
+        val existing = loadAllExistingDecks(context, hydrateAllPages = false)
+        if (existing.isNotEmpty()) {
+            prefs.edit()
+                .putBoolean(app.omkar.lockedin.nativeui.ui.notebook.StarterSampleNoteFactory.PREF_KEY_SAMPLE_SEEDED, true)
+                .apply()
+            return false
+        }
+        val starter = app.omkar.lockedin.nativeui.ui.notebook.StarterSampleNoteFactory.buildStarterDeck()
+        saveDeck(context, starter)
+        prefs.edit()
+            .putBoolean(app.omkar.lockedin.nativeui.ui.notebook.StarterSampleNoteFactory.PREF_KEY_SAMPLE_SEEDED, true)
+            .apply()
+        return true
+    }
 
     /**
      * Read-only loader returning all non-trashed decks across every folder without creating
@@ -590,6 +618,7 @@ object NotesStorage {
                 NotesPowerStore.removeDeckEntries(NotesPowerStore.loadIndex(context), deck.id)
             )
         }
+        runCatching { onDeckDeletedForSearch?.invoke(deck.id) }
         pruneOrphanedMedia(context)
     }
 

@@ -2,6 +2,8 @@ package app.omkar.lockedin.nativeui.ui.components
 
 import androidx.annotation.Keep
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -178,6 +180,7 @@ fun DownloadDidYouKnowTipCard(
         }
     }
     val cs = MaterialTheme.colorScheme
+    val reducedMotion = LocalReducedMotion.current
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -194,7 +197,10 @@ fun DownloadDidYouKnowTipCard(
         )
         AnimatedContent(
             targetState = tipIndex,
-            transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(200)) },
+            transitionSpec = {
+                if (reducedMotion) EnterTransition.None togetherWith ExitTransition.None
+                else fadeIn(tween(250)) togetherWith fadeOut(tween(200))
+            },
             label = "download_tip_cycle"
         ) { idx ->
             Text(

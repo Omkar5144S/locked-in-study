@@ -2,7 +2,14 @@ package app.omkar.lockedin.nativeui.ui.notebook
 
 import app.omkar.lockedin.nativeui.haptics.hapticClickable
 import app.omkar.lockedin.nativeui.motion.Motion
+import app.omkar.lockedin.nativeui.ui.state.ActionableEmptyState
 import app.omkar.lockedin.nativeui.ui.state.EmptyState
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.stateDescription
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 
 import app.omkar.lockedin.R
@@ -572,6 +579,7 @@ internal fun FullScreenNotebookDialog(
             onFlagLassoMistake = { err, strokes -> dialogVm?.flagLassoSelectionAsMistake(err, strokes) },
             onOpenFolderInShelf = { dialogVm?.openFolderInShelf(it) },
             onOpenNotebookDeck = { dialogVm?.openNotebookDeck(it) },
+            onOpenDeckAtPage = { deckId, pageIdx -> dialogVm?.openNotebookDeckAtPage(deckId, pageIdx) },
             onNavigateBackInShelf = { dialogVm?.navigateBackInShelf() },
             onCreateCustomNotebook = { folder, title, accent, fmt, grid, smart ->
                 dialogVm?.createCustomNotebook(folder, title, accent, fmt, grid, smart)
@@ -633,6 +641,7 @@ internal fun ProNotebookStudio(
     onFlagLassoMistake: (MistakeErrorClass, List<SharedStroke>) -> Unit = { _, _ -> },
     onOpenFolderInShelf: (String) -> Unit = {},
     onOpenNotebookDeck: (NoteDeck) -> Unit = {},
+    onOpenDeckAtPage: (String, Int) -> Unit = { _, _ -> },
     onNavigateBackInShelf: () -> Unit = {},
     onCreateCustomNotebook: (String, String, Long, NotebookCanvasFormat, WhiteboardGridMode, Boolean) -> Unit = { _, _, _, _, _, _ -> },
     onUpdateNotebookPreferences: (NotebookUserPreferences) -> Unit = {},
@@ -7025,10 +7034,11 @@ internal fun ProNotebookStudio(
                         NotesSearchPanel(
                             decks = uiState.decks,
                             onOpenHit = { deckId, pageIndex ->
-                                uiState.decks.firstOrNull { it.id == deckId }?.let { target ->
-                                    onOpenNotebookDeck(target)
-                                    onJumpToPage(pageIndex)
-                                    showSearchPanel = false
+                                showSearchPanel = false
+                                if (attachedVm != null) {
+                                    attachedVm.openNotebookDeckAtPage(deckId, pageIndex)
+                                } else {
+                                    onOpenDeckAtPage(deckId, pageIndex)
                                 }
                             },
                             modifier = Modifier
@@ -7178,34 +7188,24 @@ internal fun ProNotebookStudio(
                             modifier = Modifier.fillMaxWidth().weight(1f),
                             contentAlignment = Alignment.Center
                         ) {
-                            LockedInCard(radius = Dimens.radiusLg) {
-                                EmptyState(
-                                    illustration = {
-                                        Icon(
-                                            Icons.AutoMirrored.Rounded.MenuBook,
-                                            contentDescription = null, // decorative
-                                            tint = LocalLockedInPalette.current.primaryBright,
-                                            modifier = Modifier.size(40.dp)
-                                        )
-                                    },
-                                    title = stringResource(
-                                        if (showTrashView) R.string.nb_trash_empty_title
-                                        else R.string.nb_library_empty_title
-                                    ),
-                                    body = stringResource(
-                                        if (showTrashView) R.string.nb_trash_empty_body
-                                        else R.string.nb_library_empty_body
-                                    ),
-                                    actionLabel = stringResource(
-                                        if (showTrashView) R.string.nb_trash_empty_cta
-                                        else R.string.nb_create_notebook
-                                    ),
-                                    onAction = {
-                                        if (showTrashView) showTrashView = false
-                                        else showCreateNotebookDialog = true
-                                    }
-                                )
-                            }
+                            ActionableEmptyState(
+                                title = stringResource(
+                                    if (showTrashView) R.string.nb_trash_empty_title
+                                    else R.string.nb_library_empty_title
+                                ),
+                                body = stringResource(
+                                    if (showTrashView) R.string.nb_trash_empty_body
+                                    else R.string.nb_library_empty_body
+                                ),
+                                actionLabel = stringResource(
+                                    if (showTrashView) R.string.nb_trash_empty_cta
+                                    else R.string.nb_create_notebook
+                                ),
+                                onAction = {
+                                    if (showTrashView) showTrashView = false
+                                    else showCreateNotebookDialog = true
+                                }
+                            )
                         }
                     } else {
                         LazyVerticalGrid(
@@ -8256,6 +8256,47 @@ internal fun ProNotebookStudio(
     }
     }
 
+    AnimatedVisibility(
+        visible = uiState.isDeckSwitching,
+        enter = fadeIn(animationSpec = tween(if (shelfReducedMotion) 0 else Motion.FAST_MS)),
+        exit = fadeOut(animationSpec = tween(if (shelfReducedMotion) 0 else Motion.FAST_MS))
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
+                .semantics {
+                    liveRegion = LiveRegionMode.Polite
+                    stateDescription = "Loading notebook"
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                shape = RoundedCornerShape(Dimens.radiusLg),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                tonalElevation = 6.dp
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.5.dp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = uiState.switchingDeckTitle?.let { "Opening $it…" } ?: "Opening notebook…",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        }
+    }
+
     if (showNoteSearchDialog) {
         var searchKindFilter by remember { mutableStateOf<String?>(null) }
         var searchTagFilter by remember { mutableStateOf<String?>(null) }
@@ -8300,35 +8341,17 @@ internal fun ProNotebookStudio(
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         val hasDeck = uiState.activeDeck != null
                         if (hasDeck) {
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = if (noteSearchCurrentOnly) palette.primaryDim else palette.surface1,
-                                border = BorderStroke(1.dp, if (noteSearchCurrentOnly) palette.primaryBright else palette.border),
-                                modifier = Modifier.hapticClickable { noteSearchCurrentOnly = true }
-                            ) {
-                                Text(
-                                    text = "This notebook",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (noteSearchCurrentOnly) palette.primaryBright else palette.textSecondary,
-                                    fontWeight = if (noteSearchCurrentOnly) FontWeight.Bold else FontWeight.Normal,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = if (!noteSearchCurrentOnly || !hasDeck) palette.primaryDim else palette.surface1,
-                            border = BorderStroke(1.dp, if (!noteSearchCurrentOnly || !hasDeck) palette.primaryBright else palette.border),
-                            modifier = Modifier.hapticClickable { noteSearchCurrentOnly = false }
-                        ) {
-                            Text(
-                                text = "All notebooks",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (!noteSearchCurrentOnly || !hasDeck) palette.primaryBright else palette.textSecondary,
-                                fontWeight = if (!noteSearchCurrentOnly || !hasDeck) FontWeight.Bold else FontWeight.Normal,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            FilterChip(
+                                selected = noteSearchCurrentOnly,
+                                onClick = { noteSearchCurrentOnly = true },
+                                label = { Text("This notebook", style = MaterialTheme.typography.labelSmall) }
                             )
                         }
+                        FilterChip(
+                            selected = !noteSearchCurrentOnly || !hasDeck,
+                            onClick = { noteSearchCurrentOnly = false },
+                            label = { Text("All notebooks", style = MaterialTheme.typography.labelSmall) }
+                        )
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -8371,31 +8394,50 @@ internal fun ProNotebookStudio(
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (filteredResults.isEmpty()) {
-                        Text(
-                            text = if (noteSearchQuery.isBlank()) {
-                                stringResource(R.string.notes_search_placeholder)
+                        val hasActiveQueryOrFilter = noteSearchQuery.isNotBlank() || searchKindFilter != null || searchTagFilter != null
+                        ActionableEmptyState(
+                            title = if (hasActiveQueryOrFilter) "No matching notes found" else "Ready to search your notes",
+                            body = if (hasActiveQueryOrFilter) {
+                                "No indexed pages matched \"${noteSearchQuery.ifBlank { "the selected filters" }}\". Try fewer keywords or clear active filters to search all unlocked notebooks."
                             } else {
-                                stringResource(R.string.notes_search_no_results, noteSearchQuery)
+                                "Type a keyword, formula, or tag to search unlocked pages instantaneously offline."
                             },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.textSecondary
+                            actionLabel = if (hasActiveQueryOrFilter) "Clear Filters" else "Search all notebooks",
+                            onAction = {
+                                if (hasActiveQueryOrFilter) {
+                                    noteSearchQuery = ""
+                                    searchKindFilter = null
+                                    searchTagFilter = null
+                                    noteSearchCurrentOnly = false
+                                } else {
+                                    noteSearchCurrentOnly = false
+                                }
+                            }
                         )
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             filteredResults.take(8).forEach { result ->
                                 Surface(
+                                    onClick = {
+                                        showNoteSearchDialog = false
+                                        if (attachedVm != null) {
+                                            attachedVm.openNotebookDeckAtPage(result.deckId, result.pageIndex)
+                                        } else {
+                                            onOpenDeckAtPage(result.deckId, result.pageIndex)
+                                        }
+                                    },
                                     shape = RoundedCornerShape(8.dp),
                                     color = palette.surface1,
                                     border = BorderStroke(1.dp, palette.border),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .hapticClickable {
-                                            showNoteSearchDialog = false
-                                            val matchingDeck = uiState.decks.firstOrNull { it.id == result.deckId }
-                                            if (matchingDeck != null && matchingDeck.id != uiState.activeDeck?.id) {
-                                                onOpenNotebookDeck(matchingDeck)
+                                        .semantics {
+                                            role = Role.Button
+                                            contentDescription = if (result.isLocked) {
+                                                "Open locked note, page ${result.pageNumber}"
+                                            } else {
+                                                "Open ${result.title.ifBlank { "Untitled" }}, page ${result.pageNumber}"
                                             }
-                                            onJumpToPage(result.pageIndex)
                                         }
                                 ) {
                                     Column(modifier = Modifier.padding(8.dp)) {

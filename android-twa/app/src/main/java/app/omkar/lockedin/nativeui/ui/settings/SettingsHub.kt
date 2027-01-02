@@ -68,6 +68,10 @@ import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -1223,18 +1227,25 @@ private fun DiagnosticsDialog(onDismiss: () -> Unit) {
                         color = palette.error
                     )
                     if (syncDiag.lastErrorCode.contains("PERMISSION_DENIED", ignoreCase = true)) {
-                        Text(
-                            text = if (showPermissionHelp) stringResource(R.string.diag_show_less) else stringResource(R.string.diag_show_more),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.primaryBright,
-                            modifier = Modifier.clickable { showPermissionHelp = !showPermissionHelp }
-                        )
+                        TextButton(
+                            onClick = { showPermissionHelp = !showPermissionHelp },
+                            modifier = Modifier.semantics {
+                                stateDescription = if (showPermissionHelp) "Expanded" else "Collapsed"
+                            }
+                        ) {
+                            Text(
+                                text = if (showPermissionHelp) stringResource(R.string.diag_show_less) else stringResource(R.string.diag_show_more),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.primaryBright
+                            )
+                        }
                         if (showPermissionHelp) {
                             Text(
                                 text = stringResource(R.string.diag_app_check_guidance),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = palette.textSecondary
+                                color = palette.textSecondary,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                             )
                         }
                     }

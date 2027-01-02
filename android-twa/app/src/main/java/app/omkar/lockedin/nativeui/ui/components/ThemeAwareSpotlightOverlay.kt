@@ -15,9 +15,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RichTooltip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.TooltipState
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -176,4 +183,61 @@ fun ThemeAwareSpotlightOverlay(
             }
         }
     }
+}
+
+/**
+ * v3.6.16 G4.1: Material 3 `RichTooltip` wrapper for contextual tab discovery (for example
+ * AI Studio tab) strictly using `surfaceContainerHigh` + `onSurface` tokens so dark mode
+ * never exhibits black-on-black contrast bugs.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ThemeAwareRichTooltipBox(
+    title: String,
+    body: String,
+    ctaLabel: String = "Got it",
+    tooltipState: TooltipState = rememberTooltipState(isPersistent = true),
+    onAction: () -> Unit = {},
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberRichTooltipPositionProvider(),
+        state = tooltipState,
+        modifier = modifier,
+        tooltip = {
+            RichTooltip(
+                colors = TooltipDefaults.richTooltipColors(
+                    containerColor = cs.surfaceContainerHigh,
+                    contentColor = cs.onSurfaceVariant,
+                    titleContentColor = cs.onSurface,
+                    actionContentColor = cs.primary
+                ),
+                title = {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.onSurface
+                    )
+                },
+                action = {
+                    TextButton(onClick = {
+                        tooltipState.dismiss()
+                        onAction()
+                    }) {
+                        Text(ctaLabel, color = cs.primary)
+                    }
+                }
+            ) {
+                Text(
+                    text = body,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant
+                )
+            }
+        },
+        content = content
+    )
 }

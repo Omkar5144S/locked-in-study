@@ -73,7 +73,10 @@ data class NotebookUiState(
     /** R3 Step 7: visible Drive sync state in the notebook header. */
     val syncStatus: NotesSyncStatus = NotesSyncStatus(),
     /** v3.5.6 G4: monotonically increasing pulse counter bumped after each saved write. */
-    val savePulseCount: Int = 0
+    val savePulseCount: Int = 0,
+    /** v3.6.16 G2.1: true while an async cross-deck search jump loads & hydrates target deck. */
+    val isDeckSwitching: Boolean = false,
+    val switchingDeckTitle: String? = null
 )
 
 /**
@@ -193,6 +196,11 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         NotesStorage.onDeckSavedForSearch = { deck ->
             viewModelScope.launch(Dispatchers.IO) {
                 runCatching { searchFts5Store.upsertDeck(deck) }
+            }
+        }
+        NotesStorage.onDeckDeletedForSearch = { deckId ->
+            viewModelScope.launch(Dispatchers.IO) {
+                runCatching { searchFts5Store.removeDeck(deckId) }
             }
         }
         NotesStorage.onNotebooksClearedForSearch = {
@@ -1415,6 +1423,8 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
     private fun loadNotebooksState() {
         val ctx = getApplication<Application>()
         viewModelScope.launch(Dispatchers.IO) {
+            // v3.6.16 G4.1: seed one starter sample note on fresh install before loading folders.
+            NotesStorage.seedStarterNoteIfFirstLaunch(ctx)
             val folders = NotesStorage.loadFolders(ctx)
             val prefs = NotesStorage.loadNotebookPreferences(ctx)
             val folder = _state.value.selectedFolder.takeIf { it in folders } ?: folders.firstOrNull() ?: "Physics"
@@ -1528,6 +1538,8 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
 
     private val _pendingSelectedBlockId = MutableStateFlow<String?>(null)
     val pendingSelectedBlockId: StateFlow<String?> = _pendingSelectedBlockId.asStateFlow()
+    private var deckJumpJob: Job? = null
+    private val deckJumpToken = java.util.concurrent.atomic.AtomicLong(0L)
 
     fun consumePendingSelectedBlockId(): String? {
         val id = _pendingSelectedBlockId.value
@@ -1535,16 +1547,107 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         return id
     }
 
-    /** v3.4.1.5 G6: Opens the source note deck at [pageIndex] and selects [blockId]. */
+    /** v3.4.1.5 G6 / v3.6.16 G2.1: Opens the source note deck at [pageIndex] and selects [blockId]. */
     fun openDeckAtBlock(deckId: String, pageIndex: Int, blockId: String) {
+        openNotebookDeckAtPage(deckId = deckId, pageIndex = pageIndex, blockId = blockId)
+    }
+
+    /**
+     * v3.6.16 G2.1: Atomically loads the target deck (even across folders), hydrates the exact
+     * target page, guards against rapid superseded jumps via monotonic token, and settles
+     * `_state` + `_whiteboardState` together so `jumpToNotePage` never targets the old deck.
+     */
+    fun openNotebookDeckAtPage(deckId: String, pageIndex: Int, blockId: String? = null) {
         val ctx = getApplication<Application>()
-        viewModelScope.launch(Dispatchers.IO) {
-            val deck = NotesStorage.loadAllExistingDecks(ctx, hydrateAllPages = true)
-                .firstOrNull { it.id == deckId } ?: return@launch
-            val safeIdx = pageIndex.coerceIn(0, (deck.pages.size - 1).coerceAtLeast(0))
-            val targetDeck = deck.copy(currentPageIndex = safeIdx)
-            _pendingSelectedBlockId.value = blockId
-            openNotebookDeck(targetDeck)
+        val token = deckJumpToken.incrementAndGet()
+        deckJumpJob?.cancel()
+        val currentState = _state.value
+        val activeDeck = currentState.activeDeck
+        val knownDeck = activeDeck?.takeIf { it.id == deckId }
+            ?: currentState.decks.firstOrNull { it.id == deckId }
+        val targetPageHint = knownDeck?.pages?.getOrNull(
+            DeckJumpCoordinator.resolveSafePageIndex(pageIndex, knownDeck.pages.size)
+        )
+        val resolution = DeckJumpCoordinator.resolveJump(
+            activeDeckId = activeDeck?.id,
+            activePageIndex = activeDeck?.safePageIndex ?: -1,
+            targetDeckId = deckId,
+            targetPageIndex = pageIndex,
+            targetPageCount = knownDeck?.pages?.size ?: 0,
+            isTargetPageHydrated = targetPageHint?.isHydrated == true
+        )
+
+        if (activeDeck != null && activeDeck.id != deckId) {
+            flushPendingNotebookWrites()
+        }
+
+        if (!resolution.requiresAsyncLoad && knownDeck != null && activeDeck?.id == deckId) {
+            if (!blockId.isNullOrBlank()) _pendingSelectedBlockId.value = blockId
+            switchToDeckPage(knownDeck, resolution.safePageIndex)
+            _state.update { it.copy(notesShelfLevel = NotesShelfLevel.CANVAS, isDeckSwitching = false, switchingDeckTitle = null) }
+            return
+        }
+
+        _state.update {
+            it.copy(
+                isDeckSwitching = true,
+                switchingDeckTitle = knownDeck?.let { d -> if (d.isLocked) "Locked note" else d.title }
+            )
+        }
+        deckJumpJob = viewModelScope.launch(Dispatchers.IO) {
+            val located = knownDeck
+                ?: NotesStorage.loadAllExistingDecks(ctx, hydrateAllPages = false).firstOrNull { it.id == deckId }
+            if (!DeckJumpCoordinator.isLatestToken(token, deckJumpToken.get())) return@launch
+            if (located == null) {
+                _state.update {
+                    it.copy(
+                        isDeckSwitching = false,
+                        switchingDeckTitle = null,
+                        inkStatusMessage = "Could not open that note — it may have been moved or deleted."
+                    )
+                }
+                return@launch
+            }
+            val safeIdx = DeckJumpCoordinator.resolveSafePageIndex(pageIndex, located.pages.size)
+            val hydrated = NotesStorage.hydrateDeckPage(located.copy(currentPageIndex = safeIdx), safeIdx)
+            val folderDecks = if (hydrated.folderName != _state.value.selectedFolder) {
+                NotesStorage.loadDecksForFolder(ctx, hydrated.folderName)
+            } else {
+                _state.value.decks
+            }
+            val folderTrashed = if (hydrated.folderName != _state.value.selectedFolder) {
+                NotesStorage.loadTrashedDecksForFolder(ctx, hydrated.folderName)
+            } else {
+                _state.value.trashedDecks
+            }
+            if (!DeckJumpCoordinator.isLatestToken(token, deckJumpToken.get())) return@launch
+            if (!blockId.isNullOrBlank()) _pendingSelectedBlockId.value = blockId
+            commandStack.clear()
+            _state.update {
+                it.copy(
+                    selectedFolder = hydrated.folderName,
+                    decks = folderDecks,
+                    trashedDecks = folderTrashed,
+                    activeDeck = hydrated,
+                    notesShelfLevel = NotesShelfLevel.CANVAS,
+                    isDeckSwitching = false,
+                    switchingDeckTitle = null,
+                    inkStatusMessage = null
+                )
+            }
+            _whiteboardState.update {
+                it.copy(
+                    mode = WhiteboardMode.PERSONAL,
+                    personalStrokes = hydrated.activePage.strokes,
+                    personalRedoStack = hydrated.activePage.redoStack,
+                    hasPersonalRedo = false,
+                    gridMode = hydrated.defaultGridMode,
+                    paperBackgroundArgb = hydrated.paperBackgroundArgb,
+                    zoomScale = 1f,
+                    panOffsetX = 0f,
+                    panOffsetY = 0f
+                )
+            }
         }
     }
 
@@ -1851,6 +1954,9 @@ class NotebookViewModel(application: Application) : AndroidViewModel(application
         val updated = target.copy(isLocked = locked, updatedAtMs = System.currentTimeMillis())
         if (locked) {
             DeckCoverCache.evictDeck(deckId)
+        }
+        _state.update { st ->
+            if (st.activeDeck?.id == deckId) st.copy(activeDeck = updated) else st
         }
         viewModelScope.launch(Dispatchers.IO) {
             NotesStorage.saveDeck(ctx, updated)

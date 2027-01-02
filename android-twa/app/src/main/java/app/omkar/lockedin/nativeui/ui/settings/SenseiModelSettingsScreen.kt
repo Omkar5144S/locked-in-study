@@ -2,10 +2,10 @@ package app.omkar.lockedin.nativeui.ui.settings
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -36,10 +37,16 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import app.omkar.lockedin.nativeui.motion.LocalReducedMotion
 import app.omkar.lockedin.nativeui.ai.local.DeviceAiCapabilityDetector
 import app.omkar.lockedin.nativeui.ai.local.DownloadRoutingPolicy
 import app.omkar.lockedin.nativeui.ai.local.LocalAiModelCatalog
@@ -180,6 +187,7 @@ fun SenseiModelSettingsContent(
     onOpenBatterySettings: (() -> Unit)? = null
 ) {
     val cs = MaterialTheme.colorScheme
+    val reducedMotion = LocalReducedMotion.current
     val inferenceAllowed = LocalAiModelStorage.canStartInference(status)
     val badgeLabel = when (status) {
         is SenseiModelStatus.ModelMissing -> "Model Missing"
@@ -226,6 +234,10 @@ fun SenseiModelSettingsContent(
                 modifier = Modifier
                     .offset { IntOffset.Zero }
                     .graphicsLayer { alpha = 1f }
+                    .semantics {
+                        stateDescription = badgeLabel
+                        liveRegion = LiveRegionMode.Polite
+                    }
                     .drawWithCache {
                         val corner = CornerRadius(999f, 999f)
                         val fill = badgeColor.copy(alpha = 0.16f)
@@ -269,7 +281,14 @@ fun SenseiModelSettingsContent(
                                 color = if (isSelected) cs.tertiary else cs.outlineVariant,
                                 shape = RoundedCornerShape(Dimens.radiusSm)
                             )
-                            .clickable { onSelectSpec(spec) }
+                            .selectable(
+                                selected = isSelected,
+                                role = Role.RadioButton,
+                                onClick = { onSelectSpec(spec) }
+                            )
+                            .semantics {
+                                stateDescription = if (isSelected) "Selected" else "Not selected"
+                            }
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -376,7 +395,8 @@ fun SenseiModelSettingsContent(
                     },
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = cs.onSurface
+                    color = cs.onSurface,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                 )
                 LinearWavyProgressIndicator(
                     progress = {
@@ -403,14 +423,18 @@ fun SenseiModelSettingsContent(
                 // Keep State<Float> boxed so spring animation frames skip Composition entirely.
                 val animatedProgressState = animateFloatAsState(
                     targetValue = status.progressFraction.coerceIn(0f, 1f),
-                    animationSpec = spring(stiffness = Spring.StiffnessLow),
+                    animationSpec = if (reducedMotion) snap() else spring(stiffness = Spring.StiffnessLow),
                     label = "sensei_download_progress"
                 )
                 Text(
                     text = "Downloading ${status.spec.displayName}… $pct%",
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = cs.onSurface
+                    color = cs.onSurface,
+                    modifier = Modifier.semantics {
+                        stateDescription = "Downloading $pct percent"
+                        liveRegion = LiveRegionMode.Polite
+                    }
                 )
                 LinearWavyProgressIndicator(
                     progress = { animatedProgressState.value },
@@ -434,7 +458,8 @@ fun SenseiModelSettingsContent(
                     text = "Verifying SHA-256 checksum before unlocking local inference…",
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = cs.onSurface
+                    color = cs.onSurface,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                 )
                 LinearWavyProgressIndicator(
                     progress = { 1f },

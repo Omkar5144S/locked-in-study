@@ -233,7 +233,7 @@ fun OnboardingV2Screen(
 
             AnimatedContent(
                 targetState = currentIndex,
-                transitionSpec = { Motion.sharedAxisX(forward = targetState >= initialState) },
+                transitionSpec = { Motion.sharedAxisX(forward = targetState >= initialState, reducedMotion = reducedMotion) },
                 label = "onboarding_v2_slide"
             ) { idx ->
                 val slide = ONBOARDING_V2_SLIDES[idx]

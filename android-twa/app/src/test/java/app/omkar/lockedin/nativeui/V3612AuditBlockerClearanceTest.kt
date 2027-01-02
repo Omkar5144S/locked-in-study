@@ -270,8 +270,8 @@ class V3612AuditBlockerClearanceTest {
     @Test
     fun g4BuildGradleConfiguresAbiSplitsVersionAndProguardPins() {
         val gradle = resolveRepoFile("build.gradle", "android-twa/app/build.gradle").readText()
-        assertTrue(gradle.contains("versionCode 410"))
-        assertTrue(gradle.contains("versionName \"3.6.15\""))
+        assertTrue(gradle.contains("versionCode 411"))
+        assertTrue(gradle.contains("versionName \"3.6.16\""))
         assertTrue(gradle.contains("include 'arm64-v8a', 'armeabi-v7a'"))
         assertTrue(gradle.contains("enableSplit true"))
         assertTrue(gradle.contains("getDefaultProguardFile('proguard-android.txt')"))

@@ -2,6 +2,8 @@ package app.omkar.lockedin.nativeui.ui.notebook
 import app.omkar.lockedin.R
 import androidx.compose.ui.res.stringResource
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
+import app.omkar.lockedin.nativeui.ui.state.ActionableEmptyState
+import androidx.compose.ui.semantics.Role
 
 import app.omkar.lockedin.nativeui.ui.theme.LockedInColors
 
@@ -195,7 +197,7 @@ fun NotesSearchPanel(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(palette.surface)
-                        .clickable { onOpenHit(hit.deckId, hit.pageIndex) }
+                        .clickable(role = Role.Button) { onOpenHit(hit.deckId, hit.pageIndex) }
                         .padding(Dimens.space2),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -219,7 +221,14 @@ fun NotesSearchPanel(
                 }
             }
             if (query.isNotBlank() && hits.isEmpty()) {
-                item { Text(stringResource(R.string.notes_search_handwriting_empty), color = palette.textSecondary) }
+                item {
+                    ActionableEmptyState(
+                        title = "No matching notes found",
+                        body = "No indexed handwriting or text matched \"$query\". Try fewer keywords or clear the search query.",
+                        actionLabel = "Clear Filters",
+                        onAction = { query = "" }
+                    )
+                }
             }
         }
     }

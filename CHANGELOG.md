@@ -1,5 +1,24 @@
 # Changelog
 
+## [3.6.16] — 2027-01-02 (versionCode 411) — Phase 4: Search Scale, Accessibility & First-Session Polish
+
+- Phase 4: Search scale, accessibility task completion, and first-session friction reduction.
+- **Deck-Jump Race Fix & FTS5 Freshness (`DeckJumpAndStarterPolicy.kt`, `NotebookViewModel.kt`, `NotebookScreen.kt`, `NoteSearchFts5Database.kt`, `NotesStorage.kt`)**:
+  - Added pure-JVM `DeckJumpCoordinator` and atomic `NotebookViewModel.openNotebookDeckAtPage(deckId, pageIndex)` with monotonic generation token cancellation, cross-folder lookup, exact target-page hydration, and an accessible `isDeckSwitching` loading indicator (`LiveRegionMode.Polite`).
+  - Replaced fire-and-forget `onOpenNotebookDeck` + `onJumpToPage` pairs across `NotesSearchPanel` and the Note Search Dialog.
+  - Upgraded `NoteSearchFts5Store` with single-transaction `IMMEDIATE` batched inserts/upserts and `Fts5IncrementalDiff` warm-start incremental sync so 1,000+ note libraries avoid full rebuild pauses.
+  - Added `NotesStorage.onDeckDeletedForSearch` hook wired to `searchFts5Store.removeDeck`, updated `activeDeck` synchronously on `setDeckLocked`, and kept strict SN-09 locked-content pre-match exclusion.
+- **Accessibility & Reduced Motion (`FirstWinOnboardingSheet.kt`, `SettingsHub.kt`, `SenseiModelSettingsScreen.kt`, `NotebookScreen.kt`, `OnboardingV2.kt`, `OnboardingFlow.kt`, `LinearWavyProgressIndicator.kt`, `StateComponents.kt`)**:
+  - Replaced custom `hapticClickable` text targets in `FirstWinOnboardingSheet` with semantic `RadioButton`/`selectable`, `Checkbox`/`toggleable` (fixing unchecked-subject visibility using `activeStream.subjects`), and Material 3 `Button`/`OutlinedButton`/`TextButton`.
+  - Converted diagnostic permission help toggle in `SettingsHub` to `TextButton` with `stateDescription` (`Expanded`/`Collapsed`) and `LiveRegionMode.Polite`; upgraded search scope chips to `FilterChip` and search hits to `Role.Button` with `contentDescription`.
+  - Added `stateDescription` and `liveRegion` announcements on `SenseiModelSettingsScreen` download badges/progress and `ActionableEmptyState`.
+  - Wired `LocalReducedMotion` (`ANIMATOR_DURATION_SCALE`) into `OnboardingV2` `sharedAxisX`, `OnboardingFlow` pager scroll, `SenseiModelSettingsScreen` progress spring, and `DownloadDidYouKnowTipCard`.
+- **First-Session Polish & Actionable Empty States (`NotesStorage.kt`, `NativeMainActivity.kt`, `ThemeAwareSpotlightOverlay.kt`, `NotebookScreen.kt`, `NotesPowerUi.kt`, `AiDoubtScreen.kt`, `CloudSyncDialog.kt`)**:
+  - Pre-seeded one unlocked starter sample study note (`StarterSampleNoteFactory`) once on fresh install.
+  - Streamlined first-run onboarding to 2 focused steps (`streamlined = true`), eliminated double onboarding modal, and deferred optional cloud sync/AI setup until after first value.
+  - Wired contextual `ThemeAwareSpotlightOverlay` discovery on first visit to AI Studio and added `ThemeAwareRichTooltipBox` using Material 3 `RichTooltip` with `surfaceContainerHigh` + `onSurface` tokens.
+  - Rolled out `ActionableEmptyState` universally across empty notebooks, empty search results (`Clear Filters`), missing AI key (`Offline engine ready`), and paused downloads (`Resume`), replacing generic `"Download failed"` / `"Practice failed"` toasts.
+
 ## [3.6.15] — 2027-01-02 (versionCode 410) — Phase 3: Spatial UX, Fluid Motion & Non-Destructive Focus
 
 - Phase 3: Spatial UX & Motion — SharedTransitionLayout morphs, non-destructive Focus Mode, and physics-based 4-edge tool dock.

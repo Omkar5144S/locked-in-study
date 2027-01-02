@@ -137,11 +137,18 @@ fun OnboardingPagerScreen(
     controller: OnboardingController,
     onDone: () -> Unit,
     onStartFirstSession: () -> Unit = onDone,
+    streamlined: Boolean = false,
+    onOpenSampleNote: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val slides = OnboardingSlide.entries
+    val slides = if (streamlined) {
+        listOf(OnboardingSlide.PICK_EXAM, OnboardingSlide.FIRST_SESSION)
+    } else {
+        OnboardingSlide.entries
+    }
     val pagerState = rememberPagerState(pageCount = { slides.size })
     val scope = rememberCoroutineScope()
+    val reducedMotion = app.omkar.lockedin.nativeui.motion.LocalReducedMotion.current
 
     Column(
         modifier = modifier
@@ -217,6 +224,15 @@ fun OnboardingPagerScreen(
                         }) {
                             Text("Start 25m focus")
                         }
+                        if (onOpenSampleNote != null) {
+                            Spacer(Modifier.height(8.dp))
+                            TextButton(onClick = {
+                                controller.finish()
+                                onOpenSampleNote()
+                            }) {
+                                Text("Open starter note")
+                            }
+                        }
                     }
                     else -> Unit
                 }
@@ -232,7 +248,10 @@ fun OnboardingPagerScreen(
             Button(onClick = {
                 if (pagerState.currentPage < slides.lastIndex) {
                     controller.next()
-                    scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                    scope.launch {
+                        if (reducedMotion) pagerState.scrollToPage(pagerState.currentPage + 1)
+                        else pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                    }
                 } else {
                     controller.finish()
                     onDone()
