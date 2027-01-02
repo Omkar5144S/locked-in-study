@@ -1,8 +1,11 @@
 package app.omkar.lockedin.nativeui.ink
 
+import android.app.ActivityManager
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas as AndroidCanvas
+import android.graphics.Matrix
 import android.graphics.Paint as AndroidPaint
 import android.graphics.Shader
 import androidx.annotation.Keep
@@ -12,7 +15,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,6 +25,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Canvas as ComposeCanvas
@@ -44,8 +50,37 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import app.omkar.lockedin.nativeui.ui.theme.PerformanceMode
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
+
+/**
+ * v3.6.13 G1: Ephemeral viewport & active-stroke revision state backed by primitive Compose state
+ * holders to prevent Float/Int boxing allocations at 60–144 Hz. Keep local to composition; do not
+ * hoist to ViewModel.
+ */
+@Keep
+class InkViewportState(
+    initialPanX: Float = 0f,
+    initialPanY: Float = 0f,
+    initialScale: Float = 1f,
+    initialActiveStrokeRevision: Int = 0
+) {
+    var panX: Float by mutableFloatStateOf(initialPanX)
+    var panY: Float by mutableFloatStateOf(initialPanY)
+    var scale: Float by mutableFloatStateOf(initialScale.coerceAtLeast(0.1f))
+    var activeStrokeRevision: Int by mutableIntStateOf(initialActiveStrokeRevision)
+
+    fun updateTransform(panX: Float, panY: Float, scale: Float) {
+        this.panX = panX
+        this.panY = panY
+        this.scale = scale.coerceAtLeast(0.1f)
+    }
+
+    fun bumpActiveStrokeRevision() {
+        activeStrokeRevision++
+    }
+}
 
 /**
  * v3.6.8 G2: Pure spec describing a pre-baked repeating dot-grid `BitmapShader` tile.
@@ -168,6 +203,9 @@ object DotGridTileCache {
  */
 @Keep
 object InkCanvasLayerPolicy {
+    const val LOW_RAM_MIN_OVERSCAN: Float = 1.0f
+    const val LOW_RAM_MAX_OVERSCAN: Float = 1.25f
+
     fun canRasterizeIncrementally(
         previousBakedCount: Int,
         newStrokeCount: Int,
@@ -176,6 +214,19 @@ object InkCanvasLayerPolicy {
 
     fun cappedDpr(deviceDpr: Float, totalRamBytes: Long, isLowRam: Boolean = false): Float =
         PerformanceMode.effectiveCanvasDpr(deviceDpr, totalRamBytes, isLowRam)
+
+    fun clampOverscanFactor(
+        requestedOverscan: Float,
+        totalRamBytes: Long,
+        isLowRam: Boolean = false
+    ): Float {
+        val safe = if (requestedOverscan.isFinite()) requestedOverscan.coerceAtLeast(LOW_RAM_MIN_OVERSCAN) else LOW_RAM_MIN_OVERSCAN
+        return if (PerformanceMode.isLowRamForCanvasCap(totalRamBytes, isLowRam)) {
+            safe.coerceIn(LOW_RAM_MIN_OVERSCAN, LOW_RAM_MAX_OVERSCAN)
+        } else {
+            safe
+        }
+    }
 }
 
 /**
@@ -234,6 +285,8 @@ fun InkCanvasSurface(
     zoomScale: Float = 1f,
     panOffsetX: Float = 0f,
     panOffsetY: Float = 0f,
+    viewportState: InkViewportState? = null,
+    overscanFactor: Float = InkCanvasLayerPolicy.LOW_RAM_MIN_OVERSCAN,
     strokeIds: List<String> = emptyList(),
     onBakedStateChanged: ((Set<String>, Int, Long) -> Unit)? = null,
     ghostOverlay: @Composable BoxScope.() -> Unit = {},
@@ -245,8 +298,26 @@ fun InkCanvasSurface(
     val effectiveDpr = remember(context, density) {
         PerformanceMode.effectiveCanvasDpr(context, density)
     }
+    val effectiveOverscan = remember(context, overscanFactor) {
+        val am = runCatching {
+            context.applicationContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        }.getOrNull()
+        val lowRam = am?.isLowRamDevice == true
+        val totalRam = PerformanceMode.getTotalRamBytes(context)
+        InkCanvasLayerPolicy.clampOverscanFactor(overscanFactor, totalRam, lowRam)
+    }
     val backingScale = remember(density, effectiveDpr) {
         (effectiveDpr / density.coerceAtLeast(0.5f)).coerceIn(0.25f, 1.0f)
+    }
+    val internalViewport = remember { InkViewportState(panOffsetX, panOffsetY, zoomScale) }
+    val activeViewport = viewportState ?: internalViewport
+    if (viewportState == null) {
+        SideEffect {
+            if (activeViewport.panX != panOffsetX) activeViewport.panX = panOffsetX
+            if (activeViewport.panY != panOffsetY) activeViewport.panY = panOffsetY
+            val clampedScale = zoomScale.coerceAtLeast(0.1f)
+            if (activeViewport.scale != clampedScale) activeViewport.scale = clampedScale
+        }
     }
 
     val tileSpec = remember(density, gridSpacingDp, dotRadiusDp, backgroundColor, dotColor) {
@@ -256,11 +327,6 @@ fun InkCanvasSurface(
             backgroundArgb = backgroundColor.toArgb(),
             dotArgb = dotColor.toArgb()
         )
-    }
-    val gridPaint = remember(tileSpec) {
-        AndroidPaint().apply {
-            shader = DotGridTileCache.buildShader(tileSpec)
-        }
     }
 
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
@@ -273,7 +339,13 @@ fun InkCanvasSurface(
 
     val liveBuffer = remember { HistoricalSampleBuffer(256) }
     val livePath = remember { Path() }
-    var activeTick by remember { mutableIntStateOf(0) }
+    val liveStrokeStyle = remember(baseWidthDp, density) {
+        Stroke(
+            width = (baseWidthDp * density).coerceAtLeast(0.5f),
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round
+        )
+    }
 
     val latestColor by rememberUpdatedState(strokeColor)
     val latestWidthDp by rememberUpdatedState(baseWidthDp)
@@ -283,10 +355,12 @@ fun InkCanvasSurface(
     val latestOnBakedStateChanged by rememberUpdatedState(onBakedStateChanged)
 
     // Layer 2 incremental rasterization (runs once per completed stroke on ACTION_UP).
-    LaunchedEffect(strokes, strokeIds, canvasSize, density, effectiveDpr) {
+    LaunchedEffect(strokes, strokeIds, canvasSize, density, effectiveDpr, effectiveOverscan) {
         if (canvasSize.width <= 0 || canvasSize.height <= 0) return@LaunchedEffect
-        val backingW = PerformanceMode.scaledBackingDimension(canvasSize.width, density, effectiveDpr)
-        val backingH = PerformanceMode.scaledBackingDimension(canvasSize.height, density, effectiveDpr)
+        val baseW = PerformanceMode.scaledBackingDimension(canvasSize.width, density, effectiveDpr)
+        val baseH = PerformanceMode.scaledBackingDimension(canvasSize.height, density, effectiveDpr)
+        val backingW = (baseW * effectiveOverscan).roundToInt().coerceAtLeast(1)
+        val backingH = (baseH * effectiveOverscan).roundToInt().coerceAtLeast(1)
         val targetSize = IntSize(backingW, backingH)
         val currentFirstId = strokeIds.firstOrNull()
         val currentLastId = strokeIds.lastOrNull()
@@ -301,7 +375,8 @@ fun InkCanvasSurface(
         val startIdx = if (incremental) bakedCount else 0
         if (startIdx < strokes.size || !incremental) {
             val canvas = ComposeCanvas(bitmap)
-            if (backingScale < 0.999f) canvas.scale(backingScale, backingScale)
+            val drawScale = backingScale * effectiveOverscan
+            if (abs(drawScale - 1.0f) > 0.001f) canvas.scale(drawScale, drawScale)
             val paint = Paint().apply {
                 isAntiAlias = true
                 style = PaintingStyle.Stroke
@@ -340,21 +415,27 @@ fun InkCanvasSurface(
                 }
             }
     ) {
-        // Layer 1: Pre-baked BitmapShader dot-grid tile (static GPU fill).
+        // Layer 1: Pre-baked BitmapShader dot-grid tile (matrix shifted inside onDrawBehind only).
         if (drawBackgroundGrid) {
             Spacer(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = zoomScale
-                        scaleY = zoomScale
-                        translationX = panOffsetX
-                        translationY = panOffsetY
-                    }
                     .drawWithCache {
+                        val shader = DotGridTileCache.buildShader(tileSpec)
+                        val shaderMatrix = Matrix()
+                        val shaderPaint = AndroidPaint().apply {
+                            this.shader = shader
+                        }
                         onDrawBehind {
+                            val z = activeViewport.scale.coerceAtLeast(0.1f)
+                            val cx = size.width * 0.5f
+                            val cy = size.height * 0.5f
+                            shaderMatrix.reset()
+                            shaderMatrix.setScale(z, z, cx, cy)
+                            shaderMatrix.postTranslate(activeViewport.panX, activeViewport.panY)
+                            shader.setLocalMatrix(shaderMatrix)
                             drawIntoCanvas { canvas ->
-                                canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, gridPaint)
+                                canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, shaderPaint)
                             }
                         }
                     }
@@ -367,10 +448,10 @@ fun InkCanvasSurface(
                 .fillMaxSize()
                 .graphicsLayer {
                     alpha = 1f
-                    scaleX = zoomScale
-                    scaleY = zoomScale
-                    translationX = panOffsetX
-                    translationY = panOffsetY
+                    scaleX = activeViewport.scale
+                    scaleY = activeViewport.scale
+                    translationX = activeViewport.panX
+                    translationY = activeViewport.panY
                 }
                 .drawWithCache {
                     onDrawBehind {
@@ -388,19 +469,19 @@ fun InkCanvasSurface(
                 }
         )
 
-        // Layer 3: Isolated live stroke layer with 180Hz/360Hz change.historical extraction.
+        // Layer 3: Isolated live stroke layer on sibling drawBehind with 180Hz/360Hz change.historical extraction.
         if (handleInput) {
             Spacer(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(Unit) {
+                    .pointerInput(activeViewport) {
                         awaitPointerEventScope {
                             while (true) {
                                 val event = awaitPointerEvent(PointerEventPass.Main)
                                 val primary = event.changes.firstOrNull() ?: continue
                                 if (primary.pressed) {
                                     liveBuffer.ingestPointerChange(primary)
-                                    activeTick++
+                                    activeViewport.bumpActiveStrokeRevision()
                                     primary.consume()
                                 } else if (liveBuffer.size > 0) {
                                     val completed = InkStrokeData(
@@ -411,35 +492,29 @@ fun InkCanvasSurface(
                                         opacity = latestOpacity
                                     )
                                     liveBuffer.clear()
-                                    activeTick++
+                                    activeViewport.bumpActiveStrokeRevision()
                                     latestOnComplete(completed)
                                     primary.consume()
                                 }
                             }
                         }
                     }
-                    .drawWithCache {
-                        val strokeStyle = Stroke(
-                            width = (latestWidthDp * density).coerceAtLeast(0.5f),
-                            cap = StrokeCap.Round,
-                            join = StrokeJoin.Round
+                    .drawBehind {
+                        @Suppress("UNUSED_VARIABLE")
+                        val rev = activeViewport.activeStrokeRevision
+                        if (liveBuffer.size <= 0) return@drawBehind
+                        liveBuffer.fillPath(livePath)
+                        drawPath(
+                            path = livePath,
+                            color = latestColor.copy(alpha = (latestColor.alpha * latestOpacity).coerceIn(0f, 1f)),
+                            style = liveStrokeStyle
                         )
-                        onDrawBehind {
-                            @Suppress("UNUSED_VARIABLE")
-                            val tick = activeTick
-                            if (liveBuffer.size <= 0) return@onDrawBehind
-                            liveBuffer.fillPath(livePath)
-                            drawPath(
-                                path = livePath,
-                                color = latestColor.copy(alpha = (latestColor.alpha * latestOpacity).coerceIn(0f, 1f)),
-                                style = strokeStyle
-                            )
-                        }
                     }
             )
         }
 
-        // Layer 4a: Ghost overlay sibling isolated on RenderThread via graphicsLayer.
+        // Layer 4: Ghost overlays (selection lassos, snap guides, AI ghost completions) and tool palette
+        // isolated on sibling graphicsLayer slots so RenderThread animations never invalidate Layer 2.
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -447,7 +522,6 @@ fun InkCanvasSurface(
             content = ghostOverlay
         )
 
-        // Layer 4b: Tool palette sibling animated on RenderThread without touching Layer 2.
         Box(
             modifier = Modifier
                 .fillMaxSize()

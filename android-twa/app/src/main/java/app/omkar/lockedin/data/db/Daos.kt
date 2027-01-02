@@ -936,6 +936,19 @@ data class SyllabusNodeRollup(
     @androidx.room.ColumnInfo(name = "avg_confidence") val avgConfidence: Float
 )
 
+/**
+ * v3.6.13 G2: Single-join closure-table hierarchy row streamed via Room [Flow].
+ * Deliberately omits `@Immutable`/`@Stable` so Compose Strong Skipping Mode uses instance equality.
+ */
+data class NodeWithDepthRow(
+    @androidx.room.ColumnInfo(name = "node_id") val nodeId: String,
+    @androidx.room.ColumnInfo(name = "parent_id") val parentId: String? = null,
+    @androidx.room.ColumnInfo(name = "node_type") val nodeType: String,
+    @androidx.room.ColumnInfo(name = "title") val title: String,
+    @androidx.room.ColumnInfo(name = "depth") val depth: Int,
+    @androidx.room.ColumnInfo(name = "row_type") val rowType: String
+)
+
 /** v3.5.43 G2: Living Syllabus Adjacency List + Closure Table DAO. */
 @Dao
 interface SyllabusNodeDao {
@@ -1010,6 +1023,23 @@ interface SyllabusNodeDao {
             "GROUP BY c.ancestor_id"
     )
     suspend fun getRollupsForAncestors(ancestorIds: List<String>): List<SyllabusNodeRollup>
+
+    /** v3.6.13 G2: Single indexed closure-table join streaming hierarchy rows with depth. */
+    @Query(
+        "SELECT n.node_id AS node_id, " +
+            "n.parent_id AS parent_id, " +
+            "n.node_type AS node_type, " +
+            "n.title AS title, " +
+            "c.depth AS depth, " +
+            "CASE WHEN n.node_type IN ('EXAM', 'SUBJECT', 'CHAPTER', 'FOLDER') THEN 'FOLDER' " +
+            "WHEN n.node_type = 'TAG_HEADER' THEN 'TAG_HEADER' " +
+            "ELSE 'NOTE' END AS row_type " +
+            "FROM syllabus_nodes n " +
+            "INNER JOIN syllabus_closure c ON c.descendant_id = n.node_id " +
+            "WHERE c.ancestor_id = :ancestorId " +
+            "ORDER BY c.depth ASC, n.title ASC, n.node_id ASC"
+    )
+    fun observeSubtreeWithDepth(ancestorId: String): Flow<List<NodeWithDepthRow>>
 }
 
 /** v3.5.39 G3: Mistake DNA cognitive failure events and local EWMA profile DAO. */

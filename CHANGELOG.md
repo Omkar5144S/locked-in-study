@@ -1,6 +1,7 @@
 # Changelog
 
 ## v3.6.13 (2027-01-01)
+- Phase 1: Core Ink & Lists performance lock — 4-layer InkCanvasSurface hardening, closure-table LazyColumn optimization.
 - Added privacy policy and terms of service documentation
 - Fixed account sync: two devices on same account now see identical progress
 - Added data disclosure screen in Settings
@@ -10,6 +11,11 @@
 - Economy ledger hydration protected with mutation epoch guard
 
 ## [3.6.13] — 2027-01-01 (versionCode 408) — Final Release: Account Sync Fix, Privacy/Legal Compliance & Polish
+
+- **Phase 1 Core Ink & Lists Performance Lock (`InkCanvasSurface.kt`, `Daos.kt`, `HierarchyBrowserList.kt`, `V3613Phase1PerformanceTest.kt`)**:
+  - Phase 1: Core Ink & Lists performance lock — 4-layer InkCanvasSurface hardening, closure-table LazyColumn optimization.
+  - Hardened Layer 1 dot-grid `BitmapShader` tile creation inside `drawWithCache` with matrix updates strictly inside `onDrawBehind`, added primitive `InkViewportState` (`mutableFloatStateOf`/`mutableIntStateOf`), clamped `<6 GB` RAM Layer 2 overscan to `1.0×–1.25×`, isolated Layer 3 live stroke on sibling `drawBehind` with `FloatArray` `HistoricalSampleBuffer` and `change.historical`, and kept Layer 4 ghost overlays/palette on sibling `graphicsLayer`.
+  - Added single-join `Flow<List<NodeWithDepthRow>>` closure-table query (`SyllabusNodeDao.observeSubtreeWithDepth`) and `HierarchyBrowserList` `LazyColumn` with `key = { row -> row.nodeId }`, `contentType = { row -> row.rowType }`, `remember(row.nodeId)` callbacks, `Modifier.animateItem` (`Spring.StiffnessMediumLow`), and `Dispatchers.Default` flattening without `@Immutable`/`@Stable` on large collection models.
 
 - **G1 Account Sync Convergence (`FirestoreSyncManager.kt`, `SyncRepository.kt`, `HlcSyncEngine.kt`)**:
   - Fixed two-device same-account progress divergence: the normal delta sync now merges local + cloud records per field via `SyncConflictResolver.mergeRecordWithFieldLww` (`FieldLevelLwwResolver.mergeJsonObjects`) instead of whole-record LWW, pushing only when the merged record differs from cloud and applying locally only when it differs from local.
