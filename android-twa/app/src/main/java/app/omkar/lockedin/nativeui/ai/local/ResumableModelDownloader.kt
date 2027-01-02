@@ -189,10 +189,19 @@ object DownloadRoutingPolicy {
         safetyMarginBytes: Long = SAFETY_MARGIN_BYTES
     ): Boolean = availableBytes >= requiredBytesWithMargin(modelBytes, alreadyDownloadedBytes, safetyMarginBytes)
 
-    /** Queries [StatFs.getAvailableBytes] for [directory]; returns -1L if unavailable. */
+    /**
+     * Queries [StatFs.getAvailableBytes] for [directory]; when `StatFs` throws or returns a
+     * non-positive stub value (for example under Robolectric), falls back to [File.getUsableSpace].
+     */
     fun queryAvailableBytes(directory: File): Long = runCatching {
         val probe = if (directory.exists()) directory else (directory.parentFile ?: directory)
-        StatFs(probe.absolutePath).availableBytes
+        val statBytes = runCatching { StatFs(probe.absolutePath).availableBytes }.getOrDefault(-1L)
+        if (statBytes > 0L) {
+            statBytes
+        } else {
+            val fileUsable = probe.usableSpace
+            if (fileUsable > 0L) fileUsable else statBytes
+        }
     }.getOrDefault(-1L)
 }
 
