@@ -70,8 +70,8 @@ class V3620FocusOverhaulInkPolishTest {
             "android-twa/app/src/main/java/app/omkar/lockedin/nativeui/ui/home/FocusEngineTile.kt"
         ).readText()
         assertTrue(tileSrc.contains("fun QuickFocusSubjectSheet("))
-        assertTrue(tileSrc.contains("\"What are you studying?\""))
-        assertTrue(tileSrc.contains("\"Other / custom topic\""))
+        assertTrue(tileSrc.contains("R.string.focus_subject_selector_title"))
+        assertTrue(tileSrc.contains("R.string.focus_subject_other_custom"))
 
         val homeSrc = resolveRepoFile(
             "src/main/java/app/omkar/lockedin/nativeui/ui/home/FocusHomeScreen.kt",
@@ -152,8 +152,8 @@ class V3620FocusOverhaulInkPolishTest {
     @Test
     fun g4VersionChangelogAndProguardPinsAligned() {
         val gradle = resolveRepoFile("build.gradle", "android-twa/app/build.gradle").readText()
-        assertTrue(gradle.contains("versionCode 415"))
-        assertTrue(gradle.contains("versionName \"3.6.20\""))
+        assertTrue(gradle.contains("versionCode 416"))
+        assertTrue(gradle.contains("versionName \"3.6.21\""))
         assertTrue(gradle.contains("getDefaultProguardFile('proguard-android.txt')"))
 
         val proguard = resolveRepoFile("proguard-rules.pro", "android-twa/app/proguard-rules.pro").readText()

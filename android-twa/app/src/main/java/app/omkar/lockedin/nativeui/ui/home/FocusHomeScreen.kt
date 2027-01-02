@@ -603,10 +603,29 @@ fun FocusHomeScreen(
     }
 
     var resumeRefreshTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var currentDayKey by remember { mutableStateOf(StudyHistoryStore.todayKey()) }
+    var currentDateMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         resumeRefreshTick++
         resumeRefreshTickState++
+        val now = System.currentTimeMillis()
+        val key = StudyHistoryStore.todayKey()
+        if (key != currentDayKey) {
+            currentDayKey = key
+            currentDateMillis = now
+        }
         onRefreshPermissions()
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(60_000L)
+            val now = System.currentTimeMillis()
+            val key = StudyHistoryStore.todayKey()
+            if (key != currentDayKey) {
+                currentDayKey = key
+                currentDateMillis = now
+            }
+        }
     }
     // Milestone C7: background grace-period prompt on foreground return.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
@@ -697,8 +716,9 @@ fun FocusHomeScreen(
         )
     }
     if (ZenLandscapePolicy.shouldShowLandscapeDashboard(isLandscape, screenWidthDp, zenLandscapeEnabled)) {
-        val currentDateLabel = remember {
-            FocusBreakPolicy.formatLandscapeDateDay(System.currentTimeMillis())
+        val currentLocale = java.util.Locale.getDefault()
+        val currentDateLabel = remember(currentDayKey, currentDateMillis, currentLocale) {
+            FocusBreakPolicy.formatLandscapeDateDay(currentDateMillis, currentLocale)
         }
         Box(modifier = modifier.fillMaxSize()) {
             LandscapeDashboard(
@@ -746,7 +766,11 @@ fun FocusHomeScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (zenLandscapeEnabled) "Zen: On" else "Zen Landscape",
+                    text = if (zenLandscapeEnabled) {
+                        stringResource(R.string.zen_mode_on)
+                    } else {
+                        stringResource(R.string.zen_landscape)
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = if (zenLandscapeEnabled) palette.primaryBright else palette.textSecondary,
                     fontWeight = FontWeight.SemiBold
@@ -755,9 +779,6 @@ fun FocusHomeScreen(
         }
     } else {
     var showPortraitSubjectPicker by remember { mutableStateOf(false) }
-    val momentumState = rememberAnimatedMomentum(uiState = uiState, reducedMotion = reducedMotion)
-    val momentumColor = momentumState.color.value
-    val momentumGlow = momentumState.glowAlpha.value
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
@@ -1058,80 +1079,17 @@ fun FocusHomeScreen(
             modifier = Modifier.padding(horizontal = 2.dp)
         )
         // Milestone B8: compact, dismissable AI Mentor Check-in card (local v1 default).
-        val todayDateKey = remember { StudyHistoryStore.todayKey() }
-        var mentorDismissed by remember(todayDateKey) {
-            mutableStateOf(AiMentorLogic.isDismissedToday(context, todayDateKey))
-        }
         val cachedAllCards = remember(context) {
             app.omkar.lockedin.nativeui.data.RevisionDeckStore
                 .loadAllDecks(context)
                 .flatMap { it.cards }
         }
-        if (!mentorDismissed) {
-            val weakLabel = today.weakChapterLabels.firstOrNull()?.substringAfter(": ")
-            // H1: use the real weakest chapter accuracy, never readiness as a stand-in.
-            val weakAcc = weakLabel?.let { label ->
-                today.weakChapterStats.firstOrNull { it.chapter.equals(label, ignoreCase = true) }?.accuracyPercent
-            }
-            val dueErrorTaggedCount = remember(cachedAllCards) {
-                app.omkar.lockedin.nativeui.data.ErrorTagSpacedReview
-                    .dueTaggedCards(cachedAllCards)
-                    .size
-            }
-            val strategyLine = remember(
-                today.dueCards,
-                dueErrorTaggedCount,
-                weakLabel,
-                weakAcc,
-                today.nextUncoveredChapter,
-                today.streakDays,
-                today.minutesToday
-            ) {
-                AiMentorLogic.localStrategy(
-                    AiMentorLogic.Inputs(
-                        dueCards = today.dueCards,
-                        dueErrorTaggedCards = dueErrorTaggedCount,
-                        weakChapterName = weakLabel,
-                        weakChapterAccuracyPct = weakAcc,
-                        nextSyllabusChapter = today.nextUncoveredChapter,
-                        streakDays = today.streakDays,
-                        minutesToday = today.minutesToday,
-                        dailyTargetMinutes = 60
-                    )
-                )
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 2.dp, vertical = 4.dp)
-                    .clip(RoundedCornerShape(Dimens.radiusSm))
-                    .background(palette.surface1)
-                    .border(1.dp, palette.border.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusSm))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = stringResource(R.string.mentor_strategy, strategyLine),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = palette.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = stringResource(R.string.mentor_dismiss),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = palette.textMuted,
-                    modifier = Modifier
-                        .semanticButton(onClickLabel = "Dismiss", description = "Dismiss AI mentor tip") {
-                        AiMentorLogic.dismissToday(context, todayDateKey)
-                        mentorDismissed = true
-                    }
-                )
-            }
-        }
+        AIMentorCheckInCard(
+            todayDateKey = currentDayKey,
+            today = today,
+            allCards = cachedAllCards,
+            modifier = Modifier.padding(horizontal = 2.dp, vertical = 4.dp)
+        )
         var formulaReloadTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
         LaunchedEffect(Unit) {
             app.omkar.lockedin.nativeui.ink.FormulaBlockChangeBus.events.collect {
@@ -1301,247 +1259,16 @@ fun FocusHomeScreen(
         }
 
         // Circular Progress Ring + Tabular Timer
-        val glowPhase = ZenLandscapePolicy.resolveGlowPhase(
-            elapsedMs = uiState.elapsedMs,
-            isPowerBreak = uiState.isPowerBreak
-        )
-        val glowPhaseColorState = animateColorAsState(
-            targetValue = when (glowPhase) {
-                ZenLandscapePolicy.GlowPhase.WARMING_UP -> palette.secondary
-                ZenLandscapePolicy.GlowPhase.DEEP_FOCUS -> palette.primary
-                ZenLandscapePolicy.GlowPhase.RECOVERY -> palette.success
-            },
-            animationSpec = if (effectiveReducedMotion) snap() else tween(durationMillis = 800),
-            label = "ambient_glow_phase_color"
-        )
-        val glowPulseAlpha = if (effectiveReducedMotion || !uiState.isRunning) {
-            animateFloatAsState(
-                targetValue = if (uiState.isRunning) 0.28f else 0.12f,
-                animationSpec = if (effectiveReducedMotion) snap() else tween(durationMillis = 500),
-                label = "ambient_glow_static_alpha"
-            )
-        } else {
-            val infiniteTransition = rememberInfiniteTransition(label = "ambient_glow_pulse")
-            infiniteTransition.animateFloat(
-                initialValue = 0.18f,
-                targetValue = 0.40f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 2400, easing = FastOutSlowInEasing),
-                    repeatMode = RepeatMode.Reverse
-                ),
-                label = "ambient_glow_pulse_alpha"
-            )
-        }
-        val glowScale = animateFloatAsState(
-            targetValue = if (uiState.isRunning) 1.04f else 0.98f,
-            animationSpec = if (effectiveReducedMotion) snap() else tween(durationMillis = 700, easing = FastOutSlowInEasing),
-            label = "ambient_glow_scale"
-        )
-
         val timerRingSize = if (isLandscape) (screenHeightDp * 0.48f).coerceIn(164f, 220f).dp else 252.dp
-        val ringScaleState = animateFloatAsState(
-            targetValue = if (uiState.isRunning) 1f else 0.97f,
-            animationSpec = if (effectiveReducedMotion) snap() else Motion.springSnappy,
-            label = "focus_ring_scale_in"
+        CircularTimerRing(
+            uiState = uiState,
+            animatedProgressState = animatedProgressState,
+            reducedMotion = reducedMotion,
+            effectiveReducedMotion = effectiveReducedMotion,
+            timerRingSize = timerRingSize,
+            isLandscape = isLandscape,
+            onOpenLeaderboard = onOpenLeaderboard
         )
-        Box(
-            modifier = Modifier
-                .padding(top = if (isLandscape) 12.dp else 0.dp)
-                .size(timerRingSize)
-                .graphicsLayer {
-                    val s = if (effectiveReducedMotion) 1f else ringScaleState.value
-                    scaleX = s
-                    scaleY = s
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            val activeAccent = momentumColor
-            val activeGlow = momentumColor.copy(alpha = momentumGlow)
-
-            // Decorative GPU-composited ambient glow layer (transform + alpha only; no blur).
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .graphicsLayer {
-                        scaleX = glowScale.value
-                        scaleY = glowScale.value
-                        alpha = glowPulseAlpha.value
-                    }
-                    .drawBehind {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(glowPhaseColorState.value.copy(alpha = 0.55f), Color.Transparent),
-                                center = center,
-                                radius = size.minDimension * 0.54f
-                            ),
-                            radius = size.minDimension * 0.54f,
-                            center = center
-                        )
-                    }
-            )
-
-            // Subtle noise grain overlay on focus ring hero container (gated by LocalReducedMotion).
-            val heroRoles = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current
-            app.omkar.lockedin.nativeui.ui.theme.NoiseOverlay(
-                modifier = Modifier
-                    .matchParentSize()
-                    .clip(CircleShape)
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(heroRoles.surface.copy(alpha = 0.08f), Color.Transparent)
-                        )
-                    ),
-                alpha = 0.04f
-            )
-
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val strokeWidth = 14.dp.toPx()
-                val inset = strokeWidth / 2f + 8.dp.toPx()
-                val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
-                val topLeft = Offset(inset, inset)
-
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(activeGlow, Color.Transparent),
-                        center = center,
-                        radius = size.minDimension * 0.52f
-                    ),
-                    radius = size.minDimension * 0.52f,
-                    center = center
-                )
-
-                drawArc(
-                    color = palette.surface2,
-                    startAngle = -90f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                )
-
-                val sweep = (animatedProgressState.value * 360f).coerceIn(0f, 360f)
-                if (sweep > 0f) {
-                    drawArc(
-                        brush = Brush.sweepGradient(
-                            colors = listOf(palette.primary, activeAccent, palette.primaryBright)
-                        ),
-                        startAngle = -90f,
-                        sweepAngle = sweep,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                    )
-                }
-            }
-
-            MilestoneStreakParticles(
-                completed = uiState.sessionJustCompleted,
-                sessionToken = uiState.todayFocusMinutes,
-                reducedMotion = reducedMotion,
-                accentColor = EmeraldFocus,
-                modifier = Modifier.matchParentSize()
-            )
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
-                ) {
-                    GeometricFocusOrb(
-                        size = 20.dp,
-                        active = uiState.isRunning,
-                        reducedMotion = reducedMotion
-                    )
-                    val completeScale by animateFloatAsState(
-                        targetValue = if (uiState.sessionJustCompleted) 1f else 0.92f,
-                        animationSpec = if (effectiveReducedMotion) snap() else Motion.springBouncy,
-                        label = "session_complete_scale"
-                    )
-                    val completeAlpha by animateFloatAsState(
-                        targetValue = if (uiState.sessionJustCompleted) 1f else 0.9f,
-                        animationSpec = if (effectiveReducedMotion) snap() else Motion.fast,
-                        label = "session_complete_alpha"
-                    )
-                    Text(
-                        text = when {
-                            uiState.isRunning -> momentumState.momentum.label
-                            uiState.isPaused -> "PAUSED"
-                            uiState.sessionJustCompleted -> "COMPLETED"
-                            else -> momentumState.momentum.label
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (uiState.isRunning) momentumColor else TextSecondary,
-                        fontWeight = FontWeight.Bold,
-                        modifier = if (uiState.sessionJustCompleted) {
-                            Modifier.graphicsLayer {
-                                scaleX = completeScale
-                                scaleY = completeScale
-                                alpha = completeAlpha
-                            }
-                        } else Modifier
-                    )
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                RollingTimerDigits(
-                    formattedTime = uiState.formattedTime,
-                    style = DisplayTimerStyle,
-                    color = TextPrimary,
-                    reducedMotion = LocalReducedMotion.current
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
-                            .border(1.dp, SlateBorder, RoundedCornerShape(50))
-                            .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = null, // decorative
-                            tint = EmeraldFocus,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = stringResource(R.string.focus_today_mins, uiState.todayFocusMinutes),
-                            style = MaterialTheme.typography.labelSmall.tabular(),
-                            color = TextSecondary
-                        )
-                    }
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(AmberDim.copy(alpha = 0.25f))
-                            .border(1.dp, AmberStreak.copy(alpha = 0.45f), RoundedCornerShape(50))
-                            .clickable(onClick = onOpenLeaderboard)
-                            .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.EmojiEvents,
-                            contentDescription = stringResource(R.string.focus_cd_leaderboard),
-                            tint = AmberStreak,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = stringResource(R.string.focus_ranks),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = AmberStreak,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
-        }
 
         // Bold, High-Contrast Primary Pill Action directly beneath the timer ring
         Spacer(modifier = Modifier.height(10.dp))
@@ -1566,7 +1293,11 @@ fun FocusHomeScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (zenLandscapeEnabled) "Zen Landscape: On" else "Zen Landscape",
+                text = if (zenLandscapeEnabled) {
+                    stringResource(R.string.zen_landscape_on)
+                } else {
+                    stringResource(R.string.zen_landscape)
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = if (zenLandscapeEnabled) palette.primaryBright else palette.textSecondary,
                 fontWeight = FontWeight.SemiBold
@@ -4080,4 +3811,349 @@ private fun FocusPowerBreakAndLectureRow(
             }
         }
     }
+}
+
+@Composable
+fun AIMentorCheckInCard(
+    todayDateKey: String,
+    today: TodaySnapshot,
+    allCards: List<FlashcardItem>,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val palette = LocalLockedInPalette.current
+    var mentorDismissed by remember(todayDateKey) {
+        mutableStateOf(AiMentorLogic.isDismissedToday(context, todayDateKey))
+    }
+    if (mentorDismissed) return
+    val weakLabel = today.weakChapterLabels.firstOrNull()?.substringAfter(": ")
+    // H1: use the real weakest chapter accuracy, never readiness as a stand-in.
+    val weakAcc = weakLabel?.let { label ->
+        today.weakChapterStats.firstOrNull { it.chapter.equals(label, ignoreCase = true) }?.accuracyPercent
+    }
+    val dueErrorTaggedCount = remember(allCards) {
+        app.omkar.lockedin.nativeui.data.ErrorTagSpacedReview
+            .dueTaggedCards(allCards)
+            .size
+    }
+    val strategyLine = remember(
+        today.dueCards,
+        dueErrorTaggedCount,
+        weakLabel,
+        weakAcc,
+        today.nextUncoveredChapter,
+        today.streakDays,
+        today.minutesToday
+    ) {
+        AiMentorLogic.localStrategy(
+            AiMentorLogic.Inputs(
+                dueCards = today.dueCards,
+                dueErrorTaggedCards = dueErrorTaggedCount,
+                weakChapterName = weakLabel,
+                weakChapterAccuracyPct = weakAcc,
+                nextSyllabusChapter = today.nextUncoveredChapter,
+                streakDays = today.streakDays,
+                minutesToday = today.minutesToday,
+                dailyTargetMinutes = 60
+            )
+        )
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Dimens.radiusSm))
+            .background(palette.surface1)
+            .border(1.dp, palette.border.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusSm))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = stringResource(R.string.mentor_strategy, strategyLine),
+            style = MaterialTheme.typography.labelMedium,
+            color = palette.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = stringResource(R.string.mentor_dismiss),
+            style = MaterialTheme.typography.labelSmall,
+            color = palette.textMuted,
+            modifier = Modifier
+                .semanticButton(onClickLabel = "Dismiss", description = "Dismiss AI mentor tip") {
+                    AiMentorLogic.dismissToday(context, todayDateKey)
+                    mentorDismissed = true
+                }
+        )
+    }
+}
+
+@Composable
+fun CircularTimerRing(
+    uiState: FocusUiState,
+    animatedProgressState: androidx.compose.runtime.State<Float>,
+    reducedMotion: Boolean,
+    effectiveReducedMotion: Boolean,
+    timerRingSize: androidx.compose.ui.unit.Dp,
+    isLandscape: Boolean,
+    onOpenLeaderboard: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalLockedInPalette.current
+    val momentumState = rememberAnimatedMomentum(uiState = uiState, reducedMotion = reducedMotion)
+    val glowPhase = ZenLandscapePolicy.resolveGlowPhase(
+        elapsedMs = uiState.elapsedMs,
+        isPowerBreak = uiState.isPowerBreak
+    )
+    val glowPhaseColorState = animateColorAsState(
+        targetValue = when (glowPhase) {
+            ZenLandscapePolicy.GlowPhase.WARMING_UP -> palette.secondary
+            ZenLandscapePolicy.GlowPhase.DEEP_FOCUS -> palette.primary
+            ZenLandscapePolicy.GlowPhase.RECOVERY -> palette.success
+        },
+        animationSpec = if (effectiveReducedMotion) snap() else tween(durationMillis = 800),
+        label = "ambient_glow_phase_color"
+    )
+    val glowPulseAlpha = if (effectiveReducedMotion || !uiState.isRunning) {
+        animateFloatAsState(
+            targetValue = if (uiState.isRunning) 0.28f else 0.12f,
+            animationSpec = if (effectiveReducedMotion) snap() else tween(durationMillis = 500),
+            label = "ambient_glow_static_alpha"
+        )
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "ambient_glow_pulse")
+        infiniteTransition.animateFloat(
+            initialValue = 0.18f,
+            targetValue = 0.40f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2400, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "ambient_glow_pulse_alpha"
+        )
+    }
+    val glowScale = animateFloatAsState(
+        targetValue = if (uiState.isRunning) 1.04f else 0.98f,
+        animationSpec = if (effectiveReducedMotion) snap() else tween(durationMillis = 700, easing = FastOutSlowInEasing),
+        label = "ambient_glow_scale"
+    )
+    val ringScaleState = animateFloatAsState(
+        targetValue = if (uiState.isRunning) 1f else 0.97f,
+        animationSpec = if (effectiveReducedMotion) snap() else Motion.springSnappy,
+        label = "focus_ring_scale_in"
+    )
+    Box(
+        modifier = modifier
+            .padding(top = if (isLandscape) 12.dp else 0.dp)
+            .size(timerRingSize)
+            .graphicsLayer {
+                val s = if (effectiveReducedMotion) 1f else ringScaleState.value
+                scaleX = s
+                scaleY = s
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        // Decorative GPU-composited ambient glow layer (transform + alpha only; no blur).
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .graphicsLayer {
+                    scaleX = glowScale.value
+                    scaleY = glowScale.value
+                    alpha = glowPulseAlpha.value
+                }
+                .drawBehind {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(glowPhaseColorState.value.copy(alpha = 0.55f), Color.Transparent),
+                            center = center,
+                            radius = size.minDimension * 0.54f
+                        ),
+                        radius = size.minDimension * 0.54f,
+                        center = center
+                    )
+                }
+        )
+
+        // Subtle noise grain overlay on focus ring hero container (gated by LocalReducedMotion).
+        val heroRoles = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current
+        app.omkar.lockedin.nativeui.ui.theme.NoiseOverlay(
+            modifier = Modifier
+                .matchParentSize()
+                .clip(CircleShape)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(heroRoles.surface.copy(alpha = 0.08f), Color.Transparent)
+                    )
+                ),
+            alpha = 0.04f
+        )
+
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val activeAccent = momentumState.color.value
+            val activeGlow = activeAccent.copy(alpha = momentumState.glowAlpha.value)
+            val strokeWidth = 14.dp.toPx()
+            val inset = strokeWidth / 2f + 8.dp.toPx()
+            val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
+            val topLeft = Offset(inset, inset)
+
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(activeGlow, Color.Transparent),
+                    center = center,
+                    radius = size.minDimension * 0.52f
+                ),
+                radius = size.minDimension * 0.52f,
+                center = center
+            )
+
+            drawArc(
+                color = palette.surface2,
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+            )
+
+            val sweep = (animatedProgressState.value * 360f).coerceIn(0f, 360f)
+            if (sweep > 0f) {
+                drawArc(
+                    brush = Brush.sweepGradient(
+                        colors = listOf(palette.primary, activeAccent, palette.primaryBright)
+                    ),
+                    startAngle = -90f,
+                    sweepAngle = sweep,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                )
+            }
+        }
+
+        MilestoneStreakParticles(
+            completed = uiState.sessionJustCompleted,
+            sessionToken = uiState.todayFocusMinutes,
+            reducedMotion = reducedMotion,
+            accentColor = EmeraldFocus,
+            modifier = Modifier.matchParentSize()
+        )
+
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4)
+            ) {
+                GeometricFocusOrb(
+                    size = 20.dp,
+                    active = uiState.isRunning,
+                    reducedMotion = reducedMotion
+                )
+                val completeScale by animateFloatAsState(
+                    targetValue = if (uiState.sessionJustCompleted) 1f else 0.92f,
+                    animationSpec = if (effectiveReducedMotion) snap() else Motion.springBouncy,
+                    label = "session_complete_scale"
+                )
+                val completeAlpha by animateFloatAsState(
+                    targetValue = if (uiState.sessionJustCompleted) 1f else 0.9f,
+                    animationSpec = if (effectiveReducedMotion) snap() else Motion.fast,
+                    label = "session_complete_alpha"
+                )
+                TimerCenterText(
+                    label = when {
+                        uiState.isRunning -> momentumState.momentum.label
+                        uiState.isPaused -> "PAUSED"
+                        uiState.sessionJustCompleted -> "COMPLETED"
+                        else -> momentumState.momentum.label
+                    },
+                    isRunning = uiState.isRunning,
+                    colorState = momentumState.color,
+                    modifier = if (uiState.sessionJustCompleted) {
+                        Modifier.graphicsLayer {
+                            scaleX = completeScale
+                            scaleY = completeScale
+                            alpha = completeAlpha
+                        }
+                    } else Modifier
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            RollingTimerDigits(
+                formattedTime = uiState.formattedTime,
+                style = DisplayTimerStyle,
+                color = TextPrimary,
+                reducedMotion = LocalReducedMotion.current
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Motion.SPACE_4),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Brush.linearGradient(listOf(LockedInColors.TranslucentSlate9007, LockedInColors.TranslucentSlate9005)))
+                        .border(1.dp, SlateBorder, RoundedCornerShape(50))
+                        .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = null, // decorative
+                        tint = EmeraldFocus,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = stringResource(R.string.focus_today_mins, uiState.todayFocusMinutes),
+                        style = MaterialTheme.typography.labelSmall.tabular(),
+                        color = TextSecondary
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(AmberDim.copy(alpha = 0.25f))
+                        .border(1.dp, AmberStreak.copy(alpha = 0.45f), RoundedCornerShape(50))
+                        .clickable(onClick = onOpenLeaderboard)
+                        .padding(horizontal = Motion.SPACE_8, vertical = Dimens.space1),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.EmojiEvents,
+                        contentDescription = stringResource(R.string.focus_cd_leaderboard),
+                        tint = AmberStreak,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(R.string.focus_ranks),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AmberStreak,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun TimerCenterText(
+    label: String,
+    isRunning: Boolean,
+    colorState: androidx.compose.runtime.State<Color>,
+    modifier: Modifier = Modifier
+) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelSmall,
+        color = if (isRunning) colorState.value else TextSecondary,
+        fontWeight = FontWeight.Bold,
+        modifier = modifier
+    )
 }

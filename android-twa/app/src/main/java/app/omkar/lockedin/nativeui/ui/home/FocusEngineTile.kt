@@ -195,7 +195,7 @@ fun FocusSubjectPickerDialog(
         containerColor = palette.surface1,
         title = {
             Text(
-                text = "Study Subject & Chapter",
+                text = stringResource(R.string.focus_subject_chapter_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = palette.textPrimary,
                 fontWeight = FontWeight.Bold
@@ -212,7 +212,13 @@ fun FocusSubjectPickerDialog(
                         FilterChip(
                             selected = selected,
                             onClick = { draft = subject },
-                            label = { Text(subject, maxLines = 1) },
+                            label = {
+                                Text(
+                                    text = localizedSubjectLabel(subject),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = palette.primary,
                                 selectedLabelColor = TextPrimary
@@ -246,6 +252,17 @@ fun FocusSubjectPickerDialog(
             }
         }
     )
+}
+
+@Composable
+private fun localizedSubjectLabel(subject: String): String = when (subject.trim().lowercase()) {
+    "physics" -> stringResource(R.string.focus_subject_physics)
+    "chemistry" -> stringResource(R.string.focus_subject_chemistry)
+    "maths", "math", "mathematics" -> stringResource(R.string.focus_subject_math)
+    "biology" -> stringResource(R.string.focus_subject_biology)
+    "botany" -> stringResource(R.string.focus_subject_botany)
+    "zoology" -> stringResource(R.string.focus_subject_zoology)
+    else -> subject
 }
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
@@ -282,7 +299,7 @@ fun QuickFocusSubjectSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "What are you studying?",
+                text = stringResource(R.string.focus_subject_selector_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = palette.textPrimary,
                 fontWeight = FontWeight.Bold
@@ -299,7 +316,13 @@ fun QuickFocusSubjectSheet(
                             selectedSubject = subject
                             customSubject = ""
                         },
-                        label = { Text(subject, maxLines = 1) },
+                        label = {
+                            Text(
+                                text = localizedSubjectLabel(subject),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = palette.primary,
                             selectedLabelColor = TextPrimary
@@ -313,7 +336,13 @@ fun QuickFocusSubjectSheet(
                     customSubject = it.take(48)
                     if (it.isNotBlank()) selectedSubject = it.trim()
                 },
-                label = { Text("Other / custom topic") },
+                label = {
+                    Text(
+                        text = stringResource(R.string.focus_subject_other_custom),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -324,7 +353,13 @@ fun QuickFocusSubjectSheet(
                 OutlinedTextField(
                     value = focusMinsDraft,
                     onValueChange = { v -> focusMinsDraft = v.filter(Char::isDigit).take(4) },
-                    label = { Text("Focus (m)") },
+                    label = {
+                        Text(
+                            text = stringResource(R.string.focus_subject_focus_mins),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f)
@@ -332,7 +367,13 @@ fun QuickFocusSubjectSheet(
                 OutlinedTextField(
                     value = breakMinsDraft,
                     onValueChange = { v -> breakMinsDraft = v.filter(Char::isDigit).take(4) },
-                    label = { Text("Break (m)") },
+                    label = {
+                        Text(
+                            text = stringResource(R.string.focus_subject_break_mins),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f)
@@ -340,7 +381,13 @@ fun QuickFocusSubjectSheet(
                 OutlinedTextField(
                     value = breaksLimitDraft,
                     onValueChange = { v -> breaksLimitDraft = v.filter(Char::isDigit).take(3) },
-                    label = { Text("Breaks (0=∞)") },
+                    label = {
+                        Text(
+                            text = stringResource(R.string.focus_subject_breaks_limit),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f)
@@ -363,7 +410,7 @@ fun QuickFocusSubjectSheet(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                 ) {
-                    Text("Start Focus", color = TextPrimary, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.focus_start_focus), color = TextPrimary, fontWeight = FontWeight.Bold)
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))

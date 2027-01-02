@@ -1283,4 +1283,19 @@
   <string name="welcome_back_fresh_start">Ready for a fresh start</string>
   <string name="welcome_back_due_cards">%1$d cards due</string>
   <string name="welcome_back_start_today">Start today</string>
+  <string name="focus_subject_selector_title">What are you studying?</string>
+  <string name="focus_subject_other_custom">Other / custom topic</string>
+  <string name="focus_subject_physics">Physics</string>
+  <string name="focus_subject_chemistry">Chemistry</string>
+  <string name="focus_subject_math">Maths</string>
+  <string name="focus_subject_biology">Biology</string>
+  <string name="focus_subject_botany">Botany</string>
+  <string name="focus_subject_zoology">Zoology</string>
+  <string name="focus_subject_focus_mins">Focus (m)</string>
+  <string name="focus_subject_break_mins">Break (m)</string>
+  <string name="focus_subject_breaks_limit">Breaks (0=∞)</string>
+  <string name="focus_subject_chapter_title">Study Subject &amp; Chapter</string>
+  <string name="zen_mode_on">Zen: On</string>
+  <string name="zen_landscape_on">Zen Landscape: On</string>
+  <string name="zen_landscape">Zen Landscape</string>
 </resources>

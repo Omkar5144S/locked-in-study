@@ -60,6 +60,7 @@ class HindiLocalizationTest {
             "profile/OnboardingAuthSheet.kt",
             "profile/ProfileSheet.kt",
             "home/FocusHomeScreen.kt",
+            "home/FocusEngineTile.kt",
             "rooms/RoomsActiveRoom.kt",
             "settings/ByokOnboardingScreen.kt"
         )
@@ -230,5 +231,47 @@ class HindiLocalizationTest {
             assertTrue("Missing HI key: $key", hi.isNotBlank())
             assertTrue("Expected Devanagari Hindi text for $key, got '$hi'", devanagari.containsMatchIn(hi))
         }
+    }
+
+    @Test
+    fun quickFocusSubjectSheetLabelsExistInEnglishAndHindiDevanagari() {
+        val appRoot = findAppRoot()
+        val enStrings = parseStringKeys(File(appRoot, "src/main/res/values/strings.xml"))
+        val hiStrings = parseStringKeys(File(appRoot, "src/main/res/values-hi/strings.xml"))
+        val devanagari = Regex("[\u0900-\u097F]")
+        val keys = listOf(
+            "focus_subject_selector_title",
+            "focus_subject_other_custom",
+            "focus_subject_physics",
+            "focus_subject_chemistry",
+            "focus_subject_math",
+            "focus_subject_biology",
+            "focus_subject_botany",
+            "focus_subject_zoology",
+            "focus_subject_focus_mins",
+            "focus_subject_break_mins",
+            "focus_subject_breaks_limit",
+            "focus_subject_chapter_title",
+            "focus_start_focus",
+            "zen_mode_on",
+            "zen_landscape_on",
+            "zen_landscape"
+        )
+        keys.forEach { key ->
+            assertTrue("Missing EN key: $key", enStrings[key].orEmpty().isNotBlank())
+            val hi = hiStrings[key].orEmpty()
+            assertTrue("Missing HI key: $key", hi.isNotBlank())
+            assertTrue("Expected Devanagari Hindi text for $key, got '$hi'", devanagari.containsMatchIn(hi))
+        }
+        val homeSrc = File(appRoot, "src/main/java/app/omkar/lockedin/nativeui/ui/home/FocusHomeScreen.kt").readText()
+        assertTrue("Zen mode on literal must be localized", !homeSrc.contains("\"Zen: On\""))
+        assertTrue("Zen landscape on literal must be localized", !homeSrc.contains("\"Zen Landscape: On\""))
+        assertTrue("Zen landscape literal must be localized", !homeSrc.contains("\"Zen Landscape\""))
+        assertTrue(homeSrc.contains("R.string.zen_mode_on"))
+        assertTrue(homeSrc.contains("R.string.zen_landscape_on"))
+        assertTrue(homeSrc.contains("R.string.zen_landscape"))
+        val tileSrc = File(appRoot, "src/main/java/app/omkar/lockedin/nativeui/ui/home/FocusEngineTile.kt").readText()
+        assertTrue("Subject picker title must be localized", !tileSrc.contains("\"Study Subject & Chapter\""))
+        assertTrue(tileSrc.contains("R.string.focus_subject_chapter_title"))
     }
 }

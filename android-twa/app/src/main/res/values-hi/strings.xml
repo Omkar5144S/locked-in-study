@@ -1243,4 +1243,19 @@
   <string name="ink_gesture_scratched">%1$d आइटम मिटाए गए</string>
   <string name="ink_gesture_underlined">रेखांकित किया गया</string>
   <string name="ink_gesture_strikethrough">काट दिया गया</string>
+  <string name="focus_subject_selector_title">आप क्या पढ़ रहे हैं?</string>
+  <string name="focus_subject_other_custom">अन्य / कस्टम विषय</string>
+  <string name="focus_subject_physics">भौतिकी</string>
+  <string name="focus_subject_chemistry">रसायन</string>
+  <string name="focus_subject_math">गणित</string>
+  <string name="focus_subject_biology">जीव विज्ञान</string>
+  <string name="focus_subject_botany">वनस्पति</string>
+  <string name="focus_subject_zoology">जंतु विज्ञान</string>
+  <string name="focus_subject_focus_mins">फ़ोकस (मि)</string>
+  <string name="focus_subject_break_mins">ब्रेक (मि)</string>
+  <string name="focus_subject_breaks_limit">ब्रेक (0=∞)</string>
+  <string name="focus_subject_chapter_title">अध्ययन विषय और अध्याय</string>
+  <string name="zen_mode_on">ज़ेन: चालू</string>
+  <string name="zen_landscape_on">ज़ेन लैंडस्केप: चालू</string>
+  <string name="zen_landscape">ज़ेन लैंडस्केप</string>
 </resources>

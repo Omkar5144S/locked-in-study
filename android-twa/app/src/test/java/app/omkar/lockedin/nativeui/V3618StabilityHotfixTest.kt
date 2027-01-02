@@ -186,8 +186,8 @@ class V3618StabilityHotfixTest {
     @Test
     fun g6VersionChangelogAndProguardPinsAligned() {
         val gradle = resolveRepoFile("build.gradle", "android-twa/app/build.gradle").readText()
-        assertTrue(gradle.contains("versionCode 415"))
-        assertTrue(gradle.contains("versionName \"3.6.20\""))
+        assertTrue(gradle.contains("versionCode 416"))
+        assertTrue(gradle.contains("versionName \"3.6.21\""))
         assertTrue(gradle.contains("getDefaultProguardFile('proguard-android.txt')"))
 
         val proguard = resolveRepoFile("proguard-rules.pro", "android-twa/app/proguard-rules.pro").readText()

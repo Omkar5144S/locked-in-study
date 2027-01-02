@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.6.21] — 2027-01-02 (versionCode 416) — Focus UI Hardening, Midnight Date Fix & Hindi Localization Parity
+
+- Extracted `AIMentorCheckInCard`, `CircularTimerRing`, and leaf `TimerCenterText(colorState: State<Color>)` into top-level composables to shrink `FocusHomeScreen` bytecode and keep momentum color/glow and progress animations out of parent composable scopes.
+- Fixed stale `currentDateLabel` (and `todayDateKey`) across midnight in `FocusHomeScreen` via `Lifecycle.Event.ON_RESUME` plus a lightweight 60-second day-rollover `LaunchedEffect`.
+- Extracted all `QuickFocusSubjectSheet`, `FocusSubjectPickerDialog`, and Zen toggle strings into `values/strings.xml` and `values-hi/strings.xml` with concise Devanagari labels, `maxLines = 1` ellipsis guards, and `HindiLocalizationTest` + `V3621FocusHardeningTest` coverage.
+
 ## [3.6.20] — 2027-01-02 (versionCode 415) — Phase 3: "Regain-Style" Dynamic Focus Overhaul & Ink Final Polish
 
 - Phase 3: Dynamic Regain-style Focus mode with custom breaks and distraction nudges, ink recomposition leaks fixed, DB writes moved off-main.

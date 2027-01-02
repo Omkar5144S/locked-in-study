@@ -454,8 +454,8 @@ class V3613FinalReleaseTest {
     @Test
     fun g4VersionDocsAndAbiSplitsAreAligned() {
         val gradle = resolveRepoFile("build.gradle", "android-twa/app/build.gradle").readText()
-        assertTrue(gradle.contains("versionCode 415"))
-        assertTrue(gradle.contains("versionName \"3.6.20\""))
+        assertTrue(gradle.contains("versionCode 416"))
+        assertTrue(gradle.contains("versionName \"3.6.21\""))
         assertTrue(gradle.contains("include 'arm64-v8a', 'armeabi-v7a'"))
         assertTrue(gradle.contains("enableSplit true"))
         assertTrue(gradle.contains("getDefaultProguardFile('proguard-android.txt')"))
