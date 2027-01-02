@@ -4069,7 +4069,7 @@ private fun FocusPowerBreakAndLectureRow(
                         contentPadding = PaddingValues(horizontal = Motion.SPACE_4, vertical = 2.dp)
                     ) {
                         Text(
-                            text = "Set",
+                            text = stringResource(R.string.usage_set),
                             style = MaterialTheme.typography.labelSmall,
                             color = EmeraldFocus,
                             fontWeight = FontWeight.Bold,
