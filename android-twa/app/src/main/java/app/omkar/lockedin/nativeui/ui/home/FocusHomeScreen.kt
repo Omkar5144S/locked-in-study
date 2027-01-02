@@ -1838,159 +1838,25 @@ fun FocusHomeScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // 10-Minute Power-Break Return Ramp Card
-        AnimatedVisibility(visible = uiState.isPowerBreak || (!uiState.isRunning && !uiState.isPaused)) {
-            if (uiState.isPowerBreak) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = Dimens.space3)
-                        .clip(RoundedCornerShape(Dimens.radiusMd))
-                        .background(EmeraldDim.copy(alpha = 0.35f))
-                        .border(1.dp, EmeraldFocus.copy(alpha = 0.5f), RoundedCornerShape(Dimens.radiusMd))
-                        .padding(Motion.SPACE_12),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.space2)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Coffee, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(18.dp)) // decorative
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(R.string.focus_power_break_banner, uiState.powerBreakDurationMinutes, uiState.formattedPowerBreakTime),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = TextPrimary,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        TextButton(onClick = onSkipPowerBreak) {
-                            Text(stringResource(R.string.focus_skip), color = TextSecondary, style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                    Button(
-                        onClick = onResumeSameSubjectFromBreak,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(Dimens.radiusSm),
-                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldFocus, contentColor = ObsidianBg)
-                    ) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp)) // decorative
-                        Spacer(modifier = Modifier.width(6.dp))
-                        val resumeLabel = uiState.lastCompletedSubjectTag.ifBlank { stringResource(R.string.focus_same_subject) }
-                        Text(stringResource(R.string.focus_resume_same_subject, resumeLabel), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            } else {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = Motion.SPACE_8),
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(50))
-                            .background(if (uiState.isLectureSession) app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryDim.copy(alpha = 0.55f) else LocalLockedInPalette.current.surface)
-                            .border(1.dp, if (uiState.isLectureSession) app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright else SlateBorder, RoundedCornerShape(50))
-                            .semanticButton(
-                                onClickLabel = "Toggle lecture session mode",
-                                state = if (uiState.isLectureSession) "On" else "Off"
-                            ) { onToggleLectureSession(!uiState.isLectureSession) }
-                            .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_8),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Rounded.MenuBook,
-                            contentDescription = null, // decorative
-                            tint = if (uiState.isLectureSession) app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright else TextSecondary,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = if (uiState.isLectureSession) stringResource(R.string.focus_lecture_mode_on) else stringResource(R.string.focus_lecture_mode),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (uiState.isLectureSession) TextPrimary else TextSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(EmeraldDim.copy(alpha = 0.35f))
-                            .border(1.dp, EmeraldFocus.copy(alpha = 0.45f), RoundedCornerShape(50))
-                            .padding(horizontal = Motion.SPACE_4, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val canBreak = FocusBreakPolicy.canStartBreak(uiState.breaksUsedThisSession, uiState.breaksPerSessionLimit)
-                        val breakQuota = FocusBreakPolicy.remainingBreaksLabel(uiState.breaksUsedThisSession, uiState.breaksPerSessionLimit)
-                        Icon(Icons.Rounded.Coffee, contentDescription = stringResource(R.string.focus_cd_power_break), tint = EmeraldFocus, modifier = Modifier.size(15.dp))
-                        TextButton(
-                            onClick = { onStartPowerBreak(uiState.customBreakMinutes) },
-                            enabled = canBreak,
-                            contentPadding = PaddingValues(horizontal = Motion.SPACE_4, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = "Break ${uiState.customBreakMinutes}m ($breakQuota)",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (canBreak) EmeraldFocus else TextSecondary,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1
-                            )
-                        }
-                        TextButton(
-                            onClick = { showQuickStartSheet = true },
-                            contentPadding = PaddingValues(horizontal = Motion.SPACE_4, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = "Set",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = EmeraldFocus,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        // Dynamic Power-Break Return Ramp Card (extracted to keep FocusHomeScreen under 64KB JVM limit)
+        FocusPowerBreakAndLectureRow(
+            uiState = uiState,
+            onSkipPowerBreak = onSkipPowerBreak,
+            onResumeSameSubjectFromBreak = onResumeSameSubjectFromBreak,
+            onToggleLectureSession = onToggleLectureSession,
+            onStartPowerBreak = onStartPowerBreak,
+            onOpenBreakConfig = { showQuickStartSheet = true }
+        )
 
-        // 2x Lecture-to-Recall Checkpoint Pill (shown during active Lecture sessions)
-        AnimatedVisibility(visible = uiState.isRunning && uiState.isLectureSession) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = Motion.SPACE_8)
-                    .tactilePressResistance()
-                    .clip(RoundedCornerShape(Dimens.radiusMd))
-                    .background(app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryDim.copy(alpha = 0.45f))
-                    .border(1.dp, app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright.copy(alpha = 0.6f), RoundedCornerShape(Dimens.radiusMd))
-                    .semanticButton(onClickLabel = "Log lecture checkpoint") {
-                        haptics.confirm()
-                        onLogLectureCheckpoint()
-                    }
-                    .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_8),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Rounded.BookmarkAdd, contentDescription = stringResource(R.string.focus_cd_recall_checkpoint), tint = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.focus_recall_checkpoint_text, uiState.lectureCheckpointsCount),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+        // 2x Lecture-to-Recall Checkpoint Pill (extracted to keep FocusHomeScreen under 64KB JVM limit)
+        FocusLectureCheckpointPill(
+            visible = uiState.isRunning && uiState.isLectureSession,
+            checkpointsCount = uiState.lectureCheckpointsCount,
+            onLogCheckpoint = {
+                haptics.confirm()
+                onLogLectureCheckpoint()
             }
-        }
+        )
 
         // JEE Question Lap & Flag Mistake Row (shown while timer is running)
         AnimatedVisibility(visible = uiState.isRunning) {
@@ -4019,3 +3885,169 @@ private fun Modifier.semanticButton(
         if (description != null) contentDescription = description
     }
     .clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
+
+@Composable
+private fun FocusLectureCheckpointPill(
+    visible: Boolean,
+    checkpointsCount: Int,
+    onLogCheckpoint: () -> Unit
+) {
+    AnimatedVisibility(visible = visible) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = Motion.SPACE_8)
+                .tactilePressResistance()
+                .clip(RoundedCornerShape(Dimens.radiusMd))
+                .background(app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryDim.copy(alpha = 0.45f))
+                .border(1.dp, app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright.copy(alpha = 0.6f), RoundedCornerShape(Dimens.radiusMd))
+                .semanticButton(onClickLabel = "Log lecture checkpoint", onClick = onLogCheckpoint)
+                .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_8),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Rounded.BookmarkAdd, contentDescription = stringResource(R.string.focus_cd_recall_checkpoint), tint = app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.focus_recall_checkpoint_text, checkpointsCount),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FocusPowerBreakAndLectureRow(
+    uiState: FocusUiState,
+    onSkipPowerBreak: () -> Unit,
+    onResumeSameSubjectFromBreak: () -> Unit,
+    onToggleLectureSession: (Boolean) -> Unit,
+    onStartPowerBreak: (Int) -> Unit,
+    onOpenBreakConfig: () -> Unit
+) {
+    AnimatedVisibility(visible = uiState.isPowerBreak || (!uiState.isRunning && !uiState.isPaused)) {
+        if (uiState.isPowerBreak) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = Dimens.space3)
+                    .clip(RoundedCornerShape(Dimens.radiusMd))
+                    .background(EmeraldDim.copy(alpha = 0.35f))
+                    .border(1.dp, EmeraldFocus.copy(alpha = 0.5f), RoundedCornerShape(Dimens.radiusMd))
+                    .padding(Motion.SPACE_12),
+                verticalArrangement = Arrangement.spacedBy(Dimens.space2)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Coffee, contentDescription = null, tint = EmeraldFocus, modifier = Modifier.size(18.dp)) // decorative
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.focus_power_break_banner, uiState.powerBreakDurationMinutes, uiState.formattedPowerBreakTime),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    TextButton(onClick = onSkipPowerBreak) {
+                        Text(stringResource(R.string.focus_skip), color = TextSecondary, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                Button(
+                    onClick = onResumeSameSubjectFromBreak,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(Dimens.radiusSm),
+                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldFocus, contentColor = ObsidianBg)
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp)) // decorative
+                    Spacer(modifier = Modifier.width(6.dp))
+                    val resumeLabel = uiState.lastCompletedSubjectTag.ifBlank { stringResource(R.string.focus_same_subject) }
+                    Text(stringResource(R.string.focus_resume_same_subject, resumeLabel), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = Motion.SPACE_8),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.space2),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(50))
+                        .background(if (uiState.isLectureSession) app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryDim.copy(alpha = 0.55f) else LocalLockedInPalette.current.surface)
+                        .border(1.dp, if (uiState.isLectureSession) app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright else SlateBorder, RoundedCornerShape(50))
+                        .semanticButton(
+                            onClickLabel = "Toggle lecture session mode",
+                            state = if (uiState.isLectureSession) "On" else "Off"
+                        ) { onToggleLectureSession(!uiState.isLectureSession) }
+                        .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_8),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Rounded.MenuBook,
+                        contentDescription = null, // decorative
+                        tint = if (uiState.isLectureSession) app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright else TextSecondary,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = if (uiState.isLectureSession) stringResource(R.string.focus_lecture_mode_on) else stringResource(R.string.focus_lecture_mode),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (uiState.isLectureSession) TextPrimary else TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(EmeraldDim.copy(alpha = 0.35f))
+                        .border(1.dp, EmeraldFocus.copy(alpha = 0.45f), RoundedCornerShape(50))
+                        .padding(horizontal = Motion.SPACE_4, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val canBreak = FocusBreakPolicy.canStartBreak(uiState.breaksUsedThisSession, uiState.breaksPerSessionLimit)
+                    val breakQuota = FocusBreakPolicy.remainingBreaksLabel(uiState.breaksUsedThisSession, uiState.breaksPerSessionLimit)
+                    Icon(Icons.Rounded.Coffee, contentDescription = stringResource(R.string.focus_cd_power_break), tint = EmeraldFocus, modifier = Modifier.size(15.dp))
+                    TextButton(
+                        onClick = { onStartPowerBreak(uiState.customBreakMinutes) },
+                        enabled = canBreak,
+                        contentPadding = PaddingValues(horizontal = Motion.SPACE_4, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "Break ${uiState.customBreakMinutes}m ($breakQuota)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (canBreak) EmeraldFocus else TextSecondary,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                    TextButton(
+                        onClick = onOpenBreakConfig,
+                        contentPadding = PaddingValues(horizontal = Motion.SPACE_4, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "Set",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = EmeraldFocus,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
