@@ -6872,7 +6872,7 @@ internal fun ProNotebookStudio(
                                         animatedVisibilityScope = this@AnimatedContent,
                                         enter = fadeIn(),
                                         exit = fadeOut(),
-                                        resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds()
+                                        resizeMode = SharedTransitionScope.ResizeMode.ScaleToBounds()
                                     )
                                 } else {
                                     Modifier
@@ -7242,7 +7242,7 @@ internal fun ProNotebookStudio(
                                                     animatedVisibilityScope = this@AnimatedContent,
                                                     enter = fadeIn(),
                                                     exit = fadeOut(),
-                                                    resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds()
+                                                    resizeMode = SharedTransitionScope.ResizeMode.ScaleToBounds()
                                                 )
                                             } else {
                                                 Modifier
@@ -7519,7 +7519,7 @@ internal fun ProNotebookStudio(
                                     animatedVisibilityScope = this@AnimatedContent,
                                     enter = fadeIn(),
                                     exit = fadeOut(),
-                                    resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds()
+                                    resizeMode = SharedTransitionScope.ResizeMode.ScaleToBounds()
                                 )
                             } else {
                                 Modifier

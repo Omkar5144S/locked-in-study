@@ -44,7 +44,7 @@ class V3615SpatialUxMotionTest {
 
         assertTrue(notebookSrc.contains("SharedTransitionLayout("))
         assertTrue(notebookSrc.contains("Modifier.sharedBounds("))
-        assertTrue(notebookSrc.contains("SharedTransitionScope.ResizeMode.scaleToBounds()"))
+        assertTrue(notebookSrc.contains("SharedTransitionScope.ResizeMode.ScaleToBounds()"))
         assertTrue(notebookSrc.contains(".onVisibilityChanged { isVisible -> isCardVisible = isVisible }"))
         assertTrue(notebookSrc.contains(".onVisibilityChanged { isVisible -> isResumeCardVisible = isVisible }"))
         assertTrue(notebookSrc.contains("if (isCardVisible)"))
