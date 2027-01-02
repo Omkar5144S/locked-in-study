@@ -70,8 +70,8 @@ object DownloadTipCatalog {
 fun LinearWavyProgressIndicator(
     progress: () -> Float,
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.primary,
-    trackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+    color: Color = MaterialTheme.colorScheme.tertiary,
+    trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     wavelengthDp: Float = 24f,
     amplitudeDp: Float = 2.5f
 ) {
@@ -92,13 +92,15 @@ fun LinearWavyProgressIndicator(
         animated
     }
     val wavePath = remember { Path() }
-    val semanticPct = (progress().coerceIn(0f, 1f) * 100f).toInt()
 
     Canvas(
         modifier = modifier
             .fillMaxWidth()
             .height(14.dp)
-            .semantics { contentDescription = "Model download progress $semanticPct percent" }
+            .semantics {
+                val semanticPct = (progress().coerceIn(0f, 1f) * 100f).toInt()
+                contentDescription = "Model download progress $semanticPct percent"
+            }
     ) {
         val clamped = progress().coerceIn(0f, 1f)
         val midY = size.height * 0.5f
@@ -143,8 +145,8 @@ fun LinearWavyProgressIndicator(
 fun LinearWavyProgressIndicator(
     progress: Float,
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.primary,
-    trackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+    color: Color = MaterialTheme.colorScheme.tertiary,
+    trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     wavelengthDp: Float = 24f,
     amplitudeDp: Float = 2.5f
 ) {
@@ -188,7 +190,7 @@ fun DownloadDidYouKnowTipCard(
             text = "Did you know?",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
-            color = cs.primary
+            color = cs.tertiary
         )
         AnimatedContent(
             targetState = tipIndex,

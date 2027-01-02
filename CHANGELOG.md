@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.6.14] — 2027-01-02 (versionCode 409) — Phase 2: Bulletproof AI Model Downloads & Expressive Progress
+
+- Phase 2: Bulletproof resumable AI model downloads with SHA-256 verification, UIDT/WorkManager routing, and expressive progress UI.
+- **G2 Transactional Download Engine (`ResumableModelDownloader.kt`, `LocalAiModelStorage.kt`, `LearningAidsLogic.kt`)**:
+  - Extended state machine to `IDLE → QUEUED → PREFLIGHT → DOWNLOADING → VERIFYING → PROMOTING → READY` (plus `PAUSED` and `FAILED` preserving exact partial bytes).
+  - Refactored `SenseiModelManager.downloadFromUrl` to delegate directly to `ResumableModelDownloader`, removing the duplicate unthrottled HTTP loop and adding a per-file `Mutex` guard (`ModelDownloadLocks`) so concurrent JobService and UI downloads cannot collide.
+  - Added `Last-Modified` fallback for HTTP `If-Range` alongside `ETag`, atomic `.tmp` + `fd.sync()` writes for `.part.meta` and `.sha256` sidecars, `.part` truncation guard against crash gaps between write and meta flush, clean HTTP 200 reset tracking (`didResetFromServer`), and `expectedSha256` persistence across resume.
+  - Hardened `ModelDownloadJobService` with mandatory API 34+ UIDT `setNotification(...)` progress reporting, clean `onStopJob` coroutine cancellation, API 31–33 `setExpedited(true)` + API 26–30 `JobScheduler` fallback (preserving zero extra `work-runtime` dependency to stay under the 42 MB arm64 debug APK budget), and `ActivityManager.isBackgroundRestricted` OEM guidance.
+- **G3 Expressive Lambda-Deferred Progress UI (`LinearWavyProgressIndicator.kt`, `SenseiModelSettingsScreen.kt`, `StateComponents.kt`)**:
+  - Fixed two composition-read leaks: moved `progress()` read inside `.semantics { ... }` in `LinearWavyProgressIndicator` and kept `animateFloatAsState` boxed as `State<Float>` in `SenseiModelSettingsContent` so byte ticks and spring animation frames skip Composition.
+  - Switched progress, tip card, and `ActionableEmptyState` surfaces/accents to Material 3 `surfaceContainerHigh` and `tertiary` / `error` dual-accent tokens with zero hardcoded colors; removed dead `SenseiDownloadProgressBar`.
+  - Added `Queued`, `Verifying`, and `Paused` UI states showing `"Paused at <size>. Your partial progress is saved."` with primary `"Resume"` and secondary `"Discard"` actions plus OEM battery-settings guidance when background execution is restricted.
+- **G4 Deterministic Unit Tests (`V3614ModelDownloadHardeningTest.kt`, `V3612AuditBlockerClearanceTest.kt`, `V3613FinalReleaseTest.kt`)**:
+  - Added pure-JVM tests verifying HTTP 206 resume (`ETag`, `Last-Modified`, truncation guard), HTTP 200 reset on validator change, SHA-256 mismatch deleting `.part` without promoting or corrupting an existing target file, 64 MiB `StatFs` pre-flight rejection, network-drop/cancellation progress preservation, throttle burst suppression, API 34+/33 routing + OEM guidance, and recomposition-guardrail source invariants.
+
 ## v3.6.13 (2027-01-01)
 - Phase 1: Core Ink & Lists performance lock — 4-layer InkCanvasSurface hardening, closure-table LazyColumn optimization.
 - Added privacy policy and terms of service documentation

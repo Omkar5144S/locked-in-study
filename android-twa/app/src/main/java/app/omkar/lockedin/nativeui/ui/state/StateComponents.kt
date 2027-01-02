@@ -7,10 +7,12 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -185,8 +187,9 @@ fun ErrorState(
 
 
 /**
- * v3.6.13 G3: Actionable empty/error card. Always pairs a plain-language explanation with a
- * concrete next action so errors never dead-end the user (for example download paused -> Resume).
+ * v3.6.13 G3 / v3.6.14 G3: Actionable empty/error card. Always pairs a plain-language explanation
+ * with a concrete next action so errors never dead-end the user (for example download paused -> Resume).
+ * Uses Material 3 `surfaceContainerHigh` + `tertiary` / `error` dual-accent tokens.
  */
 @Composable
 fun ActionableEmptyState(
@@ -195,47 +198,68 @@ fun ActionableEmptyState(
     actionLabel: String,
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
-    isError: Boolean = false
+    isError: Boolean = false,
+    secondaryActionLabel: String? = null,
+    onSecondaryAction: (() -> Unit)? = null
 ) {
-    val palette = LocalLockedInPalette.current
+    val cs = MaterialTheme.colorScheme
     val view = LocalView.current
-    val cardBg = (if (isError) palette.error else palette.primary).copy(alpha = 0.10f)
+    val accent = if (isError) cs.error else cs.tertiary
+    val onAccent = if (isError) cs.onError else cs.onTertiary
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(cardBg)
+            .background(cs.surfaceContainerHigh)
+            .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
-            color = palette.textPrimary,
+            color = cs.onSurface,
             textAlign = TextAlign.Start
         )
         Text(
             text = body,
             style = MaterialTheme.typography.bodySmall,
-            color = palette.textSecondary,
+            color = cs.onSurfaceVariant,
             textAlign = TextAlign.Start
         )
         Spacer(Modifier.height(2.dp))
         val interaction = remember { MutableInteractionSource() }
-        Button(
-            onClick = {
-                Haptics.select(view)
-                onAction()
-            },
-            interactionSource = interaction,
-            modifier = Modifier.pressScale(interaction),
-            shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = palette.primary,
-                contentColor = palette.textPrimary
-            )
-        ) {
-            Text(text = actionLabel, style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = {
+                    Haptics.select(view)
+                    onAction()
+                },
+                interactionSource = interaction,
+                modifier = Modifier.pressScale(interaction),
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = accent,
+                    contentColor = onAccent
+                )
+            ) {
+                Text(text = actionLabel, style = MaterialTheme.typography.labelLarge)
+            }
+            if (!secondaryActionLabel.isNullOrBlank() && onSecondaryAction != null) {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = {
+                        Haptics.select(view)
+                        onSecondaryAction()
+                    },
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(
+                        text = secondaryActionLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = cs.onSurface
+                    )
+                }
+            }
         }
     }
 }

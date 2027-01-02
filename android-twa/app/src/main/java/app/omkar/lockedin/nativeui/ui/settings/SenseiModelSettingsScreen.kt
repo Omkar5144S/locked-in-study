@@ -1,5 +1,8 @@
 package app.omkar.lockedin.nativeui.ui.settings
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -32,20 +34,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.omkar.lockedin.nativeui.ai.local.DeviceAiCapabilityDetector
+import app.omkar.lockedin.nativeui.ai.local.DownloadRoutingPolicy
 import app.omkar.lockedin.nativeui.ai.local.LocalAiModelCatalog
 import app.omkar.lockedin.nativeui.ai.local.LocalAiModelStorage
 import app.omkar.lockedin.nativeui.ai.local.LocalModelSpec
+import app.omkar.lockedin.nativeui.ai.local.ResumableModelDownloader
 import app.omkar.lockedin.nativeui.ai.local.SenseiModelManager
 import app.omkar.lockedin.nativeui.ai.local.SenseiModelStatus
 import app.omkar.lockedin.nativeui.ai.local.SenseiSelfTestResult
@@ -53,17 +53,16 @@ import app.omkar.lockedin.nativeui.ui.components.DownloadDidYouKnowTipCard
 import app.omkar.lockedin.nativeui.ui.components.DownloadTipCatalog
 import app.omkar.lockedin.nativeui.ui.components.LinearWavyProgressIndicator
 import app.omkar.lockedin.nativeui.ui.components.ThemeAwareSpotlightOverlay
-import app.omkar.lockedin.nativeui.ui.theme.AmberStreak
-import app.omkar.lockedin.nativeui.ui.theme.CrimsonAlert
+import app.omkar.lockedin.nativeui.ui.state.ActionableEmptyState
 import app.omkar.lockedin.nativeui.ui.theme.Dimens
-import app.omkar.lockedin.nativeui.ui.theme.EmeraldFocus
 import app.omkar.lockedin.nativeui.ui.theme.GlassAlertDialog
 import app.omkar.lockedin.nativeui.ui.theme.LockedInPalette
 import kotlinx.coroutines.launch
 
 /**
- * v3.6.0 G3: Dialog wrapper exposing transparent Sensei Local AI (LiteRT-LM v0.21.0) storage path,
- * exact file size, live download progress bar, and explicit fallback UI states.
+ * v3.6.0 G3 / v3.6.14 G3: Dialog wrapper exposing transparent Sensei Local AI (LiteRT-LM v0.21.0)
+ * storage path, exact file size, expressive lambda-deferred wavy progress bar, OEM routing
+ * guidance, and explicit actionable fallback UI states.
  */
 @Composable
 fun SenseiModelSettingsDialog(
@@ -83,10 +82,14 @@ fun SenseiModelSettingsDialog(
         )
     }
     var selectedSpec by remember(recommendedSpec) { mutableStateOf(recommendedSpec) }
-    val manager = remember(context, selectedSpec) {
+    val oemGuidance = remember(context) {
+        ResumableModelDownloader.checkBackgroundRestrictionGuidance(context)
+    }
+    val manager = remember(context, selectedSpec, oemGuidance) {
         SenseiModelManager(
             modelsDirectory = LocalAiModelStorage.modelsDir(context),
-            spec = selectedSpec
+            spec = selectedSpec,
+            oemGuidanceProvider = { oemGuidance }
         )
     }
     val status by manager.status.collectAsState()
@@ -133,7 +136,9 @@ fun SenseiModelSettingsDialog(
                     scope.launch {
                         testResult = manager.testModel()
                     }
-                }
+                },
+                oemBackgroundGuidance = oemGuidance,
+                onOpenBatterySettings = { ResumableModelDownloader.openBatterySettings(context) }
             )
         },
         confirmButton = {
@@ -151,9 +156,10 @@ fun SenseiModelSettingsDialog(
 
 /**
  * Pure stateless Compose UI for Sensei AI transparency & management.
- * Supports direct ComposeTestRule testing across all 4 fallback states:
- * [SenseiModelStatus.ModelMissing], [SenseiModelStatus.Downloading],
- * [SenseiModelStatus.DownloadFailed], and [SenseiModelStatus.Ready].
+ * Supports direct ComposeTestRule testing across all transactional download states:
+ * [SenseiModelStatus.ModelMissing], [SenseiModelStatus.Queued], [SenseiModelStatus.Downloading],
+ * [SenseiModelStatus.Verifying], [SenseiModelStatus.Paused], [SenseiModelStatus.DownloadFailed],
+ * and [SenseiModelStatus.Ready].
  */
 @Composable
 fun SenseiModelSettingsContent(
@@ -169,20 +175,33 @@ fun SenseiModelSettingsContent(
     recommendedSpecId: String? = null,
     onSelectSpec: (LocalModelSpec) -> Unit = {},
     selfTestResult: SenseiSelfTestResult? = null,
-    onTestModel: () -> Unit = {}
+    onTestModel: () -> Unit = {},
+    oemBackgroundGuidance: String? = null,
+    onOpenBatterySettings: (() -> Unit)? = null
 ) {
+    val cs = MaterialTheme.colorScheme
     val inferenceAllowed = LocalAiModelStorage.canStartInference(status)
     val badgeLabel = when (status) {
         is SenseiModelStatus.ModelMissing -> "Model Missing"
+        is SenseiModelStatus.Queued -> "Queued"
         is SenseiModelStatus.Downloading -> "Downloading"
+        is SenseiModelStatus.Verifying -> "Verifying"
+        is SenseiModelStatus.Paused -> "Paused"
         is SenseiModelStatus.DownloadFailed -> "Download Failed"
         is SenseiModelStatus.Ready -> if (status.verifiedSha256) "Verified & Ready" else "Unverified File"
     }
     val badgeColor = when (status) {
-        is SenseiModelStatus.ModelMissing -> AmberStreak
-        is SenseiModelStatus.Downloading -> palette.primary
-        is SenseiModelStatus.DownloadFailed -> CrimsonAlert
-        is SenseiModelStatus.Ready -> if (status.verifiedSha256) EmeraldFocus else AmberStreak
+        is SenseiModelStatus.ModelMissing -> cs.tertiary
+        is SenseiModelStatus.Queued -> cs.tertiary
+        is SenseiModelStatus.Downloading -> cs.tertiary
+        is SenseiModelStatus.Verifying -> cs.tertiary
+        is SenseiModelStatus.Paused -> cs.tertiary
+        is SenseiModelStatus.DownloadFailed -> cs.error
+        is SenseiModelStatus.Ready -> if (status.verifiedSha256) cs.primary else cs.tertiary
+    }
+    val activeGuidance = when (status) {
+        is SenseiModelStatus.DownloadFailed -> status.oemRestrictedGuidance ?: oemBackgroundGuidance
+        else -> oemBackgroundGuidance
     }
 
     Column(
@@ -200,7 +219,7 @@ fun SenseiModelSettingsContent(
             Text(
                 text = LocalAiModelStorage.RUNTIME_LABEL,
                 style = MaterialTheme.typography.labelLarge,
-                color = palette.textPrimary,
+                color = cs.onSurface,
                 fontWeight = FontWeight.SemiBold
             )
             Box(
@@ -209,7 +228,7 @@ fun SenseiModelSettingsContent(
                     .graphicsLayer { alpha = 1f }
                     .drawWithCache {
                         val corner = CornerRadius(999f, 999f)
-                        val fill = badgeColor.copy(alpha = 0.18f)
+                        val fill = badgeColor.copy(alpha = 0.16f)
                         onDrawBehind {
                             drawRoundRect(color = fill, cornerRadius = corner)
                         }
@@ -232,7 +251,7 @@ fun SenseiModelSettingsContent(
                     text = "Select Model Tier",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = palette.textSecondary
+                    color = cs.onSurfaceVariant
                 )
                 availableSpecs.forEach { spec ->
                     val isSelected = spec.id == status.spec.id
@@ -241,10 +260,13 @@ fun SenseiModelSettingsContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(Dimens.radiusSm))
-                            .background(if (isSelected) palette.primary.copy(alpha = 0.14f) else palette.surface2.copy(alpha = 0.4f))
+                            .background(
+                                if (isSelected) cs.tertiary.copy(alpha = 0.12f)
+                                else cs.surfaceContainerHigh
+                            )
                             .border(
                                 width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) palette.primary else palette.border,
+                                color = if (isSelected) cs.tertiary else cs.outlineVariant,
                                 shape = RoundedCornerShape(Dimens.radiusSm)
                             )
                             .clickable { onSelectSpec(spec) }
@@ -261,13 +283,13 @@ fun SenseiModelSettingsContent(
                                     text = "${spec.tierLabel} · ${spec.displayName}",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = palette.textPrimary
+                                    color = cs.onSurface
                                 )
                                 if (isRecommended) {
                                     Text(
                                         text = "Recommended for your device",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = EmeraldFocus,
+                                        color = cs.primary,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -275,7 +297,7 @@ fun SenseiModelSettingsContent(
                             Text(
                                 text = "${LocalAiModelStorage.formatBytes(spec.diskSizeBytes)} · ${spec.languages}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = palette.textSecondary
+                                color = cs.onSurfaceVariant
                             )
                         }
                     }
@@ -288,8 +310,8 @@ fun SenseiModelSettingsContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(Dimens.radiusSm))
-                .background(palette.surface2.copy(alpha = 0.55f))
-                .border(1.dp, palette.border, RoundedCornerShape(Dimens.radiusSm))
+                .background(cs.surfaceContainerHigh)
+                .border(1.dp, cs.outlineVariant, RoundedCornerShape(Dimens.radiusSm))
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -297,37 +319,47 @@ fun SenseiModelSettingsContent(
                 text = "${status.spec.displayName} (${status.spec.quantization} · CPU XNNPACK default)",
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = palette.textPrimary
+                color = cs.onSurface
             )
             Text(
                 text = "Storage path:",
                 style = MaterialTheme.typography.labelSmall,
-                color = palette.textSecondary
+                color = cs.onSurfaceVariant
             )
             Text(
                 text = status.targetPath,
                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                color = palette.textPrimary
+                color = cs.onSurface
             )
             val diskLine = when (status) {
                 is SenseiModelStatus.Ready ->
                     "On disk: ${LocalAiModelStorage.formatBytes(status.fileSizeBytes)} (expected ~${LocalAiModelStorage.formatBytes(status.spec.diskSizeBytes)})"
                 is SenseiModelStatus.Downloading ->
                     "Downloaded: ${LocalAiModelStorage.formatBytes(status.bytesDownloaded)} / ${LocalAiModelStorage.formatBytes(status.totalBytes)}"
+                is SenseiModelStatus.Verifying ->
+                    "Downloaded: ${LocalAiModelStorage.formatBytes(status.bytesDownloaded)} — checking SHA-256"
+                is SenseiModelStatus.Paused ->
+                    "Saved partial: ${LocalAiModelStorage.formatBytes(status.bytesDownloaded)} / ${LocalAiModelStorage.formatBytes(status.totalBytes)}"
+                is SenseiModelStatus.Queued ->
+                    if (status.bytesDownloaded > 0L) {
+                        "Resuming from ${LocalAiModelStorage.formatBytes(status.bytesDownloaded)} / ${LocalAiModelStorage.formatBytes(status.totalBytes)}"
+                    } else {
+                        "Required space: ${LocalAiModelStorage.formatBytes(status.spec.diskSizeBytes)}"
+                    }
                 else ->
                     "Required space: ${LocalAiModelStorage.formatBytes(status.spec.diskSizeBytes)}"
             }
             Text(
                 text = diskLine,
                 style = MaterialTheme.typography.labelSmall,
-                color = palette.textSecondary
+                color = cs.onSurfaceVariant
             )
         }
 
-        // State-specific UI & Progress Bar
+        // State-specific UI & Expressive Lambda-Deferred Progress
         when (status) {
             is SenseiModelStatus.ModelMissing -> {
-                app.omkar.lockedin.nativeui.ui.state.ActionableEmptyState(
+                ActionableEmptyState(
                     title = "Local model not installed",
                     body = "Sensei local weights are not installed yet. Cloud BYOK still works, and on-device inference stays locked until the model finishes downloading and passes SHA-256 verification.",
                     actionLabel = "Download ${status.spec.displayName}",
@@ -335,25 +367,55 @@ fun SenseiModelSettingsContent(
                 )
             }
 
+            is SenseiModelStatus.Queued -> {
+                Text(
+                    text = if (status.transportLabel.isNotBlank()) {
+                        "Queued via ${status.transportLabel}…"
+                    } else {
+                        "Checking storage and preparing resumable download…"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = cs.onSurface
+                )
+                LinearWavyProgressIndicator(
+                    progress = {
+                        if (status.totalBytes > 0L) {
+                            (status.bytesDownloaded.toFloat() / status.totalBytes.toFloat()).coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        }
+                    },
+                    color = cs.tertiary,
+                    trackColor = cs.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onCancelDownload
+                ) {
+                    Text("Cancel Download")
+                }
+            }
+
             is SenseiModelStatus.Downloading -> {
                 val pct = (status.progressFraction * 100f).toInt()
-                val animatedProgress by androidx.compose.animation.core.animateFloatAsState(
+                // Keep State<Float> boxed so spring animation frames skip Composition entirely.
+                val animatedProgressState = animateFloatAsState(
                     targetValue = status.progressFraction.coerceIn(0f, 1f),
-                    animationSpec = androidx.compose.animation.core.spring(
-                        stiffness = androidx.compose.animation.core.Spring.StiffnessLow
-                    ),
+                    animationSpec = spring(stiffness = Spring.StiffnessLow),
                     label = "sensei_download_progress"
                 )
                 Text(
                     text = "Downloading ${status.spec.displayName}… $pct%",
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = palette.textPrimary
+                    color = cs.onSurface
                 )
                 LinearWavyProgressIndicator(
-                    progress = { animatedProgress },
-                    color = palette.primary,
-                    trackColor = palette.surface2,
+                    progress = { animatedProgressState.value },
+                    color = cs.tertiary,
+                    trackColor = cs.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (DownloadTipCatalog.shouldShowTipCard(status.totalBytes)) {
@@ -367,15 +429,55 @@ fun SenseiModelSettingsContent(
                 }
             }
 
-            is SenseiModelStatus.DownloadFailed -> {
-                app.omkar.lockedin.nativeui.ui.state.ActionableEmptyState(
-                    title = "Download paused — local inference disabled",
-                    body = status.reason.ifBlank {
-                        "The model file is incomplete. Resume the download to continue from where it stopped."
-                    },
-                    actionLabel = "Retry Download",
+            is SenseiModelStatus.Verifying -> {
+                Text(
+                    text = "Verifying SHA-256 checksum before unlocking local inference…",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = cs.onSurface
+                )
+                LinearWavyProgressIndicator(
+                    progress = { 1f },
+                    color = cs.tertiary,
+                    trackColor = cs.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (DownloadTipCatalog.shouldShowTipCard(status.totalBytes)) {
+                    DownloadDidYouKnowTipCard()
+                }
+            }
+
+            is SenseiModelStatus.Paused -> {
+                val pausedBody = status.reason?.takeIf { it.isNotBlank() }
+                    ?: DownloadRoutingPolicy.formatPartialProgressMessage(status.bytesDownloaded)
+                ActionableEmptyState(
+                    title = "Download paused — partial progress saved",
+                    body = pausedBody,
+                    actionLabel = "Resume",
                     onAction = onRetryDownload,
-                    isError = true
+                    secondaryActionLabel = "Discard",
+                    onSecondaryAction = onDeleteModel
+                )
+            }
+
+            is SenseiModelStatus.DownloadFailed -> {
+                val hasPartial = status.bytesDownloaded > 0L
+                val body = if (hasPartial) {
+                    val savedLine = DownloadRoutingPolicy.formatPartialProgressMessage(status.bytesDownloaded)
+                    if (status.reason.isNotBlank()) "$savedLine ${status.reason}" else savedLine
+                } else {
+                    status.reason.ifBlank {
+                        "The model file is incomplete. Resume the download to continue from where it stopped."
+                    }
+                }
+                ActionableEmptyState(
+                    title = "Download paused — local inference disabled",
+                    body = body,
+                    actionLabel = if (hasPartial) "Resume" else "Retry Download",
+                    onAction = onRetryDownload,
+                    isError = true,
+                    secondaryActionLabel = if (hasPartial) "Discard" else null,
+                    onSecondaryAction = if (hasPartial) onDeleteModel else null
                 )
             }
 
@@ -387,7 +489,7 @@ fun SenseiModelSettingsContent(
                         "A file exists at the storage path, but SHA-256 verification has not passed. Inference remains locked until verified or re-downloaded."
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (status.verifiedSha256) EmeraldFocus else AmberStreak
+                    color = if (status.verifiedSha256) cs.primary else cs.tertiary
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -409,7 +511,7 @@ fun SenseiModelSettingsContent(
                         modifier = Modifier.weight(1f),
                         onClick = onDeleteModel
                     ) {
-                        Text("Delete Model", color = CrimsonAlert)
+                        Text("Delete Model", color = cs.error)
                     }
                 }
                 selfTestResult?.let { result ->
@@ -417,8 +519,37 @@ fun SenseiModelSettingsContent(
                         text = result.message,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (result.passed) EmeraldFocus else CrimsonAlert
+                        color = if (result.passed) cs.primary else cs.error
                     )
+                }
+            }
+        }
+
+        if (!activeGuidance.isNullOrBlank() && status !is SenseiModelStatus.Ready) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(Dimens.radiusSm))
+                    .background(cs.surfaceContainerHigh)
+                    .border(1.dp, cs.tertiary.copy(alpha = 0.35f), RoundedCornerShape(Dimens.radiusSm))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = "Background download tip",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.tertiary
+                )
+                Text(
+                    text = activeGuidance,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurface
+                )
+                if (onOpenBatterySettings != null) {
+                    TextButton(onClick = onOpenBatterySettings) {
+                        Text("Open battery settings", color = cs.tertiary)
+                    }
                 }
             }
         }
@@ -432,35 +563,7 @@ fun SenseiModelSettingsContent(
             },
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
-            color = if (inferenceAllowed) EmeraldFocus else palette.textMuted
+            color = if (inferenceAllowed) cs.primary else cs.onSurfaceVariant
         )
     }
-}
-
-@Composable
-private fun SenseiDownloadProgressBar(
-    progress: Float,
-    trackColor: Color,
-    fillColor: Color,
-    modifier: Modifier = Modifier
-) {
-    val clamped = progress.coerceIn(0f, 1f)
-    Box(
-        modifier = modifier
-            .offset { IntOffset.Zero }
-            .graphicsLayer { clip = true }
-            .drawWithCache {
-                val corner = CornerRadius(size.height / 2f, size.height / 2f)
-                onDrawBehind {
-                    drawRoundRect(color = trackColor, cornerRadius = corner)
-                    if (clamped > 0f) {
-                        drawRoundRect(
-                            color = fillColor,
-                            size = Size(width = size.width * clamped, height = size.height),
-                            cornerRadius = corner
-                        )
-                    }
-                }
-            }
-    )
 }

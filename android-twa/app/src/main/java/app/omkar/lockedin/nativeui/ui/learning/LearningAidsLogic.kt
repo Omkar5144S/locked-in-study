@@ -142,7 +142,10 @@ class SocraticHintController(
         if (!LocalAiModelStorage.canStartInference(modelStatus)) {
             val reason = when (modelStatus) {
                 is SenseiModelStatus.ModelMissing -> "Sensei local model is not downloaded yet."
+                is SenseiModelStatus.Queued -> "Sensei local model download is queued."
                 is SenseiModelStatus.Downloading -> "Sensei local model is still downloading."
+                is SenseiModelStatus.Verifying -> "Sensei local model is verifying its SHA-256 checksum."
+                is SenseiModelStatus.Paused -> "Sensei local model download is paused."
                 is SenseiModelStatus.DownloadFailed -> "Sensei model download failed: ${modelStatus.reason}"
                 is SenseiModelStatus.Ready -> "Sensei model file is unverified on disk."
             }
