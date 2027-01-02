@@ -312,19 +312,20 @@ fun SenseiModelSettingsContent(
                                     fontWeight = FontWeight.Bold,
                                     color = cs.onSurface
                                 )
+                                if (isRecommended) {
+                                    Text(
+                                        text = "Recommended for your device",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = cs.primary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                                 if (!spec.isDownloadable && !hasExplicitUrlOverride) {
                                     Text(
                                         text = "Coming soon",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = cs.onSurfaceVariant,
                                         fontWeight = FontWeight.SemiBold
-                                    )
-                                } else if (isRecommended) {
-                                    Text(
-                                        text = "Recommended for your device",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = cs.primary,
-                                        fontWeight = FontWeight.Bold
                                     )
                                 }
                             }

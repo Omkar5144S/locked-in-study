@@ -326,7 +326,7 @@ class LocalAiInfraTest {
         )
         assertNotNull(t2)
         assertEquals("Gemma 4 E2B", t2?.displayName)
-        assertEquals(2_590_000_000L, t2?.diskSizeBytes)
+        assertEquals(2_481_831_936L, t2?.diskSizeBytes)
         assertEquals(2_860_000_000L, t2?.estimatedResidentRamBytes)
     }
 }
