@@ -697,11 +697,10 @@ fun FocusHomeScreen(
                         if (zenLandscapeEnabled) palette.primary.copy(alpha = 0.7f) else palette.border,
                         RoundedCornerShape(50)
                     )
-                    .semantics {
-                        role = Role.Button
-                        stateDescription = if (zenLandscapeEnabled) "On" else "Off"
-                    }
-                    .clickable(role = Role.Button, onClickLabel = "Toggle zen landscape mode") {
+                    .semanticButton(
+                        onClickLabel = "Toggle zen landscape mode",
+                        state = if (zenLandscapeEnabled) "On" else "Off"
+                    ) {
                         val next = ZenLandscapePolicy.toggle(zenLandscapeEnabled)
                         zenLandscapeEnabled = next
                         ZenLandscapePolicy.setEnabled(context, next)
@@ -898,8 +897,7 @@ fun FocusHomeScreen(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .weight(1f)
-                        .semantics { role = Role.Button }
-                        .clickable(role = Role.Button, onClickLabel = "Resume last session") {
+                        .semanticButton(onClickLabel = "Resume last session") {
                             val prefill = LastSessionResumeLogic.prefill(resumeChip)
                             onResumeFromChip(prefill.subject, prefill.minutes)
                         }
@@ -979,8 +977,7 @@ fun FocusHomeScreen(
                     .clip(RoundedCornerShape(Dimens.radiusSm))
                     .background(VividTokens.Dark.elevation)
                     .border(1.dp, VividTokens.Dark.elevationBorder, RoundedCornerShape(Dimens.radiusSm))
-                    .semantics { role = Role.Button }
-                    .clickable(role = Role.Button, onClickLabel = "Review parked thoughts") { showParkingReview = true }
+                    .semanticButton(onClickLabel = "Review parked thoughts") { showParkingReview = true }
                     .padding(horizontal = 12.dp, vertical = Motion.SPACE_8),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -1091,11 +1088,7 @@ fun FocusHomeScreen(
                     style = MaterialTheme.typography.labelSmall,
                     color = palette.textMuted,
                     modifier = Modifier
-                        .semantics {
-                            role = Role.Button
-                            contentDescription = "Dismiss AI mentor tip"
-                        }
-                        .clickable(role = Role.Button, onClickLabel = "Dismiss") {
+                        .semanticButton(onClickLabel = "Dismiss", description = "Dismiss AI mentor tip") {
                         AiMentorLogic.dismissToday(context, todayDateKey)
                         mentorDismissed = true
                     }
@@ -1147,8 +1140,7 @@ fun FocusHomeScreen(
                         .clip(RoundedCornerShape(Dimens.radiusSm))
                         .background(palette.surface1)
                         .border(1.dp, palette.border.copy(alpha = 0.55f), RoundedCornerShape(Dimens.radiusSm))
-                        .semantics { role = Role.Button }
-                        .clickable(role = Role.Button, onClickLabel = "Open formula sprint") { showFormulaSprint = true }
+                        .semanticButton(onClickLabel = "Open formula sprint") { showFormulaSprint = true }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -1525,11 +1517,10 @@ fun FocusHomeScreen(
                     if (zenLandscapeEnabled) palette.primary.copy(alpha = 0.7f) else palette.border,
                     RoundedCornerShape(50)
                 )
-                .semantics {
-                    role = Role.Button
-                    stateDescription = if (zenLandscapeEnabled) "On" else "Off"
-                }
-                .clickable(role = Role.Button, onClickLabel = "Toggle zen landscape mode") {
+                .semanticButton(
+                    onClickLabel = "Toggle zen landscape mode",
+                    state = if (zenLandscapeEnabled) "On" else "Off"
+                ) {
                     val next = ZenLandscapePolicy.toggle(zenLandscapeEnabled)
                     zenLandscapeEnabled = next
                     ZenLandscapePolicy.setEnabled(context, next)
@@ -1554,8 +1545,7 @@ fun FocusHomeScreen(
                         .clip(RoundedCornerShape(50))
                         .background(palette.surface2)
                         .border(1.dp, palette.border, RoundedCornerShape(50))
-                        .semantics { role = Role.Button }
-                        .clickable(role = Role.Button, onClickLabel = "Open session templates") {
+                        .semanticButton(onClickLabel = "Open session templates") {
                             showTemplatesSheet = true
                             pillScope.launch {
                                 val dao = app.omkar.lockedin.data.db.AppDatabase.build(context).sessionTemplateDao()
@@ -1869,11 +1859,10 @@ fun FocusHomeScreen(
                             .clip(RoundedCornerShape(50))
                             .background(if (uiState.isLectureSession) app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryDim.copy(alpha = 0.55f) else LocalLockedInPalette.current.surface)
                             .border(1.dp, if (uiState.isLectureSession) app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright else SlateBorder, RoundedCornerShape(50))
-                            .semantics {
-                                role = Role.Button
-                                stateDescription = if (uiState.isLectureSession) "On" else "Off"
-                            }
-                            .clickable(role = Role.Button, onClickLabel = "Toggle lecture session mode") { onToggleLectureSession(!uiState.isLectureSession) }
+                            .semanticButton(
+                                onClickLabel = "Toggle lecture session mode",
+                                state = if (uiState.isLectureSession) "On" else "Off"
+                            ) { onToggleLectureSession(!uiState.isLectureSession) }
                             .padding(horizontal = Dimens.space3, vertical = Motion.SPACE_8),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
@@ -1922,8 +1911,7 @@ fun FocusHomeScreen(
                     .clip(RoundedCornerShape(Dimens.radiusMd))
                     .background(app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryDim.copy(alpha = 0.45f))
                     .border(1.dp, app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright.copy(alpha = 0.6f), RoundedCornerShape(Dimens.radiusMd))
-                    .semantics { role = Role.Button }
-                    .clickable(role = Role.Button, onClickLabel = "Log lecture checkpoint") {
+                    .semanticButton(onClickLabel = "Log lecture checkpoint") {
                         haptics.confirm()
                         onLogLectureCheckpoint()
                     }
@@ -1968,8 +1956,7 @@ fun FocusHomeScreen(
                             if (uiState.questionLapOverTwoMinutes) AmberStreak else SlateBorder,
                             RoundedCornerShape(50)
                         )
-                        .semantics { role = Role.Button }
-                        .clickable(role = Role.Button, onClickLabel = "Log question lap") {
+                        .semanticButton(onClickLabel = "Log question lap") {
                             haptics.confirm()
                             onLogQuestionLap()
                         }
@@ -2000,8 +1987,7 @@ fun FocusHomeScreen(
                         .clip(RoundedCornerShape(50))
                         .background(SlateElevated)
                         .border(1.dp, SlateBorder, RoundedCornerShape(50))
-                        .semantics { role = Role.Button }
-                        .clickable(role = Role.Button, onClickLabel = "Add mistake note") {
+                        .semanticButton(onClickLabel = "Add mistake note") {
                             mistakeNoteInput = ""
                             showMistakeDialog = true
                         }
@@ -2062,8 +2048,7 @@ fun FocusHomeScreen(
                     .clip(RoundedCornerShape(50))
                     .background(SlateElevated)
                     .border(1.dp, SlateBorder, RoundedCornerShape(50))
-                    .semantics { role = Role.Button }
-                    .clickable(role = Role.Button, onClickLabel = "Park a distracting thought") {
+                    .semanticButton(onClickLabel = "Park a distracting thought") {
                         parkingDraft = ""
                         showParkingSheet = true
                     }
@@ -2308,11 +2293,10 @@ fun FocusHomeScreen(
                             if (isVoiceRecording) MaterialTheme.colorScheme.error else LocalLockedInPalette.current.primary.copy(alpha = 0.4f),
                             RoundedCornerShape(50)
                         )
-                        .semantics {
-                            role = Role.Button
-                            stateDescription = if (isVoiceRecording) "Recording" else "Idle"
-                        }
-                        .clickable(role = Role.Button, onClickLabel = "Toggle voice capture") {
+                        .semanticButton(
+                            onClickLabel = "Toggle voice capture",
+                            state = if (isVoiceRecording) "Recording" else "Idle"
+                        ) {
                             pillExpanded = false
                             if (VoiceCaptureHelper.hasRecordAudioPermission(context)) {
                                 beginVoiceCapture()
@@ -2335,8 +2319,7 @@ fun FocusHomeScreen(
                             .clip(RoundedCornerShape(50))
                             .background(SlateElevated)
                             .border(1.dp, LocalLockedInPalette.current.primary.copy(alpha = 0.4f), RoundedCornerShape(50))
-                            .semantics { role = Role.Button }
-                            .clickable(role = Role.Button) {
+                            .semanticButton {
                                 pillExpanded = false
                                 when (action) {
                                     FloatingPillLogic.PillAction.DUMP_THOUGHT -> {
@@ -2433,11 +2416,10 @@ fun FocusHomeScreen(
                 .clip(RoundedCornerShape(50))
                 .background(palette.primary)
                 .border(1.dp, palette.primaryBright.copy(alpha = 0.65f), RoundedCornerShape(50))
-                .semantics {
-                    role = Role.Button
-                    stateDescription = if (pillExpanded) "Expanded" else "Collapsed"
-                }
-                .clickable(role = Role.Button, onClickLabel = "Toggle quick actions") { pillExpanded = !pillExpanded }
+                .semanticButton(
+                    onClickLabel = "Toggle quick actions",
+                    state = if (pillExpanded) "Expanded" else "Collapsed"
+                ) { pillExpanded = !pillExpanded }
                 .padding(horizontal = Motion.SPACE_12, vertical = Motion.SPACE_8)
         ) {
             Text(
@@ -2480,8 +2462,7 @@ fun FocusHomeScreen(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(Dimens.radiusSm))
                                 .background(LocalLockedInPalette.current.surface)
-                                .semantics { role = Role.Button }
-                                .clickable(role = Role.Button, onClickLabel = "Apply session template") {
+                                .semanticButton(onClickLabel = "Apply session template") {
                                     onSubjectChange(tpl.subject)
                                     val delta = tpl.workMin - (uiState.totalDurationMs / 60_000L).toInt()
                                     if (delta != 0) onAdjustDurationMinutes(delta)
@@ -3126,11 +3107,7 @@ fun FocusHomeScreen(
                                     .clip(RoundedCornerShape(50))
                                     .background(if (selected) LocalLockedInPalette.current.primary else SlateElevated)
                                     .border(1.dp, if (selected) app.omkar.lockedin.nativeui.ui.theme.LocalColorRoles.current.primaryBright else SlateBorder, RoundedCornerShape(50))
-                                    .semantics {
-                                        role = Role.Button
-                                        stateDescription = if (selected) "Selected" else "Not selected"
-                                    }
-                                    .clickable(role = Role.Button) { selectedErrorClass = errClass }
+                                    .semanticButton(state = if (selected) "Selected" else "Not selected") { selectedErrorClass = errClass }
                                     .padding(horizontal = Motion.SPACE_8, vertical = Motion.SPACE_4)
                             ) {
                                 Text(
@@ -3970,3 +3947,16 @@ private fun CrashLogBanner(
         }
     }
 }
+
+private fun Modifier.semanticButton(
+    onClickLabel: String? = null,
+    state: String? = null,
+    description: String? = null,
+    onClick: () -> Unit
+): Modifier = this
+    .semantics {
+        role = Role.Button
+        if (state != null) stateDescription = state
+        if (description != null) contentDescription = description
+    }
+    .clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)

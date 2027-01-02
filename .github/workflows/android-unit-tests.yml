@@ -69,7 +69,7 @@ jobs:
             if [ "$TEST_EXIT" -eq 0 ]; then
               exit 0
             fi
-            if [ "$attempt" -lt "$MAX_ATTEMPTS" ] && grep -qE "429|Too Many Requests|nativeruntime-dist-compat|Could not (GET|HEAD|resolve)|Connection reset|Read timed out|HTTP/1\.1 50[234]" "$RUNNER_TEMP/unit-tests.log"; then
+            if [ "$attempt" -lt "$MAX_ATTEMPTS" ] && grep -qE "HTTP/.* 429|status code 429|Too Many Requests|Could not (GET|HEAD)|Connection reset|Read timed out|HTTP/1\.1 50[234]" "$RUNNER_TEMP/unit-tests.log"; then
               BACKOFF=$((attempt * 20))
               echo "Transient Maven/network failure on attempt ${attempt}/${MAX_ATTEMPTS}; retrying in ${BACKOFF}s..."
               sleep "$BACKOFF"
@@ -149,7 +149,7 @@ jobs:
             if [ "$LINT_EXIT" -eq 0 ]; then
               exit 0
             fi
-            if [ "$attempt" -lt "$MAX_ATTEMPTS" ] && grep -qE "429|Too Many Requests|nativeruntime-dist-compat|Could not (GET|HEAD|resolve)|Connection reset|Read timed out|HTTP/1\.1 50[234]" "$RUNNER_TEMP/lint.log"; then
+            if [ "$attempt" -lt "$MAX_ATTEMPTS" ] && grep -qE "HTTP/.* 429|status code 429|Too Many Requests|Could not (GET|HEAD)|Connection reset|Read timed out|HTTP/1\.1 50[234]" "$RUNNER_TEMP/lint.log"; then
               BACKOFF=$((attempt * 20))
               echo "Transient Maven/network failure on lint attempt ${attempt}/${MAX_ATTEMPTS}; retrying in ${BACKOFF}s..."
               sleep "$BACKOFF"
